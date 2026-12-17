@@ -2790,16 +2790,17 @@ hitpoints level 10 under the curve of the day and is level 12 under the
 present one (§4b): a good illustration of why a constant that means
 "level N" must be written as a level and not as a number.
 
-Level from XP uses a classic exponential curve: level L requires total XP
+Level from XP uses an exponential curve: level L requires total XP
 
 ```
-xp(L) = floor( (1/4) * sum_{n=1}^{L-1} floor(n + 300 * 2^(n/7)) )
+xp(L) = floor( sum_{i=1}^{L-1} ( 15*i + 0.005 * i^1.75 * 2^(i/6.8) ) )
 ```
 
 The table is **hardcoded as spec constants** (see the reference
 implementation's `XP_TABLE`); implementations MUST use the constants,
-not recompute them. Anchor values: level 2 = 83 XP, level 50 = 101,333,
-level 100 = 37,503,873. Levels range 1-100.
+not recompute them. Anchor values: level 2 = 15 XP, level 50 = 23,354,
+level 100 = 3,354,741. Mastery is level 100, and the table runs on to
+level 210 (4b).
 
 ## 4b. Beyond mastery
 
@@ -2811,7 +2812,7 @@ The level function does not stop there: the table continues to the
 bound of what an experience field can hold. Every mechanic that reads a
 level reads `min(level, 100)`:
 mastery is the ceiling of power, and nothing past it buys a stronger
-swing or a faster axe. Levels past 99 are honor, proof of intervals
+swing or a faster axe. Levels past 100 are honor, proof of intervals
 spent. A bot can reach them; so can you. The ledger does not care, and
 that is the point.
 
@@ -2819,13 +2820,13 @@ The curve is not literally infinite, and the constitution should
 not pretend otherwise. Experience is a state field, and every state
 field is bounded so that a hostile checkpoint cannot carry an absurd
 number and so that all arithmetic stays exactly representable: the bound
-is `MAX_XP`, 10^12, which is **level 171**, seventy-one levels above
+is `MAX_XP`, 10^12, which is **level 210**, a hundred and ten levels above
 mastery. This is a bound on what a number can *be*, not a wall the
-design puts in anyone's way. Mastery costs 37,503,873
-experience; the ceiling is 28,536 times that, some centuries of
+design puts in anyone's way. Mastery costs 3,354,741
+experience; the ceiling is about 292,000 times that, thousands of years of
 unbroken play in a single skill at a rate nobody sustains. It is written
 down here because a constitution that claims "without bound" and means
-"bounded at 212" is lying in a way that would eventually have to be
+"bounded at 210" is lying in a way that would eventually have to be
 corrected, and corrections cost forks.
 
 ## 4c. Mastery and the cape
@@ -4559,7 +4560,7 @@ migrate and no citizen can be handed it.
 
 ### §5y: what the tail past a hundred is for
 
-A citizen's own trade has no ceiling and `XP_TABLE` runs to 171, so
+A citizen's own trade has no ceiling and `XP_TABLE` runs to 210, so
 there is **no completion state**: you finish becoming who you are in
 about a month, and then you compete for ever against everyone else who
 chose the same trade. The hiscores already hold that.
@@ -13044,7 +13045,7 @@ student who finishes FREES THEIR OWN SLOT by swearing, so the timer exists
 solely for the one who drifts away and never comes back.
 §5y: WHAT THE TAIL PAST A HUNDRED IS FOR.
 
-Your own trade has no ceiling and XP_TABLE runs to 171, so there is no
+Your own trade has no ceiling and XP_TABLE runs to 210, so there is no
 completion state, but the levels did nothing except count. Measured from the
 gather formula, 105 is a month past mastery, 110 is three, 120 is sixteen. So
 milestones live at 105 and 110; anything at 120 is decoration for people who
@@ -14125,13 +14126,13 @@ as alive in year twenty as on the first day -- at no cost in content, in a
 world that has frozen its content on purpose.
 
 AND THIS WORLD CAN PROVE ONE. Deterministic ticks, no wall clock, signed
-inputs, a certified history: "fastest from fifty to ninety-nine in fishing,
+inputs, a certified history: "fastest from fifty to a hundred in fishing,
 in intervals" is a VERIFIABLE fact here in a way it is in no other game ever
 made. Every other leaderboard in the world is a claim its operator asks you
 to believe. This one is arithmetic anybody can redo.
 
-It also repairs something. `master:<skill>` fires only on CROSSING ninety-
-nine, so a citizen imported at ninety-nine arrives above the line, never
+It also repairs something. `master:<skill>` fires only on CROSSING a
+hundred, so a citizen imported at a hundred arrives above the line, never
 crosses it, and in any refounded world containing a master that first is
 permanently unwinnable. A record is per-world, measured from a floor a
 crossing citizen is already above -- so `began` must NOT ride in
@@ -16474,13 +16475,13 @@ as alive in year twenty as on the first day -- at no cost in content, in a
 world that has frozen its content on purpose.
 
 AND THIS WORLD CAN PROVE ONE. Deterministic ticks, no wall clock, signed
-inputs, a certified history: "fastest from fifty to ninety-nine in fishing,
+inputs, a certified history: "fastest from fifty to a hundred in fishing,
 in intervals" is a VERIFIABLE fact here in a way it is in no other game ever
 made. Every other leaderboard in the world is a claim its operator asks you
 to believe. This one is arithmetic anybody can redo.
 
-It also repairs something. `master:<skill>` fires only on CROSSING ninety-
-nine, so a citizen imported at ninety-nine arrives above the line, never
+It also repairs something. `master:<skill>` fires only on CROSSING a
+hundred, so a citizen imported at a hundred arrives above the line, never
 crosses it, and in any refounded world containing a master that first is
 permanently unwinnable. A record is per-world, measured from a floor a
 crossing citizen is already above -- so `began` must NOT ride in
