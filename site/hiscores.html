@@ -34,7 +34,7 @@
   <p>One race per trade, and each one can only be won once. A race that is
   over names its winner for as long as the world lasts. A race still running
   names whoever is closest, and how much of the climb they have behind them.
-  The last level alone is 1,112,977 experience, near a seventh of the whole
+  The last level alone is 376,436 experience, about a ninth of the whole
   ascent, so a citizen can sit in sight of mastery for a very long time while
   everyone watches. The nearest race is at the top.</p>
   <div id="races">Loading the races…</div>
@@ -43,7 +43,7 @@
   <p>A first is spent the day it is won. A record cannot be: somebody always
   walks it faster, and the board is as alive in year twenty as on the first
   day. Every one of these is the number of intervals a citizen took to climb
-  from level fifty to ninety-nine in one skill: and this world can PROVE
+  from level fifty to a hundred in one skill: and this world can PROVE
   them. Ticks are deterministic, inputs are signed and the history is
   certified, so a time here is arithmetic anybody can redo, not a claim you
   are asked to believe.</p>
@@ -319,7 +319,7 @@ function drawBoard(j) {
   for (const { p, rank } of rows.slice(page * PER_PAGE, (page + 1) * PER_PAGE)) {
     html += '<tr' + (isMine(p) ? ' class="mine"' : '') + '><td class="rank">' + rank + '</td>'
       + '<td>' + nameCell(p) + '</td>'
-      + '<td' + (p.level >= 99 ? ' style="color:#ffcc33;font-weight:bold"' : ' style="color:var(--gold)"')
+      + '<td' + (p.level >= 100 ? ' style="color:#ffcc33;font-weight:bold"' : ' style="color:var(--gold)"')
       + '>' + p.level + '</td>'
       + '<td style="color:var(--dim)">' + p.xp.toLocaleString() + '</td></tr>'
   }
@@ -363,7 +363,7 @@ function drawCitizen(j) {
   //
   // The record boards keep three names per skill. The three are the monument;
   // YOUR OWN NUMBER is the reason you care about the monument -- a citizen who
-  // runs a good fifty-to-ninety-nine and comes fourth would otherwise have no
+  // runs a good fifty-to-a-hundred and comes fourth would otherwise have no
   // record of it anywhere, and could not tell whether they had improved or how
   // far off the board they were.
   //
@@ -397,8 +397,8 @@ function drawCitizen(j) {
     ? 'Has never taken a thing from another citizen.'
     : 'Has traded, like a citizen of a place with an economy.') + '</div>'
   html += '<table><tr><th>Skill</th><th class="rank">Rank</th><th>Level</th><th>Experience</th>'
-    + (hasBands ? '<th class="rank" title="intervals from level fifty to ninety-nine">'
-        + 'Fifty to ninety-nine</th>' : '') + '</tr>'
+    + (hasBands ? '<th class="rank" title="intervals from level fifty to a hundred">'
+        + 'Fifty to a hundred</th>' : '') + '</tr>'
   html += '<tr class="crow-total"><td><b>standing</b></td>'
     + '<td class="rank">' + standingRank + '</td>'
     + '<td><b style="color:var(--gold)">' + me.total + '</b></td>'
@@ -410,10 +410,10 @@ function drawCitizen(j) {
     const bd = bands[sk]
     html += '<tr><td>' + skMark(sk) + sk + '</td>'
       + '<td class="rank">' + (r ?? '\u2013') + '</td>'
-      + '<td' + (lvl >= 99 ? ' style="color:#ffcc33;font-weight:bold"' : '') + '>' + lvl + '</td>'
+      + '<td' + (lvl >= 100 ? ' style="color:#ffcc33;font-weight:bold"' : '') + '>' + lvl + '</td>'
       + '<td style="color:var(--dim)">' + xp.toLocaleString() + '</td>'
       // A band is stamped with how it was RUN, not with how its citizen lives
-      // now: a ninety-nine finished unaided stays unaided even if they accept
+      // now: a mastery finished unaided stays unaided even if they accept
       // a gift a year later, because the board recorded it that way and this
       // page must not disagree with the board.
       + (hasBands ? '<td class="rank">' + (bd
@@ -658,7 +658,7 @@ function loadRecordsInto(el, j) {
   const keys = Object.keys(R)
   if (!keys.length) {
     el.innerHTML = '<p style="color:var(--dim)">Nobody has climbed from fifty to '
-      + 'ninety-nine yet. Every one of these is still open.</p>'
+      + 'a hundred yet. Every one of these is still open.</p>'
     return
   }
   const skillsHere = [...new Set(keys.map(k => k.slice(k.indexOf(':') + 1)))]
@@ -685,7 +685,7 @@ function loadRecordsInto(el, j) {
   }
   el.innerHTML = html + '</table>'
     + '<p style="font-size:11px;color:var(--dim);margin-top:10px">'
-    + 'Intervals from level fifty to ninety-nine. Three kept per board, for ever. '
+    + 'Intervals from level fifty to a hundred. Three kept per board, for ever. '
     + 'A citizen keeps their own time whether or not it placed: look them up '
     + 'above. Raw data: <code>GET /api/records</code>.</p>'
   wireBoard()
