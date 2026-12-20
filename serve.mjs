@@ -928,6 +928,11 @@ const board = makeBoard({
     return { name: p.name ?? null, standing: E.standingOf(p), calling: E.callingOf(p) }
   },
 })
+// THE BOARD IS PASSED AROUND, NOT KEPT HERE. This pillar holds a copy like
+// every other node, takes what peers hand it through the same checks as a
+// post sent to its own door, and hands on whatever it accepts.
+node.board = board
+node.syncBoard().catch(() => {})
 
 function hiscores() {
   return Object.entries(node.state.players).map(([pid, p]) => {
@@ -1475,6 +1480,7 @@ const server = http.createServer((req, res) => {
           try {
             const post = JSON.parse(body)
             const verdict = await board.accept(post)
+            if (verdict.ok && verdict.record) node.publishBoard(verdict.record)
             if (verdict.ok) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true })) }
             else { res.writeHead(verdict.code ?? 400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: verdict.why })) }
           } catch (e) {
@@ -1491,6 +1497,7 @@ const server = http.createServer((req, res) => {
       req.on('end', async () => {
         try {
           const verdict = await board.moderate(JSON.parse(body))
+          if (verdict.ok && verdict.record) node.publishBoard(verdict.record)
           if (verdict.ok) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true })) }
           else { res.writeHead(verdict.code ?? 400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: verdict.why })) }
         } catch {

@@ -51,6 +51,11 @@ export const LIMITS = {
   MAX_CHAT_SENDERS: 4096,               // _chatLast rate-limit table cap
   MAX_CHECKPOINT_BYTES: 16 * 1024 * 1024, // checkpoint stream read cap
   MAX_REQUEST_BYTES: 1024,              // ticklog request read cap
+  // the board: one post is at most two thousand characters, and a whole
+  // board handed to a peer that has just arrived is bounded like a replay
+  MAX_BOARD_BYTES: 16 * 1024,
+  MAX_BOARD_SYNC_BYTES: 8 * 1024 * 1024,
+  BOARD_SYNC_EVERY_MS: 10 * 60 * 1000,  // ask any one peer for its board at most this often
 }
 
 // Bounded full-stream reading (remaining-fixes brief §7/§8): requests and
@@ -754,6 +759,14 @@ export class IntervalNode {
     this.checkpointProto = `/interval/${wid}/checkpoint/2.0.0`
     this.chatTopic = `interval/${wid}/chat/2.0.0`
     this.onChat = null
+    // THE BOARD RIDES THE SAME NETWORK AS THE WORLD. This node only carries
+    // it: what a post must be is the board module's business, attached by the
+    // host as `this.board` ({ ingest, ingestMany, snapshot }). A node with no
+    // board attached still relays the topic, so the board can cross it.
+    this.boardTopic = `interval/${wid}/board/1.0.0`
+    this.boardProto = `/interval/${wid}/board/1.0.0`
+    this.board = null
+    this._boardAsked = new Map()        // peer id -> ms we last asked it for its board
     this._chatLast = new Map()          // playerId -> ms of last accepted message
     this.ticklogProto = `/interval/${wid}/ticklog/2.0.0`
     this.tickLog = new Map()            // tick -> inputs applied (recent history)
@@ -1054,6 +1067,7 @@ export class IntervalNode {
     ps.subscribe(this.topics.inputs)
     ps.subscribe(this.topics.hashes)
     ps.subscribe(this.chatTopic)
+    ps.subscribe(this.boardTopic)
     if (this.agreement) {
       ps.subscribe(this.topics.bundles)
       ps.subscribe(this.topics.attestations)
@@ -1061,6 +1075,26 @@ export class IntervalNode {
     }
     this.p2p.addEventListener('peer:connect', (e) => {
       console.log(`[${this.name}] peer connected: ${e.detail.toString().slice(0, 24)}… (${this.p2p.getConnections().length} total)`)
+      // a node that has just met somebody asks for their board, which is how
+      // a node that was asleep for a week learns what was said in it
+      this.syncBoardFrom(e.detail).catch(() => {})
+    })
+    // hand our board to anybody who asks: newest first and bounded, keepers'
+    // instructions ahead of the posts so a removal is never cut off the end
+    await this.p2p.handle(this.boardProto, async ({ stream }) => {
+      try { await readAll(stream.source, LIMITS.MAX_REQUEST_BYTES) } catch { return }
+      const all = this.board ? this.board.snapshot() : []
+      const out = []
+      let bytes = 2
+      const mods = all.filter((r) => r.kind !== 'post')
+      const posts = all.filter((r) => r.kind === 'post').reverse()
+      for (const r of [...mods, ...posts]) {
+        const n = JSON.stringify(r).length + 1
+        if (bytes + n > LIMITS.MAX_BOARD_SYNC_BYTES) break
+        bytes += n
+        out.push(r)
+      }
+      stream.sink([Buffer.from(JSON.stringify(out))]).catch(() => {})
     })
     this.p2p.addEventListener('peer:disconnect', (e) => {
       console.log(`[${this.name}] peer left: ${e.detail.toString().slice(0, 24)}… (${this.p2p.getConnections().length} total)`)
@@ -1216,6 +1250,33 @@ export class IntervalNode {
     return E.withinEarshot(this.state, msg.playerId, selfId)
   }
 
+  // ---- the board ----
+  // A record this node has already accepted is passed to everybody else. The
+  // board module checked it; every node that receives it checks it again.
+  async publishBoard(rec) {
+    if (!this.p2p || !rec) return
+    await this.p2p.services.pubsub.publish(this.boardTopic, Buffer.from(JSON.stringify(rec))).catch(() => {})
+  }
+  async syncBoardFrom(peerId) {
+    if (!this.board || !this.p2p) return 0
+    const k = peerId.toString()
+    const last = this._boardAsked.get(k) ?? 0
+    if (Date.now() - last < LIMITS.BOARD_SYNC_EVERY_MS) return 0
+    this._boardAsked.set(k, Date.now())
+    if (this._boardAsked.size > 4096) this._boardAsked.delete(this._boardAsked.keys().next().value)
+    const stream = await this.p2p.dialProtocol(peerId, this.boardProto)
+    await stream.sink([Buffer.from('{}')])
+    const recs = JSON.parse((await readAll(stream.source, LIMITS.MAX_BOARD_SYNC_BYTES)).toString())
+    return this.board.ingestMany(recs)
+  }
+  // when a board is attached after the node has already met its peers
+  async syncBoard() {
+    if (!this.p2p) return 0
+    let n = 0
+    for (const c of this.p2p.getConnections()) n += await this.syncBoardFrom(c.remotePeer).catch(() => 0)
+    return n
+  }
+
   async publishSignedChat(msg) { // browser-signed: validate, echo, publish
     if (!this.acceptChat(msg)) return false
     if (this.onChat) this.onChat(msg)
@@ -1234,6 +1295,7 @@ export class IntervalNode {
     const { topic, data } = evt.detail
     // fix brief §5.3: check size BEFORE parsing or allocating anything
     const cap = topic === this.chatTopic ? LIMITS.MAX_CHAT_BYTES:
+      topic === this.boardTopic ? LIMITS.MAX_BOARD_BYTES:
       topic === this.topics.bundles ? P.AGREEMENT.MAX_BUNDLE_BYTES:
       topic === this.topics.attestations ? P.AGREEMENT.MAX_ATTESTATION_BYTES:
       topic === this.topics.finality ? P.AGREEMENT.MAX_FINALITY_BYTES:
@@ -1245,6 +1307,10 @@ export class IntervalNode {
 
     if (topic === this.chatTopic) {
       if (this.acceptChat(msg) && this.onChat) this.onChat(msg)
+      return
+    }
+    if (topic === this.boardTopic) {
+      if (this.board) this.board.ingest(msg).catch(() => {})
       return
     }
 
