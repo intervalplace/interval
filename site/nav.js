@@ -34,6 +34,55 @@ document.body.insertAdjacentHTML('afterbegin', `
     <a href="/map">Map</a>
   </nav>
 </div>`)
+// ---- WHICH NODE THE PAGE ASKS ----
+//
+// Every page here reads the world from a node: the tick on the front page, the
+// hiscores, the board. They used to ask whichever machine served the page,
+// which tied the site to one pillar: when it went down, the pages went with it
+// even though the world did not.
+//
+// A page served BY a node still asks that node. A page built for a static
+// host has SITE_NODES filled in by build-site.mjs, and asks those instead,
+// after any node the browser window has already found and remembered here.
+// The window and the site share an origin, so they share that memory.
+//
+// A node that does not answer at all is skipped for the next. A node that
+// answers, even with a refusal, has answered: a post the board refused must
+// not be sent again somewhere else.
+const SITE_NODES = []
+function intervalNodes () {
+  const out = []
+  const q = new URLSearchParams(location.search).get('node')
+  if (q && /^https?:\/\//.test(q)) out.push(q.replace(/\/$/, ''))
+  if (!SITE_NODES.length) { out.push(location.origin); return [...new Set(out)] }
+  try { const saved = localStorage.getItem('interval-node'); if (saved) out.push(saved) } catch {}
+  for (const n of SITE_NODES) out.push(n)
+  try {
+    const learned = JSON.parse(localStorage.getItem('interval-peers') || '[]')
+    if (Array.isArray(learned)) for (const u of learned) if (typeof u === 'string' && /^https?:\/\//.test(u)) out.push(u)
+  } catch {}
+  return [...new Set(out.map(u => u.replace(/\/$/, '')))]
+}
+let NODE_HERE = null
+async function intervalApi (path, opts) {
+  const list = intervalNodes()
+  if (NODE_HERE) list.unshift(NODE_HERE)
+  let last = null
+  for (const base of [...new Set(list)]) {
+    try {
+      const r = await fetch(base + path, opts)
+      NODE_HERE = base
+      return r
+    } catch (e) { last = e }
+  }
+  throw last ?? new Error('no node answered')
+}
+// the node the last answer came from, for a page that wants a live socket
+async function intervalNode () {
+  if (!NODE_HERE) { try { await intervalApi('/api/world') } catch {} }
+  return NODE_HERE ?? intervalNodes()[0]
+}
+
 const here = location.pathname.replace(/\/$/, '') || '/'
 document.querySelectorAll('nav a').forEach(a => {
   if (a.getAttribute('href') === here) a.classList.add('here')

@@ -73,7 +73,7 @@
 // world that has fallen over.
 async function readJson(url) {
   let r
-  try { r = await fetch(url) }
+  try { r = await intervalApi(url) }
   catch { throw new Error('World unreachable. Is a node running?') }
   if (r.status === 404) throw new Error('This node does not serve ' + url + ' yet. Update the node to the current release.')
   if (!r.ok) throw new Error('The node answered ' + r.status + ' for ' + url + '.')

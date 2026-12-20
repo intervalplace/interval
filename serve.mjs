@@ -1481,10 +1481,10 @@ const server = http.createServer((req, res) => {
             const post = JSON.parse(body)
             const verdict = await board.accept(post)
             if (verdict.ok && verdict.record) node.publishBoard(verdict.record)
-            if (verdict.ok) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true })) }
-            else { res.writeHead(verdict.code ?? 400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: verdict.why })) }
+            if (verdict.ok) { res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify({ ok: true })) }
+            else { res.writeHead(verdict.code ?? 400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify({ error: verdict.why })) }
           } catch (e) {
-            res.writeHead(400, { 'Content-Type': 'application/json' })
+            res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' })
             res.end(JSON.stringify({ error: 'that was not a post' }))
           }
         })
@@ -1498,10 +1498,10 @@ const server = http.createServer((req, res) => {
         try {
           const verdict = await board.moderate(JSON.parse(body))
           if (verdict.ok && verdict.record) node.publishBoard(verdict.record)
-          if (verdict.ok) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true })) }
-          else { res.writeHead(verdict.code ?? 400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: verdict.why })) }
+          if (verdict.ok) { res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify({ ok: true })) }
+          else { res.writeHead(verdict.code ?? 400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify({ error: verdict.why })) }
         } catch {
-          res.writeHead(400, { 'Content-Type': 'application/json' })
+          res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' })
           res.end(JSON.stringify({ error: 'that was not an instruction' }))
         }
       })

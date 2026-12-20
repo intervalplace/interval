@@ -60,7 +60,7 @@ function ago(ts) {
 async function load() {
   let j
   try {
-    const r = await fetch('/api/board')
+    const r = await intervalApi('/api/board')
     if (r.status === 404) { $('posts').innerHTML = '<p class="boardnote">This world is not carrying a board.</p>'; return }
     j = await r.json()
   } catch {
@@ -112,7 +112,7 @@ async function send() {
     const post = { key: MINE.pub, subject, body, ts: Date.now() }
     post.sig = toHex(await crypto.subtle.sign({ name: 'Ed25519' }, priv,
       new TextEncoder().encode(signedBytes(post))))
-    const r = await fetch('/api/board', { method: 'POST', body: JSON.stringify(post) })
+    const r = await intervalApi('/api/board', { method: 'POST', body: JSON.stringify(post) })
     const j = await r.json().catch(() => ({}))
     if (r.ok) { $('bbody').value = ''; note.textContent = 'posted'; load() }
     else note.textContent = j.error ?? 'the board did not take it'
@@ -128,7 +128,7 @@ async function moderate(act, target, why) {
   const m = { key: MINE.pub, act, target, ts: Date.now(), why: why ?? '' }
   const priv = await crypto.subtle.importKey('pkcs8', fromHex(MINE.pk8), { name: 'Ed25519' }, true, ['sign'])
   m.sig = toHex(await crypto.subtle.sign({ name: 'Ed25519' }, priv, new TextEncoder().encode(modBytes(m))))
-  const r = await fetch('/api/board/moderate', { method: 'POST', body: JSON.stringify(m) })
+  const r = await intervalApi('/api/board/moderate', { method: 'POST', body: JSON.stringify(m) })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) alert(j.error ?? 'that did not work')
   load()

@@ -118,7 +118,7 @@
 async function poll() {
   const put = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v }
   try {
-    const r = await fetch('/api/world')
+    const r = await intervalApi('/api/world')
     const j = await r.json()
     put('tick', String(j.tick).padStart(9, '0'))
     put('s-awake', (j.awake ?? j.players ?? 0).toLocaleString())

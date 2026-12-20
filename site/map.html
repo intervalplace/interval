@@ -2338,7 +2338,7 @@ configure({
 async function chartTheLiveWorld() {
   if (params.get('gen') || params.get('seed')) return
   try {
-    const r = await fetch('/api/genesis', { cache: 'no-store' })
+    const r = await intervalApi('/api/genesis', { cache: 'no-store' })
     if (!r.ok) return
     const j = await r.json(); const gen = j && j.genesis
     if (!gen) return
@@ -2348,7 +2348,7 @@ async function chartTheLiveWorld() {
     if (leg && gen.worldGenerator) leg.textContent = gen.worldGenerator
     // the real roads, from the node that laid them
     try {
-      const rr = await fetch('/api/roads', { cache: 'no-store' })
+      const rr = await intervalApi('/api/roads', { cache: 'no-store' })
       if (rr.ok) { const rd = await rr.json(); if (rd && Array.isArray(rd.tiles) && rd.tiles.length) _roadSet = new Set(rd.tiles) }
     } catch (e) { /* keep the placeholder */ }
   } catch (e) { /* offline or pre-founding: the provisional chart stands */ }
@@ -2811,12 +2811,15 @@ let ME_MARK = null, ME_NAME = null
 // public thing legible.
 const FIND_ID = params.get('citizen')
 let FIND_MARK = null, FIND_NAME = null, findCentred = false
-;(() => {
+;(async () => {
   let pub = null
   try { pub = JSON.parse(localStorage.getItem('interval-ownkey') ?? 'null')?.pub ?? null } catch {}
   if (!pub && !FIND_ID) return // a stranger with no key still deserves the search
+  // the node the page is reading from, which on a static host is not the
+  // machine that served the page
+  const nodeBase = await intervalNode()
   try {
-    const ws2 = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host)
+    const ws2 = new WebSocket(nodeBase.replace(/^http/, 'ws'))
     ws2.onmessage = (ev) => {
       try {
         const m2 = JSON.parse(ev.data)
