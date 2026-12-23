@@ -2741,6 +2741,9 @@ HOST.door(PORT, (ws) => {
           const j = JSON.parse(raw)
           if (/^[0-9a-f]{64}$/.test(j.privateKey ?? '') && /^[0-9a-f]{64}$/.test(j.playerId ?? ''))
             record = { playerId: j.playerId, privateKey: j.privateKey }
+          // a key of another scheme can be 64 hex too: say so rather than
+          // trying it as ed25519 and calling it a mismatch
+          if (record && j.alg !== undefined) record.alg = j.alg
         } catch {}
       }
       if (record && !/^[0-9a-f]{64}$/.test(record.privateKey)) record = null

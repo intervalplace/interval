@@ -48,6 +48,8 @@ let KEEPERS = []
 
 let MINE = null
 try { MINE = JSON.parse(localStorage.getItem('interval-ownkey') || 'null') } catch {}
+// a key of another signature scheme cannot sign here; read without it
+if (MINE && MINE.alg !== undefined && MINE.alg !== 'ed25519') MINE = null
 
 function ago(ts) {
   const s = Math.max(0, (Date.now() - ts) / 1000)

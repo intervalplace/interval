@@ -1,7 +1,7 @@
 # Interval. Testing & Freeze Evidence
 
 Release 1.0.6, protocol spec v1.05, consensus spec v1.10, rules hash
-`d65200d6484373bf…`.
+`eba5b7ed95c2748e…`.
 
 This document states exactly what is tested, with what inputs, for how
 long. Coverage is **finite and enumerated**, the claims below are about
@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 692 tests across:
+`node --test test/*.test.mjs`, 710 tests across:
 
 - `leak.test.mjs`, §21c: no write reaches the caller's state. Exercises the
   paths where one citizen touches another (striking, being hunted, trading,
@@ -444,6 +444,15 @@ possible executions.
   table and nothing in the engine reads a sign, so a window waiting to be told
   waited for ever. The nine wordless posts are pinned at nine so the number
   cannot grow quietly.
+- `sigscheme.test.mjs` (§9), that the signature scheme is named so a
+  refounding can change it: a genesis names ed25519 by leaving the field out
+  and refuses any other value, a key file says which scheme it holds, and a key
+  of a scheme the engine lacks is refused by name and never minted over.
+- `board.test.mjs`, that every node holds the board: a stranger's post is taken
+  only on the terms a citizen's own door would take it, removals cannot be
+  undone by handing a post back, and two real nodes end up holding one board.
+- `site.static.test.mjs`, that the site builds as files for a static host and
+  nothing in it still asks the machine that served it for the world.
 - `adversarial.test.mjs`, the adversarial battery as CI (see below)
 - `errors.test.mjs`, typed protocol error codes: startup refusals and
   halts carry stable `ERR_*`/`HALT_*` codes with evidence

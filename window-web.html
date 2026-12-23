@@ -6507,14 +6507,17 @@ async function ownIdentity() {
   try {
     const saved = localStorage.getItem('interval-ownkey')
     if (saved) {
-      const { pk8, pub } = JSON.parse(saved)
+      const { pk8, pub, alg } = JSON.parse(saved)
+      // §9: a key saved by a window that signs with another scheme is still a
+      // citizen. Never mint over it; hand the signing to a pillar instead.
+      if (alg !== undefined && alg !== 'ed25519') return null
       const priv = await crypto.subtle.importKey('pkcs8', fromHex(pk8), { name: 'Ed25519' }, true, ['sign'])
       return { priv, pub }
     }
     const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])
     const pub = toHex(await crypto.subtle.exportKey('raw', kp.publicKey))
     const pk8 = toHex(await crypto.subtle.exportKey('pkcs8', kp.privateKey))
-    localStorage.setItem('interval-ownkey', JSON.stringify({ pk8, pub }))
+    localStorage.setItem('interval-ownkey', JSON.stringify({ alg: 'ed25519', pk8, pub }))
     try { localStorage.setItem('interval-keyout:' + pub, 'yes') } catch {}   // §0e: it came from somewhere, so it is somewhere
     return { priv: kp.privateKey, pub }
   } catch { return null } // no Ed25519 here: the pillar will hold a key instead
@@ -7512,7 +7515,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b115'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b116'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -23388,6 +23391,7 @@ async function importOwnKey() {
     // prefix, so the two formats are one key in two coats.
     try {
       const j9 = JSON.parse(str)
+      if (j9.alg !== undefined && j9.alg !== 'ed25519') { alert('that is a ' + j9.alg + ' key, and this window signs only with ed25519'); return }
       if (/^[0-9a-f]{64}$/.test(j9.privateKey ?? '') && /^[0-9a-f]{64}$/.test(j9.playerId ?? ''))
         m9 = [null, '302e020100300506032b657004220420' + j9.privateKey, j9.playerId]
     } catch {}
@@ -23401,7 +23405,7 @@ async function importOwnKey() {
       && !confirm('this browser already holds citizen ' + curPub.slice(0, 8) + '\u2026 replace with '
         + m9[2].slice(0, 8) + '\u2026? Export the current key first if it has a life worth keeping.')) return
   }
-  localStorage.setItem('interval-ownkey', JSON.stringify({ pk8: m9[1], pub: m9[2] }))
+  localStorage.setItem('interval-ownkey', JSON.stringify({ alg: 'ed25519', pk8: m9[1], pub: m9[2] }))
   location.reload()
 }
 // ---- §5g-ii: THE CITIZEN'S OWN PROOF, IN A BROWSER ----

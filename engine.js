@@ -7585,6 +7585,16 @@ function stateHash(state) {
 // ---------- identity: ed25519 keypairs (noble, universal) ----------
 // playerId = hex of the raw 32-byte public key.
 // privateKey = raw 32-byte secret (Uint8Array). Guard it: it IS the character.
+//
+// §9 THE SCHEME IS NAMED, SO IT CAN BE CHANGED. ed25519 falls to a large
+// quantum computer, and the way out is a refounding whose genesis names a
+// post-quantum scheme. Two things are fixed now so that day needs no redesign:
+// a key file says which scheme it holds, and a playerId is 32 bytes under
+// every scheme (the public key itself for ed25519, a hash of the key for any
+// scheme whose keys are longer), so nothing in the state changes shape.
+const SIG_DEFAULT = 'ed25519';
+const SIG_SCHEMES = Object.freeze([SIG_DEFAULT]);
+const sigSchemeOf = (genesis) => genesis?.sigScheme ?? SIG_DEFAULT;
 
 function generateIdentity() {
   const privateKey = ed.utils.randomSecretKey();
@@ -8120,11 +8130,14 @@ function worldId(genesis) {
 // ---------- identity persistence: your key IS your character ----------
 
 function exportIdentity(identity) {
-  return { playerId: identity.playerId, privateKey: hex(identity.privateKey) };
+  return { alg: SIG_DEFAULT, playerId: identity.playerId, privateKey: hex(identity.privateKey) };
 }
 
 function importIdentity(obj) {
   if (!obj || typeof obj !== 'object') throw new Error('not an identity object');
+  // a file from before the scheme was named is ed25519, the only one there was
+  if (obj.alg !== undefined && obj.alg !== SIG_DEFAULT)
+    throw new Error(`identity holds a ${JSON.stringify(obj.alg)} key and this engine signs only with ${SIG_DEFAULT}`);
   if (typeof obj.playerId !== 'string' || !/^[0-9a-f]{64}$/.test(obj.playerId)) throw new Error('malformed playerId');
   if (typeof obj.privateKey !== 'string' || !/^[0-9a-f]+$/.test(obj.privateKey)) throw new Error('malformed privateKey');
   const privateKey = Buffer.from(obj.privateKey, 'hex');
@@ -8328,7 +8341,9 @@ const GENESIS_OPTIONAL = new Set(['engineHash', 'witnesses', 'quorum', 'byzantin
   // neither; a world that omits them has no far channel and no gate on a name.
   // §7dw: closing time -- the rolling ceiling on how much of the world one
   // citizen may stand. A founding may omit it and have none.
-  'tide', 'stint', 'ceiling']);
+  'tide', 'stint', 'ceiling',
+  // §9: which signature scheme the world's citizens sign with
+  'sigScheme']);
 
 // Does THIS implementation support the named generator? (pre-freeze §9:
 // a separate question from structural validity, the seam matters once
@@ -8361,6 +8376,12 @@ function validateGenesis(g) {
   // behavior. One founding record, one representation.
   for (const k of GENESIS_REQUIRED) if (!(k in g)) return `genesis missing ${k}`;
   for (const k of Object.keys(g)) if (!GENESIS_REQUIRED.includes(k) && !GENESIS_OPTIONAL.has(k)) return `unknown genesis field ${k}`;
+  // §9 THE SIGNATURE SCHEME. ed25519 is the default and is written by leaving
+  // the field out, so there is one representation of it. A constitution that
+  // adds a scheme lists it in SIG_SCHEMES; until then any value is refused,
+  // because a node that cannot verify a world's signatures cannot run it.
+  if (g.sigScheme !== undefined && !(typeof g.sigScheme === 'string' && g.sigScheme !== SIG_DEFAULT && SIG_SCHEMES.includes(g.sigScheme)))
+    return `genesis.sigScheme names a scheme this constitution does not have (it knows ${SIG_SCHEMES.join(', ')}, and ${SIG_DEFAULT} is written by leaving the field out)`;
   if (g.geographyHash !== undefined && (typeof g.geographyHash !== 'string' || !/^[0-9a-f]{64}$/.test(g.geographyHash))) return 'genesis.geographyHash must be a 64-hex digest';
   {
     // constitutional geography (v0.80): a generator that declares a
@@ -18800,6 +18821,7 @@ module.exports = {
   worldId, SIG_DOMAINS,
   countItem, canAddItem, addItem, removeItem,
   generateIdentity, signInput, verifyInputSig,
+  SIG_DEFAULT, SIG_SCHEMES, sigSchemeOf,
   // process-local memo seeding for the arrival-time verify pool (non-consensus)
   seedSigVerdict,
   perfStats, ENGINE_ERR,

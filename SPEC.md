@@ -3051,7 +3051,8 @@ Rules:
   encoding of the input without its `sig` field. The state machine
   itself verifies signatures: an input with a missing, forged, or
   stale-tick signature is invalid. `playerId` is the hex-encoded raw
-  32-byte public key.
+  32-byte public key (under ed25519; §9 says what it is under any other
+  scheme, and it is 32 bytes under all of them).
 - One input per player per tick. Extra inputs for the same tick are
   invalid; the entire tick bundle from that player is discarded.
 - Inputs for tick N must arrive before the network finalizes tick N
@@ -5964,6 +5965,33 @@ with domains `INTERVAL_INPUT_V1|` (game inputs) and `INTERVAL_CHAT_V1|`
 (chat). Every signed payload includes the full `worldId`; the state
 machine rejects any input whose `worldId` is not this world's, so an
 input signed for World A is unverifiable and invalid in World B.
+
+**The signature scheme is named.** Every signature in a world is made
+with one scheme, named by `genesis.sigScheme`. This constitution knows
+one, `ed25519`, and it is written by leaving the field out, so a genesis
+has one representation; any value the field holds is refused. A key file
+says which scheme it holds in an `alg` field (a file with none is
+ed25519), and a window or node refuses a key of a scheme it does not
+have rather than reading it as ed25519 or minting a new key over it.
+
+ed25519 does not survive a large quantum computer: its private key can
+be worked out from its public key, and a `playerId` is the public key,
+published in every input. The way out is a refounding whose genesis
+names a post-quantum scheme. These are fixed now so that refounding
+needs no redesign:
+
+- A `playerId` is 32 bytes under every scheme. Under ed25519 it is the
+  public key. Under a scheme whose keys are longer it is
+  `SHA-256("INTERVAL_KEY|" || scheme || "|" || publicKey)`, and the
+  inputs carry the key beside it. Nothing in the state changes shape.
+- One world, one scheme. A world that accepted two would let a citizen
+  be signed for through the weaker one, so a world moving to a new
+  scheme does it by refounding, never by admitting both.
+- A citizen crosses by a link: before ed25519 can be broken, they sign
+  with their old key a statement naming their new key, and the new
+  world's `genesis.imported` carries them over by it. A citizen who
+  never links cannot be carried over safely, because once ed25519 falls
+  a link can be forged for them.
 
 Changing any rule changes the rules hash and creates a new world sharing
 history up to the fork tick. Characters exist in every timeline that
