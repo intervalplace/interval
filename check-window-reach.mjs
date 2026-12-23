@@ -990,6 +990,10 @@ console.log('\n--- 8b. hold a spell, then click what it lands on ---')
   // every spell is yours and the refusals would arrive one press later.
   {
     const st = caster('common', 'iron-sword')   // no instrument in hand at all
+    // a founding that asks for the instrument, as the island's does: one that
+    // omits `transmuteWhere` transmutes bare-handed, and the window must not
+    // dim what that world allows
+    st.genesis = { ...st.genesis, transmuteWhere: 'towns-and-wilds' }
     ctx.__h.set(st, ID)
     try { ctx.__h.openBook() } catch (e) {}
     const tiles = doc.querySelectorAll('[data-sp]')

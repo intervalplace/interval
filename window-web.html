@@ -3156,10 +3156,37 @@ function regionNameAt(x, y) {
 // so this window believed almost the whole of the Wilds was safe country: it
 // would not offer an attack there, it named the region wrong, and it never said
 // you had crossed the line.
+// AND FROM WHERE THE ENGINE KEEPS THEM. This read `genesis.wilds`, which no
+// founding has: the real island keeps its Wilds in `genesis.geo.wilds`, a
+// rectangle or a list of them (`wildsRectsOf`). So on the expanse the window
+// fell back to the old 34-by-22 corner and believed nearly all of the Wilds
+// was safe country.
 const inWildsC = (x, y) => {
-  const w = world?.genesis?.wilds
-  if (w) return x >= w.x0 && x <= w.x1 && y >= w.y0 && y <= w.y1
-  return x >= 1 && x <= 34 && y >= 1 && y <= 22
+  const g = world?.genesis
+  const w = g?.geo?.wilds ?? g?.wilds ?? { x0: 1, x1: 34, y0: 1, y1: 22 }
+  return (Array.isArray(w) ? w : [w]).some((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)
+}
+// §6ao: Anchor, the spawn, as the engine's `cityRectOf` has it
+const anchorRectC = () => {
+  const g = world?.genesis
+  if (g?.geo?.city) return g.geo.city
+  const cx = Math.floor((g?.worldW ?? W) / 2)
+  return { x0: cx - 8, x1: cx + 8, y0: 2, y1: 10 }
+}
+// WHERE ALCHEMY MAY BE DONE, as the engine asks it (§6ao): in the Wilds, or
+// in a town, which is a counting house within sixteen tiles, and never in
+// Anchor. A founding without `transmuteWhere` transmutes anywhere. This was
+// said in the spell's sentence and tested nowhere, so a citizen at the spawn
+// pressed transmute and the world refused it without a word.
+function transmutePlace (me) {
+  const g = world?.genesis
+  if (!g?.transmuteWhere || !me) return null
+  const a = anchorRectC()
+  if (me.x >= a.x0 && me.x <= a.x1 && me.y >= a.y0 && me.y <= a.y1) return 'to be out of Anchor: it is not done at the spawn'
+  if (inWildsC(me.x, me.y)) return null
+  const town = Object.values(world.nodes ?? {}).some((n) => n.type === 'vault'
+    && Math.abs(n.x - me.x) <= 16 && Math.abs(n.y - me.y) <= 16)
+  return town ? null : 'to be in a town or in the Wilds'
 }
 // §11d: AND A CONSIGNMENT CARRIES THE WILDS WITH IT. `mayStrike` in the engine
 // is two clauses and this window only ever knew one, so two haulers standing on
@@ -6297,7 +6324,7 @@ const TWO_HANDED = new Set([
   'iron-spear', 'steel-spear', 'quick-spear', 'bone-spear', 'iron-mell', 'steel-mell',
   'quick-mell', 'great-sword', 'great-crossbow', 'quick-flail', 'old-chain', 'gold-chain', 'wooden-bow',
   'horn-bow', 'sigil-bow', 'heartwood-bow', 'dragonbow', 'crossbow', 'handgonne', 'staff',
-  'heartwood-staff', 'goo-staff'
+  'heartwood-staff', 'goo-staff', 'great-mell', 'hollow-bow', 'bone-staff'
 ])
 const famOf  = (t) => NODE_FAMILY[t] ?? t
 const tintOf = (t) => NODE_TINT[t] ?? null
@@ -11183,6 +11210,7 @@ function _onState(s, worldId, local) {
     // and the footfalls are many. The state says where you were and where you
     // are, which is the honest count.
     if (me.x !== old.x || me.y !== old.y) footstep(me.x, me.y)
+    alchLanded(old, me)
 
     // crossing into the Wilds is announced; leaving it, gratefully noted
     const wasWild = inWildsC(old.x, old.y), isWild = inWildsC(me.x, me.y)
@@ -20599,8 +20627,8 @@ const SPELLBOOK = {
     // could have spoken, which is worse than not dimming it.
     { v: 'transmute', name: 'transmute', lvl: 1, sigils: 0, on: 'item',
       hands: ['staff', 'wand', 'heartwood-staff', 'goo-staff'],
-      says: 'a thing in your pack, into what a keeper would have paid. The thing '
-        + 'itself is the cost, and it is done in a town or in the Wilds, never at the spawn' },
+      says: 'a thing in your pack, into a little gold. The thing itself is the cost, '
+        + 'it wants a staff in hand, and it is done in a town or in the Wilds, never at the spawn' },
     { v: 'mend', name: 'mend', lvl: 50, sigils: 1, on: 'self', every: 25,
       says: 'your own wounds, with a wait before you can do it again' },
     { v: 'mendp', name: 'mend another', lvl: 75, sigils: 1, on: 'citizen',
@@ -20645,6 +20673,22 @@ const inListsW = (s, x, y) => {
 const bookOf = (p) => (p?.book === 'barrow' ? 'barrow' : 'common')
 // WHY A WORD CANNOT BE SPOKEN, in the order a citizen would hit the walls.
 // Returns null when it can.
+// what a transmute just sent was for, so the feed can say it came apart when
+// the world says so, and not before
+let pendingAlch = null
+function alchLanded (old, me) {
+  const pa = pendingAlch
+  if (!pa || !old || !me) return
+  const had = old.inventory?.[pa.slot], has = me.inventory?.[pa.slot]
+  const spent = had?.item === pa.item && ((has?.item !== pa.item) || (has.qty ?? 1) < (had.qty ?? 1))
+  if (spent) {
+    pendingAlch = null
+    feed('You unmake the ' + say1(pa.item) + (PRICES[pa.item] > 0 ? ' into gold.' : ', for the practice.'))
+  } else if ((world?.tick ?? 0) - pa.at > 3) {
+    pendingAlch = null
+    feed('Nothing comes of it. The working wants a moment between one and the next.')
+  }
+}
 function castable(sp, me, s) {
   if (!sp || !me) return 'a caster'
   if (inListsW(s ?? world, me.x, me.y)) return 'to be out of the Lists'
@@ -20662,7 +20706,9 @@ function castable(sp, me, s) {
   if (sp.wand && held !== sp.wand) return 'a ' + say1(sp.wand)
   // `hands` is a list where any one of several instruments will do, which is
   // what transmute asks for; `wand` is the single exact thing the rest want.
-  if (sp.hands && !sp.hands.includes(held)) return 'a staff in hand'
+  if (sp.hands && !sp.hands.includes(held) && (sp.v !== 'transmute' || world?.genesis?.transmuteWhere))
+    return 'a staff in hand'
+  if (sp.v === 'transmute') return transmutePlace(me)
   return null
 }
 // WHAT CAN BE SPOKEN AT THIS KIND OF THING. `kind` is 'beast', 'citizen',
@@ -21124,14 +21170,18 @@ function lookAtItem(item) {
   if (st.armour) bits.push('+' + st.armour + ' armour')
   if (st.every) bits.push('swings every ' + st.every + (st.every === 1 ? ' interval' : ' intervals'))
   if (st.pierces) bits.push('goes round armour')
-  const say = ['A ' + w + '.']
+  // a thing that is many (logs, arrows, bones) takes no article
+  const say = [(/[^s]s$/.test(w) ? w[0].toUpperCase() + w.slice(1) : (/^[aeiou]/i.test(w) ? 'An ' : 'A ') + w) + '.']
   if (bits.length) say.push(bits.join(', ') + '.')
   if (HEALS[item]) say.push('Eaten, it mends you.')
   else if (isRawFoodW(item)) say.push('Raw. It wants a fire.')
   if (EQUIPPABLE.has(item)) say.push(TWO_HANDED.has(item)
     ? 'Two hands: nothing else may be held with it.' : 'It can be worn.')
-  const pr = PRICES[item]
-  say.push(pr ? 'A keeper would give ' + pr + ' for it.' : 'No keeper has a price for it.')
+  // no keeper buys anything any more, so a price is what a thing is worth to
+  // the world: whether alchemy can unmake it, and what prayer keeps of it
+  const them9 = /[^s]s$/.test(w)
+  say.push(item in PRICES ? 'Alchemy can unmake ' + (them9 ? 'them.' : 'it.')
+    : (them9 ? 'They have no price, and alchemy cannot unmake them.' : 'It has no price, and alchemy cannot unmake it.'))
   feed(say.join(' '))
 }
 // §7ek: HOW GOOD YOU ARE AT SOMETHING, and it was not defined anywhere.
@@ -21182,14 +21232,20 @@ function invOptions(i) {
     && Math.abs(meNow.x - n.x) + Math.abs(meNow.y - n.y) === 1)
   const bankOpt = nearVault ? [{ label: 'deposit in the vault', act: () => {
     send({ do: 'deposit', slot: +i }); feed('You deposit the ' + name + '.') } }] : []
-  // TRANSMUTE: any priced good, anywhere, from the first log. The question is
-  // whether a thing HAS a price, not what that price comes to -- an arrow pays
-  // nothing and is still unmade, for the practice.
-  const alchPay = (PRICES[it.item] ?? 0) ? Math.min(4, Math.max(0, PRICES[it.item] - 1)) : null
-  const alchOpt = alchPay === null ? [] : [{
-    label: alchPay > 0 ? 'transmute (' + alchPay + ' gold)' : 'transmute (for the practice)',
-    act: () => { send({ do: 'alch', slot: +i })
-      feed('It comes apart' + (alchPay > 0 ? ' for ' + alchPay + ' gold.' : '.') + ' A keeper would have paid more.') },
+  // TRANSMUTE: any priced good, where and with what the world allows it. The
+  // question is whether a thing HAS a price, not what that price comes to: an
+  // arrow pays nothing and is still unmade, for the practice.
+  //
+  // OFFERED ONLY WHEN IT WILL WORK. This was offered for every priced thing,
+  // anywhere, with anything in the hand, and it announced "It comes apart"
+  // the moment it was pressed, so a transmute the world refused (no staff, or
+  // standing in Anchor) looked like nothing happening at all. The spellbook
+  // says what is missing; the pack offers only what can be done. And it said
+  // "a keeper would have paid more", from when keepers bought things. None do.
+  const alchSp = (SPELLBOOK[bookOf(meNow)] ?? []).find((sp) => sp.v === 'transmute')
+  const alchOpt = !(it.item in PRICES) || !alchSp || castable(alchSp, meNow, world) ? [] : [{
+    label: 'transmute',
+    act: () => { send({ do: 'alch', slot: +i }); pendingAlch = { slot: +i, item: it.item, at: world.tick } },
   }]
   const tail = [...bankOpt, ...alchOpt, drop]
 
@@ -21409,7 +21465,7 @@ function invOptions(i) {
     const iron2 = (meNow.inventory ?? []).reduce((a9, x) =>
       a9 + (x && x.item === 'iron-ore' ? (x.qty ?? 1) : 0), 0)
     const already = Object.values(world.nodes).some(n => n.type === 'market' && n.by === myId)
-    const cost2 = MARKET_PLANKS + ' planks and ' + MARKET_ORE + ' iron-ore'
+    const cost2 = MARKET_PLANKS + ' planks and ' + MARKET_ORE + ' iron ore'
     if (already) opts.push({ label: 'raise a stall (you have one)', act: () => feed('One stall to a citizen.') })
     else if (planks2 < MARKET_PLANKS || iron2 < MARKET_ORE)
       opts.push({ label: 'raise a stall (' + cost2 + ')',
@@ -21544,7 +21600,7 @@ function invClick(i, asMenu) {
     const why = castable(sp, meNow, world)
     if (why) { feed('You cannot cast ' + sp.name + '. It wants ' + why + '.'); return }
     send({ do: sp.v === 'transmute' ? 'alch' : sp.v, slot: +i })
-    feed('It comes apart. A keeper would have paid more.')
+    if (sp.v === 'transmute') pendingAlch = { slot: +i, item: it.item, at: world.tick }
     return
   }
   // §5c-ii: WHILE A TABLE IS OPEN, A TAP PUTS THE THING ON IT.
@@ -23002,7 +23058,7 @@ function worldPress(e, asLeft) {
           const ir = me.inventory.filter(sl => sl?.item === 'iron-ore').length
           const ownedH = Object.values(world.nodes)
             .filter(nn => nn.type === 'brewpot' && nn.by === myId).length
-          const wantH = bcH.buildPlanks + ' planks and ' + bcH.buildOre + ' iron-ore'
+          const wantH = bcH.buildPlanks + ' planks and ' + bcH.buildOre + ' iron ore'
           const canH = ownedH < bcH.potCap && pl >= bcH.buildPlanks && ir >= bcH.buildOre
           optsH.push(canH
             ? { label: 'raise a brewpot (' + wantH + ')', act: () => { send({ do: 'build_brewpot' })
@@ -23209,7 +23265,7 @@ function worldPress(e, asLeft) {
         const iron = me.inventory.filter(sl => sl?.item === 'iron-ore').length
         const hearthBy = Object.values(world.nodes).some(nn => nn.type === 'hearth'
           && Math.abs(me.x - nn.x) + Math.abs(me.y - nn.y) === 1)
-        const want = (bc?.buildPlanks ?? 8) + ' planks and ' + (bc?.buildOre ?? 2) + ' iron-ore'
+        const want = (bc?.buildPlanks ?? 8) + ' planks and ' + (bc?.buildOre ?? 2) + ' iron ore'
         const canPot = !!bc && owned < bc.potCap && planks >= bc.buildPlanks
           && iron >= bc.buildOre && hearthBy
         chooseAction([
