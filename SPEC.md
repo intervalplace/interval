@@ -5003,7 +5003,7 @@ Armour does not reduce damage. It reduces the chance of being hit:
                    : floor(128A / (D+1))
     clamped to [8, 250] out of 256
 
-Two-handed weapons occupy the off hand: `bone-spear`, `crossbow`, `dragonbow`, `goo-staff`, `great-crossbow`, `great-sword`, `handgonne`, `heartwood-bow`, `heartwood-staff`, `horn-bow`, `iron-mell`, `iron-spear`, `old-chain`, `quick-flail`, `quick-mell`, `quick-spear`, `sigil-bow`, `staff`, `steel-mell`, `steel-spear`, `wooden-bow`.
+Two-handed weapons occupy the off hand: `bone-spear`, `bone-staff`, `crossbow`, `dragonbow`, `gold-chain`, `goo-staff`, `great-crossbow`, `great-mell`, `great-sword`, `handgonne`, `heartwood-bow`, `heartwood-staff`, `hollow-bow`, `horn-bow`, `iron-mell`, `iron-spear`, `old-chain`, `quick-flail`, `quick-mell`, `quick-spear`, `sigil-bow`, `staff`, `steel-mell`, `steel-spear`, `wooden-bow`.
 A hand may not hold a shield while both are on the haft.
 <!-- END GENERATED: armour -->
 

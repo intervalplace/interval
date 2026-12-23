@@ -5579,7 +5579,11 @@ const TWO_HANDED = new Set(['iron-spear', 'steel-spear', 'quick-spear', 'bone-sp
   // §35: the gold chain is the old chain gilded and nothing else, so it takes
   // both hands like the chain it was made from. It was missing here, which let
   // a gold chain be swung with a shield and made the cosmetic an upgrade.
-  'gold-chain']);
+  'gold-chain',
+  // and three more that were missing by oversight, not design: the great mell
+  // is the heaviest mell and every other mell takes both hands, the hollow bow
+  // is a bow and every other bow does, and the bone staff is a staff.
+  'great-mell', 'hollow-bow', 'bone-staff']);
 const SHIELD_DIV = { 'iron-shield': [7, 8], 'steel-shield': [4, 5], 'quick-shield': [3, 4] };
 // what a blow becomes once it has met an off-hand shield. Integers only, and a
 // blow never falls below one: a shield turns a blow aside, it does not erase it.
