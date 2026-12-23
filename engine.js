@@ -5575,7 +5575,11 @@ const ARMOUR = { 'iron-helm': 8, 'iron-plate': 12, 'steel-helm': 12, 'steel-plat
 const TWO_HANDED = new Set(['iron-spear', 'steel-spear', 'quick-spear', 'bone-spear', 'iron-mell', 'steel-mell', 'quick-mell',
   'great-sword', 'great-crossbow',
   'quick-flail', 'old-chain', 'wooden-bow', 'horn-bow', 'sigil-bow', 'heartwood-bow', 'dragonbow',
-  'crossbow', 'handgonne', 'staff', 'heartwood-staff', 'goo-staff']);
+  'crossbow', 'handgonne', 'staff', 'heartwood-staff', 'goo-staff',
+  // §35: the gold chain is the old chain gilded and nothing else, so it takes
+  // both hands like the chain it was made from. It was missing here, which let
+  // a gold chain be swung with a shield and made the cosmetic an upgrade.
+  'gold-chain']);
 const SHIELD_DIV = { 'iron-shield': [7, 8], 'steel-shield': [4, 5], 'quick-shield': [3, 4] };
 // what a blow becomes once it has met an off-hand shield. Integers only, and a
 // blow never falls below one: a shield turns a blow aside, it does not erase it.
