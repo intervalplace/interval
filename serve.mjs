@@ -1671,7 +1671,9 @@ const server = http.createServer((req, res) => {
       //
       // An ETag makes revalidation a 304 and costs nothing, and correctness is
       // worth more than a cache hit on forty kilobytes.
-      const immutable = { 'Cache-Control': 'no-cache', 'ETag': '"' + noughtTag() + '"' }
+      // Any origin may read it: the site's window is served from a static host
+      // and asks a node for the practice island, as it asks for everything else.
+      const immutable = { 'Cache-Control': 'no-cache', 'ETag': '"' + noughtTag() + '"', 'Access-Control-Allow-Origin': '*' }
       if (path.endsWith('.json')) {
         res.writeHead(200, { 'Content-Type': 'application/json', ...immutable })
         return res.end(JSON.stringify(noughtTerrain.meta))
@@ -1693,7 +1695,7 @@ const server = http.createServer((req, res) => {
       }
       // headers already set above: no-cache + ETag, so a founding that changes
       // reaches every window instead of sitting in a year-long disk cache.
-      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' })
       return res.end(noughtWorldJson)
     }
     // /play is the doorway: a window is a choice, and the choice is shown.

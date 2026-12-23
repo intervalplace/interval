@@ -26,6 +26,9 @@ test('the site builds as files that ask a named node for the world', () => {
   // a retired window is sent to a node, because it only works from one
   assert.match(fs.readFileSync(path.join(out, '_redirects'), 'utf8'),
     /^\/play\/mist https:\/\/a\.example\/play\/mist 302$/m)
+  // the window's music, dial and engine come from its own origin, so they are files here
+  for (const f of ['audio/theme-flat.m4a', 'dial.mjs', 'engine.js', 'engine-browser.mjs', 'vendor/sha2.js'])
+    assert.ok(fs.existsSync(path.join(out, f)), f + ' is in the build')
   assert.ok(fs.existsSync(out + '.zip'), 'and a zip of it')
 })
 

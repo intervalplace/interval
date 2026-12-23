@@ -113,6 +113,21 @@ put('window-web.html', win)
 put('peers.json', peers)
 put('play/peers.json', peers)
 
+// ---- what the window loads from the machine that served it ----
+// The music, the dial and the engine the practice world runs on are loaded
+// from the page's own origin, because under a pillar that is where they are.
+// Here the origin serves files and nothing else, so they are files: the same
+// ones the pillar serves, taken from the same tables. The vendor list is read
+// from serve.mjs rather than copied, so the two cannot drift.
+for (const f of fs.readdirSync(here('audio'))) {
+  if (/\.(mp3|ogg|m4a|wav|opus|flac)$/i.test(f)) put('audio/' + f, fs.readFileSync(here('audio/' + f)))
+}
+for (const f of ['engine.js', 'engine-browser.mjs', 'dial.mjs']) put(f, fs.readFileSync(here(f)))
+const vendorTable = /const VENDOR = \{([^}]*)\}/.exec(serve)
+if (!vendorTable) { console.error('serve.mjs has no VENDOR table'); process.exit(1) }
+for (const [, leaf, src] of vendorTable[1].matchAll(/'([a-z0-9_.-]+\.js)':\s*'([^']+)'/gi))
+  put('vendor/' + leaf, fs.readFileSync(here(src.replace(/^\.\//, ''))))
+
 // ---- redirects ----
 // The retired windows are not built here: they ask whichever machine served
 // them for the world, so they only work from a node, and are sent to one.
@@ -135,6 +150,13 @@ for (const name of built) {
   if (/fetch\(\s*['"`]\/api\//.test(html)) leaks.push(name + ': asks the machine that served it for /api/')
   if (/new WebSocket\([^)]*location\.host/.test(html)) leaks.push(name + ': opens a socket to the machine that served it')
 }
+// and every path the window loads from its own origin is here, or asks a node
+const winSrc = fs.readFileSync(path.join(out, 'play/flat.html'), 'utf8')
+for (const m of winSrc.matchAll(/(?:fetch|import|new Audio|loadEngine)\(\s*['"`](\/[a-z][A-Za-z0-9._/-]*)/g)) {
+  const p = m[1]
+  if (p.endsWith('/')) { if (!fs.existsSync(path.join(out, p))) leaks.push('play/flat.html: loads ' + p + ' and the build has no such folder'); continue }
+  if (!fs.existsSync(path.join(out, p))) leaks.push('play/flat.html: loads ' + p + ' from the machine that served it, and the build has no such file')
+}
 if (leaks.length) { console.error('this site is not static yet:\n  ' + leaks.join('\n  ')); process.exit(1) }
 
 // ---- the zip ----
@@ -143,7 +165,7 @@ fs.rmSync(zip, { force: true })
 execFileSync('zip', ['-qr', zip, '.'], { cwd: out })
 
 const size = (f) => (fs.statSync(f).size / 1024 / 1024).toFixed(1) + ' MB'
-console.log(`wrote ${out}/  (${built.length} pages, ${wanted.size + 1} files under site/, the window, _redirects)`)
+console.log(`wrote ${out}/  (${built.length} pages, ${wanted.size + 1} files under site/, the window and what it loads, _redirects)`)
 console.log(`wrote ${zip}  (${size(zip)})`)
 console.log(`nodes: ${nodes.join(', ')}`)
 console.log('')

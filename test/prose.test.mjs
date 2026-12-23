@@ -68,7 +68,7 @@ const ENTITY = '&' + 'mdash' + String.fromCharCode(59)
 // the engine and the bridge from whenever it was last cut. It is rebuilt from
 // these sources, so holding it to this rule means failing CI over the contents
 // of an old zip.
-const SKIP = /node_modules|\.git[/\\]|downloads[/\\]|\.before-|\.bak$|freeze-evidence-stale|bench[/\\]|\.(png|jpg|jpeg|pdf|zip|ipa|log|woff2?|ttf|mp3|wav|ogg)$/
+const SKIP = /node_modules|dist-site[/\\]|\.git[/\\]|downloads[/\\]|\.before-|\.bak$|freeze-evidence-stale|bench[/\\]|\.(png|jpg|jpeg|pdf|zip|ipa|log|woff2?|ttf|mp3|wav|ogg)$/
 const EXT = new Set(['.md', '.mjs', '.js', '.cjs', '.html', '.css', '.json', '.sh', '.py', '.svg'])
 
 function walk(dir, out = []) {

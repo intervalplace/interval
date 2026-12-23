@@ -7515,7 +7515,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b116'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b117'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9835,10 +9835,12 @@ async function ensureNought(live) {
     // THE GROUND FIRST. The engine fails closed on an unregistered generator --
     // every tile reads as blocked -- so a Nought without this is an island
     // nobody can take one step on.
+    // From the node, not the page's origin: the site's copy of this window is
+    // served from a static host, which has the engine but not the island.
     const [tRes, mRes, res] = await Promise.all([
-      fetch('/nought/terrain.bin', { cache: 'no-cache' }),
-      fetch('/nought/terrain.json', { cache: 'no-cache' }),
-      fetch('/nought/world.json', { cache: 'no-cache' }),
+      fetch(api('/nought/terrain.bin'), { cache: 'no-cache' }),
+      fetch(api('/nought/terrain.json'), { cache: 'no-cache' }),
+      fetch(api('/nought/world.json'), { cache: 'no-cache' }),
     ])
     if (!tRes.ok || !mRes.ok || !res.ok) throw new Error('the founding was not served')
     mod.registerTerrainTable(E2, mod.parseTerrainTable(await tRes.arrayBuffer(), await mRes.json()))
