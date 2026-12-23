@@ -97,6 +97,7 @@
   @media (max-width: 640px) {
     #topnav { gap: 10px; font-size: 11px; padding: 4px 8px; }
     #topnav .nwin { display: none; }
+    #topnav .nchost { display: none; }
   }
   /* THE WORLD CANVAS IS 1:1 NOW, so `pixelated` has nothing left to do for it
      -- it was there to keep a 560-wide buffer honest while the browser blew it
@@ -134,12 +135,8 @@
     #view { flex: 0 0 auto; }
     #panel { width: 100%; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
     #skills { grid-template-columns: repeat(4, 1fr); }
-    /* §7f: and the pack's columns are NOT set here, eighteen lines above the
-       rule they are meant to override. Two rules of equal weight, and the
-       later one wins, so this said seven and the base rule below said four
-       and four is what a phone got: slots a hundred and eight pixels across,
-       three rows of them. The override is at the foot of this stylesheet
-       now, after the rule it overrides. */
+    /* §7f: the pack's columns are not set here: six on every screen, in the
+       base rule below, so there is no override to get out of order. */
   }
   #panel h2 { font-size: 11px; letter-spacing: 1px; color: var(--parch); text-transform: uppercase; }
   /* FLEX-NONE, AND IT IS THE SECOND TIME. `#panel` is a flex column, so every
@@ -157,7 +154,13 @@
   #hptext { position: absolute; inset: 0; text-align: center; font-size: 10px; color: #fff; line-height: 14px; }
   #skills { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; font-size: 11px; }
   @media (min-width: 1500px) { #skills { font-size: 12px; gap: 4px; } #panel { gap: 10px; } }
-  #skills div { padding: 3px 5px; background: var(--stone-dk); }
+  /* ONE LEVEL DOWN, NOT EVERY LEVEL. This was `#skills div`, so the progress
+     bar and its fill took the row's padding too: the fill could never be
+     narrower than ten pixels, which drew every skill's progress as the same
+     little stub whether it was nought or nearly a level. */
+  #skills > div { padding: 3px 5px 4px; background: var(--stone-dk); }
+  #skills .skbar { flex: 0 0 100%; display: block; height: 2px; margin-top: 3px; background: #1c1710; }
+  #skills .skbar > i { display: block; height: 100%; background: #8a7a4a; }
   /* v0.80: the level belongs on the same line as the skill. With an icon
      added the three parts no longer fit and the number wrapped under the
      name. The name shrinks (and clips if it must); the number never does. */
@@ -165,9 +168,8 @@
   #skills .skname { flex: 1 1 auto; min-width: 0; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; }
   #skills > div > b { margin-left: auto; flex: 0 0 auto; }
-  #skills > div > div { flex: 0 0 100%; }
   #skills b { color: var(--parch); font-weight: normal; float: right; }
-  #inv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+  #inv { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
   /* §5t: WHAT A CITIZEN IS WEARING, laid out as a body rather than a list.
      The pack told you what you carried and nothing told you what you had ON;
      equipment was five fields you could only see by their effects. */
@@ -292,11 +294,14 @@
      how twelve slots that were all present in the document came to be
      reported as "pack slots are not showing up on mobile". It keeps two rows
      now, and the panel scrolls, which it was already set up to do. */
-  #inv { flex: 0 1 auto; min-height: 74px; overflow-y: auto; }
-  /* AFTER the base rule, which is the whole point: see the note in the
-     phone block above. Seven across on a phone, so twelve slots are two
-     rows rather than three, and each one is a thumb's width. */
-  @media (max-width: 900px) { #inv { grid-template-columns: repeat(7, 1fr); } }
+  /* AND THEN IT DID NOT GIVE UP ROOM, IT FOLDED. A grid in a box shorter than
+     its rows squeezes the rows, not the box: the second row slid up under the
+     first and was cut in half, and every icon sat on the edge of its cell.
+     Twelve slots in six columns is two rows on any screen, small enough to
+     show whole, so the pack keeps its height. Four columns made three rows of
+     large cells on a desktop and pushed the log, which is where people talk,
+     off the bottom of the panel. */
+  #inv { flex: none; align-content: start; }
   #feed div { margin-bottom: 1px; }
   #status { font-size: 10px; color: #8a7a5c; }
   #gate {
@@ -391,7 +396,8 @@
   }
   #musicbtn:hover { border-color: var(--gold); color: var(--gold-hi); }
   #musicbtn[data-on="0"] { color: var(--dim); }
-.keyrow{margin-top:8px}.keybtn{min-height:30px;padding:4px 12px;margin:0 4px;border-radius:4px;border:1px solid #55483a;background:#17120b;color:#8a7a5c;font:600 10px ui-monospace,monospace;letter-spacing:.06em}
+/* one row: three buttons on two lines left one of them stranded */
+.keyrow{margin-top:8px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.keybtn{min-height:30px;padding:4px 9px;margin:0;border-radius:4px;border:1px solid #55483a;background:#17120b;color:#8a7a5c;font:600 10px Verdana,Geneva,sans-serif;letter-spacing:.06em}
 </style>
 </head>
 <body>
@@ -507,7 +513,7 @@
     <div style="display:flex;gap:4px;align-items:stretch">
       <button id="scopeBtn" title="heard by those around you, click for far"
         style="background:var(--stone-dk);border:1px solid var(--stone-lt);color:var(--dim);
-               font:11px ui-monospace,monospace;padding:5px 7px;cursor:pointer;min-width:38px">near</button>
+               font:11px Verdana,Geneva,sans-serif;padding:5px 7px;cursor:pointer;min-width:38px">near</button>
       <input id="say" maxlength="80" placeholder="say something…" autocomplete="off"
         style="flex:1;min-width:0;background:var(--stone-dk);border:1px solid var(--stone-lt);color:var(--gold);
                font:12px Verdana;padding:5px 7px;outline:none">
@@ -4674,21 +4680,6 @@ const XP_TO_LVL = (xp) => {
   while (l + 1 < XP_TABLE.length && xp >= XP_TABLE[l + 1]) l++
   return l
 }
-// 2^(r/7) scaled by 2^96, as exact integers. ECMA-262 does not require
-// Math.pow to be correctly rounded, so the curve past mastery is computed from
-// these rather than from a float power: two engines that disagreed in the last
-// place would report different standings for the same citizen. (Verified: this
-// reproduces every one of the 98 constitutional thresholds exactly, and V8's
-// own Math.pow already differs from the true value at 15 levels past 267.)
-const POW2_SEVENTHS = [
-  79228162514264337593543950336n, 87474983419643881438334899625n,
-  96580211902419410754522887331n, 106633199189855989094361944303n,
-  117732597035010858756489598210n, 129987325803940059419872279709n,
-  143517643330631577550838571505n]
-function xpStepAt(lvl) { // floor(lvl + 300 * 2^(lvl/7)), exactly
-  const q = BigInt(Math.floor(lvl / 7)), r = lvl % 7
-  return lvl + Number((300n * (1n << q) * POW2_SEVENTHS[r]) >> 96n)
-}
 // §5k-iii: the nine generic craft words are gone from the engine and from
 // here. No citizen can be called a woodwright or a shorekeeper any more: what
 // you are called is a rank until you swear and your calling after. The map of
@@ -5736,6 +5727,13 @@ const hasAmmoFor = (me, it) => me.inventory.some((sl) => sl?.item === ammoForIte
 // The window needs this to know where to STOP walking: a citizen who has
 // clicked a mob at nine tiles with the dragonbow should loose an arrow, not
 // stroll into its teeth.
+// what a fuelled weapon burns, from engine WEAPONS (test/window.test.mjs holds the two equal). A
+// siphon with none in the pack does not light: the engine ends the swing every
+// interval, so without this the window chases and never strikes, and says why
+// to nobody.
+const WEAPON_FUEL = {
+  "fire-siphon": "brimstone"
+}
 const WEAPON_REACH = {
   "barb": 1,
   "bare-blade": 1,
@@ -5800,7 +5798,7 @@ const WEAPON_EVERY = {
   "bone-staff": 3,
   "crossbow": 3,
   "dragonbow": 2,
-  "fire-siphon": 3,
+  "fire-siphon": 2,
   "gold-chain": 1,
   "great-crossbow": 3,
   "great-mell": 2,
@@ -5815,19 +5813,20 @@ const WEAPON_EVERY = {
   "iron-spear": 2,
   "iron-sword": 2,
   "old-chain": 1,
-  "sigil-bow": 2,
-  "spade": 3,
   "quick-dagger": 2,
   "quick-flail": 2,
   "quick-javelin": 2,
   "quick-mell": 2,
   "quick-spear": 2,
   "quick-sword": 2,
+  "sigil-bow": 2,
+  "spade": 3,
   "steel-dagger": 2,
   "steel-javelin": 2,
   "steel-mell": 2,
   "steel-spear": 2,
   "steel-sword": 2,
+  "torch": 3,
   "wand": 3,
   "wooden-bow": 2
 }
@@ -6296,7 +6295,7 @@ const STACKABLE = new Set([
 ])
 const TWO_HANDED = new Set([
   'iron-spear', 'steel-spear', 'quick-spear', 'bone-spear', 'iron-mell', 'steel-mell',
-  'quick-mell', 'great-sword', 'great-crossbow', 'quick-flail', 'old-chain', 'wooden-bow',
+  'quick-mell', 'great-sword', 'great-crossbow', 'quick-flail', 'old-chain', 'gold-chain', 'wooden-bow',
   'horn-bow', 'sigil-bow', 'heartwood-bow', 'dragonbow', 'crossbow', 'handgonne', 'staff',
   'heartwood-staff', 'goo-staff'
 ])
@@ -7122,7 +7121,7 @@ const SFX = {
 // spear and sound like a mell.
 const weaponVoice = (it) => !it ? 'bare'
   : /-mell$|^great-mell$/.test(it) ? 'mell'
-  : /-spear$|^bone-spear$|^barb$/.test(it) ? 'spear'
+  : /-spear$|^bone-spear$/.test(it) ? 'spear'
   : /-flail$|chain$/.test(it) ? 'chain'
   : /^handgonne$/.test(it) ? 'gonne'
   : /^fire-siphon$/.test(it) ? 'siphon'
@@ -7515,7 +7514,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b117'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b118'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -7758,7 +7757,7 @@ function askTake(g2, alreadyAided, onYes) {
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
   box.innerHTML = '<div style="background:#17140f;border:1px solid #4a3f28;border-radius:4px;'
-    + 'padding:20px 22px;max-width:42ch;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;'
+    + 'padding:20px 22px;max-width:42ch;font:13px/1.6 Verdana,Geneva,sans-serif;'
     + 'color:#c9bd9a;box-shadow:0 8px 40px rgba(0,0,0,.6)">'
     + '<div style="color:#d9c98a;font-weight:600;letter-spacing:.06em;margin-bottom:10px">'
     + 'THESE ARE ' + esc(String(who).toUpperCase()) + '\u2019S</div>'
@@ -8487,9 +8486,15 @@ function showNode (found) {
   if (!el) {
     el = document.createElement('div')
     el.id = 'nodechip'
-    el.style.cssText = 'position:fixed;right:6px;bottom:6px;z-index:60;font:11px Verdana,sans-serif;'
-      + 'background:rgba(20,17,11,.82);color:#c9a227;border:1px solid #6e5433;'
-      + 'padding:3px 7px;cursor:pointer;user-select:none'
+    // IN THE TOP BAR, NOT OVER THE PAGE. It was pinned to the bottom-right
+    // corner of the screen, which is where the box you type in lives, so on
+    // every size of screen it sat on top of what you were saying.
+    const bar = document.getElementById('topnav')
+    el.style.cssText = bar
+      ? 'font-size:11px;color:#c9a227;cursor:pointer;user-select:none;white-space:nowrap'
+      : 'position:fixed;right:6px;bottom:6px;z-index:60;font:11px Verdana,sans-serif;'
+        + 'background:rgba(20,17,11,.82);color:#c9a227;border:1px solid #6e5433;'
+        + 'padding:3px 7px;cursor:pointer;user-select:none'
     el.title = 'The node this window is reading the world from. Click to change it.'
     el.onclick = () => {
       const cur = NODE
@@ -8503,10 +8508,12 @@ function showNode (found) {
       try { localStorage.removeItem('interval-world') } catch {}
       location.search = '?node=' + encodeURIComponent(next.replace(/\/$/, ''))
     }
-    document.body.appendChild(el)
+    if (bar) bar.appendChild(el); else document.body.appendChild(el)
   }
   const host = NODE.replace(/^https?:\/\//, '')
-  el.textContent = found ? ('\u25cf ' + host) : ('\u25cb searching\u2026')
+  // on a phone the bar has room for the dot and not the name; the name is in
+  // the tooltip and one tap away
+  el.innerHTML = (found ? '\u25cf' : '\u25cb') + '<span class="nchost"> ' + (found ? host : 'searching\u2026') + '</span>'
   el.style.color = found ? '#c9a227' : '#8a7a55'
 }
 
@@ -8738,6 +8745,21 @@ function gambitReaches (p, t) {
   if (r <= 1) return Math.abs(p.x - t.x) + Math.abs(p.y - t.y) === 1
   return cheb <= r
 }
+// THE SAME RULE FOR AN ORDINARY BLOW. The attack walked in until it stood
+// exactly one straight step away, whatever was in the hand, so a long weapon
+// never used its length: a fire siphon chasing a walking knight kept arriving
+// on the corner or two tiles off, both of which it reaches, and stepped again
+// instead of striking.
+const meleeReaches = gambitReaches
+// A weapon that burns fuel, held with none in the pack: the engine ends the
+// swing every interval (§7am), so say so once rather than stand there.
+function dryWeapon (p) {
+  const it = p?.equipment?.weapon?.item
+  const f = WEAPON_FUEL[it]
+  if (!f || p.inventory.some((sl) => sl?.item === f)) return null
+  return { weapon: it.replace(/-/g, ' '), fuel: f.replace(/-/g, ' ') }
+}
+const dryLine = (d) => 'Your ' + d.weapon + ' is dry. It burns ' + d.fuel + ', and there is none in your pack.'
 // One door for both targets. A dummy and a citizen take the same input, which
 // is the whole point of 20e giving the yard's mobs 64-hex ids: one shape, one
 // sender, no second verb.
@@ -9990,8 +10012,11 @@ function noughtHud(s) {
   if (!s) { if (hudEl) hudEl.style.display = 'none'; return }
   if (!hudEl) {
     hudEl = document.createElement('div')
+    // max-content: centred from the middle of the screen, a box has only the
+    // right-hand half to grow into, and on a phone it wrapped to six lines
     hudEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:60;'
-      + 'font:11px/1.5 ui-monospace,monospace;letter-spacing:.06em;color:#cbbf9e;'
+      + 'width:max-content;max-width:calc(100vw - 24px);'
+      + 'font:11px/1.5 Verdana,Geneva,sans-serif;letter-spacing:.06em;color:#cbbf9e;'
       + 'background:rgba(12,10,8,.82);border:1px solid #3a3227;padding:5px 12px;'
       + 'border-radius:3px;pointer-events:none;text-align:center;text-shadow:0 1px 0 #000'
     document.body.appendChild(hudEl)
@@ -10038,7 +10063,7 @@ function noughtCard() {
   d.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(6,5,4,.86);'
     + 'display:flex;align-items:center;justify-content:center;padding:18px'
   d.innerHTML = '<div style="max-width:460px;background:#14110d;border:1px solid #4a3f2e;'
-    + 'padding:20px 22px;font:13px/1.65 ui-monospace,monospace;color:#cdbf9f">'
+    + 'padding:20px 22px;font:13px/1.65 Verdana,Geneva,sans-serif;color:#cdbf9f">'
     + '<div style="font-size:11px;letter-spacing:.2em;color:#e0a94a;text-transform:uppercase;margin-bottom:12px">You are not in the world yet</div>'
     + '<p style="margin:0 0 11px"><b style="color:#e8dcc0">There are two worlds here.</b> Tallyholm is the real one, it has other people in it, '
     + 'it has been running for a while, and everything that happens there is permanent.</p>'
@@ -10055,7 +10080,7 @@ function noughtCard() {
     + '<b style="color:#cdbf9f">Not sure you believe any of that?</b><br>'
     + 'Look your key up on any pillar\u2019s hiscores, or open a second window. You are not there. That check needs no trust in this page.</p>'
     + '<button id="ncardok" style="width:100%;padding:9px;background:#2a2418;border:1px solid #5d4e37;'
-    + 'color:#e8dcc0;font:12px ui-monospace,monospace;cursor:pointer">Start practising</button></div>'
+    + 'color:#e8dcc0;font:12px Verdana,Geneva,sans-serif;cursor:pointer">Start practising</button></div>'
   document.body.appendChild(d)
   document.getElementById('ncardok').onclick = () => d.remove()
 }
@@ -10074,7 +10099,7 @@ function fountainMark(st) {
   if (!fountainEl) {
     fountainEl = document.createElement('div')
     fountainEl.style.cssText = 'position:fixed;right:10px;top:44px;z-index:62;'
-      + 'font:10px/1.6 ui-monospace,monospace;letter-spacing:.08em;color:#b8a882;'
+      + 'font:10px/1.6 Verdana,Geneva,sans-serif;letter-spacing:.08em;color:#b8a882;'
       + 'background:rgba(12,10,8,.8);border:1px solid #3a3227;padding:5px 9px;'
       + 'border-radius:3px;pointer-events:none;text-align:right'
     document.body.appendChild(fountainEl)
@@ -10179,7 +10204,7 @@ function crossingScene(canvasId) {
   box.appendChild(img)
   const say = document.createElement('div')
   say.style.cssText = 'position:absolute;left:0;right:0;top:44%;z-index:41;text-align:center;'
-    + 'pointer-events:none;font:12px/1.9 ui-monospace,monospace;letter-spacing:.14em;'
+    + 'pointer-events:none;font:12px/1.9 Verdana,Geneva,sans-serif;letter-spacing:.14em;'
     + 'color:#e8dcc0;text-shadow:0 1px 3px #000;transition:opacity 1.1s ease-out'
   box.appendChild(say)
   const to = (world?.tick ?? 0), DUR = 2400, t0 = performance.now()
@@ -10213,7 +10238,7 @@ function noughtBanner(on) {
   if (!bannerEl) {
     bannerEl = document.createElement('div')
     bannerEl.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:61;'
-      + 'font:10px/1.7 ui-monospace,monospace;letter-spacing:.14em;text-align:center;'
+      + 'font:10px/1.7 Verdana,Geneva,sans-serif;letter-spacing:.14em;text-align:center;'
       + 'color:#9a8f78;background:linear-gradient(rgba(0,0,0,0),rgba(8,7,5,.86));'
       + 'padding:14px 8px 5px;pointer-events:none;text-transform:uppercase'
     document.body.appendChild(bannerEl)
@@ -11025,8 +11050,13 @@ function _onState(s, worldId, local) {
       send({ do: 'prowess', mobId: intent.id })
       if (!intent.announced) { feed('You draw your bow at the ' + (s.mobs[intent.id]?.type ?? 'creature') + '!'); intent.announced = true }
     }
+    else if ((intent.kind === 'prowess' || intent.kind === 'pvpattack') && dryWeapon(me)) {
+      feed(dryLine(dryWeapon(me))); intent = null
+    }
     else if ((intent.kind === 'gather' || intent.kind === 'prowess' || intent.kind === 'gatherfire' || intent.kind === 'anvilgo' || intent.kind === 'meet' || intent.kind === 'plant' || intent.kind === 'harvest' || intent.kind === 'pvpattack')
-             && Math.abs(me.x - goal.x) + Math.abs(me.y - goal.y) === 1) {
+             && ((intent.kind === 'prowess' || intent.kind === 'pvpattack')
+               ? meleeReaches(me, goal)
+               : Math.abs(me.x - goal.x) + Math.abs(me.y - goal.y) === 1)) {
       // arrived: engage automatically: clicking once was the whole command
       if (intent.kind === 'pvpattack') { send({ do: 'attackp', targetId: intent.id }); intent = null }
       else if (intent.kind === 'plant') { send({ do: 'plant', slot: intent.slot }); feed('You press a seed into the tilled earth.'); intent = null }
@@ -11349,6 +11379,13 @@ const lerpPos = (o, n, t) => (!o || teleported(o, n))
 // troll.
 function heldWeapon (cx, it, F, now) {
   const o = { wepItem: it }
+  // A BLADE IS HELD POINT-UP. Every sword and dagger here is drawn running
+  // DOWN from the guard, so in the hand at rest it hung point-down like a
+  // bell rope and in a fight it pointed at the ground: reported as "swords
+  // are upside down in the hand, daggers too". Spears were always drawn
+  // point-up. One mirror for all of them, rather than five drawings redone.
+  const blade9 = /-sword$|-dagger$|^bare-blade$/.test(it ?? '')
+  if (blade9) { cx.save(); cx.scale(1, -1) }
     if (o.wepItem === 'iron-sword') {
       cx.fillStyle = '#c9862a'; cx.fillRect(-0.8, 0, 1.6, 8)
       cx.fillStyle = '#5c4023'; cx.fillRect(-2.2, -1, 4.4, 1.6)
@@ -11518,7 +11555,23 @@ function heldWeapon (cx, it, F, now) {
       } else if (/-dagger$/.test(it)) {
         cx.fillStyle = wood; cx.fillRect(-1.8, -1, 3.6, 1.4)
         cx.fillStyle = lit; cx.fillRect(-0.7, 0.2, 1.4, 5.5)
-      } else if (/-spear$|^barb$/.test(it)) {
+      } else if (it === 'barb') {
+        // §7cn: THE BARB, as its pack picture has it: a short grip and a
+        // ring of hooked teeth. It was drawn as a spear, so in the hand it
+        // could not be told from the bone spear.
+        cx.fillStyle = '#4a3b28'; cx.fillRect(-0.9, -2, 1.8, 5)          // the grip
+        cx.strokeStyle = '#b9b2a0'; cx.lineWidth = 1.3
+        cx.beginPath(); cx.arc(0, -5.6, 3.1, 0, 7); cx.stroke()          // the ring
+        cx.fillStyle = '#e6dfcb'
+        for (let k = 0; k < 8; k++) {                                   // the hooks, all round
+          const a = (k / 8) * Math.PI * 2
+          cx.beginPath()
+          cx.moveTo(Math.cos(a) * 2.6, -5.6 + Math.sin(a) * 2.6)
+          cx.lineTo(Math.cos(a + 0.35) * 4.6, -5.6 + Math.sin(a + 0.35) * 4.6)
+          cx.lineTo(Math.cos(a - 0.1) * 3.7, -5.6 + Math.sin(a - 0.1) * 3.7)
+          cx.fill()
+        }
+      } else if (/-spear$/.test(it)) {
         cx.fillStyle = wood; cx.fillRect(-0.8, -4, 1.6, 13)
         cx.fillStyle = lit
         cx.beginPath(); cx.moveTo(0, -8); cx.lineTo(1.8, -3.5); cx.lineTo(-1.8, -3.5); cx.closePath(); cx.fill()
@@ -11552,6 +11605,27 @@ function heldWeapon (cx, it, F, now) {
         cx.beginPath(); cx.ellipse(0, 10.4, 2, 3 + fl * 1.6, 0, 0, 7); cx.fill()
       }
     }
+  if (blade9) cx.restore()
+}
+const isBlade = (it) => /-sword$|-dagger$|^bare-blade$/.test(it ?? '')
+// THE SIPHON POURS. It was swung like a stick with a flame on the end, so it
+// looked like any sword. On the blow a gout leaves the nozzle along the
+// levelled arm and reaches out the two tiles the weapon reaches, then thins.
+// Drawn in the arm's frame, where the nozzle points down the arm (+y).
+function siphonGout (cx, t, now) {
+  const len = 14 + Math.min(1, t * 1.6) * 52
+  const fade = t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1
+  for (let k = 0; k < 9; k++) {
+    const f = k / 8
+    const fl = Math.sin(now / 55 + k * 1.7)
+    const y = 11 + f * len
+    const r = 1.8 + f * 4.6 + fl * 0.8
+    const g9 = Math.round(200 - f * 130)
+    cx.fillStyle = 'rgba(255,' + g9 + ',' + Math.round(60 - f * 50) + ',' + ((0.85 - f * 0.45) * fade).toFixed(2) + ')'
+    cx.beginPath(); cx.ellipse(fl * f * 1.6, y, r * 0.8, r, 0, 0, 7); cx.fill()
+  }
+  cx.fillStyle = 'rgba(255,240,190,' + (0.8 * fade).toFixed(2) + ')'   // the white heart at the nozzle
+  cx.beginPath(); cx.ellipse(0, 12, 1.4, 3, 0, 0, 7); cx.fill()
 }
 
 function poly(pts, fill, stroke) {
@@ -12457,17 +12531,46 @@ function drawCitizen(X, Y, o) {
   // A flail travels further than the arm does. A blade is the old arc, now
   // one of several rather than the only one.
   //
-  //                        rest    through   lunge
+  // EACH FAMILY BY WHERE THE WEAPON IS, NOT BY TWO NUMBERS THAT MEAN IT.
+  //
+  // The arm turns from straight down, and a NEGATIVE angle carries it FORWARD
+  // (towards what the citizen faces); past -1.57 it is above the shoulder and
+  // -3.14 is straight up. The rows were written as though larger meant
+  // forward, so every family landed its blow BEHIND the body: the mell came
+  // up in front and then struck the ground at his heels, the chain lashed out
+  // at nothing behind him, and since every arc made the same mistake every
+  // weapon looked like the same swing.
+  //
+  // So each is stated as the two places that matter, the top of the wind-up
+  // and the moment it lands, and turned into the rest-plus-travel the arm
+  // reads. `blowAt` runs -0.30 at the top of the wind-up to 1 at the landing.
+  //
+  //                                  wound up   lands   lunge
+  const ARC = (wind, lands, lunge) => {
+    const travel = (lands - wind) / 1.30
+    return [lands - travel, travel, lunge]
+  }
   const SWING_OF = (it) =>
-    /-mell$|-hatchet$|-pickaxe$/.test(it) ? [-1.25, 2.20, 5] :
-    // a thrust is a LEVEL arm driven forward, not a swing: the rest angle
-    // is near the horizontal (zero points at the ground) and almost all of
-    // the movement is the lunge. Left at -0.10 the spear pointed at his own
-    // boots while he stepped into the troll.
-    /-spear$|^bone-spear$|^barb$/.test(it) ? [-1.32, 0.30, 11] :
-    /-flail$|chain$/.test(it) ? [-0.95, 2.60, 3] :
-    /staff$|^wand$|^fire-siphon$/.test(it) ? [-0.55, 1.25, 3] :
-                                             [-0.30, 1.10, 4]
+    // a maul or a tool comes from over the head and the body goes with it
+    /-mell$|-hatchet$|-pickaxe$/.test(it) ? ARC(-3.00, -0.75, 5) :
+    // a fire siphon is not swung at all: it is levelled and it pours. The
+    // gout is drawn at the nozzle (see `siphonGout`); the arm barely moves.
+    it === 'fire-siphon' ? ARC(-1.45, -1.52, 2) :
+    // a dagger stabs: cocked low, driven out level, the body stepping in
+    /-dagger$/.test(it) ? ARC(-0.85, -1.55, 8) :
+    // the great sword comes from behind the head with everything behind it
+    it === 'great-sword' ? ARC(-3.30, -0.60, 6) :
+    // a sword cuts: from up and over, down through the front
+    /-sword$|^bare-blade$/.test(it) ? ARC(-2.80, -0.85, 4) :
+    // the barb bites all round, so its blow is the widest sweep there is
+    it === 'barb' ? ARC(-3.25, -0.45, 2) :
+    // a thrust is a LEVEL arm driven forward, not a swing. Left pointing at
+    // the ground, the spear stabbed his own boots while he stepped in.
+    /-spear$|^bone-spear$/.test(it) ? ARC(-1.40, -1.02, 11) :
+    // a flail or a chain is thrown from high and lashes out low in front
+    /-flail$|chain$/.test(it) ? ARC(-2.70, -0.65, 3) :
+    /staff$|^wand$/.test(it) ? ARC(-2.20, -0.90, 3) :
+                               ARC(-2.00, -0.90, 4)
   const striking = o.anim === 'fight' && !o.shooting && !hurt
   // A gambit is the same motion taken further and harder: it starts further
   // back, comes through more, and leans the body further in. Nothing here
@@ -12517,6 +12620,15 @@ function drawCitizen(X, Y, o) {
     : (o.exchange || o.gambit)
       ? (aBlows > 1 ? (renderT(now) * aBlows) % 1 : renderT(now)) : -1
   const aLoosed = aT >= 0.66
+  // AND A GUN IS HELD AND FIRED. The hand cannon was levelled in front of a
+  // body whose arms both hung at its sides, so it floated at the chest with
+  // nobody holding it, and it went off without moving: no kick, no flash, no
+  // smoke. Reported as "the weapon just turned straight and I wasn't even
+  // holding it". It takes the shot clock the bow takes: the match burns, it
+  // fires at the half, the arm kicks up and settles while the smoke drifts.
+  const gunner = o.shooting && SHOT_WEAPONS.has(o.wepItem) && !hurt
+  const gT = !gunner ? -1 : (o.exchange || o.gambit) ? renderT(now) : -1
+  const gKick = gT >= 0.5 ? Math.max(0, 1 - (gT - 0.5) / 0.3) : 0
   // between shots a bow keeps a light hold: a person waiting, not at rest
   const aPull = aT < 0 ? 0.22 + Math.sin(now / 620) * 0.07 : aLoosed ? 0 : aT / 0.66
   // §7er: AND A THROW IS THE OTHER WAY ROUND. The tool arm's angle is
@@ -12570,7 +12682,8 @@ function drawCitizen(X, Y, o) {
     // the old chain: links hang from the fist; on the strike they LASH
     const CF = o.face ?? 1
     const hx = X + 20 + CF * 8, hy = Y + 16
-    cx.strokeStyle = '#8a8a82'; cx.lineWidth = 1.8
+    // the gold chain is the same links gilded: the colours of its pack picture
+    cx.strokeStyle = o.goldChain ? '#e2b63e' : '#8a8a82'; cx.lineWidth = 1.8
     cx.beginPath()
     if (o.exchange && strikeT > 0.15) {
       const reach = strikeT * 16
@@ -12582,7 +12695,7 @@ function drawCitizen(X, Y, o) {
       cx.quadraticCurveTo(hx + sway3, hy + 6, hx + sway3 * 0.5, hy + 12)
     }
     cx.stroke()
-    cx.fillStyle = '#6b6b62'
+    cx.fillStyle = o.goldChain ? '#a8801c' : '#6b6b62'
     const tipX = o.exchange && strikeT > 0.15 ? hx + CF * strikeT * 16 : hx + Math.sin(o.now / 350) * 0.75
     const tipY = o.exchange && strikeT > 0.15 ? hy + 2 : hy + 12
     cx.beginPath(); cx.arc(tipX, tipY, 2.2, 0, 7); cx.fill()
@@ -12826,6 +12939,7 @@ function drawCitizen(X, Y, o) {
     // §7er: a thrower's arm goes BACK and comes through; an archer's is
     // locked where the bow sits. Measured from straight down, so past -1.57
     // is above the horizontal and behind the head.
+    : gunner ? -1.45 - gKick * 0.32
     : archer ? (THROWN_ITEMS.has(o.wepItem) ? aThrow : -1.30 + aPull * 0.06)
     : (o.anim === 'fight' && !o.shooting)
       ? ARC9[0] * (gam9 ? 1.25 : 1) + swing * ARC9[1] * (gam9 ? 1.3 : 1)
@@ -12907,8 +13021,15 @@ function drawCitizen(X, Y, o) {
       // §6dg: AND A JAVELIN THE SAME. It is carried point-up like a spear,
       // which is right walking down a road, and a thrower who has let the
       // thing he was throwing at get to arm's length is thrusting with it.
-      if (/-spear$|^bone-spear$|-javelin$/.test(o.wepItem)) { cx.rotate(Math.PI); cx.translate(0, 4) }
+      // AND A BLADE THE SAME, and the barb. They are drawn point-up for the
+      // carry, which along a swinging arm points back at the shoulder.
+      // Turned round, the blade runs on from the fist the way the arm is
+      // going: up at the top of the wind-up, in front of him when it lands.
+      if (/-spear$|^bone-spear$|-javelin$|-sword$|-dagger$|^bare-blade$|^barb$/.test(o.wepItem)) { cx.rotate(Math.PI)
+        if (/-spear$|^bone-spear$|-javelin$/.test(o.wepItem)) cx.translate(0, 4)
+      }
       heldWeapon(cx, o.wepItem, F, o.now)
+      if (o.wepItem === 'fire-siphon' && o.exchange && strikeT > 0.08) siphonGout(cx, strikeT, o.now)
       cx.restore()
     }
   }
@@ -12966,8 +13087,12 @@ function drawCitizen(X, Y, o) {
     // match burning at the touch-hole, which is the thing that says it is
     // about to go off.
     const BF = o.face ?? 1
-    const bx = X + 20, by = Y + 17
-    cx.save(); cx.translate(bx, by); cx.scale(BF, 1)
+    // in the hand, which is where the tool arm left it (the same shoulder
+    // and length the javelin reads), and tipped up by the kick
+    const gth = BF * (-1.45 - gKick * 0.32)
+    const gsx = X + (BF > 0 ? 26.5 : 13.5), gsy = Y + 18
+    const bx = gsx - 7.4 * Math.sin(gth) - BF * 4, by = gsy + 7.4 * Math.cos(gth)
+    cx.save(); cx.translate(bx, by); cx.scale(BF, 1); cx.rotate(-gKick * 0.38)
     cx.fillStyle = '#6b5330'; cx.fillRect(-6, -1.4, 7, 3.4)          // the stock
     cx.fillStyle = '#5a616b'; cx.fillRect(0, -1.6, 13, 3.2)          // the barrel
     cx.fillStyle = '#3a4048'; cx.fillRect(12, -1.6, 1.6, 3.2)        // the muzzle
@@ -12975,7 +13100,24 @@ function drawCitizen(X, Y, o) {
     const gl = 0.55 + Math.sin(o.now / 220) * 0.35
     cx.fillStyle = 'rgba(255,170,70,' + gl.toFixed(2) + ')'
     cx.beginPath(); cx.arc(1.4, -2.4, 1.1, 0, 7); cx.fill()          // the match
+    if (gT >= 0.5 && gT < 0.62) {                                    // the flash
+      const f9 = 1 - (gT - 0.5) / 0.12
+      cx.fillStyle = 'rgba(255,236,170,' + (0.95 * f9).toFixed(2) + ')'
+      cx.beginPath(); cx.ellipse(17, 0, 4 + f9 * 3, 2.4 + f9 * 1.6, 0, 0, 7); cx.fill()
+      cx.fillStyle = 'rgba(255,150,50,' + (0.8 * f9).toFixed(2) + ')'
+      cx.beginPath(); cx.moveTo(14, -3); cx.lineTo(24 + f9 * 4, 0); cx.lineTo(14, 3); cx.fill()
+    }
     cx.restore()
+    if (gT >= 0.5) {                                                 // and the smoke, which stays in the world
+      const s9 = (gT - 0.5) / 0.5
+      for (let k = 0; k < 4; k++) {
+        const d9 = s9 * (8 + k * 4)
+        cx.fillStyle = 'rgba(190,184,172,' + (0.5 * (1 - s9) * (1 - k * 0.18)).toFixed(2) + ')'
+        cx.beginPath()
+        cx.arc(bx + BF * (17 + d9), by - 2 - s9 * (6 + k * 3), 2 + s9 * (3 + k), 0, 7)
+        cx.fill()
+      }
+    }
   } else if (o.shooting && THROWN_ITEMS.has(o.wepItem)) {
     // §7er: A JAVELIN IS THROWN, NOT DRAWN.
     //
@@ -17823,14 +17965,34 @@ function drawScene(now) {
     } })
     layer.push({ kind: 'citizen', z: Z(iy, 4), draw: () => {
       if (dying) {
-        // the fall (spec 6c): the body tips where it fell and fades, and a pale
-        // soul lifts away, the 5 ticks the world holds its breath.
+        // the fall (spec 6c), over the 5 ticks the world holds its breath.
+        //
+        // IT WAS ONE MOTION AND IT LOOKED UNFINISHED. The whole body, still
+        // standing in its idle pose and still bobbing on its idle sway, tipped
+        // forward at an even rate like a plank for five seconds while it faded,
+        // and a dot rose. A fall has parts: the knees go, the body goes over
+        // backward (away from what struck it) faster and faster, lands with a
+        // small bounce and a puff of dust, and the weapon leaves the hand.
+        // Then it lies still, and only then does it fade and something rise.
         const prog = Math.max(0, Math.min(1, (s.tick + t - deadStart) / 5))
+        const F9 = facing[pid] ?? 1
         const fx = px(ix) + 20, fy = py(iy) + 34
+        const buckle = Math.min(1, prog / 0.08)                        // the knees
+        const fallK = Math.max(0, Math.min(1, (prog - 0.08) / 0.14))   // over, accelerating
+        const landK = Math.max(0, Math.min(1, (prog - 0.22) / 0.07))   // and the bounce
+        const ang = -F9 * (1.52 * fallK * fallK - Math.sin(landK * Math.PI) * 0.12)
+        const fade = prog > 0.72 ? 1 - (prog - 0.72) / 0.28 : 1
+        // the weapon, dropped: it lies where the hand let go of it
+        if (wep && fallK > 0) {
+          cx.save(); cx.globalAlpha = fade
+          cx.translate(fx + F9 * 10, fy - 2); cx.rotate(F9 * (0.3 + fallK * 1.2))
+          heldWeapon(cx, wep, F9, now)
+          cx.restore()
+        }
         cx.save()
-        cx.translate(fx, fy); cx.rotate((facing[pid] ?? 1) * prog * 1.45); cx.translate(-fx, -fy)
-        cx.globalAlpha = 1 - prog * 0.75
-        drawCitizen(px(ix), py(iy), { now, pid, player: p, face: facing[pid] ?? 1, anim: 'idle', tool,
+        cx.translate(fx, fy); cx.rotate(ang); cx.translate(-fx, -fy + buckle * 3 * (1 - fallK))
+        cx.globalAlpha = fade
+        drawCitizen(px(ix), py(iy), { now, pid, player: p, face: F9, anim: 'fallen', tool,
           mine: pid === myId, cape: capeOf(p), helm: !!p.equipment?.head && p.equipment?.head?.item !== 'cinder-crown', plate: !!p.equipment?.body,
           starHelm: p.equipment?.head?.item === 'quick-helm', starPlate: p.equipment?.body?.item === 'quick-plate',
           headItem: p.equipment?.head?.item ?? null, bodyItem: p.equipment?.body?.item ?? null,
@@ -17859,18 +18021,37 @@ function drawScene(now) {
           rotting: (p.rottingUntil ?? 0) > (world?.tick ?? 0),
           shield: p.equipment?.offhand?.item ?? null, legs: p.equipment?.legs?.item ?? null,
           goldHelm: p.equipment?.head?.item === 'gold-helm', goldPlate: p.equipment?.body?.item === 'gold-plate',
-          wepItem: wep, name: '', hp: 1, maxHp: 1 })
+          wepItem: null, name: '', hp: 1, maxHp: 1 })
         cx.restore()
-        cx.globalAlpha = 0.7 * (1 - prog); cx.fillStyle = '#e8e6d2' // the soul
-        cx.beginPath(); cx.arc(px(ix) + 20, py(iy) + 8 - prog * 26, 2.5 + prog * 2.5, 0, 7); cx.fill()
+        if (landK > 0 && prog < 0.5) {                                 // dust where it landed
+          const d9 = (prog - 0.22) / 0.28
+          cx.fillStyle = 'rgba(150,132,104,' + (0.45 * (1 - d9)).toFixed(2) + ')'
+          for (const k of [-1, 1]) {
+            cx.beginPath(); cx.ellipse(fx - F9 * 16 + k * (6 + d9 * 10), fy - 1 - d9 * 3, 3 + d9 * 4, 1.6 + d9 * 1.6, 0, 0, 7); cx.fill()
+          }
+        }
+        if (prog > 0.3) {                                              // the soul, a wisp, not a dot
+          const r9 = (prog - 0.3) / 0.7
+          const sx = fx - F9 * 18 + Math.sin(now / 420) * 2.5 * r9, sy = fy - 4 - r9 * 40
+          cx.globalAlpha = 0.6 * Math.sin(r9 * Math.PI)
+          cx.fillStyle = '#e8e6d2'
+          cx.beginPath(); cx.ellipse(sx, sy, 3, 4.5, 0, 0, 7); cx.fill()
+          cx.beginPath(); cx.moveTo(sx - 3, sy + 1); cx.quadraticCurveTo(sx + Math.sin(now / 300) * 3, sy + 9, sx, sy + 12)
+          cx.quadraticCurveTo(sx + 1, sy + 6, sx + 3, sy + 1); cx.fill()
+          cx.globalAlpha = 1
+        }
         cx.globalAlpha = 1
         return
       }
       if (!awake) cx.globalAlpha = 0.55
       drawCitizen(px(ix), py(iy), {
         now, pid, player: p, face: facing[pid] ?? 1, anim, tool, mine: pid === myId,
+      // a blow is drawn on the intervals the weapon actually swings, read from
+      // its own cadence. This named the old chain alone, so the gold chain,
+      // which swings every interval exactly as the old one does, was drawn
+      // swinging every other one and looked half as fast.
       exchange: inAFight(p.action)
-        && (p.equipment?.weapon?.item === 'old-chain' || (s.tick - (p.action.since ?? 0)) % 2 === 0),
+        && (s.tick - (p.action.since ?? 0)) % (WEAPON_EVERY[p.equipment?.weapon?.item] ?? 2) === 0,
       // §7f: AND WHETHER THIS BLOW IS A GAMBIT. The same thing the ring is
       // thrown for: an arm spent PAST the clock, which no ordinary swing
       // ever does. The body did not know, so a gambit was swung exactly like
@@ -17883,7 +18064,8 @@ function drawScene(now) {
       // them. It is drawn on your own body only, because the question it
       // answers -- "am I set?" -- is one only you can ask.
       gambitUp: pid === myId && gambitArmed,
-      chain: p.equipment?.weapon?.item === 'old-chain',
+      chain: p.equipment?.weapon?.item === 'old-chain' || p.equipment?.weapon?.item === 'gold-chain',
+      goldChain: p.equipment?.weapon?.item === 'gold-chain',
       starSword: p.equipment?.weapon?.item === 'quick-sword',
       cape: capeOf(p),
       // §7eq: THERE IS NO `bow` FIELD ANY MORE. It read
@@ -18856,15 +19038,15 @@ function panel(s) {
   document.getElementById('skills').innerHTML = Object.entries(me.skills)
     .map(([k, xp]) => {
       const lvl = XP_TO_LVL(xp)
-      const pct = lvl >= 99 ? 100:
+      // the climb goes on past mastery, so the bar does too, to the table's end
+      const pct = lvl + 1 >= XP_TABLE.length ? 100:
         Math.floor(100 * (xp - XP_TABLE[lvl]) / (XP_TABLE[lvl + 1] - XP_TABLE[lvl]))
       const hot = k === training
       return '<div data-skill="' + k + '" style="cursor:pointer'
         + (hot ? ';outline:1px solid var(--gold)' : '') + '">'
         + '<svg class="skico" width="20" height="20" viewBox="0 0 10 10"><use href="#sk-' + k + '"/></svg>'
-        + '<span class="skname">' + k + '</span><b style="' + (lvl >= 99 ? 'color:#e2b63e;text-shadow:0 0 6px rgba(226,182,62,.5)' : '') + '">' + lvl + '</b>'
-        + '<div style="height:3px;background:#1c1710;margin-top:3px">'
-        + '<div style="height:3px;width:' + pct + '%;background:' + (hot ? '#e2b63e' : '#8a7a4a') + '"></div></div></div>'
+        + '<span class="skname">' + k + '</span><b style="' + (lvl >= MASTERY ? 'color:#e2b63e;text-shadow:0 0 6px rgba(226,182,62,.5)' : '') + '">' + lvl + '</b>'
+        + '<i class="skbar"><i style="width:' + pct + '%' + (hot ? ';background:#e2b63e' : '') + '"></i></i></div>'
     }).join('')
   // §6bv: one delegated handler, bound once, so the panel may be rebuilt every
   // frame without losing it
@@ -20855,7 +21037,9 @@ function goForMob(id) {
   if (!m2 || m2.hp <= 0) { feed('It is not there any more.'); return }
   flashClick(m2.x, m2.y, true)
   if (me2.action?.mobId === id) return                        // already fighting it: silent
-  if (Math.abs(me2.x - m2.x) + Math.abs(me2.y - m2.y) === 1) {
+  const dry = dryWeapon(me2)
+  if (dry) { feed(dryLine(dry)); return }
+  if (meleeReaches(me2, m2)) {
     send({ do: 'prowess', mobId: id }); feed('You attack the ' + say1(m2.type) + '!')
   } else intent = { kind: 'prowess', id }                      // hunt it down, then engage
 }
@@ -21799,7 +21983,8 @@ function worldPress(e, asLeft) {
         ...mendOpt,
         { label: 'attack ' + nm, act: () => {
           const q2 = world.players[pid]
-          if (q2 && Math.abs(me.x - q2.x) + Math.abs(me.y - q2.y) <= 1) { send({ do: 'attackp', targetId: pid }); feed('You turn on ' + nm + '. ' + why) }
+          if (q2 && dryWeapon(me)) feed(dryLine(dryWeapon(me)))
+          else if (q2 && meleeReaches(me, q2)) { send({ do: 'attackp', targetId: pid }); feed('You turn on ' + nm + '. ' + why) }
           else { intent = { kind: 'pvpattack', id: pid }; feed('You go for ' + nm + '. ' + why) }
         } },
         { label: 'trade with ' + nm, act: () => { if (Math.abs(me.x - p.x) + Math.abs(me.y - p.y) === 1) openTrade(pid); else { intent = { kind: 'meet', id: pid }; feed('You approach ' + nm + '.') } } },

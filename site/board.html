@@ -19,7 +19,7 @@
     </div>
   </div>
 
-  <p id="rules" class="boardnote">Reading the board...&hellip;</p>
+  <p id="rules" class="boardnote">Reading the board&hellip;</p>
 
   <div id="posts">loading&hellip;</div>
 
@@ -63,9 +63,11 @@ async function load() {
   let j
   try {
     const r = await intervalApi('/api/board')
-    if (r.status === 404) { $('posts').innerHTML = '<p class="boardnote">This world is not carrying a board.</p>'; return }
+    // the loading line goes when the answer comes, whatever the answer is
+    if (r.status === 404) { $('rules').textContent = ''; $('posts').innerHTML = '<p class="boardnote">This world is not carrying a board.</p>'; return }
     j = await r.json()
   } catch {
+    $('rules').textContent = ''
     $('posts').innerHTML = '<p class="boardnote">The board is unreachable. Is a node running?</p>'
     return
   }

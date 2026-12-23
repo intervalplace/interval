@@ -98,7 +98,7 @@ export function makeDial({ corner = 'bottom-right', scale = 1 } = {}) {
   const [vy, vx] = corner.split('-')
   host.style.cssText = `position:fixed;${vy}:14px;${vx}:14px;z-index:60;`
     + `width:${104 * scale}px;height:${118 * scale}px;pointer-events:none;`
-    + `font:10px/1.3 ui-monospace,monospace;color:#9a8f78;text-align:center;`
+    + `font:10px/1.3 Verdana,Geneva,sans-serif;color:#9a8f78;text-align:center;`
     + `transition:opacity .6s ease`
 
   const svg = el('svg', { viewBox: '0 0 104 104', width: 104 * scale, height: 104 * scale })
@@ -114,7 +114,7 @@ export function makeDial({ corner = 'bottom-right', scale = 1 } = {}) {
   const allowArc = arc(R_IN, 0, 0.001, 5, '#c8a24a')
   svg.appendChild(allowArc)
   const centre = el('text', { x: CX, y: CY + 4, 'text-anchor': 'middle', fill: '#cdbf9f',
-    'font-family': 'ui-monospace,monospace', 'font-size': '11' })
+    'font-family': 'Verdana,Geneva,sans-serif', 'font-size': '11' })
   svg.appendChild(centre)
 
   let last = ''

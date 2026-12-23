@@ -535,26 +535,24 @@ test('every colour and width the window asks for is actually defined', () => {
 //
 // `#inv { flex: 0 1 auto; min-height: 0 }` in a flex column that runs out of
 // room lets the pack give up ALL of its height: measured on a phone it was
-// 442 wide and ZERO high. The log below it already keeps a floor of its own
-// and that is why it survived.
+// 442 wide and ZERO high. A floor of 74px fixed that and broke it another way:
+// a grid in a box shorter than its rows squeezes the ROWS, so the second row
+// slid up under the first, cut in half, every icon on the edge of its cell.
 //
-// The phone column override was also written EIGHTEEN LINES ABOVE the base
-// rule it overrides. Two rules of equal weight, and the later one wins, so a
-// phone got four columns of hundred-and-eight-pixel slots.
-test('the pack keeps a floor, and its phone columns win the cascade', () => {
+// So the pack does not shrink at all. Twelve slots in six columns is two rows
+// on any screen, and the panel scrolls. One column rule, so there is no
+// phone override to land on the wrong side of the cascade either.
+test('the pack is never squeezed, and its slots fill even rows', () => {
   const css = win.slice(win.indexOf('<style>'), win.indexOf('</style>'))
-  const floor = /#inv\s*\{[^}]*min-height:\s*(\d+)px/.exec(css)
-  assert.ok(floor && +floor[1] > 0,
-    '#inv must keep a floor, or the pack is crushed to nothing before the log is')
-
-  // the last rule to set the pack's columns must be the phone one
-  const sets = [...css.matchAll(/#inv\s*\{[^}]*grid-template-columns:\s*repeat\((\d+)/g)]
-  assert.ok(sets.length >= 2, 'expected a base rule and a phone override')
-  const last = sets[sets.length - 1]
-  assert.equal(last[1], '7', 'the phone override must come last, or the base rule wins on a phone')
-  const before = css.slice(0, last.index)
-  assert.ok(/@media[^{]*max-width[^{]*\{[^@]*$/.test(before.slice(-200)) || css.slice(last.index - 120, last.index).includes('max-width'),
-    'and it must be inside the phone media query')
+  const rules = [...css.matchAll(/#inv\s*\{([^}]*)\}/g)].map((m) => m[1])
+  assert.ok(rules.some((r) => /flex:\s*none/.test(r)),
+    '#inv must not shrink, or the panel crushes the pack before the log')
+  assert.ok(!rules.some((r) => /overflow-y:\s*auto/.test(r)),
+    'a pack that scrolls inside itself is a pack shorter than its rows')
+  const cols = [...css.matchAll(/#inv\s*\{[^}]*grid-template-columns:\s*repeat\((\d+)/g)].map((m) => +m[1])
+  assert.equal(cols.length, 1, 'one column rule for every screen, no override to fall out of order')
+  const slots = +/const INV_SLOTS = (\d+)/.exec(win)?.[1]
+  assert.equal(slots % cols[0], 0, `${slots} slots in ${cols[0]} columns leaves a ragged last row`)
 })
 
 // ---- TURNING THE SOUND ON IS NOT ARRIVING AT THE DOOR ----
@@ -841,8 +839,10 @@ test('every weapon the world has is drawn by the one drawing', async () => {
     'these bows are drawn in the fist as well as on the back, so they are '
       + 'carried two at a time: ' + twice.join(', '))
 
-  // and both poses must reach it, or they will drift apart again
-  assert.equal((win.match(/heldWeapon\(cx,/g) || []).length, 2,
+  // and both poses must reach it, or they will drift apart again. A weapon
+  // dropped in a fall is a third use of the same drawing, which is the point:
+  // what matters is that nothing draws a weapon any other way.
+  assert.ok((win.match(/heldWeapon\(cx,/g) || []).length >= 2,
     'the carried pose and the fight pose must both call the one drawing')
 })
 
@@ -906,8 +906,10 @@ test('each family of weapon swings its own arc, and a gambit swings further', ()
   const i = win.indexOf('const SWING_OF = (it) =>')
   assert.ok(i > 0, 'every weapon swings the same arc again')
   const table = win.slice(i, win.indexOf('\n  const striking', i))
-  const arcs = [...table.matchAll(/\[\s*(-?[\d.]+),\s*([\d.]+),\s*(\d+)\]/g)]
-    .map((m) => [+m[1], +m[2], +m[3]])
+  // each family is stated as where the weapon is wound up to and where it
+  // lands; the travel between them is what the arm turns through
+  const arcs = [...table.matchAll(/ARC\(\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(\d+)\)/g)]
+    .map((m) => [+m[1], Math.abs(+m[2] - +m[1]), +m[3]])
   assert.ok(arcs.length >= 4, 'read ' + arcs.length + ' arcs; expected one per family')
   assert.equal(new Set(arcs.map((a) => a.join())).size, arcs.length,
     'two families are given the same arc, so they move identically')
@@ -2737,4 +2739,33 @@ test('a right-click reaches what is under a creature, and the glass opens a list
   assert.match(gb, /chooseAction\(\[/, 'the glass still changes your face with no choice')
   assert.match(gb, /the face you were born with/,
     'there is no way back to the face you started with')
+})
+
+// ---- THE WINDOW'S COPIES OF THE WEAPON TABLE ARE THE ENGINE'S ----
+//
+// Three faults found in one afternoon of trying weapons, all the same fault:
+// the window held its own copy of a fact about a weapon and the copy was
+// wrong. The fire siphon swung every 3 here and every 2 in the world; the
+// torch was missing; the gold chain was two-handed in neither, though it is
+// the old chain gilded. And nothing told the window a siphon burns brimstone,
+// so a dry one chased a creature for ever without striking.
+test('the window knows each weapon the way the engine does', () => {
+  const block = (name, o = '{', c = '}') => {
+    const i = win.indexOf(name)
+    assert.ok(i > 0, name + ' is gone or renamed')
+    const a = win.indexOf(o, i)
+    return new Function('return ' + win.slice(a, win.indexOf(c, a) + 1))()
+  }
+  const every = block('const WEAPON_EVERY = '), reach = block('const WEAPON_REACH = ')
+  const fuel = block('const WEAPON_FUEL = ')
+  const two = new Set(block('const TWO_HANDED = new Set(', '[', ']'))
+  const off = []
+  for (const [k, v] of Object.entries(E.WEAPONS)) {
+    if ((every[k] ?? 2) !== (v.every ?? 2)) off.push(k + ' swings every ' + every[k] + ' here and ' + v.every + ' in the world')
+    if ((reach[k] ?? 1) !== (v.reach ?? 1)) off.push(k + ' reaches ' + reach[k] + ' here and ' + v.reach + ' in the world')
+    if ((fuel[k] ?? null) !== (v.fuel ?? null)) off.push(k + ' burns ' + fuel[k] + ' here and ' + v.fuel + ' in the world')
+  }
+  for (const k of E.TWO_HANDED) if (!two.has(k)) off.push(k + ' takes both hands in the world and one here')
+  for (const k of two) if (!E.TWO_HANDED.has(k)) off.push(k + ' takes both hands here and one in the world')
+  assert.deepEqual(off, [])
 })

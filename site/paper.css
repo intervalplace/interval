@@ -657,3 +657,14 @@ tr.mine td:nth-child(2) { color: var(--bk-brown); }
   nav.stone a { padding: 0 8px; font-size: 10px; letter-spacing: 1.2px; }
   nav.stone a.here::after { left: 8px; right: 8px; }
 }
+/* AND ON A PHONE THE SIX STILL FIT ON ONE LINE. At 390px the last word, MAP,
+ * fell onto a line of its own behind a divider that now separated it from
+ * nothing. Tighter spacing keeps the running head a single line down to the
+ * narrowest phones in use. */
+@media (max-width: 420px) {
+  nav.stone a { padding: 0 5px; letter-spacing: .6px; }
+  nav.stone a.here::after { left: 5px; right: 5px; }
+}
+@media (max-width: 360px) {
+  nav.stone a { font-size: 9px; letter-spacing: .3px; padding: 0 4px; }
+}
