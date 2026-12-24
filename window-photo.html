@@ -9345,9 +9345,9 @@ const EQUIP_SLOT_OF = (item) =>
 // and the twenty-one weapons that take both hands, from the same place
 const TWO_HANDED = new Set([
   'iron-spear', 'steel-spear', 'quick-spear', 'bone-spear', 'iron-mell', 'steel-mell',
-  'quick-mell', 'great-sword', 'great-crossbow', 'quick-flail', 'old-chain', 'wooden-bow',
+  'quick-mell', 'great-sword', 'great-crossbow', 'quick-flail', 'old-chain', 'gold-chain', 'wooden-bow',
   'horn-bow', 'sigil-bow', 'heartwood-bow', 'dragonbow', 'crossbow', 'handgonne', 'staff',
-  'heartwood-staff', 'goo-staff'
+  'heartwood-staff', 'goo-staff', 'great-mell', 'hollow-bow', 'bone-staff'
 ])
 const WEARABLE = (it) => EQUIPPABLE.has(it)
   || /^(hood|fallstone):[0-9a-f]{64}:[0-9]{1,15}$/.test(it ?? '')
