@@ -547,10 +547,14 @@ let RES = 1
 // world you stood around in and wrong for one you cross. The island is now
 // 896x512 with five-minute journeys and something to look at every twenty
 // tiles; through a keyhole that reads as walking down a corridor. The
-// default opens to about eighteen tiles wide, and the citizen can choose.
-const ZOOM_STEPS = [1.17, 0.98, 0.78, 0.62, 0.50]
+// default opened to about eighteen tiles wide, and the citizen can choose.
+//
+// Eighteen tiles drew every citizen and creature small enough that a fight
+// was hard to read, so the default is now 'near', about eleven tiles wide,
+// and the whole scale moved in with it. The wide views stay a press away.
+const ZOOM_STEPS = [1.55, 1.25, 1.00, 0.78, 0.60]
 const ZOOM_NAMES = ['close', 'near', 'open', 'wide', 'far']
-let zoomIx = 2                     // 'open': ~18 x 13 tiles
+let zoomIx = 1                     // 'near': ~11 x 8 tiles
 let ZOOM = ZOOM_STEPS[zoomIx]
 let ZR = ZOOM * RES
 const TILE = 40
@@ -560,9 +564,9 @@ function setZoom(ix) {
   ZOOM = ZOOM_STEPS[zoomIx]; ZR = ZOOM * RES
   VIEW_W = 14 / ZOOM; VIEW_H = 10 / ZOOM
   feed('View: ' + ZOOM_NAMES[zoomIx] + '.')
-  try { localStorage.setItem('interval.zoom', String(zoomIx)) } catch {}
+  try { localStorage.setItem('interval.view', String(zoomIx)) } catch {}
 }
-try { const z = parseInt(localStorage.getItem('interval.zoom') ?? '', 10)
+try { const z = parseInt(localStorage.getItem('interval.view') ?? '', 10)
       if (Number.isInteger(z)) { zoomIx = Math.max(0, Math.min(ZOOM_STEPS.length - 1, z))
         ZOOM = ZOOM_STEPS[zoomIx]; ZR = ZOOM * RES; VIEW_W = 14 / ZOOM; VIEW_H = 10 / ZOOM } } catch {}
 // ---------------------------------------------------------------------
@@ -7541,7 +7545,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b118'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b119'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -20466,6 +20470,16 @@ document.getElementById('say').addEventListener('keydown', (e) => {
   e.target.value = ''
   e.target.blur() // hands back to the world, so the next keystroke is speech again
 })
+
+// and the mouse wheel over the world does the same, one step a notch
+let _wheelSum = 0
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault()
+  _wheelSum += e.deltaY
+  if (Math.abs(_wheelSum) < 60) return
+  setZoom(zoomIx + (_wheelSum > 0 ? 1 : -1))
+  _wheelSum = 0
+}, { passive: false })
 
 // ---- speak without stopping ----
 // You should not have to put down what you are doing and find a box with the
