@@ -7560,7 +7560,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b121'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b122'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -17324,8 +17324,13 @@ function drawScene(now) {
         // both the easiest thing to draw and the truest.
         const _bbr = Math.sin(now / 900 + m.x) * 0.7          // the ribs
         const _brt = Math.sin(now / 1500 + m.y * 0.6) * 2.2   // the snout, working
-        cx.fillStyle = '#4a3a2c'; cx.beginPath(); cx.ellipse(X + 20, Y + 25, 13, 8 + _bbr, 0, 0, 7); cx.fill()
-        cx.fillStyle = '#3a2c20'; cx.beginPath(); cx.ellipse(X + 30, Y + 22 + _brt, 7, 6, 0, 0, 7); cx.fill()
+        // §7h: legs first, rounded and edged like everything else now, so the
+        // body stands on them instead of hovering over four black bars
+        for (const bx of [12.6, 17.6, 23.6, 27.6]) { rbox(X + bx, Y + 28, 3.4, 8.6, 1.3); inked('#2e2218', 0.6) }
+        cx.beginPath(); cx.ellipse(X + 20, Y + 25, 13, 8 + _bbr, 0, 0, 7); inked('#4a3a2c')
+        cx.fillStyle = '#5a4836'; cx.beginPath(); cx.ellipse(X + 18, Y + 21.6, 8.4, 3, 0, 0, 7); cx.fill()   // light on the back
+        cx.beginPath(); cx.ellipse(X + 30, Y + 22 + _brt, 7, 6, 0, 0, 7); inked('#3a2c20')
+        cx.beginPath(); cx.ellipse(X + 36, Y + 24 + _brt, 2.4, 2.2, 0, 0, 7); inked('#5c4636', 0.6)   // the snout
         // the tusks and the eye belong to the HEAD and move with it; the legs
         // belong to the ground and do not. The first version translated once
         // and took the legs down into the earth with the snout.
@@ -17334,8 +17339,6 @@ function drawScene(now) {
         cx.beginPath(); cx.moveTo(X + 35, Y + 23); cx.lineTo(X + 38, Y + 19); cx.lineTo(X + 36, Y + 24); cx.fill()
         cx.fillStyle = '#c46a2a'; cx.beginPath(); cx.arc(X + 32, Y + 20, 1.6, 0, 7); cx.fill()
         cx.restore()
-        cx.fillStyle = '#2a1f16'
-        for (const bx of [13, 18, 24, 28]) cx.fillRect(X + bx, Y + 31, 3, 6)
         cx.restore()
         return
       }
@@ -17347,14 +17350,14 @@ function drawScene(now) {
         // §7ej: THE HEAD DIPS. The sheep has grazed since it was drawn and the
         // goat on the same hill did not move at all.
         const _gz = Math.sin(now / 1200 + m.x * 0.8) * 1.8
-        cx.fillStyle = '#cdc3b0'; cx.beginPath(); cx.ellipse(X + 19, Y + 24, 11, 7, 0, 0, 7); cx.fill()
+        for (const bx of [12.4, 16.6, 22, 25.4]) { rbox(X + bx, Y + 27, 2.4, 9.4, 1); inked('#8a7f6c', 0.6) }
+        cx.beginPath(); cx.ellipse(X + 19, Y + 24, 11, 7, 0, 0, 7); inked('#cdc3b0')
         cx.save(); cx.translate(0, _gz)
-        cx.fillStyle = '#e4dcc9'; cx.beginPath(); cx.arc(X + 29, Y + 20, 6, 0, 7); cx.fill()
+        cx.beginPath(); cx.arc(X + 29, Y + 20, 6, 0, 7); inked('#e4dcc9')
+        cx.fillStyle = '#1c1710'; cx.fillRect(X + 30.6, Y + 18.6, 1.5, 1.5)          // an eye
         cx.strokeStyle = '#6b5a44'; cx.lineWidth = 2                    // swept horns
         cx.beginPath(); cx.moveTo(X + 29, Y + 15); cx.quadraticCurveTo(X + 35, Y + 11, X + 32, Y + 8); cx.stroke()
         cx.restore()
-        cx.fillStyle = '#8a7f6c'
-        for (const bx of [13, 18, 23]) cx.fillRect(X + bx, Y + 30, 2, 7)
         cx.restore()
         return
       }
@@ -17366,10 +17369,13 @@ function drawScene(now) {
         // §7ej: a crow's wings on the frame clock. On the tick clock this
         // was one flap a second, which is not flight, it is a shrug.
         const flap = Math.sin(now / 240 + m.x * 2) * 2
-        cx.fillStyle = '#1c1c22'; cx.beginPath(); cx.ellipse(X + 20, Y + 24, 8, 6, 0, 0, 7); cx.fill()
+        cx.strokeStyle = '#3a3226'; cx.lineWidth = 1                 // the legs
+        cx.beginPath(); cx.moveTo(X + 18, Y + 29); cx.lineTo(X + 18, Y + 33); cx.moveTo(X + 22, Y + 29); cx.lineTo(X + 22, Y + 33); cx.stroke()
+        cx.beginPath(); cx.ellipse(X + 20, Y + 24, 8, 6, 0, 0, 7); inked('#24242b')
         cx.beginPath(); cx.moveTo(X + 13, Y + 22 - flap); cx.lineTo(X + 20, Y + 20)
-        cx.lineTo(X + 27, Y + 22 + flap); cx.lineTo(X + 20, Y + 26); cx.fill()
-        cx.fillStyle = '#2a2a32'; cx.beginPath(); cx.arc(X + 26, Y + 18, 4, 0, 7); cx.fill()
+        cx.lineTo(X + 27, Y + 22 + flap); cx.lineTo(X + 20, Y + 26); cx.closePath(); inked('#1c1c22', 0.6)
+        cx.beginPath(); cx.arc(X + 26, Y + 18, 4, 0, 7); inked('#2e2e37')
+        cx.fillStyle = '#d9c46a'; cx.fillRect(X + 27, Y + 16.6, 1.2, 1.2)            // the eye
         cx.fillStyle = '#c9a03a'
         cx.beginPath(); cx.moveTo(X + 29, Y + 18); cx.lineTo(X + 34, Y + 19); cx.lineTo(X + 29, Y + 20); cx.fill()
         cx.restore()
@@ -17493,12 +17499,16 @@ function drawScene(now) {
         // which is the whole of what a slither looks like at this size.
         const _sl = Math.sin(now / 700 + m.y * 1.1) * 4
         const _sh = Math.sin(now / 700 + m.y * 1.1 + 1.2) * 1.4
-        cx.strokeStyle = '#5a6b34'; cx.lineWidth = 4; cx.lineCap = 'round'
-        cx.beginPath(); cx.moveTo(X + 9, Y + 30)
-        cx.quadraticCurveTo(X + 20 + _sl, Y + 20, X + 31, Y + 27 + _sh); cx.stroke()
+        cx.lineCap = 'round'
+        for (const [c9, w9] of [[CIT_INK, 5.6], ['#5a6b34', 4]]) {    // edge, then the body over it
+          cx.strokeStyle = c9; cx.lineWidth = w9
+          cx.beginPath(); cx.moveTo(X + 9, Y + 30)
+          cx.quadraticCurveTo(X + 20 + _sl, Y + 20, X + 31, Y + 27 + _sh); cx.stroke()
+        }
         cx.lineWidth = 1.6; cx.strokeStyle = '#2f3a1c'
         cx.beginPath(); cx.moveTo(X + 12, Y + 28); cx.quadraticCurveTo(X + 20 + _sl, Y + 22, X + 29, Y + 26); cx.stroke()
-        cx.fillStyle = '#6d8140'; cx.beginPath(); cx.arc(X + 32, Y + 27 + _sh, 3.4, 0, 7); cx.fill()
+        cx.lineCap = 'butt'
+        cx.beginPath(); cx.ellipse(X + 32.4, Y + 27 + _sh, 4, 3.2, 0, 0, 7); inked('#6d8140')
         cx.fillStyle = '#d8b83c'; cx.beginPath(); cx.arc(X + 33, Y + 26 + _sh, 1.2, 0, 7); cx.fill()
         cx.restore()
         return
@@ -17532,15 +17542,12 @@ function drawScene(now) {
         cx.beginPath(); cx.moveTo(X + 11, Y + 37); cx.lineTo(X + 14 + sway, Y + 15)
         cx.lineTo(X + 26 + sway, Y + 15); cx.lineTo(X + 29, Y + 37)
         for (let k = 0; k < 4; k++) cx.lineTo(X + 27 - k * 5, Y + 34 + (k % 2) * 3)
-        cx.closePath(); cx.fill()
-        cx.fillStyle = '#6a6752'                       // the arm, winding back
-        cx.save(); cx.translate(X + 20 + sway, Y + 20); cx.rotate(wind * 0.9)
-        cx.fillRect(-2, -2, 14, 4)
-        cx.fillStyle = '#8a8578'                       // and what is in the hand
-        cx.beginPath(); cx.arc(13, 0, 3, 0, 7); cx.fill()
+        cx.closePath(); inked('#4a4738')
+        cx.save(); cx.translate(X + 20 + sway, Y + 20); cx.rotate(wind * 0.9)   // the arm, winding back
+        rbox(-2, -2, 14, 4, 1.6); inked('#6a6752', 0.7)
+        cx.beginPath(); cx.arc(13, 0, 3, 0, 7); inked('#8a8578', 0.7)            // and what is in the hand
         cx.restore()
-        cx.fillStyle = '#b8b09a'                       // the skull
-        cx.beginPath(); cx.arc(X + 20 + sway, Y + 14, 5.5, 0, 7); cx.fill()
+        cx.beginPath(); cx.arc(X + 20 + sway, Y + 14, 5.5, 0, 7); inked('#b8b09a')  // the skull
         cx.fillStyle = '#2a1c14'                       // sockets, and the jaw hanging
         cx.beginPath(); cx.arc(X + 18 + sway, Y + 13, 1.7, 0, 7); cx.fill()
         cx.beginPath(); cx.arc(X + 22.4 + sway, Y + 13, 1.7, 0, 7); cx.fill()
@@ -17557,10 +17564,11 @@ function drawScene(now) {
         const drift = Math.sin(now / 8300 + m.y * 0.36) * 1.4
         cx.fillStyle = 'rgba(120,150,140,.22)'
         cx.beginPath(); cx.ellipse(X + 20, Y + 26 + drift, 11, 13, 0, 0, 7); cx.fill()
-        cx.fillStyle = '#6d7b72'
         cx.beginPath(); cx.moveTo(X + 12, Y + 36); cx.lineTo(X + 15, Y + 12 + drift)
-        cx.lineTo(X + 25, Y + 12 + drift); cx.lineTo(X + 28, Y + 36); cx.fill()
-        cx.fillStyle = '#c9c2ac'; cx.beginPath(); cx.arc(X + 20, Y + 13 + drift, 5.5, 0, 7); cx.fill()
+        cx.lineTo(X + 25, Y + 12 + drift); cx.lineTo(X + 28, Y + 36)
+        for (let k = 0; k < 4; k++) cx.lineTo(X + 26 - k * 4.6, Y + 33.6 + (k % 2) * 2.4)   // the hem, worn ragged
+        cx.closePath(); inked('#6d7b72')
+        cx.beginPath(); cx.arc(X + 20, Y + 13 + drift, 5.5, 0, 7); inked('#c9c2ac')
         cx.fillStyle = '#1a2420'
         cx.beginPath(); cx.arc(X + 18, Y + 13 + drift, 1.5, 0, 7); cx.fill()
         cx.beginPath(); cx.arc(X + 22, Y + 13 + drift, 1.5, 0, 7); cx.fill()
@@ -17578,13 +17586,13 @@ function drawScene(now) {
         // bitten by empty air.
         // §7ej: on the frame clock, or four imps bob in one-second steps
         const bob = Math.sin(now / 5600 + m.x * 1.26 + m.y * 0.54) * 1.6
-        cx.fillStyle = '#5d5a52'
-        cx.beginPath(); cx.arc(X + 20, Y + 24 + bob, 8, 0, 7); cx.fill()
-        cx.fillStyle = '#6e6b61'
         cx.beginPath(); cx.moveTo(X + 13, Y + 19 + bob); cx.lineTo(X + 16, Y + 10 + bob)
-        cx.lineTo(X + 19, Y + 18 + bob); cx.closePath(); cx.fill()
+        cx.lineTo(X + 19, Y + 18 + bob); cx.closePath(); inked('#6e6b61', 0.7)
         cx.beginPath(); cx.moveTo(X + 21, Y + 18 + bob); cx.lineTo(X + 25, Y + 10 + bob)
-        cx.lineTo(X + 27, Y + 19 + bob); cx.closePath(); cx.fill()
+        cx.lineTo(X + 27, Y + 19 + bob); cx.closePath(); inked('#6e6b61', 0.7)
+        for (const fx of [15, 22.4]) { rbox(X + fx, Y + 29 + bob, 2.6, 4.6, 1); inked('#4c4a43', 0.6) }   // feet
+        cx.beginPath(); cx.arc(X + 20, Y + 24 + bob, 8, 0, 7); inked('#5d5a52')
+        cx.fillStyle = '#6e6b61'; cx.beginPath(); cx.ellipse(X + 18.4, Y + 21 + bob, 4.4, 2.6, 0, 0, 7); cx.fill()
         cx.fillStyle = '#d8963c'
         cx.beginPath(); cx.arc(X + 17, Y + 23 + bob, 1.7, 0, 7); cx.fill()
         cx.beginPath(); cx.arc(X + 24, Y + 23 + bob, 1.7, 0, 7); cx.fill()
@@ -17629,20 +17637,17 @@ function drawScene(now) {
         const graze = Math.sin(now / 1300 + m.x * 0.7) * 1.6      // the head dips
         const drift = Math.sin(now / 1900 + m.y * 0.5) * 0.8
         shadow(X, Y, 11)
-        cx.strokeStyle = '#6b6355'; cx.lineWidth = 1.6           // four legs
-        for (const lx of [-6, -2, 3, 7]) {
-          cx.beginPath(); cx.moveTo(X + 20 + lx, Y + 24); cx.lineTo(X + 20 + lx, Y + 30); cx.stroke()
-        }
+        for (const lx of [-6, -2, 3, 7]) { rbox(X + 19.1 + lx, Y + 24, 2, 7, 0.9); inked('#4a443a', 0.5) }   // four legs
         cx.fillStyle = '#e8e4d8'                                  // the fleece
         cx.beginPath(); cx.ellipse(X + 19 + drift, Y + 20, 12, 8.5, 0, 0, 7); cx.fill()
         cx.fillStyle = '#d4cfc0'                                  // clumps of it
         for (const [wx, wy, wr] of [[-7, -4, 4], [0, -6, 4.6], [7, -3, 4], [-4, 3, 3.6], [5, 3, 3.6]]) {
           cx.beginPath(); cx.arc(X + 19 + drift + wx, Y + 20 + wy, wr, 0, 7); cx.fill()
         }
-        cx.strokeStyle = '#b8b2a2'; cx.lineWidth = 1
+        cx.strokeStyle = CIT_INK; cx.lineWidth = 0.8
         cx.beginPath(); cx.ellipse(X + 19 + drift, Y + 20, 12, 8.5, 0, 0, 7); cx.stroke()
         cx.fillStyle = '#3a352e'                                  // the face, dipped to the grass
-        cx.beginPath(); cx.ellipse(X + 31 + drift, Y + 20 + graze, 4.4, 3.6, 0.3, 0, 7); cx.fill()
+        cx.beginPath(); cx.ellipse(X + 31 + drift, Y + 20 + graze, 4.4, 3.6, 0.3, 0, 7); inked(cx.fillStyle)
         cx.fillStyle = '#2a251f'                                  // ears
         for (const ey of [-3, 3]) {
           cx.beginPath(); cx.ellipse(X + 29 + drift, Y + 18 + graze + ey, 2.2, 1.2, 0.4, 0, 7); cx.fill()
@@ -17675,7 +17680,7 @@ function drawScene(now) {
         // the shell
         cx.fillStyle = '#a34a2c'
         cx.beginPath(); cx.ellipse(X + 20, Y + 20 + sway * 0.4, 13, 9, 0, 0, 7); cx.fill()
-        cx.strokeStyle = '#5e2415'; cx.lineWidth = 1.4; cx.stroke()
+        cx.strokeStyle = CIT_INK; cx.lineWidth = 1; cx.stroke()
         cx.fillStyle = '#c46340'
         cx.beginPath(); cx.ellipse(X + 20, Y + 17 + sway * 0.4, 10, 5.4, 0, 0, 7); cx.fill()
         cx.fillStyle = 'rgba(94,36,21,.35)'                  // plates
@@ -17692,7 +17697,7 @@ function drawScene(now) {
           const cxp = X + 20 + side * 15, cyp = Y + 15
           cx.fillStyle = '#b3542f'
           poly([[cxp, cyp], [cxp + side * 7, cyp - 3 - claw * side], [cxp + side * 8, cyp + 1],
-                [cxp + side * 6, cyp + 4]], '#b3542f', '#5e2415')
+                [cxp + side * 6, cyp + 4]], '#b3542f', CIT_INK)
           cx.fillStyle = '#8e3d22'
           poly([[cxp + side * 3, cyp + 1], [cxp + side * 8, cyp + 1],
                 [cxp + side * 7, cyp + 4 + claw * side * 0.4]], '#8e3d22')
@@ -17710,7 +17715,9 @@ function drawScene(now) {
       }
       if (m.type === 'troll') {
         const heave = Math.sin(now / 800 + m.x) * 1
-        poly([[X+6,Y+33],[X+8,Y+12+heave],[X+20,Y+6+heave],[X+32,Y+12+heave],[X+34,Y+33]], '#5c6b52', '#2a3324')
+        // §7h: on two thick legs, so it is a body standing and not a mound
+        for (const lx of [11, 23.6]) { rbox(X + lx, Y + 28, 5.4, 8, 2); inked('#4c5a43', 0.8) }
+        poly([[X+6,Y+31],[X+8,Y+12+heave],[X+20,Y+6+heave],[X+32,Y+12+heave],[X+34,Y+31]], '#5c6b52', CIT_INK)
         poly([[X+10,Y+30],[X+12,Y+14+heave],[X+20,Y+10+heave],[X+28,Y+14+heave],[X+30,Y+30]], '#6b7a5e')
         cx.fillStyle = 'rgba(0,0,0,.2)'; cx.fillRect(X + 12, Y + 20 + heave, 16, 2)
         cx.fillStyle = '#c9302c'
@@ -17729,12 +17736,28 @@ function drawScene(now) {
         return
       }
       if (m.type === 'bear') {
+        // §7h: A BEAR, NOT A TENT. It was two brown wedges with a pair of
+        // circles on top, and beside a citizen drawn as one figure it read as
+        // a heap. Four heavy legs, the shoulder hump, a head with a muzzle,
+        // and the same dark edge the citizen and the boar have.
         const lum = Math.sin(now / 500 + m.x) * 0.8
-        poly([[X+5,Y+31],[X+8,Y+15+lum],[X+20,Y+10+lum],[X+32,Y+15+lum],[X+35,Y+31]], '#6b4a2e', '#33220f')
-        poly([[X+9,Y+28],[X+12,Y+17+lum],[X+20,Y+13+lum],[X+28,Y+17+lum],[X+31,Y+28]], '#7d5a3a')
-        const hx2 = MF > 0 ? 29 : 11
-        cx.fillStyle = '#6b4a2e'; cx.beginPath(); cx.arc(X + hx2 - MF * 3, Y + 11 + lum, 3, 0, 7); cx.arc(X + hx2 + MF * 3, Y + 11 + lum, 3, 0, 7); cx.fill()
-        cx.fillStyle = '#c9302c'; cx.fillRect(X + hx2 + MF * 2, Y + 17 + lum, 2.2, 2.2)
+        const pad = engaged ? Math.sin(now / 180) * 1.2 : 0
+        cx.save()
+        if (MF < 0) { cx.translate(X + 20, 0); cx.scale(-1, 1); cx.translate(-(X + 20), 0) }
+        for (const [lx, d] of [[10, 1], [16, -1], [24, -1], [29.5, 1]]) {
+          rbox(X + lx + d * pad, Y + 26, 4, 9.4, 1.6); inked('#4a321c', 0.7)
+        }
+        cx.beginPath(); cx.ellipse(X + 15, Y + 16 + lum, 7, 5, 0, 0, 7); inked('#6b4a2e')     // the hump
+        cx.beginPath(); cx.ellipse(X + 19, Y + 23 + lum, 13.5, 8.4, 0, 0, 7); inked('#6b4a2e')
+        cx.fillStyle = '#7d5a3a'; cx.beginPath(); cx.ellipse(X + 18, Y + 20 + lum, 8.6, 3.6, 0, 0, 7); cx.fill()
+        for (const [ex, ey] of [[29, 15], [33.6, 14.4]]) {
+          cx.beginPath(); cx.arc(X + ex, Y + ey + lum, 2.2, 0, 7); inked('#5a3d24', 0.7)
+        }
+        cx.beginPath(); cx.ellipse(X + 32, Y + 20 + lum, 6, 5.2, 0, 0, 7); inked('#6b4a2e')
+        cx.beginPath(); cx.ellipse(X + 36.6, Y + 22 + lum, 3.2, 2.5, 0, 0, 7); inked('#8f6e4a', 0.7)
+        cx.fillStyle = '#1c130b'; cx.beginPath(); cx.arc(X + 39, Y + 21.4 + lum, 1.1, 0, 7); cx.fill()
+        cx.fillStyle = '#c9302c'; cx.fillRect(X + 33.4, Y + 18.4 + lum, 1.9, 1.9)
+        cx.restore()
         if (_showHp) {
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#4a1008'; cx.fillRect(X + 11, Y + 4, 18, 3)
@@ -17744,15 +17767,32 @@ function drawScene(now) {
         return
       }
       if (m.type === 'wolf') {
+        // §7h: A WOLF ON ITS LEGS. It was a grey lozenge lying on the grass
+        // with a wedge for a head. Now it stands: four legs that lope, a deep
+        // chest, a head held up with an ear and a long muzzle, a brush tail.
         const lope = Math.sin(now / 300 + m.x) * 0.8
-        poly([[X+7,Y+28+lope],[X+12,Y+21+lope],[X+27,Y+21+lope],[X+33,Y+26+lope],[X+29,Y+31],[X+11,Y+31]], '#6e6e72', '#3a3a3e')
-        poly([[X+9,Y+24+lope],[X+13,Y+22+lope],[X+26,Y+22+lope],[X+29,Y+25+lope],[X+26,Y+29],[X+12,Y+29]], '#82828a')
-        const hx2 = MF > 0 ? 30 : 10
-        poly([[X+hx2-MF*2,Y+24+lope],[X+hx2+MF*7,Y+22+lope],[X+hx2+MF*8,Y+26+lope],[X+hx2,Y+27+lope]], '#6e6e72', '#3a3a3e')
-        poly([[X+hx2+MF*2,Y+21+lope],[X+hx2+MF*5,Y+17+lope],[X+hx2+MF*6,Y+22+lope]], '#5a5a5e')
-        cx.fillStyle = '#c9302c'; cx.fillRect(X + hx2 + MF * 4, Y + 23 + lope, 1.8, 1.8)
-        const tx2 = MF > 0 ? 6 : 34
-        poly([[X+tx2,Y+26+lope],[X+tx2-MF*5,Y+22+lope+Math.sin(now/250)*1.5],[X+tx2-MF*2,Y+28]], '#5a5a5e')
+        const gait = engaged ? Math.sin(now / 120) * 1.4 : Math.sin(now / 300 + m.x) * 0.6
+        cx.save()
+        if (MF < 0) { cx.translate(X + 20, 0); cx.scale(-1, 1); cx.translate(-(X + 20), 0) }
+        cx.strokeStyle = CIT_INK; cx.lineWidth = 4.4; cx.lineCap = 'round'                  // the tail
+        cx.beginPath(); cx.moveTo(X + 10, Y + 23 + lope)
+        cx.quadraticCurveTo(X + 4, Y + 22, X + 3, Y + 17 + Math.sin(now / 250) * 1.5); cx.stroke()
+        cx.strokeStyle = '#5e5e64'; cx.lineWidth = 2.8
+        cx.beginPath(); cx.moveTo(X + 10, Y + 23 + lope)
+        cx.quadraticCurveTo(X + 4, Y + 22, X + 3, Y + 17 + Math.sin(now / 250) * 1.5); cx.stroke()
+        cx.lineCap = 'butt'
+        for (const [lx, d] of [[11, 1], [15, -1], [24.5, -1], [28.5, 1]]) {
+          rbox(X + lx + d * gait, Y + 26, 2.6, 9, 1.1); inked('#55555b', 0.6)
+        }
+        cx.beginPath(); cx.ellipse(X + 19.5, Y + 24 + lope, 11, 5.6, 0, 0, 7); inked('#6e6e74')
+        cx.fillStyle = '#8a8a90'; cx.beginPath(); cx.ellipse(X + 21, Y + 26.6 + lope, 7.6, 2.2, 0, 0, 7); cx.fill()
+        poly([[X + 29.4, Y + 17.4 + lope], [X + 30.2, Y + 12 + lope], [X + 32.8, Y + 16.6 + lope]], '#55555b', CIT_INK)
+        cx.beginPath(); cx.ellipse(X + 31, Y + 20 + lope, 4.6, 4, 0, 0, 7); inked('#6e6e74')
+        poly([[X + 33, Y + 18.4 + lope], [X + 39.4, Y + 21 + lope], [X + 38.6, Y + 22.6 + lope],
+              [X + 33, Y + 23.4 + lope]], '#6e6e74', CIT_INK)
+        cx.fillStyle = '#161619'; cx.beginPath(); cx.arc(X + 39, Y + 21.6 + lope, 1, 0, 7); cx.fill()
+        cx.fillStyle = '#c9302c'; cx.fillRect(X + 32.3, Y + 18.6 + lope, 1.7, 1.7)
+        cx.restore()
         if (_showHp) {
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#4a1008'; cx.fillRect(X + 13, Y + 14, 14, 3)
@@ -17883,15 +17923,20 @@ function drawScene(now) {
         const lurch = engaged ? Math.abs(Math.sin(now / 170 + m.x)) * 2.4 : Math.sin(now / 560 + m.x) * 1.2
         cx.fillStyle = 'rgba(0,0,0,0.25)'; cx.beginPath(); cx.ellipse(X + 20, Y + 33, 7, 2.4, 0, 0, 7); cx.fill()
         // legs, dragging
-        cx.fillStyle = '#4a4038'; cx.fillRect(X + 16, Y + 27, 3, 7); cx.fillRect(X + 21, Y + 27 - lurch * 0.3, 3, 7)
+        rbox(X + 16, Y + 27, 3, 7, 1); inked('#4a4038', 0.6)
+        rbox(X + 21, Y + 27 - lurch * 0.3, 3, 7, 1); inked('#4a4038', 0.6)
         // hunched torso, grave-green grey
-        poly([[X+15, Y+14-lurch], [X+25, Y+15-lurch], [X+24, Y+28], [X+16, Y+28]], '#5a6150', '#2e332a')
+        poly([[X+15, Y+14-lurch], [X+25, Y+15-lurch], [X+24, Y+28], [X+16, Y+28]], '#5a6150', CIT_INK)
         poly([[X+17, Y+16-lurch], [X+23, Y+16-lurch], [X+22, Y+27], [X+18, Y+27]], '#6e755f')
         // a hanging arm reaching forward
-        cx.strokeStyle = '#4a4038'; cx.lineWidth = 2.6
-        cx.beginPath(); cx.moveTo(X + 20, Y + 17 - lurch); cx.lineTo(X + 20 + MF * 9, Y + 24 + (engaged ? lurch : 0)); cx.stroke()
+        cx.lineCap = 'round'
+        for (const [c9, w9] of [[CIT_INK, 3.8], ['#4a4038', 2.6]]) {
+          cx.strokeStyle = c9; cx.lineWidth = w9
+          cx.beginPath(); cx.moveTo(X + 20, Y + 17 - lurch); cx.lineTo(X + 20 + MF * 9, Y + 24 + (engaged ? lurch : 0)); cx.stroke()
+        }
+        cx.lineCap = 'butt' 
         // gaunt head, hollow eyes, ember spark of the King's will
-        cx.fillStyle = '#7a7a68'; cx.beginPath(); cx.arc(X + 20, Y + 9 - lurch, 4.6, 0, 7); cx.fill()
+        cx.beginPath(); cx.arc(X + 20, Y + 9 - lurch, 4.6, 0, 7); inked('#7a7a68')
         cx.fillStyle = '#20221c'; cx.fillRect(X + 17.6, Y + 8 - lurch, 1.9, 2); cx.fillRect(X + 20.5, Y + 8 - lurch, 1.9, 2)
         cx.fillStyle = '#b060c0'; cx.fillRect(X + 18 + MF * 0.4, Y + 8.3 - lurch, 0.9, 0.9); cx.fillRect(X + 20.9 + MF * 0.4, Y + 8.3 - lurch, 0.9, 0.9)
         if (_showHp) {
@@ -17921,7 +17966,7 @@ function drawScene(now) {
         // ground shadow
         cx.fillStyle = 'rgba(30,10,40,0.35)'; cx.beginPath(); cx.ellipse(X + 19, Y + 34, 12, 3.4, 0, 0, 7); cx.fill()
         // the long royal robe, deep death-purple with bone trim
-        poly([[X+19, Y+6+breathe], [X+30, Y+16], [X+27, Y+35], [X+11, Y+35], [X+8, Y+16]], '#3a2440', '#1c1020')
+        poly([[X+19, Y+6+breathe], [X+30, Y+16], [X+27, Y+35], [X+11, Y+35], [X+8, Y+16]], '#3a2440', CIT_INK)
         poly([[X+19, Y+9+breathe], [X+26, Y+17], [X+24, Y+33], [X+14, Y+33], [X+12, Y+17]], '#4e3356')
         // bone hands crossed at the front
         cx.fillStyle = '#d8d0c0'
@@ -17930,8 +17975,7 @@ function drawScene(now) {
         cx.strokeStyle = '#c8c0b0'; cx.lineWidth = 1
         for (let r = 0; r < 3; r++) { cx.beginPath(); cx.moveTo(X + 16, Y + 13 + r * 2.4 + breathe); cx.lineTo(X + 23, Y + 13 + r * 2.4 + breathe); cx.stroke() }
         // the skull
-        cx.fillStyle = '#e6e0cd'
-        cx.beginPath(); cx.arc(X + 19, Y + 8 + breathe, 5.6, 0, 7); cx.fill()
+        cx.beginPath(); cx.arc(X + 19, Y + 8 + breathe, 5.6, 0, 7); inked('#e6e0cd')
         cx.fillStyle = '#cfc7b4'; cx.fillRect(X + 16.2, Y + 10 + breathe, 5.6, 3)  // jaw
         cx.fillStyle = '#1a0a20'; cx.fillRect(X + 16.4, Y + 7 + breathe, 2.4, 2.6); cx.fillRect(X + 19.8, Y + 7 + breathe, 2.4, 2.6)  // sockets
         // the violet will burning in the sockets
@@ -17974,7 +18018,7 @@ function drawScene(now) {
         cx.quadraticCurveTo(cxm - w, cym - h * 0.9, cxm, cym - h)
         cx.quadraticCurveTo(cxm + w, cym - h * 0.9, cxm + w, Y + 31)
         cx.closePath(); cx.fill()
-        cx.strokeStyle = '#1f554f'; cx.lineWidth = 1.4; cx.stroke()
+        cx.strokeStyle = CIT_INK; cx.lineWidth = 1; cx.stroke()
         // what it has swallowed, darker and slower than the skin
         cx.globalAlpha = 0.5; cx.fillStyle = '#17403c'
         cx.beginPath(); cx.ellipse(cxm + Math.sin(now / 900) * 3, cym - h * 0.25, 4.2, 3.2, 0, 0, 7); cx.fill()
@@ -17999,17 +18043,29 @@ function drawScene(now) {
       // THE GOBLIN IS ALSO THE FALLBACK. Anything that reaches here has no
       // branch of its own and is drawn as a goblin, which is deliberate and
       // was silent: see the quencher just above, which took it for months.
-      // the goblin: two-tone body, ears, club
-      poly([[X+20,Y+11-hop],[X+28,Y+20-hop],[X+24,Y+34],[X+16,Y+34],[X+12,Y+20-hop]], '#4e7d2a', '#2c4a15')
-      poly([[X+20,Y+13-hop],[X+25,Y+21-hop],[X+22,Y+33],[X+18,Y+33],[X+15,Y+21-hop]], '#5c8f35')
-      poly([[X+12,Y+15-hop],[X+9,Y+9-hop],[X+15,Y+13-hop]], '#4e7d2a') // ears
-      poly([[X+28,Y+15-hop],[X+31,Y+9-hop],[X+25,Y+13-hop]], '#4e7d2a')
+      // the goblin: a big head with long ears on a small pot-bellied body,
+      // bowed legs, and a club. §7h: it was one green kite, the body and the
+      // head the same shape, and read as a leaf with eyes.
+      for (const lx of [16, 21.4]) {
+        rbox(X + lx, Y + 28.5, 2.8, 5.4, 1.1); inked('#3e6322', 0.6)
+        cx.beginPath(); cx.ellipse(X + lx + 1.4 + MF * 0.8, Y + 34, 2.4, 1.2, 0, 0, 7); inked('#3e6322', 0.6)
+      }
+      cx.beginPath(); cx.ellipse(X + 20, Y + 24.5 - hop, 6.4, 5.8, 0, 0, 7); inked('#4e7d2a')
+      poly([[X + 14.6, Y + 26.5 - hop], [X + 25.4, Y + 26.5 - hop], [X + 24, Y + 30.5 - hop],
+            [X + 20, Y + 29 - hop], [X + 16, Y + 30.5 - hop]], '#6b5233', CIT_INK)          // the rag at the hips
+      poly([[X + 15.4, Y + 14.6 - hop], [X + 7.6, Y + 10.4 - hop], [X + 15, Y + 17.4 - hop]], '#5c8f35', CIT_INK)  // ears
+      poly([[X + 24.6, Y + 14.6 - hop], [X + 32.4, Y + 10.4 - hop], [X + 25, Y + 17.4 - hop]], '#5c8f35', CIT_INK)
+      cx.beginPath(); cx.ellipse(X + 20, Y + 15.4 - hop, 6, 5.2, 0, 0, 7); inked('#5c8f35')
       cx.fillStyle = '#c9302c'
-      cx.fillRect(X + 15.5 + MF * 1.2, Y + 15 - hop, 2.4, 2.4); cx.fillRect(X + 22 + MF * 1.2, Y + 15 - hop, 2.4, 2.4)
-      cx.save(); cx.translate(X + (MF > 0 ? 28 : 12), Y + 24 - hop)
+      cx.fillRect(X + 16.4 + MF * 1.2, Y + 13.6 - hop, 2.2, 2.2); cx.fillRect(X + 21.4 + MF * 1.2, Y + 13.6 - hop, 2.2, 2.2)
+      cx.fillStyle = '#1e2a10'; cx.fillRect(X + 17.4 + MF * 1.2, Y + 18 - hop, 5, 0.9)        // the mouth
+      cx.fillStyle = '#e8e0c8'; cx.fillRect(X + 18.4 + MF * 1.2, Y + 17.4 - hop, 1, 1.2)      // and a tooth
+      cx.save(); cx.translate(X + (MF > 0 ? 25.6 : 14.4), Y + 21.6 - hop)
       cx.rotate(MF * (engaged ? Math.sin(now / 160) * 0.5 : 0.4))
-      cx.fillStyle = '#5c4023'; cx.fillRect(-1.2, -8, 2.4, 10)
-      cx.fillStyle = '#6e5433'; cx.beginPath(); cx.arc(0, -9, 3, 0, 7); cx.fill()
+      rbox(-1.3, -0.6, 2.6, 4.6, 1.2); inked('#4e7d2a', 0.6)                                    // the arm
+      cx.translate(0, 2.4)
+      rbox(-1.2, -8, 2.4, 10, 0.8); inked('#5c4023', 0.6)
+      cx.beginPath(); cx.arc(0, -9, 3, 0, 7); inked('#6e5433', 0.7)
       cx.restore()
       if (_showHp) {
         cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar

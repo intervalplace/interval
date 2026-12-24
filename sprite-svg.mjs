@@ -478,11 +478,17 @@ const beastChain = (file) => {
   // that copy, so handing it the engine's put NaN through every health bar:
   // nothing then differed between a creature at full health and one at half,
   // no bar was found, and all of them printed with the bar still on.
+  const ink = W.indexOf('const CIT_INK = ', pa)
+  if (ink < 0) throw new Error('sprite-svg: window-web.html no longer has CIT_INK after poly()')
+  const inkEnd = W.indexOf('\n', ink) + 1
   const ma = W.indexOf('const MOB_STATS = {')
   if (ma < 0) throw new Error('sprite-svg: window-web.html no longer has MOB_STATS')
   return {
     chain: W.slice(a, b),
-    poly: W.slice(pa, W.indexOf('\n}', pa) + 2),
+    // and the helpers drawn beside it: the rounded box and the dark edge the
+    // creatures share with the citizen. They sit after poly() and end at the
+    // ink's own line, so the slice runs to there.
+    poly: W.slice(pa, inkEnd),
     stats: W.slice(ma, W.indexOf('\n}', ma) + 2),
   }
 }
