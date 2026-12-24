@@ -304,12 +304,28 @@
   #inv { flex: none; align-content: start; }
   #feed div { margin-bottom: 1px; }
   #status { font-size: 10px; color: #8a7a5c; }
+  /* THE DOOR STANDS TO ONE SIDE OF THE FOUNTAIN. The world behind it is
+     live and still, so it is not blurred: the shade falls only under the
+     card, and the place you are about to stand in is left in the light.
+     On a phone the card sits at the foot and the fountain above it. */
   #gate {
     position: fixed; inset: 0; z-index: 10;
-    background: radial-gradient(ellipse at center, rgba(10,8,5,.10) 0%, rgba(8,6,4,.62) 80%);
-    backdrop-filter: blur(1.2px) saturate(.92);
-    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(90deg, rgba(8,6,4,.62) 0%, rgba(8,6,4,.30) 38%, rgba(8,6,4,.04) 70%);
+    display: flex; align-items: center; justify-content: flex-start;
+    padding: 0 max(24px, 6vw);
   }
+  @media (max-width: 700px) {
+    #gate { justify-content: center; align-items: flex-end; padding: 0 0 max(16px, env(safe-area-inset-bottom));
+      background: linear-gradient(0deg, rgba(8,6,4,.66) 0%, rgba(8,6,4,.30) 45%, rgba(8,6,4,.04) 75%); }
+  }
+  #gatefoot { margin-top: 14px; display: flex; justify-content: center; gap: 14px; }
+  #gatefoot button { background: none; border: 0; padding: 4px 2px; margin: 0; cursor: pointer;
+    color: #8a7a5c; font: 11px Verdana, Geneva, sans-serif; letter-spacing: .04em; }
+  #gatefoot button:hover { color: var(--gold); }
+  #gatefoot #musicbtn[data-on="0"] { color: #5e5442; }
+  #keyopen::after { content: ' \25B8'; }
+  #keyopen[aria-expanded="true"]::after { content: ' \25BE'; }
+  body.at-door #noughthud { display: none !important; }
   /* A login screen shows scenery and nothing else. These are DOM, not
      canvas, so the gate's blur never touched them. */
   body.at-door #panel, body.at-door #status, body.at-door #feed,
@@ -389,13 +405,6 @@
   #gatebtn:disabled { color: var(--dim); cursor: wait; }
   #gatebtn:active { border-top-color: #1c1710; border-left-color: #1c1710;
     border-bottom-color: var(--stone-lt); border-right-color: var(--stone-lt); }
-  #musicbtn {
-    display: inline-block; margin: 10px auto 0; padding: 5px 12px; cursor: pointer;
-    background: #1a1206; border: 1px solid #4a3c24; border-radius: 3px;
-    color: var(--gold); font: bold 11px Verdana, sans-serif; letter-spacing: .4px;
-  }
-  #musicbtn:hover { border-color: var(--gold); color: var(--gold-hi); }
-  #musicbtn[data-on="0"] { color: var(--dim); }
 /* one row: three buttons on two lines left one of them stranded */
 .keyrow{margin-top:8px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.keybtn{min-height:30px;padding:4px 9px;margin:0;border-radius:4px;border:1px solid #55483a;background:#17120b;color:#8a7a5c;font:600 10px Verdana,Geneva,sans-serif;letter-spacing:.06em}
 </style>
@@ -406,20 +415,26 @@
     <div class="torch l"></div><div class="torch r"></div>
     <h1>INTERVAL</h1>
     <div class="sub">a world that runs on rules, not servers</div>
-    <div style="color:#6e6656;font-size:10px;letter-spacing:.14em;margin-bottom:14px;margin-top:-12px">the flat window</div>
     <div id="gateinfo">waking the world&hellip;</div>
     <input id="gatename" maxlength="12" placeholder="choose a name (optional)" autocomplete="off">
     <!-- appearance is set at a looking-glass in the world, not here. The
          door asks for a name and nothing else. -->
-    <div><button id="musicbtn" type="button">music: on</button>
-    <button id="daybtn" type="button">day: cycle</button></div>
     <div id="gatedetail" style="font-size:11px;color:var(--dim);margin:6px 0;user-select:none"></div>
     <button id="gatebtn" disabled>&hellip;</button>
-    <div id="gatekey"></div>
-    <div class="keyrow">
-      <button type="button" class="keybtn" data-ik="export">export key</button>
-      <button type="button" class="keybtn" data-ik="import">import key</button>
-      <button type="button" class="keybtn" data-ik="proof">save citizen</button>
+    <!-- settings and the key are things a citizen reaches for now and then,
+         so they sit quietly under the door rather than on it -->
+    <div id="gatefoot">
+      <button id="musicbtn" type="button">music: on</button>
+      <button id="daybtn" type="button">day: cycle</button>
+      <button id="keyopen" type="button" aria-expanded="false">your key</button>
+    </div>
+    <div id="keyparts" hidden>
+      <div id="gatekey"></div>
+      <div class="keyrow">
+        <button type="button" class="keybtn" data-ik="export">export key</button>
+        <button type="button" class="keybtn" data-ik="import">import key</button>
+        <button type="button" class="keybtn" data-ik="proof">save citizen</button>
+      </div>
     </div>
   </div>
 </div>
@@ -7545,7 +7560,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b119'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b120'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9605,14 +9620,28 @@ function noughtLine(s) {
   if (crossSentAt >= 0) return 'At the fountain. One soul is born each interval; waiting your turn\u2026'
   return 'Your wait is kept. The fountain in Anchor will take you.'
 }
+let gateWorld = ''
+function showKeyParts(open) {
+  const kp = document.getElementById('keyparts'), ko = document.getElementById('keyopen')
+  if (!kp || !ko) return
+  kp.hidden = !open
+  ko.setAttribute('aria-expanded', open ? 'true' : 'false')
+}
+document.getElementById('keyopen')?.addEventListener('click', (e) => {
+  e.stopPropagation()
+  showKeyParts(document.getElementById('keyparts').hidden)
+})
 function updateGate(s, worldId) {
   // §0: the LIVE state, so the LIVE identity -- `myId` is the practice body
   // while a resident is in Nought.
   const me = s.players[worldId_me()]
   const souls = Object.keys(s.players).length
   const awakeN = Object.values(s.players).filter(p => isAwake(p, s.tick)).length
+  // one line: the world is running and people are in it. The world's id
+  // goes with the key, for whoever needs it.
   document.getElementById('gateinfo').textContent =
-    'interval ' + s.tick.toLocaleString() + ', ' + awakeN + ' awake of ' + souls + ' soul' + (souls === 1 ? '' : 's') + ', world ' + (worldId ?? '').slice(0, 12) + '\u2026'
+    awakeN + ' of ' + souls + ' citizen' + (souls === 1 ? '' : 's') + ' awake in Tallyholm, at interval ' + s.tick.toLocaleString() + '.'
+  gateWorld = worldId ?? ''
   const btn = document.getElementById('gatebtn')
   keepAttending(s)
   const w = myWait(s)
@@ -9672,9 +9701,12 @@ function updateGate(s, worldId) {
       + 'and nothing here can hurt you. The fountain in Anchor is the way out.'
   document.getElementById('gatename').style.display = (me?.name) ? 'none' : 'block'
   const keyEl = document.getElementById('gatekey')
-  if (keyEl) keyEl.textContent = ownKey
+  if (keyEl) keyEl.textContent = (ownKey
     ? 'your key lives in this browser and never leaves it (' + ownKey.pub.slice(0, 8) + '\u2026)':
-    myId ? 'identity held by the pillar for you (key ' + myId.slice(0, 8) + '\u2026)' : ''
+    myId ? 'identity held by the pillar for you (key ' + myId.slice(0, 8) + '\u2026)' : '')
+    + (gateWorld ? ', world ' + gateWorld.slice(0, 12) + '\u2026' : '')
+  // the crossing will not go until the key is out, so then the key is shown
+  if (/^Export your key/.test(btn.textContent)) showKeyParts(true)
   validateGateName(s)
 }
 
@@ -10043,6 +10075,7 @@ function noughtHud(s) {
   if (!s) { if (hudEl) hudEl.style.display = 'none'; return }
   if (!hudEl) {
     hudEl = document.createElement('div')
+    hudEl.id = 'noughthud'
     // max-content: centred from the middle of the screen, a box has only the
     // right-hand half to grow into, and on a phone it wrapped to six lines
     hudEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:60;'
@@ -20303,14 +20336,31 @@ document.getElementById('gatebtn').addEventListener('click', () => fadeMusicOut(
 //
 // So this steers the world's own camera and gets out of the way. What waits
 // behind the gate is the world itself, at this tick, with whoever is in it.
-// You enter what you were looking at.
-const PAN_WAY = [
-  [0.22, 0.52], [0.34, 0.42], [0.44, 0.38], [0.58, 0.46],
-  [0.68, 0.62], [0.78, 0.44], [0.86, 0.32], [0.62, 0.20],
-  [0.46, 0.14], [0.34, 0.20], [0.42, 0.72], [0.48, 0.84],
-  [0.32, 0.74], [0.22, 0.52],
-]
-const PAN_SPEED = 1.25        // TILES per second. A drift, not a journey.
+//
+// AND IT HOLDS STILL. It used to glide round the island on a spline, and a
+// blurred field sliding under the words you are trying to read is tiring to
+// look at, while most of what it crossed was empty grass. The camera now
+// stands at the fountain in Anchor, where a new citizen appears, and the card
+// stands beside it rather than over it. The place is busy without the camera
+// moving, and you enter exactly what you were looking at.
+let doorAt = null
+function doorPoint() {
+  if (doorAt) return doorAt
+  for (const n of Object.values(curState?.nodes ?? {}))
+    if (n.type === 'fountain') return (doorAt = { x: n.x + 0.5, y: n.y + 0.5 })
+  const a = anchorRectC()          // not kept: the world has not answered yet
+  return { x: (a.x0 + a.x1 + 1) / 2, y: (a.y0 + a.y1 + 1) / 2 }
+}
+// where on the screen the fountain should stand: the middle of whatever the
+// card leaves free, beside it on a desktop and above it on a phone
+function doorScreen(vw, vh) {
+  const b = document.getElementById('gatebox')?.getBoundingClientRect()
+  if (!b || !b.width) return [vw / 2, vh / 2]
+  const right = vw - b.right, above = b.top
+  if (right > 200 && right >= above) return [b.right + right / 2, vh / 2]
+  if (above > 120) return [vw / 2, above * 0.55]
+  return [vw / 2, vh / 2]
+}
 
 // Until the world answers, there is nothing for drawScene to draw, and
 // 'waking the world...' over black is a poor welcome. This paints ground only
@@ -20322,19 +20372,7 @@ document.body.insertBefore(panCv, document.getElementById('gate'))
 const panCx = panCv.getContext('2d')
 const panGround = document.createElement('canvas')
 const panGx = panGround.getContext('2d')
-let panKey = '', panT = 0, panLast = 0, panSig = ''
-
-function panSpline(t) {
-  const n = PAN_WAY.length
-  const i = Math.floor(t) % n, f = t - Math.floor(t)
-  const p = (k) => PAN_WAY[((i + k) % n + n) % n]
-  const cr = (a, b, c, d) => {
-    const t2 = f * f, t3 = t2 * f
-    return 0.5 * ((2*b) + (-a + c)*f + (2*a - 5*b + 4*c - d)*t2 + (-a + 3*b - 3*c + d)*t3)
-  }
-  return [cr(p(-1)[0], p(0)[0], p(1)[0], p(2)[0]) * W,
-          cr(p(-1)[1], p(0)[1], p(1)[1], p(2)[1]) * H]
-}
+let panKey = '', panSig = ''
 
 function panFrame(now) {
   requestAnimationFrame(panFrame)
@@ -20344,39 +20382,37 @@ function panFrame(now) {
   // are DOM, not canvas, so the gate's blur never touched them and the skill
   // list has been reading through it all along.
   document.body.classList.toggle('at-door', atDoor)
-  if (!atDoor) { panCv.style.display = 'none'; panLast = 0; return }
+  if (!atDoor) { panCv.style.display = 'none'; return }
 
-  const dt = panLast ? Math.min(0.05, (now - panLast) / 1000) : 0
-  panLast = now
-  // constant speed along the spline: step t, measure how far that moved in
-  // tiles, and rescale, so the pace is even however far apart the scenes sit
-  if (dt) {
-    const [x0, y0] = panSpline(panT)
-    const [x1, y1] = panSpline(panT + 0.001)
-    const per = Math.max(1e-4, Math.hypot(x1 - x0, y1 - y0) / 0.001)
-    panT += (PAN_SPEED * dt) / per
-  }
-  const [fx, fy] = panSpline(panT)
-
+  const { x: fx, y: fy } = doorPoint()
+  const vw = innerWidth, vh = innerHeight
+  const [sx, sy] = doorScreen(vw, vh)
+  // At the door #world is shown full bleed with object-fit: cover, so its
+  // 560x400 keyhole is scaled by k0 and centred. Work back from where the
+  // fountain should land on the screen to where the camera must stand.
+  const k0 = Math.max(vw / BASE_W, vh / 400)
+  const u = (sx - (vw - BASE_W * k0) / 2) / (BASE_W * k0)
+  const v = (sy - (vh - 400 * k0) / 2) / (400 * k0)
   // drawScene only moves the camera itself when it can find you in the state,
   // and before entering it cannot -- so cam is ours to steer, and the world
   // renders wherever we point it. Clamped exactly as drawScene clamps.
-  cam.x = Math.max(0, Math.min(Math.max(0, W - VIEW_W), fx - VIEW_W / 2))
-  cam.y = Math.max(0, Math.min(Math.max(0, H - VIEW_H), fy - VIEW_H / 2))
+  cam.x = Math.max(0, Math.min(Math.max(0, W - VIEW_W), fx - u * BASE_W / (TILE * ZOOM)))
+  cam.y = Math.max(0, Math.min(Math.max(0, H - VIEW_H), fy - v * 400 / (TILE * ZOOM)))
 
   if (curState && groundReady) { panCv.style.display = 'none'; return }
 
   // ---- the waking gap: our own ground, same tiles, no life in them yet ----
   panCv.style.display = 'block'
   const sig = W + 'x' + H + ':' + GEN
-  if (sig !== panSig) { panSig = sig; panKey = '' }
+  if (sig !== panSig) { panSig = sig; panKey = ''; doorAt = null }
   const dpr = Math.min(2, window.devicePixelRatio || 1)
   const w = Math.round(panCv.clientWidth * dpr), h = Math.round(panCv.clientHeight * dpr)
   if (panCv.width !== w || panCv.height !== h) { panCv.width = w; panCv.height = h; panKey = '' }
 
-  const vwT = w / (TILE * dpr), vhT = h / (TILE * dpr), M = 6
-  const ox = Math.max(0, Math.floor(fx - vwT / 2) - M)
-  const oy = Math.max(0, Math.floor(fy - vhT / 2) - M)
+  const k = ZOOM * k0, M = 6           // css px per drawn pixel, as #world will show it
+  const vwT = vw / (TILE * k), vhT = vh / (TILE * k)
+  const ox = Math.max(0, Math.floor(fx - sx / (TILE * k)) - M)
+  const oy = Math.max(0, Math.floor(fy - sy / (TILE * k)) - M)
   const cw = Math.ceil(vwT) + M * 2 + 2, ch = Math.ceil(vhT) + M * 2 + 2
   const key = ox + ':' + oy + ':' + cw + ':' + ch + ':' + panSig
   if (key !== panKey) {
@@ -20392,10 +20428,8 @@ function panFrame(now) {
   }
   panCx.setTransform(1, 0, 0, 1, 0, 0)
   panCx.fillStyle = '#1b2a1a'; panCx.fillRect(0, 0, w, h)
-  panCx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  panCx.drawImage(panGround,
-    (ox * TILE) - (fx * TILE - vwT * TILE / 2),
-    (oy * TILE) - (fy * TILE - vhT * TILE / 2))
+  panCx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0)
+  panCx.drawImage(panGround, (ox - fx) * TILE + sx / k, (oy - fy) * TILE + sy / k)
   panCx.setTransform(1, 0, 0, 1, 0, 0)
 }
 requestAnimationFrame(panFrame)
