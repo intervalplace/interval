@@ -407,6 +407,44 @@
     border-bottom-color: var(--stone-lt); border-right-color: var(--stone-lt); }
 /* one row: three buttons on two lines left one of them stranded */
 .keyrow{margin-top:8px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.keybtn{min-height:30px;padding:4px 9px;margin:0;border-radius:4px;border:1px solid #55483a;background:#17120b;color:#8a7a5c;font:600 10px Verdana,Geneva,sans-serif;letter-spacing:.06em}
+
+/* THE PHONE IS ONE SCREEN (see phoneLayout). Upright and in the world only:
+   the door keeps its own full-bleed layout, and a phone on its side keeps the
+   stacked one, because a world given the height of a sideways phone is a
+   letterbox. */
+#strip, #tabbar, #tabbody, #vitals { display: none; }
+@media (max-width: 900px) and (orientation: portrait) {
+  body:not(.at-door) { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  body:not(.at-door) #frame { width: 100%; height: 100%; max-height: 100%; border: 0; flex-direction: column; }
+  body:not(.at-door) #view { flex: 1 1 0; min-height: 0; overflow: hidden; align-self: stretch; max-height: none; }
+  body:not(.at-door) #strip:not([hidden]) { display: block; flex: none; padding: 5px 12px 6px;
+    background: var(--board); border-bottom: 1px solid var(--stone-dk);
+    font: 10.5px/1.5 Verdana, Geneva, sans-serif; letter-spacing: .03em; color: #9a8f78; }
+  #strip b { color: #e8c06a; font-weight: bold; }
+  #strip .srow { display: flex; justify-content: space-between; gap: 10px; color: #cbbf9e; }
+  #strip .stime { color: #9a8f78; white-space: nowrap; }
+  body:not(.at-door) #panel { flex: none; overflow: hidden; padding: 6px 8px 8px; gap: 6px; }
+  body:not(.at-door) #vitals { display: flex; align-items: center; gap: 10px; flex: none; }
+  #vitals #whoami { flex: none; }
+  #vitals #hpbar { flex: 1 1 auto; height: 16px; }
+  #vitals #hptext { line-height: 16px; }
+  body:not(.at-door) #feed { flex: none; height: 78px; min-height: 0; font-size: 11px; }
+  body:not(.at-door) #tabbar { display: flex; gap: 4px; flex: none; }
+  #tabbar button { flex: 1 1 0; margin: 0; padding: 7px 4px; border-radius: 3px;
+    background: var(--stone-dk); border: 1px solid var(--edge); color: var(--dim);
+    font: 11px Verdana, Geneva, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+  #tabbar button[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); }
+  body:not(.at-door) #tabbody:not([hidden]) { display: block; flex: none; max-height: 36dvh;
+    overflow-y: auto; overscroll-behavior: contain; }
+  #tabbody .tabsec { display: flex; flex-direction: column; gap: 6px; }
+  #tabbody .tabsec[hidden] { display: none; }
+  /* the tab names the panel, so the panel's own heading and fold go */
+  #tabbody #packh, #tabbody #wornh, #tabbody #skillsbtn { display: none; }
+  #tabbody #skills { display: grid !important; }
+  #tabbody #topnav { margin: 4px 0 0; flex: none; }
+  /* said in the strip instead */
+  #noughthud, #wayout, #noughtbanner, #dial { display: none !important; }
+}
 </style>
 </head>
 <body>
@@ -468,6 +506,7 @@
   <span class="nwin">the flat window</span>
 </nav>
 <div id="frame">
+  <div id="strip" hidden></div>
   <div id="view" style="position:relative"><canvas id="world" width="560" height="400"></canvas></div>
   <div id="panel" class="stone">
     <h2 id="whoami">connecting…</h2>
@@ -517,15 +556,15 @@
     <div id="mystint" style="font-size:11px;color:var(--dim);cursor:pointer;
       padding:3px 0;border-bottom:1px solid var(--edge);margin-bottom:3px"></div>
     <h2 id="friendsh" style="display:none">Names you keep</h2><div id="friends" style="font-size:12px"></div>
-    <h2>Worn</h2><div id="worn"></div>
+    <h2 id="wornh">Worn</h2><div id="worn"></div>
     <!-- §5t-iii: and how you swing sits under the hand it applies to, rather
          than four lines above in a header that no longer exists. -->
     <div id="stylebar" style="margin-top:2px" title="how you swing: 1 aim, 2 even, 3 force"></div>
-    <h2>Pack</h2><div id="inv"></div>
+    <h2 id="packh">Pack</h2><div id="inv"></div>
     <div id="itemname"></div>
     <div id="feed" class="stone"></div>
     <div id="sndtoggle" style="font-size:10px;color:var(--dim);cursor:pointer;user-select:none"></div>
-    <div style="display:flex;gap:4px;align-items:stretch">
+    <div id="sayrow" style="display:flex;gap:4px;align-items:stretch">
       <button id="scopeBtn" title="heard by those around you, click for far"
         style="background:var(--stone-dk);border:1px solid var(--stone-lt);color:var(--dim);
                font:11px Verdana,Geneva,sans-serif;padding:5px 7px;cursor:pointer;min-width:38px">near</button>
@@ -573,17 +612,20 @@ let zoomIx = 1                     // 'near': ~11 x 8 tiles
 let ZOOM = ZOOM_STEPS[zoomIx]
 let ZR = ZOOM * RES
 const TILE = 40
-let VIEW_W = 14 / ZOOM, VIEW_H = 10 / ZOOM
+// the view's height over its width: the 560x400 keyhole, except on a phone,
+// where the world takes the height the panel leaves it (see fitCanvas)
+let VIEW_ASPECT = 400 / 560
+let VIEW_W = 14 / ZOOM, VIEW_H = VIEW_W * VIEW_ASPECT
 function setZoom(ix) {
   zoomIx = Math.max(0, Math.min(ZOOM_STEPS.length - 1, ix))
   ZOOM = ZOOM_STEPS[zoomIx]; ZR = ZOOM * RES
-  VIEW_W = 14 / ZOOM; VIEW_H = 10 / ZOOM
+  VIEW_W = 14 / ZOOM; VIEW_H = VIEW_W * VIEW_ASPECT
   feed('View: ' + ZOOM_NAMES[zoomIx] + '.')
   try { localStorage.setItem('interval.view', String(zoomIx)) } catch {}
 }
 try { const z = parseInt(localStorage.getItem('interval.view') ?? '', 10)
       if (Number.isInteger(z)) { zoomIx = Math.max(0, Math.min(ZOOM_STEPS.length - 1, z))
-        ZOOM = ZOOM_STEPS[zoomIx]; ZR = ZOOM * RES; VIEW_W = 14 / ZOOM; VIEW_H = 10 / ZOOM } } catch {}
+        ZOOM = ZOOM_STEPS[zoomIx]; ZR = ZOOM * RES; VIEW_W = 14 / ZOOM; VIEW_H = VIEW_W * VIEW_ASPECT } } catch {}
 // ---------------------------------------------------------------------
 // GEOGRAPHY IS LAW, AND THIS WINDOW WAS IN BREACH.
 //
@@ -3271,10 +3313,18 @@ let vignette = null
 const cv = document.getElementById('world'), cx = cv.getContext('2d')
 // keep the canvas the size it is shown at, times the device ratio
 const BASE_W = 560   // the keyhole: what this window has always shown
+// A PHONE HELD UPRIGHT IS ONE SCREEN. See phoneLayout.
+const phoneQ = matchMedia('(max-width: 900px) and (orientation: portrait)')
+const phoneOn = () => phoneQ.matches && !document.body.classList.contains('at-door')
 function fitCanvas() {
   const dpr = Math.min(3, window.devicePixelRatio || 1)
   const cssW = cv.clientWidth || BASE_W
-  const cssH = Math.round(cssW * 400 / BASE_W)       // the window's own shape
+  // On a phone the world is as tall as the panel lets it be. The width is
+  // still the keyhole, so the tiles stay the size they are and only the
+  // number of rows changes: a phone held upright sees further north and
+  // south, never a smaller citizen.
+  const room = phoneOn() ? cv.parentElement.clientHeight : 0
+  const cssH = room > 80 ? room : Math.round(cssW * 400 / BASE_W)       // the window's own shape
   let w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssH * dpr))
   // a ceiling, so a very large display does not ask for a canvas nobody can paint
   const CAP = 2600
@@ -3293,9 +3343,120 @@ function fitCanvas() {
   cv.style.height = cssH + 'px'
   RES = res
   ZR = ZOOM * RES
+  VIEW_ASPECT = cssH / cssW; VIEW_H = VIEW_W * VIEW_ASPECT
+  vignette = null
+  if (gl && glCv) { glCv.height = Math.round(glCv.width * VIEW_ASPECT); gl.viewport(0, 0, glCv.width, glCv.height) }
   return true
 }
 window.addEventListener('resize', () => { fitCanvas() })
+
+// ---- THE PHONE IS ONE SCREEN ----
+// Stacked under the world, the panel was a column taller than any phone:
+// spells, the kit, skills, a promise, worn, how you swing, the pack, and the
+// log LAST, so the conversation this world is built around sat furthest from
+// the thumb. And four boxes floated over all of it, the practice notice, the
+// way out, the footer and the dial, each pinned to the screen with no idea
+// where the others were.
+//
+// So on a phone held upright: one strip over the world says everything the
+// floating boxes said; under the world, the health bar, the last few lines of
+// talk and the box you answer in, always; and under those one panel at a
+// time, chosen from a row of tabs. Tap the open tab and it closes, and the
+// world takes the room. Nothing is rebuilt for this: the same elements are
+// moved into the tabs and moved home again when the phone turns sideways.
+const PHONE_TABS = [
+  // the bars the window slips in over the pack (selling, a haul, a choice) go
+  // with it: each is inserted just before #inv, wherever #inv is
+  ['pack', 'Pack', ['packh', 'choosebar', 'haulbar', 'sellbar', 'inv', 'itemname']],
+  ['worn', 'Worn', ['wornh', 'worn', 'stylebar']],
+  ['skills', 'Skills', ['skillsbtn', 'skills', 'bookbtn', 'bookpanel']],
+  ['more', 'More', ['kitbtn', 'kitpanel', 'mystint', 'friendsh', 'friends', 'sndtoggle', 'topnav', 'status']],
+]
+let phoneTab = 'pack'
+try { const t = localStorage.getItem('interval.tab'); if (t !== null) phoneTab = t } catch {}
+// where each moved element came from, held by a marker left in its place
+const _phoneHomes = new Map()
+function phoneMove(el, to) {
+  if (!el) return
+  if (!_phoneHomes.has(el)) { const mark = document.createComment(el.id); el.before(mark); _phoneHomes.set(el, mark) }
+  to.appendChild(el)
+}
+let _phoneBuilt = null
+function phoneLayout(on) {
+  if (!on) {
+    // anything added to a tab while the phone was upright has no home of its
+    // own; it goes back beside the element it was standing in front of
+    const strays = []
+    for (const sec of Object.values(_phoneBuilt?.secs ?? {})) for (const el of [...sec.children]) {
+      if (_phoneHomes.has(el)) continue
+      let n = el.nextElementSibling
+      while (n && !_phoneHomes.has(n)) n = n.nextElementSibling
+      strays.push([el, n])
+    }
+    for (const [el, mark] of _phoneHomes) mark.replaceWith(el)
+    _phoneHomes.clear()
+    for (const [el, n] of strays) if (n) n.before(el)
+    return
+  }
+  const panel = document.getElementById('panel')
+  if (!_phoneBuilt) {
+    const vitals = document.createElement('div'); vitals.id = 'vitals'
+    const bar = document.createElement('div'); bar.id = 'tabbar'
+    const body = document.createElement('div'); body.id = 'tabbody'
+    const secs = {}
+    for (const [k, name] of PHONE_TABS) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.tab = k; b.textContent = name
+      b.onclick = () => {
+        phoneTab = phoneTab === k ? '' : k
+        try { localStorage.setItem('interval.tab', phoneTab) } catch {}
+        phonePaint()
+      }
+      bar.appendChild(b)
+      const sec = document.createElement('div'); sec.className = 'tabsec'; sec.dataset.tab = k
+      body.appendChild(sec); secs[k] = sec
+    }
+    _phoneBuilt = { vitals, bar, body, secs }
+  }
+  const { vitals, bar, body, secs } = _phoneBuilt
+  panel.prepend(vitals)
+  phoneMove(document.getElementById('whoami'), vitals)
+  phoneMove(document.getElementById('hpbar'), vitals)
+  for (const [k, , ids] of PHONE_TABS) for (const id of ids) phoneMove(document.getElementById(id), secs[k])
+  panel.appendChild(bar); panel.appendChild(body)
+  phonePaint()
+}
+function phonePaint() {
+  if (!_phoneBuilt) return
+  for (const b of _phoneBuilt.bar.children) b.setAttribute('aria-pressed', String(b.dataset.tab === phoneTab))
+  for (const [k, sec] of Object.entries(_phoneBuilt.secs)) sec.hidden = k !== phoneTab
+  _phoneBuilt.body.hidden = !phoneTab
+}
+phoneQ.addEventListener('change', (e) => phoneLayout(e.matches))
+phoneLayout(phoneQ.matches)
+
+// The strip: what the floating boxes said, in one or two lines. Each part is
+// written by the code that owns it (the practice notice, the way out, the
+// dial) and the strip only lays them out.
+const _strip = { nought: '', tally: '', cross: '', way: '', time: '', tide: '' }
+let _stripHtml = null
+function stripSet(parts) {
+  Object.assign(_strip, parts)
+  const p = _strip
+  // the tide is only news in Tallyholm: nobody in the practice world is
+  // waiting to be heard, and the line has room for one reading, not two
+  const clock = [p.time, p.tide].filter(Boolean).join(', ')
+  const first = p.nought
+    ? '<span>' + p.nought + '</span>' + (p.time ? '<span class="stime">' + p.time + '</span>' : '')
+    : (clock ? '<span>' + clock + '</span>' : '')
+  const second = [p.tally, p.cross, p.way].filter(Boolean).join(' &middot; ')
+  const html = (first ? '<div class="srow">' + first + '</div>' : '')
+    + (second ? '<div class="srow2">' + second + '</div>' : '')
+  if (html === _stripHtml) return
+  _stripHtml = html
+  const el = document.getElementById('strip')
+  el.innerHTML = html
+  el.hidden = !html
+}
 // items drawn by the same hand as the world: no emoji speaks this dialect
 const ICON_CV = {}
 function itemSprite(item) {
@@ -6357,6 +6518,7 @@ let _dial = null, _dialHidden = false
   try {
     const { makeDial } = await import('/dial.mjs')
     _dial = makeDial({ corner: 'bottom-right' })
+    _dial.el.id = 'dial'
     document.body.appendChild(_dial.el)
     try { _dialHidden = localStorage.getItem('interval.dial') === 'off' } catch {}
     _dial.setHidden(_dialHidden)
@@ -7560,7 +7722,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b122'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b123'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -10072,7 +10234,7 @@ let bannerEl = null, noughtSince = 0, saidOnce = {}
 // clock.
 let hudEl = null
 function noughtHud(s) {
-  if (!s) { if (hudEl) hudEl.style.display = 'none'; return }
+  if (!s) { if (hudEl) hudEl.style.display = 'none'; stripSet({ tally: '', cross: '' }); return }
   if (!hudEl) {
     hudEl = document.createElement('div')
     hudEl.id = 'noughthud'
@@ -10105,6 +10267,11 @@ function noughtHud(s) {
       left === 0 ? 'You can cross now, the fountain in Anchor.':
       'You can cross in ' + wordFor(left) + '.')
     + '</span>'
+  stripSet({
+    tally: live + ' in Tallyholm, tick ' + (s.tick ?? 0).toLocaleString(),
+    cross: left === null ? 'asking the world to expect you' : left === 0
+      ? '<b>you can cross now</b>' : 'cross in ' + wordFor(left),
+  })
 }
 
 // THE ARRIVAL CARD. Shown once, on foot, and dismissible.
@@ -10155,13 +10322,14 @@ function noughtCard() {
 // compass. Direction and distance, always, from wherever they are.
 let fountainEl = null
 function fountainMark(st) {
-  if (!st || !nought) { if (fountainEl) fountainEl.style.display = 'none'; return }
+  if (!st || !nought) { if (fountainEl) fountainEl.style.display = 'none'; stripSet({ way: '' }); return }
   const me = st.players[myId]; if (!me) return
   let f = null
   for (const n of Object.values(st.nodes)) if (n.type === 'fountain') { f = n; break }
   if (!f) return
   if (!fountainEl) {
     fountainEl = document.createElement('div')
+    fountainEl.id = 'wayout'
     fountainEl.style.cssText = 'position:fixed;right:10px;top:44px;z-index:62;'
       + 'font:10px/1.6 Verdana,Geneva,sans-serif;letter-spacing:.08em;color:#b8a882;'
       + 'background:rgba(12,10,8,.8);border:1px solid #3a3227;padding:5px 9px;'
@@ -10178,6 +10346,8 @@ function fountainMark(st) {
   fountainEl.innerHTML = d <= 1
     ? '<b style="color:#e0a94a">the fountain, click it to leave</b>':
     'the way out: fountain, ' + d + ' tiles ' + dir
+  stripSet({ way: d <= 1 ? '<b>the fountain is here, click it to leave</b>'
+    : 'way out: fountain, ' + d + ' tiles ' + dir })
 }
 
 // §0: THE OTHER RESIDENTS. Everyone in Nought computes their own island, so
@@ -10296,11 +10466,13 @@ function noughtBanner(on) {
     if (hudEl) hudEl.style.display = 'none'
     if (fountainEl) fountainEl.style.display = 'none'
     document.getElementById('ncard')?.remove()
+    stripSet({ nought: '', tally: '', cross: '', way: '' })
     saidOnce = {}; noughtSince = 0; return
   }
   if (!noughtSince) noughtSince = Date.now()
   if (!bannerEl) {
     bannerEl = document.createElement('div')
+    bannerEl.id = 'noughtbanner'
     bannerEl.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:61;'
       + 'font:10px/1.7 Verdana,Geneva,sans-serif;letter-spacing:.14em;text-align:center;'
       + 'color:#9a8f78;background:linear-gradient(rgba(0,0,0,0),rgba(8,7,5,.86));'
@@ -10309,6 +10481,7 @@ function noughtBanner(on) {
   }
   bannerEl.style.display = ''
   bannerEl.textContent = 'practice world, not tallyholm, nothing here is saved, nothing here is lost'
+  stripSet({ nought: '<b>Practice world</b>, nothing here is saved' })
 }
 // said once each, when it would actually mean something
 // NUDGES, TIED TO WHAT HAS HAPPENED, NOT TO A CLOCK.
@@ -10500,7 +10673,14 @@ function _onState(s, worldId, local) {
   // `Alt+C` puts it away for anybody who reads a dial and tenses rather than
   // relaxes. Closing time is announced in world state either way: putting the
   // dial away hides the display and never the fact.
-  if (_dial) _dial.update(s, myId)
+  if (_dial) {
+    _dial.update(s, myId)
+    // and the same reading in words, for the phone's strip
+    const left = _dial.el.querySelector('text')?.textContent ?? ''
+    const tide = _dial.el.lastElementChild?.textContent ?? ''
+    stripSet(_dialHidden ? { time: '', tide: '' }
+      : { time: left && left !== 'stood down' ? left + ' left today' : left, tide })
+  }
   // RECONCILE THE FACE. A set_look sent in the same interval as a spawn can
   // arrive first and be dropped, so this keeps asking until the world agrees.
   // AND IT WAITS ITS TURN. The tick line is two deep (`allocTick`: cur+1 and
@@ -12368,7 +12548,8 @@ function ensureGroundCache() {
   const key = ox + ':' + oy + ':' + cw + ':' + ch
   if (key !== gCacheKey) {
     gCacheKey = key
-    if (ground.width !== cw * TILE) { ground.width = cw * TILE; ground.height = ch * TILE }
+    // both sides: on a phone the view changes height and keeps its width
+    if (ground.width !== cw * TILE || ground.height !== ch * TILE) { ground.width = cw * TILE; ground.height = ch * TILE }
     const gg = ground.getContext('2d')
     gg.clearRect(0, 0, ground.width, ground.height)
     gg.save(); gg.translate(-ox * TILE, -oy * TILE)
@@ -19977,7 +20158,7 @@ const sndLabel = () => sndEl.textContent = 'sound: ' + (soundOn ? 'on' : 'off') 
 // ---- the WebGL composite: initialize, or fall back without fuss ----
 if (HD) try {
   glCv = document.createElement('canvas')
-  glCv.width = 1120; glCv.height = 800
+  glCv.width = 1120; glCv.height = Math.round(1120 * VIEW_ASPECT)
   glCv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges'
   cv.parentNode.appendChild(glCv)
   gl = glCv.getContext('webgl', { antialias: false })
@@ -20538,7 +20719,7 @@ function panFrame(now) {
   const key = ox + ':' + oy + ':' + cw + ':' + ch + ':' + panSig
   if (key !== panKey) {
     panKey = key
-    if (panGround.width !== cw * TILE) { panGround.width = cw * TILE; panGround.height = ch * TILE }
+    if (panGround.width !== cw * TILE || panGround.height !== ch * TILE) { panGround.width = cw * TILE; panGround.height = ch * TILE }
     panGx.clearRect(0, 0, panGround.width, panGround.height)
     panGx.save(); panGx.translate(-ox * TILE, -oy * TILE)
     try {
