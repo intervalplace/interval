@@ -7560,7 +7560,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b120'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b121'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -11699,6 +11699,29 @@ function poly(pts, fill, stroke) {
   cx.closePath(); cx.fillStyle = fill; cx.fill()
   if (stroke) { cx.strokeStyle = stroke; cx.lineWidth = 1; cx.stroke() }
 }
+// A rounded box from lines and quadratic corners rather than roundRect, so
+// the book's SVG pen, which speaks only paths, can draw it too.
+function rbox(x, y, w, h, r) {
+  cx.beginPath()
+  cx.moveTo(x + r, y); cx.lineTo(x + w - r, y); cx.quadraticCurveTo(x + w, y, x + w, y + r)
+  cx.lineTo(x + w, y + h - r); cx.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
+  cx.lineTo(x + r, y + h); cx.quadraticCurveTo(x, y + h, x, y + h - r)
+  cx.lineTo(x, y + r); cx.quadraticCurveTo(x, y, x + r, y); cx.closePath()
+}
+function inked(fill, w = 0.8) {
+  cx.fillStyle = fill; cx.fill()
+  cx.strokeStyle = CIT_INK; cx.lineWidth = w; cx.stroke()
+}
+// THE CITIZEN IS ONE FIGURE, NOT A STACK OF BOXES.
+//
+// Every part of a citizen was its own unoutlined rectangle: a square face, a
+// slab of hair laid on it, two stacked boxes for a body, bars for legs and a
+// hand floating at each side with no arm to it. Beside the creatures, which
+// are joined shapes with one dark edge round them, it read as stitched
+// together. So the parts are rounded and each carries the same dark line the
+// creatures do. The frame is unchanged, so every helm, plate, shield and
+// swing still lands where it did.
+const CIT_INK = 'rgba(18,12,7,.82)'
 
 // ---- the expanse (interval-expanse-v1): an exact mirror of worldgen-expanse.mjs ----
 // Integer math only, so this window paints the very tiles the engine placed
@@ -12846,9 +12869,15 @@ function drawCitizen(X, Y, o) {
     cx.fillStyle = '#2b2016'
     cx.fillRect(kneeX - 2.3, Y + 38.4, 4.6, 2.2)          // boot, in the stirrup
   } else {
-  cx.fillStyle = '#4a3a26'
-  cx.fillRect(X + 16 + step * 1.5, Y + 28, 3.4, 7 - Math.abs(step))
-  cx.fillRect(X + 21 - step * 1.5, Y + 28, 3.4, 7 - Math.abs(step))
+  // breeches with a boot at the foot of each, tucked up under the hem
+  for (const lx of [X + 16 + step * 1.5, X + 21 - step * 1.5]) {
+    const lh = 7 - Math.abs(step)
+    // the fill stays the plain rect check-window-reach.mjs measures the
+    // stance by; the rounded edge is laid over it
+    cx.fillStyle = '#4a3a26'; cx.fillRect(lx, Y + 28, 3.4, lh)
+    rbox(lx, Y + 27, 3.4, lh + 1, 0.9); cx.strokeStyle = CIT_INK; cx.lineWidth = 0.7; cx.stroke()
+    rbox(lx - 0.3, Y + 27 + lh - 1.2, 4, 2.2, 0.8); inked('#241a10', 0.6)
+  }
   // 6ce: GOLD LEGS. Painted over the breeches and under the tunic hem, so the
   // silhouette reads as a citizen in greaves rather than a citizen in trousers
   // the wrong colour. They defend nothing -- the whole of what they do is be
@@ -12868,7 +12897,18 @@ function drawCitizen(X, Y, o) {
   }
   // tunic (trapezoid, slight lean while working)
   const lean = swing * 1.5 * F
-  poly([[X+14+lean, Y+16], [X+26+lean, Y+16], [X+27, Y+29], [X+13, Y+29]], tunic, tunicDk)
+  // shoulders that round off, a body that widens to the hem, one dark edge
+  cx.beginPath()
+  cx.moveTo(X + 16 + lean, Y + 15.5); cx.lineTo(X + 24 + lean, Y + 15.5)
+  cx.quadraticCurveTo(X + 26.4 + lean, Y + 15.7, X + 26.4 + lean, Y + 18)
+  cx.lineTo(X + 27.2, Y + 28.4); cx.quadraticCurveTo(X + 27.2, Y + 29.2, X + 26.4, Y + 29.2)
+  cx.lineTo(X + 13.6, Y + 29.2); cx.quadraticCurveTo(X + 12.8, Y + 29.2, X + 12.8, Y + 28.4)
+  cx.lineTo(X + 13.6 + lean, Y + 18)
+  cx.quadraticCurveTo(X + 13.6 + lean, Y + 15.7, X + 16 + lean, Y + 15.5)
+  cx.closePath(); inked(tunic)
+  cx.fillStyle = tunicDk; cx.fillRect(X + 13.4, Y + 27.4, 13.2, 1.4)    // the hem
+  cx.fillStyle = 'rgba(255,240,210,.07)'                                  // light on the chest
+  cx.fillRect(X + 15 + lean, Y + 16.6, 10, 2)
   if (o.plate) { // metal across the chest: the tunic peeks at the shoulders
     // §6bw: shell and the mastery plate are their own colours on the body, not
     // iron's. A citizen wearing a thing that will refuse their death once
@@ -12896,11 +12936,11 @@ function drawCitizen(X, Y, o) {
     const steel9 = o.bodyItem === 'steel-plate'
     cx.fillStyle = great9 ? '#3c352e' : shell9 ? '#a8532c' : steel9 ? '#9aa3ac':
       o.goldPlate ? '#e8b93a' : o.starPlate ? '#5cb8d9' : '#a3743a'
-    cx.fillRect(X + 13.5, Y + 16.5, 13, 6.5)
+    rbox(X + 13.5, Y + 16, 13, 7, 2); inked(cx.fillStyle)
     cx.fillStyle = great9 ? 'rgba(109,97,83,.9)' : shell9 ? 'rgba(255,220,190,.35)':
       steel9 ? 'rgba(236,244,250,.5)':
       o.goldPlate ? 'rgba(255,244,190,.60)' : o.starPlate ? 'rgba(224,246,255,.45)' : 'rgba(255,255,255,.18)'
-    cx.fillRect(X + 13.5, Y + 16.5, 13, 1.4)
+    cx.fillRect(X + 15, Y + 16.6, 10, 1.4)
     if (great9) {   // the seam it will give way along, breathing
       const beat9 = 0.6 + Math.sin(now / 560) * 0.22
       cx.strokeStyle = 'rgba(255,' + Math.round(96 + 40 * beat9) + ',24,' + (0.5 + 0.3 * beat9).toFixed(2) + ')'
@@ -12930,12 +12970,8 @@ function drawCitizen(X, Y, o) {
   {
     const rax = X + (F > 0 ? 12 : 25.6)
     const ray = Y + 17, rl = 7 + swing * 2
-    cx.globalAlpha = 0.88
-    cx.fillStyle = tunicDk; cx.fillRect(rax, ray, 3.4, rl)
-    cx.fillStyle = tunic; cx.fillRect(rax, ray, 3.4, 1.2)
-    cx.fillStyle = skin
-    cx.beginPath(); cx.arc(rax + 1.7, ray + rl + 1.1, 1.9, 0, 7); cx.fill()
-    cx.globalAlpha = 1
+    rbox(rax, ray - 0.4, 3.4, rl + 0.6, 1.5); inked(tunicDk, 0.7)
+    cx.beginPath(); cx.arc(rax + 1.7, ray + rl + 0.7, 1.8, 0, 7); inked(skin, 0.6)
   }
   // 6ce: THE SHIELD, ON THE OFF ARM. Drawn on the REAR side and before the
   // tool arm, so it reads as held behind the body and can never cover the axe,
@@ -13020,12 +13056,10 @@ function drawCitizen(X, Y, o) {
   // A sleeve in the tunic's own dark, then a hand at the end of it, and the
   // weapon starts where the hand is. Three shapes instead of one, and the
   // eye follows shoulder to hand to haft.
-  cx.fillStyle = tunicDk
-  cx.fillRect(-2.1, -1, 4.2, 7)                       // the sleeve, off the shoulder
+  rbox(-2.1, -1.6, 4.2, 8.4, 1.8); inked(tunicDk, 0.7)  // the sleeve, off the shoulder
   cx.fillStyle = tunic
-  cx.fillRect(-2.1, -1, 4.2, 1.4)                     // its lit edge
-  cx.fillStyle = skin
-  cx.beginPath(); cx.arc(0, 7.4, 2.3, 0, 7); cx.fill()   // the hand, where the haft begins
+  cx.fillRect(-1.1, -0.6, 1.1, 6)                     // its lit edge, along the arm
+  cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6)   // the hand, where the haft begins
   const metal = o.starSword && o.anim === 'fight' ? '#8ce0ff' : o.ironTool ? '#c9862a' : '#8a8a82'
   if (o.anim === 'gather' && o.tool === 'rod') { // fishing rod: long, thin, line down
     cx.rotate(F * -0.5)
@@ -13323,7 +13357,7 @@ function drawCitizen(X, Y, o) {
   }
 
   // head: skin, hair cap, eye toward facing
-  cx.fillStyle = skin; cx.fillRect(X + 15.5, Y + 7, 9, 9)
+  rbox(X + 15.5, Y + 6.6, 9, 9.4, 2.4); inked(skin)
   // §6af-viii: AND YOU CAN SEE THAT YOU ARE SET.
   //
   // "When a gambit is active it should be more visible, maybe some effect on
@@ -13412,11 +13446,18 @@ function drawCitizen(X, Y, o) {
     const steelH = o.headItem === 'steel-helm'
     cx.fillStyle = greatH ? '#3c352e' : shellH ? '#a8532c' : steelH ? '#9aa3ac':
       o.goldHelm ? '#e8b93a' : o.starHelm ? '#5cb8d9' : '#a3743a'
-    cx.fillRect(X + 14.5, Y + 5, 11, 4.6)
+    // a helm is a bowl over the skull with a rim, not a band laid on it
+    const hf9 = cx.fillStyle
+    cx.beginPath()
+    cx.moveTo(X + 14.6, Y + 10.2); cx.lineTo(X + 14.6, Y + 8)
+    cx.quadraticCurveTo(X + 14.8, Y + 3.8, X + 20, Y + 3.8)
+    cx.quadraticCurveTo(X + 25.2, Y + 3.8, X + 25.4, Y + 8)
+    cx.lineTo(X + 25.4, Y + 10.2); cx.closePath(); inked(hf9)
+    cx.fillStyle = 'rgba(0,0,0,.28)'; cx.fillRect(X + 14.9, Y + 8.9, 10.2, 1.1)   // the rim
     cx.fillStyle = greatH ? 'rgba(109,97,83,.9)' : shellH ? 'rgba(255,220,190,.35)':
       steelH ? 'rgba(236,244,250,.55)':
       o.goldHelm ? 'rgba(255,244,190,.65)' : o.starHelm ? 'rgba(224,246,255,.5)' : 'rgba(255,255,255,.2)'
-    cx.fillRect(X + 14.5, Y + 5, 11, 1.2)
+    cx.fillRect(X + 16.6, Y + 5, 5, 1.2)
     if (greatH) {   // §6bw: a slot to see through, and the seam beside it
       cx.fillStyle = '#0e0c0a'; cx.fillRect(X + 15.6, Y + 7.4, 8.8, 1.5)
       const beat9 = 0.6 + Math.sin(now / 560) * 0.22
@@ -13438,9 +13479,33 @@ function drawCitizen(X, Y, o) {
     cx.fillRect(X + 16, Y + 8.2, 8, 2.4)
     cx.fillStyle = '#5c5140'; cx.fillRect(X + 13.5, Y + 12, 13, 1.5)
   } else {
-    cx.fillStyle = flash ? '#ffffff' : look.hair
-    cx.fillRect(X + 15, Y + 5.5, 10, 3.4)
-    cx.fillRect(X + (F > 0 ? 15 : 23), Y + 7, 2, 5) // sideburn on trailing side
+    // hair that follows the head: a crown, falling lower at the back, and a
+    // little over the brow at the front
+    const hc = flash ? '#ffffff' : look.hair
+    // one shape: domed over the crown, down the back of the head to the
+    // nape, and cut back to the brow on the side the face is on
+    const b9 = F > 0 ? X + 15.2 : X + 24.8, f9 = F > 0 ? X + 24.8 : X + 15.2
+    cx.beginPath()
+    cx.moveTo(b9, Y + 13)
+    cx.lineTo(b9, Y + 8.4)
+    cx.quadraticCurveTo(b9, Y + 5.2, X + 20, Y + 5.2)
+    cx.quadraticCurveTo(f9, Y + 5.2, f9, Y + 8.4)
+    cx.lineTo(f9, Y + 9)
+    cx.lineTo(X + 20 + F * 1.2, Y + 8.4)
+    cx.lineTo(b9 + F * 3.2, Y + 9.4)
+    cx.lineTo(b9 + F * 3, Y + 13)
+    cx.closePath(); inked(hc, 0.7)
+  }
+  // §7h: the look has carried a beard bit since it was laid out, and no
+  // window drew it
+  if (look.beard && !(o.headItem && MASKS[o.headItem])) {
+    // along the jaw, from the cheek to under the chin, on the face's side
+    const jx = (d) => X + 20 + F * d
+    cx.beginPath()
+    cx.moveTo(jx(-2.6), Y + 12.2); cx.lineTo(jx(-0.6), Y + 13.6); cx.lineTo(jx(4.7), Y + 13.2)
+    cx.lineTo(jx(4.7), Y + 15); cx.quadraticCurveTo(jx(4.4), Y + 17, jx(1.4), Y + 17)
+    cx.lineTo(jx(-2.6), Y + 16.2); cx.closePath()
+    inked(flash ? '#ffffff' : look.hair, 0.6)
   }
   cx.fillStyle = '#1c1710'
   cx.fillRect(X + (F > 0 ? 21.5 : 17), Y + 10, 1.6, 1.6)
