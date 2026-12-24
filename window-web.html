@@ -615,17 +615,20 @@ const TILE = 40
 // the view's height over its width: the 560x400 keyhole, except on a phone,
 // where the world takes the height the panel leaves it (see fitCanvas)
 let VIEW_ASPECT = 400 / 560
-let VIEW_W = 14 / ZOOM, VIEW_H = VIEW_W * VIEW_ASPECT
+// and its width in the window's own pixels: 560 everywhere but an upright
+// phone, which is narrow enough that eleven tiles across drew a small citizen
+let KEY_W = 560
+let VIEW_W = KEY_W / (TILE * ZOOM), VIEW_H = VIEW_W * VIEW_ASPECT
 function setZoom(ix) {
   zoomIx = Math.max(0, Math.min(ZOOM_STEPS.length - 1, ix))
   ZOOM = ZOOM_STEPS[zoomIx]; ZR = ZOOM * RES
-  VIEW_W = 14 / ZOOM; VIEW_H = VIEW_W * VIEW_ASPECT
+  VIEW_W = KEY_W / (TILE * ZOOM); VIEW_H = VIEW_W * VIEW_ASPECT
   feed('View: ' + ZOOM_NAMES[zoomIx] + '.')
   try { localStorage.setItem('interval.view', String(zoomIx)) } catch {}
 }
 try { const z = parseInt(localStorage.getItem('interval.view') ?? '', 10)
       if (Number.isInteger(z)) { zoomIx = Math.max(0, Math.min(ZOOM_STEPS.length - 1, z))
-        ZOOM = ZOOM_STEPS[zoomIx]; ZR = ZOOM * RES; VIEW_W = 14 / ZOOM; VIEW_H = VIEW_W * VIEW_ASPECT } } catch {}
+        ZOOM = ZOOM_STEPS[zoomIx]; ZR = ZOOM * RES; VIEW_W = KEY_W / (TILE * ZOOM); VIEW_H = VIEW_W * VIEW_ASPECT } } catch {}
 // ---------------------------------------------------------------------
 // GEOGRAPHY IS LAW, AND THIS WINDOW WAS IN BREACH.
 //
@@ -3337,12 +3340,18 @@ function fitCanvas() {
   // The keyhole is the design -- "through a keyhole that reads as walking down
   // a corridor" -- so the scale has to take up all of it, and cv.width /
   // (TILE * ZR) stays exactly what it was.
-  const res = w / BASE_W
+  // An upright phone looks through a narrower keyhole, about eight and a
+  // half tiles across at 'near' rather than eleven. The world got taller there, and a
+  // citizen the same size in a bigger frame read as smaller: so the phone
+  // comes one step closer, and the zoom steps still work on top of it.
+  const keyW = phoneOn() ? 420 : BASE_W
+  const res = w / keyW
   if (cv.width === w && cv.height === h && RES === res) return false
   cv.width = w; cv.height = h
   cv.style.height = cssH + 'px'
   RES = res
   ZR = ZOOM * RES
+  KEY_W = keyW; VIEW_W = KEY_W / (TILE * ZOOM)
   VIEW_ASPECT = cssH / cssW; VIEW_H = VIEW_W * VIEW_ASPECT
   vignette = null
   if (gl && glCv) { glCv.height = Math.round(glCv.width * VIEW_ASPECT); gl.viewport(0, 0, glCv.width, glCv.height) }
@@ -7722,7 +7731,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b123'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b124'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -23916,6 +23925,28 @@ cv.addEventListener('pointermove', (e) => {
    || Math.abs(e.clientY - _lpFrom.y) > LONG_PRESS_SLOP) _lpStop()
 })
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(ev, _lpStop)
+// TWO FINGERS ZOOM. A phone had the zoom steps and no way to reach them: the
+// wheel and the bracket keys are a desktop's. A pinch moves one step for
+// each quarter the fingers spread or close. It cancels the long press the
+// first finger started, and the tap the last finger ends with is swallowed
+// the same way a long press's is, so a pinch never walks anywhere.
+const _pinch = new Map()
+let _pinchD = 0
+const _pinchDist = () => { const [a, b] = [..._pinch.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1 }
+cv.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') return
+  _pinch.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  if (_pinch.size === 2) { _lpStop(); _lpFired = true; _pinchD = _pinchDist() }
+})
+cv.addEventListener('pointermove', (e) => {
+  if (!_pinch.has(e.pointerId)) return
+  _pinch.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  if (_pinch.size !== 2) return
+  const r = _pinchDist() / _pinchD
+  if (r > 1.25) { setZoom(zoomIx - 1); _pinchD = _pinchDist() }
+  else if (r < 0.8) { setZoom(zoomIx + 1); _pinchD = _pinchDist() }
+})
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, (e) => { _pinch.delete(e.pointerId) })
 cv.addEventListener('contextmenu', (e) => {
   e.preventDefault()
   // where the menu opens. `_pressAt` is set by the global pointerdown for any
