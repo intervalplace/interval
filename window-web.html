@@ -7731,7 +7731,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b124'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b125'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -11643,13 +11643,34 @@ function heldWeapon (cx, it, F, now) {
     if (o.wepItem === 'iron-sword') {
       cx.fillStyle = '#c9862a'; cx.fillRect(-0.8, 0, 1.6, 8)
       cx.fillStyle = '#5c4023'; cx.fillRect(-2.2, -1, 4.4, 1.6)
-    } else if (o.wepItem === 'iron-pickaxe') {
-      cx.fillStyle = '#5c4023'; cx.fillRect(-0.8, -1, 1.6, 9)
-      cx.strokeStyle = '#c9862a'; cx.lineWidth = 2
-      cx.beginPath(); cx.arc(0, 0, 3.4, 3.4, 6.1); cx.stroke()
-    } else if (o.wepItem === 'iron-hatchet') {
-      cx.fillStyle = '#5c4023'; cx.fillRect(-0.8, -1, 1.6, 9)
-      cx.fillStyle = '#c9862a'; cx.fillRect(F > 0 ? 0.5 : -4.5, -1, 4, 3.4)
+    } else if (/-hatchet$|-pickaxe$/.test(o.wepItem)) {
+      // A TOOL IS HELD BY THE HAFT. Both drew their head AT the origin, which
+      // is the hand, so a woodcutter gripped the axe by its blade with the
+      // haft hanging out under his fist. The chopping stroke always had it
+      // right; this is the carry and the fight catching up. And the steel,
+      // quick and great ones had no drawing here at all, so they were held
+      // as an empty hand.
+      const m9 = /^(iron|steel|quick|great)-/.exec(o.wepItem)
+      const lit = { iron: '#c9862a', steel: '#dfe6ee', quick: '#5cb8d9', great: '#7d776b' }[m9 ? m9[1] : ''] ?? '#c9862a'
+      const big = /^great-/.test(o.wepItem) ? 1.25 : 1
+      cx.fillStyle = '#5c4023'; cx.fillRect(-0.8, -1.6, 1.6, 11.6 * big)
+      cx.fillStyle = '#2a2114'; cx.fillRect(-1.05, -1.6, 2.1, 2.2)            // the grip's end
+      const hy = 9 * big
+      if (/-hatchet$/.test(o.wepItem)) {
+        const s9 = F > 0 ? 1 : -1
+        cx.fillStyle = lit
+        poly9(cx, [[s9 * 0.6, hy - 2.2], [s9 * 3.4 * big, hy - 3], [s9 * 4.8 * big, hy - 3.8],
+          [s9 * 4.8 * big, hy + 2], [s9 * 3.4 * big, hy + 1.3], [s9 * 0.6, hy + 0.6]])
+        cx.strokeStyle = CIT_INK; cx.lineWidth = 0.6; cx.stroke()
+        cx.fillStyle = lit
+        cx.fillStyle = 'rgba(255,255,255,.22)'; cx.fillRect(s9 > 0 ? 4 * big : -4.8 * big, hy - 3.6, 0.8 * big, 5.4)  // the edge
+        cx.fillStyle = lit; cx.fillRect(-s9 * 0.6 - (s9 > 0 ? 1.4 : 0), hy - 1.9, 1.4, 2.4)                       // the poll
+      } else {
+        cx.strokeStyle = lit; cx.lineWidth = 2 * big; cx.lineCap = 'round'
+        // the points curve back toward the hand, as a pick's do
+        cx.beginPath(); cx.arc(0, hy - 5.5 * big, 6.5 * big, 0.95, 2.19); cx.stroke()
+        cx.lineCap = 'butt'
+      }
     } else if (o.wepItem === 'quick-dagger') {
       // a short quickmetal blade, cyan, gleaming, half a sword
       cx.fillStyle = '#8ce0ff'; cx.fillRect(-0.7, 0, 1.4, 6)
@@ -12954,7 +12975,9 @@ function drawCitizen(X, Y, o) {
     cx.fillStyle = gg; cx.beginPath(); cx.arc(X + 20, Y + 18, 22, 0, 7); cx.fill()
   }
 
-  const look = lookOf(o.player ?? null, o.pid)
+  // a keeper is not a citizen and has no look bits: it brings its trade's
+  // colours instead (see the keeper drawing)
+  const look = o.lookOver ?? lookOf(o.player ?? null, o.pid)
   if (o.anim === 'idle') Y += Math.sin(o.now / 800 + X * 0.1) * 0.7
   if (o.chain && o.anim === 'fight') {
     // the old chain: links hang from the fist; on the strike they LASH
@@ -13146,6 +13169,10 @@ function drawCitizen(X, Y, o) {
     }
   }
   cx.fillStyle = tunicDk; cx.fillRect(X + 13, Y + 22, 14, 1.6) // belt
+  if (o.apron) { // a keeper's trade worn over the tunic, under the arms
+    rbox(X + 15.4, Y + 18, 9.2, 10.6, 1.6); inked(o.apron, 0.6)
+    cx.fillStyle = 'rgba(0,0,0,.16)'; cx.fillRect(X + 15.4, Y + 21.8, 9.2, 0.9)   // the tie
+  }
   // §7ek: THE REAR ARM IS THE SAME ARM.
   //
   // §7f gave the tool arm three shapes -- a sleeve in the tunic's dark, its
@@ -14022,145 +14049,146 @@ function drawScene(now) {
         // is a clerk, beside a counter a shopkeeper, beside an anvil a
         // smith's mate, beside a hearth someone who lives there.
         const role = keeperRole4(s, id, n)
-        shadow(X, Y, 8)
-        if (role === 'yardmaster') {
-          // plated, helmed, and holding a flail across his body
-          cx.fillStyle = '#8d949e'; cx.fillRect(X + 13, Y + 15, 14, 14)      // plate
-          cx.fillStyle = '#6f7681'; cx.fillRect(X + 13, Y + 15, 4, 14)       // its shadowed side
-          cx.fillStyle = '#e8d9a0'; cx.fillRect(X + 16, Y + 8, 8, 7)         // face
-          cx.fillStyle = '#9aa2ae'                                            // helm
-          cx.fillRect(X + 14, Y + 5, 12, 5); cx.fillRect(X + 19, Y + 8, 2, 6)
-          cx.fillStyle = '#8a2f2a'; cx.fillRect(X + 14, Y + 3, 12, 2)        // crest
-          cx.strokeStyle = '#5a4a36'; cx.lineWidth = 2                        // haft
-          cx.beginPath(); cx.moveTo(X + 28, Y + 30); cx.lineTo(X + 26, Y + 12); cx.stroke()
-          cx.strokeStyle = '#3b4046'; cx.lineWidth = 1.4                      // chain
-          cx.beginPath(); cx.moveTo(X + 26, Y + 12); cx.lineTo(X + 31, Y + 8); cx.stroke()
-          cx.fillStyle = '#5c646e'                                            // the head
-          cx.beginPath(); cx.arc(X + 32, Y + 7, 3.4, 0, 7); cx.fill()
-          cx.fillStyle = '#7d858f'; cx.beginPath(); cx.arc(X + 31, Y + 6, 1.6, 0, 7); cx.fill()
-          return
-        }
-        if (role === 'wizard') {
-          cx.fillStyle = '#2c3a5e'; cx.fillRect(X + 14, Y + 14, 12, 16)
-          cx.fillStyle = '#a8865c'; cx.fillRect(X + 15.5, Y + 8, 9, 8)
-          cx.fillStyle = '#cfd2cc'; cx.fillRect(X + 15.5, Y + 14, 9, 6)
-          poly([[X + 12, Y + 8], [X + 28, Y + 8], [X + 20, Y - 4]], '#22304e')
-          cx.fillStyle = '#e2b63e'; cx.fillRect(X + 18, Y + 3, 2.4, 2.4)
-          return
-        }
-        const bob = Math.sin(now / 1100 + n.x * 1.7) * 0.5
-        const B = Y + bob
-        // READ THE SILHOUETTE, NOT THE PROP. The first pass gave each trade a
-        // five-pixel object to hold, which is invisible at a tile's width.
-        // What carries at this size is the OUTLINE -- how wide the hat is,
-        // whether the head is pointed, whether the chest is a pale slab --
-        // so each trade changes the shape, and the prop is only the
-        // confirmation once you are close.
+        // ONE FIGURE WITH THE CITIZENS. The keepers were stacks of rectangles,
+        // drawn before the citizen was rebuilt round and outlined, so a town
+        // read as people standing among boxes in coats. They are drawn by the
+        // citizen's own drawing now, in their trade's colours, and only what
+        // makes the trade (the hat, the hood, the apron, the thing carried)
+        // is drawn here. The outline is the trade, the prop is confirmation.
         const SKIN = ['#d9b07a', '#c69a68', '#e3c091'][tileHash(n.x, n.y, 9) % 3]
         const T = {
           clerk:  { coat: '#37456b', trim: '#25304d', hair: '#4a4038' },
-          shop:   { coat: '#7a6432', trim: '#564722', hair: '#3a2f22' },
-          smith:  { coat: '#4e3d2a', trim: '#332818', hair: '#241c14' },
-          inn:    { coat: '#8a5140', trim: '#5f382c', hair: '#57432c' },
+          shop:   { coat: '#7a6432', trim: '#564722', hair: '#3a2f22', apron: '#e6dcb4' },
+          smith:  { coat: '#4e3d2a', trim: '#332818', hair: '#241c14', apron: '#2a2118' },
+          inn:    { coat: '#8a5140', trim: '#5f382c', hair: '#57432c', apron: '#d8ccaa' },
           shep:   { coat: '#96907e', trim: '#726c5c', hair: '#5a4c36' },
           forest: { coat: '#3a5c30', trim: '#26401f', hair: '#33291c' },
           fisher: { coat: '#436373', trim: '#2d444f', hair: '#3a3a34' },
           town:   { coat: '#6b4a33', trim: '#4a3222', hair: '#3d2f22' },
-          // §7f-ii: and the five callings the world names most often, which
-          // until now all wore the same brown coat as everybody else
           watch:  { coat: '#4b5260', trim: '#343944', hair: '#2e2922' },
           mourner:{ coat: '#3a3540', trim: '#272330', hair: '#2a2622' },
           collier:{ coat: '#38322c', trim: '#241f1b', hair: '#1d1915' },
           bee:    { coat: '#b0a683', trim: '#8a8064', hair: '#4a4030' },
-          miller: { coat: '#cfc6ab', trim: '#a79d84', hair: '#4a4030' },
+          miller: { coat: '#cfc6ab', trim: '#a79d84', hair: '#4a4030', apron: '#efe8d2' },
+          yardmaster: { coat: '#5a4636', trim: '#3d2f24', hair: '#2e2922' },
+          wizard: { coat: '#2c3a5e', trim: '#1e2945', hair: '#cfd2cc' },
         }[role] ?? { coat: '#6b4a33', trim: '#4a3222', hair: '#3d2f22' }
-        // the body, planted on the shadow
-        cx.fillStyle = T.coat; cx.fillRect(X + 14, B + 16, 12, 14)
-        cx.fillStyle = T.trim; cx.fillRect(X + 14, B + 25, 12, 5)
-        // THE CHEST: a pale slab is the loudest thing at this size
-        if (role === 'shop')  { cx.fillStyle = '#e6dcb4'; cx.fillRect(X + 15, B + 19, 10, 11) }
-        if (role === 'smith') { cx.fillStyle = '#2a2118'; cx.fillRect(X + 15, B + 18, 10, 12) }
-        if (role === 'clerk') { cx.fillStyle = '#e8e2c8'; cx.fillRect(X + 21, B + 17, 8, 9)
-                                cx.fillStyle = '#8a6d1f'; cx.fillRect(X + 21, B + 17, 8, 2) }
-        if (role === 'watch') { cx.fillStyle = '#8d949e'; cx.fillRect(X + 15, B + 17, 10, 10)
-                                cx.fillStyle = '#6f7681'; cx.fillRect(X + 15, B + 17, 3, 10) }
-        if (role === 'miller') { cx.fillStyle = 'rgba(255,255,255,.35)'
-                                 cx.fillRect(X + 14, B + 16, 12, 5) }
-        cx.fillStyle = SKIN; cx.fillRect(X + 15.5, B + 8, 9, 9)
-        cx.fillStyle = T.hair; cx.fillRect(X + 15, B + 6, 10, 4)
-        // THE HEAD: every trade a different outline
-        if (role === 'shep') {                       // the widest brim on the island
-          cx.fillStyle = '#7d6a44'; cx.fillRect(X + 9, B + 4, 22, 3.5)
-          cx.fillRect(X + 15, B + 0.5, 10, 4.5)
-        } else if (role === 'forest') {              // a hood: the head comes to a point
-          cx.fillStyle = '#2f4a26'
-          poly([[X + 13, B + 10], [X + 27, B + 10], [X + 20, B - 2]], '#2f4a26')
-          cx.fillStyle = SKIN; cx.fillRect(X + 16.5, B + 9, 7, 7)
-        } else if (role === 'fisher') {              // a cone, like a rain hat
-          poly([[X + 11, B + 6], [X + 29, B + 6], [X + 20, B - 3]], '#8a8f80')
-        } else if (role === 'inn') {                 // broad and low
-          cx.fillStyle = '#5f382c'; cx.fillRect(X + 12, B + 3.5, 16, 3.5)
-          cx.fillRect(X + 15.5, B + 0.5, 9, 3.5)
-        } else if (role === 'clerk') {               // a flat cap, narrow
-          cx.fillStyle = '#25304d'; cx.fillRect(X + 14, B + 4, 12, 3.5)
-        } else if (role === 'smith') {               // a soot band
-          cx.fillStyle = '#2a2118'; cx.fillRect(X + 14.5, B + 5, 11, 3)
-        } else if (role === 'watch') {               // a kettle helm, and a brim
-          cx.fillStyle = '#9aa2ae'; cx.fillRect(X + 13, B + 4, 14, 3)
-          cx.fillRect(X + 15, B + 0.5, 10, 4)
-        } else if (role === 'mourner') {             // a deep hood, and no face in it
-          poly([[X + 12, B + 12], [X + 28, B + 12], [X + 20, B - 3]], '#2a2630')
-          cx.fillStyle = '#17141a'; cx.fillRect(X + 16.5, B + 7, 7, 6)
-        } else if (role === 'bee') {                 // a veil over a wide brim
-          cx.fillStyle = '#e4ddc4'; cx.fillRect(X + 10, B + 4, 20, 3)
-          cx.fillRect(X + 15, B + 0.5, 10, 4)
-          cx.fillStyle = 'rgba(232,226,200,.55)'; cx.fillRect(X + 14, B + 6, 12, 10)
-        } else if (role === 'miller') {              // flour on everything, cap included
-          cx.fillStyle = '#efe8d2'; cx.fillRect(X + 14, B + 3.5, 12, 3.5)
-        } else if (role === 'collier') {             // a hood, and the face under it is black
-          poly([[X + 13, B + 10], [X + 27, B + 10], [X + 20, B - 1]], '#2b2621')
-          cx.fillStyle = '#4a4038'; cx.fillRect(X + 16.5, B + 8, 7, 7)
+        const h9 = tileHash(n.x, n.y, 13)
+        const armoured = role === 'watch' || role === 'yardmaster'
+        drawCitizen(X, Y, {
+          now, face: 1, anim: 'idle', name: '', hp: 1, maxHp: 1,
+          lookOver: { skin: SKIN, hair: T.hair, beard: role === 'wizard' || (h9 & 3) === 0,
+            tunic: T.coat, tunicDk: T.trim, bulk: 1 },
+          apron: T.apron,
+          plate: armoured, bodyItem: role === 'yardmaster' ? 'steel-plate' : 'iron-plate',
+          helm: armoured, headItem: role === 'yardmaster' ? 'steel-helm' : 'iron-helm',
+          hooded: false, cape: null,
+        })
+        // the same bob the citizen's idle has, so the hat stays on the head
+        const B = Y + Math.sin(now / 800 + X * 0.1) * 0.7
+        const ink = (fill, w = 0.7) => inked(fill, w)
+        const eye = () => { cx.fillStyle = '#1c1710'; cx.fillRect(X + 21.5, B + 10, 1.6, 1.6) }
+        // a hood: a soft peak, a cowl over the shoulders, the face set in it
+        const hood = (cloth, face, peak) => {
+          cx.beginPath()
+          cx.moveTo(X + 13.2, B + 14.4); cx.lineTo(X + 14.2, B + 8)
+          cx.quadraticCurveTo(X + 15.2, B + 3.6, X + 20, peak)
+          cx.quadraticCurveTo(X + 24.8, B + 3.6, X + 25.8, B + 8)
+          cx.lineTo(X + 26.8, B + 14.4); cx.quadraticCurveTo(X + 20, B + 16.4, X + 13.2, B + 14.4)
+          cx.closePath(); ink(cloth)
+          rbox(X + 17, B + 7.8, 7, 7.2, 2.2); ink(face, 0.5)
         }
-        // and the prop, big enough to see: full height where it can be
-        if (role === 'shep') {
-          cx.strokeStyle = '#7d6236'; cx.lineWidth = 2.4
-          cx.beginPath(); cx.moveTo(X + 30, B + 31); cx.lineTo(X + 30, B + 6)
-          cx.arc(X + 26.5, B + 6, 3.5, 0, Math.PI, true); cx.stroke()
-        } else if (role === 'forest') {
-          cx.fillStyle = '#5a4632'; cx.fillRect(X + 28, B + 8, 2.4, 22)
-          poly([[X + 25, B + 6], [X + 34, B + 6], [X + 32, B + 14], [X + 27, B + 14]], '#a8afc0')
-        } else if (role === 'smith') {
-          cx.fillStyle = '#5a4632'; cx.fillRect(X + 28, B + 10, 2.4, 19)
-          cx.fillStyle = '#8a8a92'; cx.fillRect(X + 24.5, B + 7, 9, 5)
-        } else if (role === 'inn') {
-          cx.fillStyle = '#b08a58'; cx.fillRect(X + 27, B + 18, 7, 10)
-          cx.fillStyle = '#8a6a3e'; cx.fillRect(X + 25.5, B + 21, 2.4, 4)
-        } else if (role === 'fisher') {
-          cx.strokeStyle = 'rgba(226,216,180,.85)'; cx.lineWidth = 1.2
+        if (role === 'shep') {                       // the widest brim on the island
+          rbox(X + 15.2, B + 1.6, 9.6, 6, 2.4); ink('#7d6a44')
+          rbox(X + 9, B + 6.4, 22, 2.6, 1.3); ink('#7d6a44')
+          cx.fillStyle = '#5a4a2c'; cx.fillRect(X + 15.2, B + 5.6, 9.6, 1)          // the band
+        } else if (role === 'forest') {              // a hood that comes to a point
+          hood('#2f4a26', SKIN, B - 1.4); eye()
+        } else if (role === 'fisher') {              // a cone, like a rain hat
+          cx.beginPath(); cx.moveTo(X + 10.4, B + 8.4)
+          cx.quadraticCurveTo(X + 20, B - 2.6, X + 29.6, B + 8.4)
+          cx.quadraticCurveTo(X + 20, B + 6.6, X + 10.4, B + 8.4); cx.closePath(); ink('#8a8f80')
+          cx.fillStyle = 'rgba(255,255,255,.18)'; cx.fillRect(X + 16, B + 3.4, 5, 1)
+        } else if (role === 'inn') {                 // broad and low
+          rbox(X + 15.4, B + 3, 9.2, 4.4, 1.8); ink('#5f382c')
+          rbox(X + 12.4, B + 6.2, 15.2, 2.4, 1.2); ink('#5f382c')
+        } else if (role === 'clerk') {               // a flat cap with a peak to the front
+          rbox(X + 14.6, B + 4, 10.8, 4.2, 1.8); ink('#25304d')
+          rbox(X + 22, B + 7, 5.4, 1.8, 0.9); ink('#25304d', 0.5)
+        } else if (role === 'smith') {               // a soot band
+          rbox(X + 14.8, B + 7, 10.4, 2, 0.8); ink('#2a2118', 0.5)
+        } else if (role === 'mourner') {             // a deep hood, and no face in it
+          hood('#2a2630', '#17141a', B - 1)
+        } else if (role === 'bee') {                 // a veil under a wide brim
+          rbox(X + 15.2, B + 1.6, 9.6, 5.4, 2.2); ink('#e4ddc4')
+          rbox(X + 10, B + 5.8, 20, 2.4, 1.2); ink('#e4ddc4')
+          cx.fillStyle = 'rgba(232,226,200,.55)'; cx.fillRect(X + 14, B + 8.2, 12, 9)
+        } else if (role === 'miller') {              // flour on everything, cap included
+          rbox(X + 14.6, B + 3.6, 10.8, 4.4, 2); ink('#efe8d2')
+        } else if (role === 'collier') {             // a hood, and the face under it black
+          hood('#2b2621', '#4a4038', B - 0.4); eye()
+        } else if (role === 'wizard') {              // a tall hat, and a star on it
+          cx.beginPath(); cx.moveTo(X + 11.4, B + 7.6); cx.lineTo(X + 28.6, B + 7.6)
+          cx.lineTo(X + 24, B + 5.6); cx.quadraticCurveTo(X + 22, B - 1, X + 17.6, B - 6)
+          cx.quadraticCurveTo(X + 18, B + 0, X + 16, B + 5.6); cx.closePath(); ink('#22304e')
+          cx.fillStyle = '#e2b63e'; cx.fillRect(X + 18.6, B + 1.6, 2.2, 2.2)
+        }
+        // and the thing carried, held at the side, outlined like the figure
+        if (role === 'shep') {                       // a crook
+          cx.strokeStyle = CIT_INK; cx.lineWidth = 3.4; cx.lineCap = 'round'
+          cx.beginPath(); cx.moveTo(X + 30, B + 32); cx.lineTo(X + 30, B + 7)
+          cx.arc(X + 27, B + 7, 3, 0, Math.PI, true); cx.stroke()
+          cx.strokeStyle = '#8a6c3e'; cx.lineWidth = 1.8; cx.stroke(); cx.lineCap = 'butt'
+        } else if (role === 'forest') {              // a felling axe, head up
+          rbox(X + 28.6, B + 8, 2.2, 23, 0.8); ink('#5a4632', 0.5)
+          poly([[X + 29.6, B + 7], [X + 34.6, B + 5.6], [X + 34.6, B + 13.4], [X + 29.6, B + 12]], '#a8afc0', CIT_INK)
+        } else if (role === 'smith') {               // a hammer
+          rbox(X + 28.4, B + 11, 2.2, 18, 0.8); ink('#5a4632', 0.5)
+          rbox(X + 25.2, B + 7.4, 8.6, 4.8, 1); ink('#8a8a92')
+        } else if (role === 'inn') {                 // a jug
+          rbox(X + 27, B + 19, 6.6, 9, 2); ink('#b08a58')
+          cx.strokeStyle = CIT_INK; cx.lineWidth = 1.2
+          cx.beginPath(); cx.arc(X + 26.6, B + 23, 2.4, Math.PI * 0.5, Math.PI * 1.5); cx.stroke()
+        } else if (role === 'fisher') {              // a net over the arm
+          cx.strokeStyle = 'rgba(226,216,180,.85)'; cx.lineWidth = 1.1
           for (let i2 = 0; i2 < 5; i2++) { cx.beginPath()
-            cx.moveTo(X + 27 + i2 * 1.5, B + 14); cx.lineTo(X + 25 + i2 * 1.5, B + 28); cx.stroke() }
-          cx.beginPath(); cx.moveTo(X + 27, B + 20); cx.lineTo(X + 33, B + 19); cx.stroke()
+            cx.moveTo(X + 27 + i2 * 1.5, B + 15); cx.lineTo(X + 25.4 + i2 * 1.5, B + 29); cx.stroke() }
+          for (let j2 = 0; j2 < 3; j2++) { cx.beginPath()
+            cx.moveTo(X + 26.4, B + 18 + j2 * 4); cx.lineTo(X + 33, B + 17.4 + j2 * 4); cx.stroke() }
         } else if (role === 'watch') {               // a spear, butt on the ground
-          cx.fillStyle = '#5a4632'; cx.fillRect(X + 29, B + 2, 2.4, 29)
-          poly([[X + 30.2, B - 4], [X + 33, B + 3], [X + 27.4, B + 3]], '#b9c0c8', '#5c636c')
+          rbox(X + 29, B + 1, 2.2, 31, 0.8); ink('#5a4632', 0.5)
+          poly([[X + 30.1, B - 5], [X + 32.8, B + 2], [X + 27.4, B + 2]], '#b9c0c8', CIT_INK)
         } else if (role === 'mourner') {             // a spade, which is the whole calling
-          cx.fillStyle = '#5a4632'; cx.fillRect(X + 28, B + 9, 2.4, 16)
-          cx.fillStyle = '#8a8a92'; cx.fillRect(X + 26, B + 24, 6.4, 7)
+          rbox(X + 28.4, B + 8, 2.2, 17, 0.8); ink('#5a4632', 0.5)
+          rbox(X + 26.2, B + 24, 6.6, 7.4, 1.6); ink('#8a8a92')
         } else if (role === 'bee') {                 // a skep under one arm
-          cx.fillStyle = '#c9a86a'
-          cx.beginPath(); cx.ellipse(X + 30, B + 25, 5.5, 6, 0, Math.PI, 0); cx.fill()
-          cx.fillRect(X + 24.5, B + 25, 11, 5)
+          cx.beginPath(); cx.moveTo(X + 24.4, B + 30)
+          cx.quadraticCurveTo(X + 24.4, B + 18, X + 30, B + 18.4)
+          cx.quadraticCurveTo(X + 35.6, B + 18, X + 35.6, B + 30); cx.closePath(); ink('#c9a86a')
           cx.strokeStyle = 'rgba(90,70,40,.7)'; cx.lineWidth = 0.9
-          cx.beginPath(); cx.moveTo(X + 25, B + 22); cx.lineTo(X + 35, B + 22)
-          cx.moveTo(X + 25, B + 26); cx.lineTo(X + 35, B + 26); cx.stroke()
+          cx.beginPath(); cx.moveTo(X + 25.2, B + 22.4); cx.lineTo(X + 34.8, B + 22.4)
+          cx.moveTo(X + 24.8, B + 26.4); cx.lineTo(X + 35.2, B + 26.4); cx.stroke()
         } else if (role === 'miller') {              // a sack, bulging
-          cx.fillStyle = '#cfc2a0'
-          cx.beginPath(); cx.ellipse(X + 30, B + 25, 5.5, 7, 0, 0, 7); cx.fill()
-          cx.fillStyle = '#a79878'; cx.fillRect(X + 27, B + 17, 6, 3)
+          cx.beginPath(); cx.ellipse(X + 30, B + 25, 5.4, 6.8, 0, 0, 7); ink('#cfc2a0')
+          rbox(X + 27.4, B + 16.8, 5.2, 3, 1); ink('#a79878', 0.5)
         } else if (role === 'collier') {             // a long rake for the clamp
-          cx.strokeStyle = '#4a3c2a'; cx.lineWidth = 2.2
-          cx.beginPath(); cx.moveTo(X + 31, B + 31); cx.lineTo(X + 27, B + 4); cx.stroke()
-          cx.fillStyle = '#4a3c2a'; cx.fillRect(X + 23, B + 3, 9, 2.4)
+          cx.strokeStyle = CIT_INK; cx.lineWidth = 3.2; cx.lineCap = 'round'
+          cx.beginPath(); cx.moveTo(X + 31, B + 31); cx.lineTo(X + 27.6, B + 5); cx.stroke()
+          cx.strokeStyle = '#5a4832'; cx.lineWidth = 1.8; cx.stroke(); cx.lineCap = 'butt'
+          rbox(X + 23, B + 3, 9, 2.4, 0.8); ink('#4a3c2a', 0.5)
+        } else if (role === 'clerk') {               // the ledger, held to the chest
+          rbox(X + 21.6, B + 17.4, 7.6, 9, 1); ink('#e8e2c8', 0.6)
+          cx.fillStyle = '#8a6d1f'; cx.fillRect(X + 21.6, B + 17.4, 7.6, 1.8)
+        } else if (role === 'yardmaster') {          // a flail, on its chain
+          rbox(X + 27.2, B + 12, 2.2, 19, 0.8); ink('#5a4a36', 0.5)
+          cx.strokeStyle = '#3b4046'; cx.lineWidth = 1.4
+          cx.beginPath(); cx.moveTo(X + 28.3, B + 12); cx.lineTo(X + 31.6, B + 8); cx.stroke()
+          cx.beginPath(); cx.arc(X + 32.4, B + 7, 3.2, 0, 7); ink('#5c646e', 0.6)
+          cx.fillStyle = '#7d858f'; cx.beginPath(); cx.arc(X + 31.4, B + 6, 1.4, 0, 7); cx.fill()
+        } else if (role === 'wizard') {              // a staff, lit at the top
+          rbox(X + 28.6, B + 4, 2, 27.6, 0.8); ink('#4a3a22', 0.5)
+          cx.fillStyle = 'rgba(232,204,120,.5)'; cx.beginPath(); cx.arc(X + 29.6, B + 3, 3.4, 0, 7); cx.fill()
+          cx.beginPath(); cx.arc(X + 29.6, B + 3, 1.7, 0, 7); ink('#e8cc78', 0.4)
         }
         return
       }
