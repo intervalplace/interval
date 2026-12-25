@@ -60,14 +60,20 @@
   /* the frame's width, in one place (v0.80). On a large desktop the world
      is shown LARGER rather than wider: the tile count is unchanged, so the
      view stays as close and sprite-forward as it is on a phone, and the
-     panel grows with it instead of staying a narrow strip beside a huge map. */:
+     panel grows with it instead of staying a narrow strip beside a huge map. */
   /* and the same fault again, eight lines down: this one holds the width of
      the frame and the panel, so on anything narrower than 1500px (the first
      media query that spells :root correctly) the window had no width to lay
-     itself out in, and ran off the side of a phone. */
-  :root { --frame-w: min(96vw, 1180px); --panel-w: 232px; }
-  @media (min-width: 1500px) { :root { --frame-w: min(94vw, 1560px); --panel-w: 300px; } }
-  @media (min-width: 2100px) { :root { --frame-w: min(92vw, 1880px); --panel-w: 340px; } }
+     itself out in, and ran off the side of a phone.
+     AND A THIRD TIME: a stray colon after the comment above made this rule
+     ": :root { ... }", which a browser throws away whole. So the panel had no
+     width of its own and took the width of whatever it held: every long line
+     in the log pushed it wider and the world narrower, until the map was a
+     third of the screen. The window had been laid out round the broken rule
+     for months (the frame full width, the panel wide), so those are the
+     numbers now, said on purpose: the panel a steady width that its contents
+     cannot push. */
+  :root { --frame-w: 100%; --panel-w: clamp(330px, 30vw, 460px); }
   #frame { display: flex; gap: 0; border: 3px solid var(--stone-dk); width: var(--frame-w); }
   #view { flex: 1 1 auto; min-width: 0; align-self: flex-start; }
   /* the rest of the world (v0.80): a citizen inside /play had no way to
@@ -122,7 +128,7 @@
      darker THAN. One step up for the board and the recesses read as
      recesses: the same ink-board look, with the depth it was supposed to
      have all along. */
-  #panel { width: var(--panel-w); flex: 0 0 var(--panel-w); padding: 8px; display: flex; flex-direction: column; gap: 8px;
+  #panel { width: var(--panel-w); flex: 0 0 var(--panel-w); min-width: 0; padding: 8px; display: flex; flex-direction: column; gap: 8px;
     min-height: 0; overflow-y: auto; overscroll-behavior: contain;
     background: var(--board); }
   #frame { max-height: 100%; }
@@ -284,7 +290,7 @@
      scrolls a panel to find out what just happened to them. It now takes the
      remaining height and keeps a floor of its own, so the pack shrinks before
      the log does. */
-  #feed { flex: 1 1 auto; min-height: 84px; overflow-y: auto; font-size: 10px; color: var(--parch); padding: 4px 6px; overscroll-behavior: contain; }
+  #feed { flex: 1 1 auto; min-height: 84px; overflow-y: auto; overflow-wrap: anywhere; font-size: 10px; color: var(--parch); padding: 4px 6px; overscroll-behavior: contain; }
   /* and the two things that must always be reachable sit at the bottom and do
      not shrink: what just happened, and the box you answer in. */
   #say, #sndtoggle { flex: 0 0 auto; }
@@ -7068,6 +7074,7 @@ async function onOpen () {
   else ws.send(JSON.stringify({ type: 'auth', uid }))
 }
 let entered = false, loginName = '', pendingName = ''
+try { loginName = localStorage.getItem('interval.wantname') ?? '' } catch {}   // see takeGateName
 let ownKey = null // { priv: CryptoKey, pub: hex } when this browser holds its own identity
 
 // the engine's canonical encoding, replicated exactly: signatures must
@@ -7385,8 +7392,11 @@ async function signAndSend(a) {
   // lookahead shared between walking and working, so a standing walk can fill
   // the line and every deed clicked during it disappears.
   const f = BRIDGE_TO_INPUT(a)
-  if (!f) { feed('this window has no wiring for "' + a.do + '" yet'); return }
-  if (!curWorldId) { feed('still learning which world this is') ; return }
+  // a missing wiring is a fault in this window, kept with the others; not
+  // knowing the world yet happens to the background sends at load, and a
+  // newcomer's first line of the log was "still learning which world this is"
+  if (!f) { sayErr('this window has no wiring for "' + a.do + '" yet'); return }
+  if (!curWorldId) { try { console.debug('send before the world is known: ' + a.do) } catch {} ; return }
   const tk = a._tick ?? allocTick()
   if (tk === null) { feed('Too much at once. Try that again in a moment.'); return }
   const input = { worldId: curWorldId, tick: tk, playerId: ownKey.pub, ...f }
@@ -8217,7 +8227,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b151'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b156'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8538,9 +8548,22 @@ const DIRS8 = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]
 
 // BFS over the whole grid: returns the first step of a shortest path to
 // any goal tile, or null if unreachable. 112 tiles: pathfinding is cheap.
+let _stuckKey = '', _stuckN = 0   // the same step from the same tile, how many times
+// a copy of the engine's NAME_STANDING; test/window.test.mjs reads both and
+// fails if they part
+const NAME_STANDING_W = 50
+let _nameToldFor = ''
 function nextStep(s, me, goals) {
   const key = (x, y) => x + ',' + y
   if (goals.has(key(me.x, me.y))) return 'arrived'
+  // A BEAST HOLDS ITS TILE, and the engine says so ("you do not walk through
+  // a troll"). The route here did not know it, so a citizen walking to the
+  // training dummy planned a step onto the archery butt beside it, the engine
+  // refused it, and the window asked again every interval for ever: stood in
+  // the yard's gateway with the dummy framed and nothing said. Every living
+  // beast's tile is closed to the route, as it is to the feet.
+  const beast = new Set()
+  for (const m of Object.values(s.mobs ?? {})) if ((m.hp ?? m.health ?? 1) > 0) beast.add(key(m.x, m.y))
   const prev = new Map([[key(me.x, me.y), null]])
   const q = [[me.x, me.y]]
   while (q.length) {
@@ -8560,7 +8583,7 @@ function nextStep(s, me, goals) {
     for (const [mx, my] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const nx = cx2 + mx, ny = cy2 + my
       const k = key(nx, ny)
-      if (nx < 0 || nx >= W || ny < 0 || ny >= H || prev.has(k) || blockedAt(s, nx, ny)) continue
+      if (nx < 0 || nx >= W || ny < 0 || ny >= H || prev.has(k) || blockedAt(s, nx, ny) || beast.has(k)) continue
       prev.set(k, key(cx2, cy2))
       if (goals.has(k)) {
         // §5i: walk back the WHOLE chain, then measure the leading straight
@@ -8659,6 +8682,14 @@ function stepToward(s, me, goal, reach, stampTick) {
   // COUNTED, because a silent drop here is exactly how a background `set_look`
   // ate one footstep in five and looked like a bad connection.
   if (tk === null) { why('no interval to stamp (inNought=' + inNought + ' nought=' + !!nought + ')'); _movesDropped++; return }
+  // AND A STEP REFUSED IS NOT ASKED FOR FOR EVER. If the same step from the
+  // same tile has gone out four times and the citizen is still standing there,
+  // the world is refusing it for a reason this route does not know; say so and
+  // stop, rather than stand in a gateway retrying in silence.
+  const stuckKey = me.x + ',' + me.y + '>' + step.dx + ',' + step.dy
+  _stuckN = _stuckKey === stuckKey ? _stuckN + 1 : 1
+  _stuckKey = stuckKey
+  if (_stuckN > 4) { feed('Something is in the way.'); intent = null; travelMark = null; _stuckKey = ''; return }
   facing[myId] = step.dx !== 0 ? step.dx : (facing[myId] ?? 1)
   moveLock = { x: me.x + step.dx, y: me.y + step.dy, tick: tk, until: tk + 2 }
   // §5i: a straight run is ONE deed. `walk` takes its first step in the same
@@ -11204,8 +11235,17 @@ function _onState(s, worldId, local) {
     entered = true
     document.getElementById('gate').style.display = 'none'
     noughtHud(null)
-    feed('Tallyholm. The same coastline, the same streets, the same fountain, and everything a hundred people did to it while you waited.')
-    feed('You will not see it empty again. Nobody does, twice.')
+    // and it says what is true of THIS world: "everything a hundred people did
+    // to it" over a founding a day old with nobody in it was a line written for
+    // a busy world, read out to the first citizen of an empty one
+    const others = Object.keys(s.players ?? {}).filter((k) => k !== myId).length
+    feed(others >= 20
+      ? 'Tallyholm. The same coastline, the same streets, the same fountain, and everything '
+        + others + ' people have done to it while you waited.'
+      : others > 0
+        ? 'Tallyholm. The same coastline, the same streets, the same fountain, and the few who came before you.'
+        : 'Tallyholm. The same coastline, the same streets, the same fountain, and nobody here yet but you. What it becomes starts now.')
+    if (others > 0) feed('You will not see it empty again. Nobody does, twice.')
     feed('Nothing you did there came with you. That was the arrangement.')
   }
   world = s
@@ -11739,7 +11779,23 @@ function _onState(s, worldId, local) {
   // of exactly one thing here: claiming a name in TALLYHOLM, which the three
   // branches below do. It was never true of movement. By this point `s` is the
   // practice island; walking in it is the entire purpose of the place.
-  if (!inNought && me && !me.name && loginName) {
+  if (me?.name) { try { localStorage.removeItem('interval.wantname') } catch {} }
+  // A NAME COSTS TIME (the engine's v0.70: standing NAME_STANDING before one
+  // may be claimed, so names cannot be squatted by the thousand). The window
+  // did not know, so it sent the claim, was refused in silence eight times and
+  // then said "the census is not answering", which was false. Now it holds the
+  // name, says once how it will come, and claims it the moment it can.
+  const nameWaits = !inNought && me && !me.name && (loginName || pendingName)
+    && standingOf(me) < NAME_STANDING_W
+  if (nameWaits) {
+    const want = loginName || pendingName
+    if (_nameToldFor !== want) {
+      _nameToldFor = want
+      feed('Names are earned here. "' + want + '" is held for you, and it is yours once you have a little '
+        + 'standing in the world: ' + (NAME_STANDING_W - standingOf(me)) + ' more levels of anything.')
+    }
+  }
+  else if (!inNought && me && !me.name && loginName) {
     if (s.names?.[loginName]) {
       feed('"' + loginName + '" was claimed while you stood at the gate. You remain nameless; another name awaits your choosing.')
       loginName = ''
@@ -21308,9 +21364,24 @@ function tellArrival() {
     s9 >= 120 ? Math.round(s9 / 60) + ' minutes' : 'a moment'
   feed('You wake. You slept for ' + t9 + '; the world did not.')
 }
+// THE NAME TYPED AT THE DOOR IS KEPT UNTIL THE WORLD GRANTS IT. The box was
+// read only on the last branch below, and every newcomer goes through the
+// practice world first, whose branch returns before it: so a name typed at the
+// first door was thrown away, asked for again at the fountain, thrown away
+// again by the crossing branch, and the citizen arrived in Tallyholm nameless.
+// Read first, kept across the practice world and a reload, and claimed the
+// moment there is a body in Tallyholm to claim it for.
+function takeGateName() {
+  const nm = (document.getElementById('gatename')?.value ?? '').toLowerCase().trim()
+  if (!/^[a-z0-9-]{1,12}$/.test(nm) || nm.startsWith('-') || nm.endsWith('-')) return
+  if (world?.names?.[nm] && world.names[nm] !== myId) return
+  loginName = nm
+  try { localStorage.setItem('interval.wantname', nm) } catch {}
+}
 function enterWorld() {
   if (!myId) return
   wakeAudio()
+  takeGateName()
   // §0e: A CROSSING IS NOT COMPLETED ON A SINGLE ACTION. The first press arms
   // it and says what is about to happen; the second one does it.
   if (crossingOpen) {

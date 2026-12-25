@@ -2800,3 +2800,15 @@ test('the window knows each weapon the way the engine does', () => {
   for (const k of two) if (!E.TWO_HANDED.has(k)) off.push(k + ' takes both hands here and one in the world')
   assert.deepEqual(off, [])
 })
+
+// A NAME COSTS TIME, and the window must know how much: it holds a wished-for
+// name until the citizen has the standing the engine asks, instead of sending
+// a claim the engine refuses in silence and then blaming the census.
+test('the window waits for the standing a name costs, and it is the engine\u2019s number', () => {
+  const eng = fs.readFileSync(new URL('../engine.js', import.meta.url), 'utf8')
+  const e = /const NAME_STANDING = (\d+)/.exec(eng)
+  const w = /const NAME_STANDING_W = (\d+)/.exec(win)
+  assert.ok(e && w, 'one of the two numbers is gone')
+  assert.equal(+w[1], +e[1], 'the window holds a name for a different standing than the engine asks')
+  assert.ok(/standingOf\(me\) < NAME_STANDING_W/.test(win), 'the window no longer waits before claiming')
+})
