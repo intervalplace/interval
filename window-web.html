@@ -8109,7 +8109,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b142'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b143'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -20677,7 +20677,10 @@ function openSkillGuide(skill) {
   const me = world?.players?.[myId]
   const lvl = XP_TO_LVL(me?.skills?.[skill] ?? 0)
   const xp = me?.skills?.[skill] ?? 0
-  const rows = SKILL_UNLOCKS[skill] ?? []
+  // either shape: the engine's {level, text} or the [level, text] the resync
+  // once turned it into. The table is in the engine's shape now and this read
+  // it as pairs, so pressing most skills threw instead of opening the guide.
+  const rows = (SKILL_UNLOCKS[skill] ?? []).map((r) => Array.isArray(r) ? r : [r.level, r.text])
   const box = document.createElement('div')
   box.id = 'skillguide'
   box.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);'

@@ -861,6 +861,17 @@ console.log('\n--- 8. and the panels, which nothing had ever pressed ---')
     return st
   }
 
+  // THE SKILL GUIDE, for every skill. Pressing a skill opened it by reading
+  // the unlock table as [level, text] pairs, and the table had been in the
+  // engine's {level, text} shape for months, so most skills threw instead of
+  // opening and no check had ever pressed one.
+  {
+    const st = fresh()
+    ctx.__h.set(st, ID)
+    for (const k of Object.keys(st.players[ID].skills ?? {})) {
+      try { ctx.openSkillGuide(k) } catch (e) { threw.push('the skill guide for ' + k + ': ' + e.message) }
+    }
+  }
   press('the vault', '[data-wd]', beside('vault', (st) => {
     st.players[ID].vaults = { logs: 5, 'iron-ore': 3 }
   }))
