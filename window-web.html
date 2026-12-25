@@ -8217,7 +8217,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b149'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b151'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9911,7 +9911,11 @@ function undrawnKind(kind) {
     console.warn("the world says '" + w + "' is standing here and this window has no art for it")
   } catch {}
 }
-const say1 = (w) => String(w ?? '').replace(/-/g, ' ')
+// A WORD THE WORLD USES INSIDE IS NOT ALWAYS ONE TO SAY. The great oaks are
+// `old-oak-lm` to the generator (lm for landmark), and the hyphens alone came
+// off, so a player pointing at one read "old oak lm".
+const SAY_AS = { 'old-oak-lm': 'old oak' }
+const say1 = (w) => SAY_AS[w] ?? String(w ?? '').replace(/-/g, ' ')
 const cap1 = (t) => String(t ?? '').charAt(0).toUpperCase() + String(t ?? '').slice(1)
 function chooseAction(opts, at) {
   // §7ek: and it says what it is about, unless the list already says so. A
@@ -20104,39 +20108,92 @@ function drawScene(now) {
   if (_darkTold.size > 0) {
     const meD = s.players?.[myId]
     const lp = meD ? { x: px(meD.x) + 20, y: py(meD.y) + 18 } : null
-    // IN TILES, NOT IN PIXELS. This was a flat 86, which is a canvas number:
-    // the window renders at the device ratio, so on a sharp screen the pool
-    // came out half a tile wide and lit nothing. A torch reaches about four
-    // and a half tiles, whatever the screen is made of.
-    const R = 4.5 * TILE * ZR
+    // FROM OUTSIDE, A CAVE IS A HILL WITH A MOUTH IN IT. The dark was drawn
+    // over every tile of the Smother whether you were in it or not, and drawn
+    // at twice the size besides (a pixel count multiplied by a zoom the
+    // canvas had already applied), so from the fellside it was a hard black
+    // rectangle spilling over the sea: a hole in the map, not a cave. Seen
+    // from outside it is rock now, roofed the way a house is, with a cliff
+    // face on its open sides and a mouth where the way in is; step inside and
+    // the roof goes and the dark comes, with the torch's pool in it.
+    const inside = meD && isDarkAt(meD.x, meD.y)
+    const vis = (tx, ty) => isDarkAt(tx, ty) && !isWetAt(tx, ty)
     cx.save()
-    for (let ty = Math.floor(cam.y) - 1; ty < cam.y + _vh + 2; ty++) {
-      for (let tx = Math.floor(cam.x) - 1; tx < cam.x + _vw + 2; tx++) {
-        if (!isDarkAt(tx, ty)) continue
-        const X = px(tx), Y = py(ty)
-        let a = 0.9                                  // nearly black, not quite:
-                                                     // a shape you cannot name is
-                                                     // better than a void
-        if (lp && iCarryLight) {
-          const d = Math.hypot(X + 20 - lp.x, Y + 20 - lp.y)
-          // eased, so the edge of the light is a falling-off and not a disc
-          a = d >= R ? 0.9 : 0.9 * Math.pow(Math.min(1, d / R), 1.6)
-          if (a < 0.06) a = 0
+    if (!inside) {
+      const ROCK = ['#6a655c', '#625d55', '#706a60']
+      for (let ty = Math.floor(cam.y) - 1; ty < cam.y + _vh + 2; ty++) {
+        for (let tx = Math.floor(cam.x) - 1; tx < cam.x + _vw + 2; tx++) {
+          if (!vis(tx, ty)) continue
+          const X = px(tx), Y = py(ty)
+          const n = vis(tx, ty - 1), so = vis(tx, ty + 1), w = vis(tx - 1, ty), e = vis(tx + 1, ty)
+          cx.fillStyle = ROCK[tileHash(tx, ty, 61) % 3]; cx.fillRect(X - 0.25, Y - 0.25, TILE + 0.5, TILE + 0.5)
+          if (!n) { cx.fillStyle = 'rgba(255,250,235,.12)'; cx.fillRect(X, Y, TILE, 6) }          // the lit brow
+          // a boulder or two on the top of it
+          for (let k = 0; k < 1 + tileHash(tx, ty, 62) % 2; k++) {
+            const bx = X + 8 + tileHash(tx, ty, 63 + k) % 24, by = Y + 6 + tileHash(tx, ty, 65 + k) % 18
+            const r = 3 + tileHash(tx, ty, 67 + k) % 4
+            cx.beginPath(); cx.ellipse(bx, by, r * 1.3, r, 0, 0, 7); inked('#7d776c', 0.8)
+            cx.fillStyle = 'rgba(255,250,235,.18)'; cx.beginPath(); cx.ellipse(bx - r * 0.4, by - r * 0.4, r * 0.6, r * 0.4, 0, 0, 7); cx.fill()
+          }
+          // where the rock ends to the south it drops as a face
+          if (!so) {
+            cx.fillStyle = '#433f39'; cx.fillRect(X - 0.25, Y + 26, TILE + 0.5, 14)
+            cx.strokeStyle = 'rgba(0,0,0,.35)'; cx.lineWidth = 1
+            cx.beginPath(); for (let k = 0; k < 3; k++) { const fx = X + 6 + tileHash(tx, ty, 70 + k) % 28; cx.moveTo(fx, Y + 28); cx.lineTo(fx + 1, Y + 38) } cx.stroke()
+            cx.strokeStyle = CIT_INK; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(X, Y + 40); cx.lineTo(X + TILE, Y + 40); cx.stroke()
+          }
+          cx.strokeStyle = CIT_INK; cx.lineWidth = 1.6; cx.beginPath()
+          if (!n) { cx.moveTo(X, Y); cx.lineTo(X + TILE, Y) }
+          if (!w) { cx.moveTo(X, Y); cx.lineTo(X, Y + TILE) }
+          if (!e) { cx.moveTo(X + TILE, Y); cx.lineTo(X + TILE, Y + TILE) }
+          cx.stroke()
         }
-        if (a <= 0) continue
-        cx.fillStyle = 'rgba(6,5,9,' + a.toFixed(3) + ')'
-        cx.fillRect(X, Y, TILE * ZR + 1, TILE * ZR + 1)
       }
-    }
-    // and the light itself has a colour: a torch is warm, and the warmth is
-    // how you tell a lit cave from a cave at dusk
-    if (lp && iCarryLight) {
-      const fl = 0.85 + Math.sin(now / 160) * 0.15
-      const gr = cx.createRadialGradient(lp.x, lp.y, 0, lp.x, lp.y, R * fl)
-      gr.addColorStop(0, 'rgba(255,170,70,.16)')
-      gr.addColorStop(1, 'rgba(255,170,70,0)')
-      cx.fillStyle = gr
-      cx.beginPath(); cx.arc(lp.x, lp.y, R * fl, 0, 7); cx.fill()
+      // THE MOUTH: the one tile the rock leaves open in its own face, the
+      // threshold a citizen stands on to be let in or refused. Rock either
+      // side of it and over it, and a dark arch going in.
+      for (let ty = Math.floor(cam.y) - 1; ty < cam.y + _vh + 2; ty++) {
+        for (let tx = Math.floor(cam.x) - 1; tx < cam.x + _vw + 2; tx++) {
+          if (isDarkAt(tx, ty) || isWetAt(tx, ty) || !vis(tx - 1, ty) || !vis(tx + 1, ty)) continue
+          const X = px(tx), Y = py(ty)
+          cx.fillStyle = '#5c574f'; cx.fillRect(X - 0.25, Y - 0.25, TILE + 0.5, TILE + 0.5)
+          cx.fillStyle = '#433f39'; cx.fillRect(X - 0.25, Y + 26, TILE + 0.5, 14)
+          cx.beginPath(); cx.moveTo(X + 6, Y + 40); cx.lineTo(X + 6, Y + 22); cx.quadraticCurveTo(X + 20, Y + 2, X + 34, Y + 22)
+          cx.lineTo(X + 34, Y + 40); cx.closePath(); cx.fillStyle = '#0c0a0d'; cx.fill()
+          cx.strokeStyle = CIT_INK; cx.lineWidth = 1.8; cx.stroke()
+          cx.fillStyle = 'rgba(255,250,235,.10)'; cx.fillRect(X + 9, Y + 15, 4, 2)    // light on the lintel stone
+        }
+      }
+    } else {
+      const R = 4.5 * TILE                            // a torch reaches about four and a half tiles
+      for (let ty = Math.floor(cam.y) - 1; ty < cam.y + _vh + 2; ty++) {
+        for (let tx = Math.floor(cam.x) - 1; tx < cam.x + _vw + 2; tx++) {
+          if (!vis(tx, ty)) continue
+          const X = px(tx), Y = py(ty)
+          let a = 0.9                                  // nearly black, not quite:
+                                                       // a shape you cannot name is
+                                                       // better than a void
+          if (lp && iCarryLight) {
+            const d = Math.hypot(X + 20 - lp.x, Y + 20 - lp.y)
+            // eased, so the edge of the light is a falling-off and not a disc
+            a = d >= R ? 0.9 : 0.9 * Math.pow(Math.min(1, d / R), 1.6)
+            if (a < 0.06) a = 0
+          }
+          if (a <= 0) continue
+          cx.fillStyle = 'rgba(6,5,9,' + a.toFixed(3) + ')'
+          cx.fillRect(X - 0.25, Y - 0.25, TILE + 0.5, TILE + 0.5)
+        }
+      }
+      // and the light itself has a colour: a torch is warm, and the warmth is
+      // how you tell a lit cave from a cave at dusk
+      if (lp && iCarryLight) {
+        const fl = 0.85 + Math.sin(now / 160) * 0.15
+        const gr = cx.createRadialGradient(lp.x, lp.y, 0, lp.x, lp.y, R * fl)
+        gr.addColorStop(0, 'rgba(255,170,70,.16)')
+        gr.addColorStop(1, 'rgba(255,170,70,0)')
+        cx.fillStyle = gr
+        cx.beginPath(); cx.arc(lp.x, lp.y, R * fl, 0, 7); cx.fill()
+      }
     }
     cx.restore()
   }

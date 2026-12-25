@@ -2469,9 +2469,13 @@ test('the window is told where it is dark and whether it carries light', () => {
   // a lamp, not a switch: carrying light must not simply clear the cave
   assert.match(win, /a = d >= R \? 0\.9 : 0\.9 \* Math\.pow\(Math\.min\(1, d \/ R\), 1\.6\)/,
     'the light must fall off with distance, or a torch is an on/off switch')
-  // and the reach is in TILES: a canvas number is half a tile on a sharp screen
-  assert.match(win, /const R = [\d.]+ \* TILE \* ZR/,
+  // and the reach is in TILES: a canvas number is half a tile on a sharp screen.
+  // In TILE alone, because this is drawn inside the frame's own transform,
+  // which has already applied ZR: multiplied by ZR again, the dark came out
+  // twice the size of the cave and spilled over the sea as a black slab.
+  assert.match(win, /const R = [\d.]+ \* TILE\b(?! \* ZR)/,
     'the light’s reach must be measured in tiles, not in canvas pixels')
+  assert.ok(!/TILE \* ZR \+ 1/.test(win), 'the dark is drawn at the zoom twice over again')
   // the torch's own clock, which was on the wire and read nowhere
   assert.match(win, /_meT\?\.torchUntil \?\? 0/,
     'the torch’s remaining time is still not shown anywhere')
