@@ -5599,14 +5599,109 @@ export function buildWorld(genesis) {
       // Anchor to Hollybarrow was 177 tiles with the bar up and 177 with it
       // down. Every deck tile on the line is gated, and whatever was standing
       // on one is cleared, the way a place clears its footprint.
-      const bar = []
-      for (let y = gy - 3; y <= gy + 3; y++) {
-        if (!inB(gx, y) || !onBridge(g, gx, y)) continue
-        for (const [id, q] of Object.entries(w.nodes))
-          if (q.x === gx && q.y === y) delete w.nodes[id]
-        bar.push([gx, y])
+      // AND ACROSS THE DECK, WHICHEVER WAY THE DECK RUNS. The line was always
+      // a column, measured from the water west and east of the bridge's
+      // centre, which is right for a bridge running east to west. This one
+      // crosses a river running on the slant and its deck is two tiles wide
+      // and stepped, so the column of gates ran ALONG it and the other half
+      // of the deck was an open road past the keeper: "I just walked
+      // diagonally past the toll." So every straight line across the deck,
+      // row and column, is tried, and the shortest one that leaves the banks
+      // unjoined within a few tiles of the bridge (moving as a citizen moves,
+      // diagonals included) is the bar.
+      const R = 10
+      const deck = []
+      for (let y = br.y - R; y <= br.y + R; y++) for (let x = br.x - R; x <= br.x + R; x++)
+        if (inB(x, y) && onBridge(g, x, y)) deck.push([x, y])
+      const walk = (x, y) => inB(x, y) && !blockedAt(g, x, y)
+      const banks = []                                 // dry ground touching the deck
+      for (const [x, y] of deck) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy
+        if (walk(nx, ny) && !onBridge(g, nx, ny)) banks.push([nx, ny])
       }
-      for (const [x, y] of bar) put('toll-millbrook-' + y, 'tollgate', x, y, { text: 'the Millbrook Bridge, one log' })
+      // The two banks are the dry ground either side, found WITHOUT the deck.
+      // Then, while a citizen can still get from one to the other over the
+      // deck, the deck tile on that way nearest the bar so far (or the middle
+      // of the bridge, for the first) is gated. A straight line cannot shut a
+      // deck that steps on the slant, since a diagonal goes round the end of
+      // any row; this shuts whatever shape the deck is, in a few gates.
+      const near = (x, y) => Math.abs(x - br.x) <= R + 2 && Math.abs(y - br.y) <= R + 2
+      const shore = new Map()
+      let pieceN = 0
+      for (const bk of banks) {
+        if (shore.has(bk.join())) continue
+        pieceN++; shore.set(bk.join(), pieceN); const q = [bk]
+        while (q.length) {
+          const [x, y] = q.pop()
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx, ny = y + dy, k = nx + ',' + ny
+            if (shore.has(k) || !near(nx, ny) || !walk(nx, ny) || onBridge(g, nx, ny)) continue
+            shore.set(k, pieceN); q.push([nx, ny])
+          }
+        }
+      }
+      const size = {}
+      for (const bk of banks) size[shore.get(bk.join())] = (size[shore.get(bk.join())] ?? 0) + 1
+      const [sideA, sideB] = Object.keys(size).map(Number).sort((u, v) => size[v] - size[u])
+      const way = (shut) => {                          // a way from side A to side B, or null
+        const from = new Map()
+        const q = banks.filter((bk) => shore.get(bk.join()) === sideA)
+        for (const bk of q) from.set(bk.join(), null)
+        while (q.length) {
+          const [x, y] = q.shift()
+          if (shore.get(x + ',' + y) === sideB) {
+            const path = []; let k = x + ',' + y
+            while (k) { path.push(k.split(',').map(Number)); k = from.get(k) }
+            return path
+          }
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx, ny = y + dy, k = nx + ',' + ny
+            if (from.has(k) || shut.has(k) || !near(nx, ny) || !walk(nx, ny)) continue
+            from.set(k, x + ',' + y); q.push([nx, ny])
+          }
+        }
+        return null
+      }
+      // built from a first gate outward, tried from every deck tile, and the
+      // fewest gates kept: that finds the narrow of the bridge, wherever it is
+      const grow = (first) => {
+        const bar0 = [first], shut = new Set([first.join()])
+        for (let tries = 0; tries < 12; tries++) {
+          const path = way(shut)
+          if (!path) break
+          const onDeck = path.filter(([x, y]) => onBridge(g, x, y))
+          if (!onDeck.length) return null              // round by land: not this bridge's to shut
+          const toBar = ([x, y]) => Math.min(...bar0.map(([u, v]) => Math.max(Math.abs(u - x), Math.abs(v - y))))
+          onDeck.sort((p0, p1) => toBar(p0) - toBar(p1))
+          shut.add(onDeck[0].join()); bar0.push(onDeck[0])
+        }
+        if (way(shut)) return null
+        // and no more gates than it takes: any that can go without opening a
+        // way across go, so the bar is a bar and not a stockade
+        for (let i = bar0.length - 1; i >= 0; i--) {
+          const k = bar0[i].join(); shut.delete(k)
+          if (way(shut)) shut.add(k); else bar0.splice(i, 1)
+        }
+        return bar0
+      }
+      let bar = []
+      if (sideB !== undefined && way(new Set())) {
+        let best = null
+        for (const d of deck) {
+          const b0 = grow(d); if (!b0) continue
+          const mid = Math.hypot(b0[0][0] - gx, b0[0][1] - gy)
+          if (!best || b0.length < best.b.length || (b0.length === best.b.length && mid < best.mid)) best = { b: b0, mid }
+        }
+        if (best) bar = best.b
+        else console.warn('WORLDGEN: the Millbrook bar could not shut the deck')
+      }
+      if (!bar.length) {                               // the old column, said aloud
+        console.warn('WORLDGEN: no bar found across the Millbrook deck; gating the column')
+        for (let y = gy - 3; y <= gy + 3; y++) if (inB(gx, y) && onBridge(g, gx, y)) bar.push([gx, y])
+      }
+      for (const [bx, by] of bar)
+        for (const [id, q] of Object.entries(w.nodes)) if (q.x === bx && q.y === by) delete w.nodes[id]
+      for (const [x, y] of bar) put('toll-millbrook-' + x + '-' + y, 'tollgate', x, y, { text: 'the Millbrook Bridge, one log' })
       // the keeper, on the first dry ground east of the bar
       let seated = false
       for (let dx = 1; dx <= 8 && !seated; dx++) for (const dy of [0, -1, 1]) {
@@ -9501,6 +9596,30 @@ export function buildWorld(genesis) {
   // all twenty, because THIS pass put every one of them back and reported it
   // as a repair. The count did not move at all. Anything removed from this
   // generator has to be looked for twice.
+
+  // ---- AND THE STANDING STONES THAT STOOD FOR NOTHING ----
+  //
+  // "They seem too generic and are not needed, they only make the world look
+  // generated." A standing stone was the scatter's spare word: one in every
+  // tenth tuft of thorn, one in each town's plan, one at a felling stead, a
+  // charcoal camp, an apiary, a waymark. A stone that marks nothing teaches a
+  // walker that stones mean nothing, and then the Nine Stones mean nothing.
+  //
+  // So the ones that ARE a place stay -- the Dark Circle, the Nine Stones, the
+  // Wayfarer's Cross, the barrow rings, the wellspring precinct, the teaching
+  // ring with its words, the Lists' ring, the shrine and the burying-place,
+  // the Long Barrow, the Moor Cairn and the capes -- and every other one goes.
+  // It is done here, last, because this file's later passes have put removed
+  // things back before (see above), and this is the pass nothing comes after.
+  {
+    const KEEP = /^(ring-|lists-stone-|shrine-stone-|mon-stone-|longbarrow$|moorcairn$|cape-|place-(darkcircle|ninestone|wayfarerscross|barrow|wellspring)\b)/
+    let felled = 0
+    for (const [id, n] of Object.entries(w.nodes)) {
+      if (n.type !== 'landmark' || n.kind !== 'standing-stone' || KEEP.test(id)) continue
+      delete w.nodes[id]; felled++
+    }
+    counts.genericStonesRemoved = felled
+  }
 
   return w
 }
