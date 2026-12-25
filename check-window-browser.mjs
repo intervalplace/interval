@@ -142,6 +142,19 @@ const RUN = String.raw`(async () => {
     everywhere((p) => { p.equipment = { weapon: { item: 'iron-sword' }, head: { item: 'iron-helm' } } })
     try { _wornSig = ''; panel(curState) } catch (e) { note(e) }
     for (const s of some('#worn .wslot', 'no worn slots')) { step = 'the worn slot ' + s.dataset.worn; click(s); click(s); await frame() }
+    // and the right button on each, with whatever its menu offers
+    for (const k of ['weapon', 'head']) {
+      everywhere((p) => { p.equipment = { weapon: { item: 'iron-sword' }, head: { item: 'iron-helm' } } })
+      try { _wornSig = ''; panel(curState) } catch (e) { note(e) }
+      const sl = document.querySelector('#worn .wslot[data-worn="' + k + '"]')
+      step = 'the worn slot ' + k + ' (right)'
+      const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, view: window, button: 2 })
+      sl && sl.dispatchEvent(ev)
+      if (sl && !ev.defaultPrevented) note('the right button on a worn slot raised the browser menu')
+      await frame()
+      for (const b of [...document.querySelectorAll('#ctxmenu button')]) { step = 'the worn slot ' + k + ' > ' + b.textContent; options++; click(b); await frame() }
+      if (typeof closeMenu === 'function') closeMenu()
+    }
   })
   await at('the More tab', async () => {
     await tabTo('more')
