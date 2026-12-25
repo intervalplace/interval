@@ -3611,6 +3611,64 @@ function glyphImg(key, px = 22, dim = false) {
   return '<img src="' + _glyphUrl[key] + '" alt="" width="' + px + '" height="' + px + '" style="display:block;margin:0 auto;'
     + (dim ? 'filter:grayscale(1) brightness(.6);opacity:.55;' : '') + '">'
 }
+// THE POINTER IS THE WORLD'S OWN. The world was pointed at with the
+// browser's crosshair, a surveying instrument over a hand-drawn country,
+// and the panel with the browser's arrow and hand. One pointer now, drawn in
+// the window's hand: a gold arrow with the ink edge, lit from the top left,
+// at both pixel densities so it is crisp on a fine screen. While a spell is
+// held it carries that spell's picture, so the next press says what it will
+// do before it is made. Text boxes keep the text bar, which is the one
+// pointer that means something a drawing cannot.
+function cursorUrl(draw, hx, hy) {
+  const at = (scale) => {
+    const c = document.createElement('canvas'); c.width = c.height = 32 * scale
+    const g = c.getContext('2d'); g.scale(scale, scale); g.lineJoin = 'round'; g.lineCap = 'round'
+    draw(g); return c.toDataURL()
+  }
+  try {
+    const one = at(1), two = at(2)
+    return { css: 'url(' + one + ') ' + hx + ' ' + hy + ', auto',
+             set: 'image-set(url(' + one + ') 1x, url(' + two + ') 2x) ' + hx + ' ' + hy + ', auto',
+             wset: '-webkit-image-set(url(' + one + ') 1x, url(' + two + ') 2x) ' + hx + ' ' + hy + ', auto' }
+  } catch { return null }
+}
+function drawPointer(g) {
+  const tip = [[2, 2], [2, 21], [7, 16.4], [10.6, 24.4], [14, 23], [10.6, 15.2], [17, 15.2]]
+  const path = () => { g.beginPath(); g.moveTo(...tip[0]); for (const q of tip.slice(1)) g.lineTo(...q); g.closePath() }
+  g.save(); g.translate(1.2, 1.4); path(); g.fillStyle = 'rgba(0,0,0,.35)'; g.fill(); g.restore()   // its shadow
+  path(); g.fillStyle = '#e2b63e'; g.fill()
+  g.save(); path(); g.clip()                                       // lit down its left edge
+  g.fillStyle = '#f6dc84'; g.beginPath(); g.moveTo(2, 2); g.lineTo(2, 21); g.lineTo(5, 18); g.lineTo(5, 7); g.closePath(); g.fill()
+  g.fillStyle = '#a77d1c'; g.beginPath(); g.moveTo(10.6, 15.2); g.lineTo(17, 15.2); g.lineTo(9, 9); g.closePath(); g.fill()
+  g.restore()
+  path(); g.strokeStyle = 'rgba(18,12,7,.95)'; g.lineWidth = 1.5; g.stroke()
+}
+let _curPlain = null, _curHeld = {}
+function setCursor(held) {
+  let st = document.getElementById('cursorstyle')
+  if (!st) { st = document.createElement('style'); st.id = 'cursorstyle'; document.head.appendChild(st) }
+  _curPlain = _curPlain || cursorUrl(drawPointer, 2, 2)
+  if (!_curPlain) return
+  let heldCur = null
+  if (held && UI_GLYPHS[held]) {
+    heldCur = _curHeld[held] = _curHeld[held] || cursorUrl((g) => {
+      drawPointer(g)
+      g.save(); g.translate(13, 13); g.scale(0.56, 0.56)          // the spell, beside the point
+      g.fillStyle = 'rgba(20,14,8,.82)'; g.beginPath(); g.arc(16, 16, 15, 0, 7); g.fill()
+      g.save(); g.clip()
+      g.strokeStyle = 'rgba(18,12,7,.9)'; g.lineWidth = 1.2; g.lineJoin = 'round'
+      UI_GLYPHS[held](g); g.restore()
+      g.beginPath(); g.arc(16, 16, 15, 0, 7); g.strokeStyle = '#e2b63e'; g.lineWidth = 1.6; g.stroke()
+      g.restore()
+    }, 2, 2)
+  }
+  const rule = (sel, c) => sel + ' { cursor: ' + c.css + ' !important; cursor: ' + c.wset + ' !important; cursor: ' + c.set + ' !important; }'
+  st.textContent = rule('html, body, body *', _curPlain)
+    + ' input:not([type=button]):not([type=submit]), textarea, [contenteditable] { cursor: text !important; }'
+    + (heldCur ? ' ' + rule('#world', heldCur) : '')
+}
+try { setCursor(null) } catch {}
+
 const PHONE_TABS = [
   // the bars the window slips in over the pack (selling, a haul, a choice) go
   // with it: each is inserted just before #inv, wherever #inv is
@@ -8051,7 +8109,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b141'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b142'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -22033,6 +22091,7 @@ function castHeld(targetId, t, me) {
   speakAt(sp, targetId, t, me)
 }
 function drawBook() {
+  try { setCursor(spellHeld ? spellHeld.v : null) } catch {}
   const me = world?.players?.[myId]; if (!me) return
   const btn = document.getElementById('bookbtn'), pan = document.getElementById('bookpanel')
   const book = bookOf(me)
