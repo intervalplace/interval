@@ -7743,7 +7743,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b134'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b135'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -14217,6 +14217,128 @@ function lifeTick(s, now, isDay) {
     : { kind, fly: false, born: now, life: 6000 + Math.random() * 5000,
         x: spot[0], y: spot[1], hopAt: now, hx: 0, hy: 0 })
 }
+// THE LIVING THINGS IN THE SAME HAND AS EVERYTHING ELSE. A bird was a curve
+// and a blob and a hare was an egg with two lines on it, beside citizens and
+// beasts that are all outlined masses. Now each kind has its own shape, drawn
+// facing the way it is going, with the same ink edge and a pale lift under it
+// so a dark bird still reads over dark grass. The roster and how rarely they
+// come are unchanged: this is how they look, not how many there are.
+const LIFE_LOOK = {
+  //          body       wing       tip        span  bodyLen flap ms
+  gull:    ['#ecebe4', '#b9bcc0', '#2a2a2e', 11, 5.5, 190],
+  crow:    ['#1f1e24', '#26252c', '#141318', 10, 5, 170],
+  carrion: ['#1a181c', '#221f24', '#0e0d10', 12, 6, 210],
+  hawk:    ['#7a5f3c', '#6b5334', '#3a2c1c', 12, 5.5, 520],
+  heron:   ['#a7aeb2', '#8e979c', '#3a3f44', 14, 7, 330],
+  swallow: ['#2a3550', '#26304a', '#1a2236', 8, 4.5, 110],
+  lark:    ['#7a6444', '#6e5a3a', '#463822', 7, 4, 120],
+  pigeon:  ['#8a919c', '#7a8290', '#3c4048', 8.5, 5, 140],
+  flit:    ['#8a6a44', '#6a5236', '#3a2c1e', 5.5, 3.2, 80],
+  moth:    ['#cfc5a2', '#ddd3b2', '#9a8f70', 4.5, 2.2, 60],
+}
+function lifeShape(pts, fill) {
+  cx.beginPath(); cx.moveTo(pts[0][0], pts[0][1])
+  for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i][0], pts[i][1])
+  cx.closePath()
+  cx.strokeStyle = 'rgba(246,243,232,.24)'; cx.lineWidth = 2.6; cx.stroke()
+  cx.fillStyle = fill; cx.fill()
+  cx.strokeStyle = CIT_INK; cx.lineWidth = 0.9; cx.stroke()
+}
+function drawFlier(L, X, Y, now) {
+  const [body, wing, tip, sp, bl, ms] = LIFE_LOOK[L.kind] ?? LIFE_LOOK.flit
+  // a hawk rides the air and beats now and then; a moth never stops
+  const beat = L.kind === 'hawk' ? (Math.sin(now / 2600 + L.bob) > 0.55 ? 1 : 0.18) : 1
+  const f = Math.sin(now / ms + L.bob) * beat                 // -1 up .. 1 down
+  const dir = L.vx < 0 ? -1 : 1
+  cx.save(); cx.translate(X, Y); cx.scale(dir, 1)
+  cx.lineJoin = 'round'; cx.lineCap = 'round'
+  // SEEN FROM ABOVE, the wings spread either side of the body and a beat
+  // is them shortening toward it and opening again
+  const open = 0.42 + 0.58 * Math.abs(Math.cos(now / ms + L.bob)) ** (beat < 1 ? 0.3 : 1)
+  const back = L.kind === 'swallow' ? 0.5 : L.kind === 'gull' ? 0.3 : 0.12
+  const broad = L.kind === 'hawk' || L.kind === 'heron' || L.kind === 'crow' || L.kind === 'carrion'
+  const chord = broad ? bl * 0.75 : bl * 0.45
+  const wingAt = (sg) => {
+    const ty = sg * sp * open, tx = -sp * back
+    lifeShape([[bl * 0.35, sg * 0.8], [tx + 1, ty], [tx - chord * 0.6, ty - sg * (broad ? 0 : 0.8)], [-bl * 0.5, sg * 0.9]], wing)
+    cx.fillStyle = tip; cx.beginPath()                      // the tip, darker
+    cx.moveTo(tx + 1, ty); cx.lineTo(tx - chord * 0.6, ty - sg * (broad ? 0 : 0.8))
+    cx.lineTo(tx - chord * 0.3, ty - sg * sp * open * 0.28); cx.closePath(); cx.fill()
+    if (broad && L.kind !== 'heron') {                      // fingered at the tip
+      cx.strokeStyle = tip; cx.lineWidth = 0.9; cx.beginPath()
+      for (let k = 0; k < 3; k++) { const fx = tx - k * chord * 0.2; cx.moveTo(fx, ty); cx.lineTo(fx - 0.6, ty + sg * 1.6) }
+      cx.stroke()
+    }
+  }
+  wingAt(-1); wingAt(1)
+  // the tail: forked on a swallow, fanned on a hawk, a wedge on the rest
+  if (L.kind === 'swallow') lifeShape([[-bl * 0.6, -0.5], [-bl - 4, -2.2], [-bl - 1, 0], [-bl - 4, 2.2], [-bl * 0.6, 0.8]], body)
+  else if (L.kind === 'hawk') lifeShape([[-bl * 0.6, -0.8], [-bl - 3, -2.6], [-bl - 3.4, 2.6], [-bl * 0.6, 1.2]], wing)
+  else lifeShape([[-bl * 0.6, -0.8], [-bl - 2.2, -1.4], [-bl - 2.2, 1.6], [-bl * 0.6, 1]], body)
+  if (L.kind === 'heron') {                                   // legs trailing out behind
+    cx.strokeStyle = '#3a3f44'; cx.lineWidth = 1
+    cx.beginPath(); cx.moveTo(-bl * 0.5, 1); cx.lineTo(-bl - 6, 2.4); cx.moveTo(-bl * 0.5, 1.6); cx.lineTo(-bl - 5.5, 3.2); cx.stroke()
+  }
+  // the body
+  cx.beginPath(); cx.ellipse(0, 0, bl, bl * 0.36 + 0.6, 0, 0, 7)
+  cx.strokeStyle = 'rgba(246,243,232,.24)'; cx.lineWidth = 2.6; cx.stroke()
+  cx.fillStyle = body; cx.fill(); cx.strokeStyle = CIT_INK; cx.lineWidth = 0.9; cx.stroke()
+  if (L.kind === 'swallow') { cx.fillStyle = '#e9e0cc'; cx.beginPath(); cx.ellipse(0.5, 1, bl * 0.6, 0.9, 0, 0, 7); cx.fill() }
+  // the head and beak: a heron's neck is folded back into its shoulders
+  if (L.kind === 'heron') {
+    lifeShape([[bl * 0.6, -0.8], [bl + 2, -2.4], [bl + 3.6, -1.6], [bl + 1.4, 0.6]], body)
+    cx.strokeStyle = '#c9a43a'; cx.lineWidth = 1.2
+    cx.beginPath(); cx.moveTo(bl + 3.4, -2); cx.lineTo(bl + 8, -1.4); cx.stroke()
+  } else {
+    const hr = Math.max(1.4, bl * 0.34)
+    cx.beginPath(); cx.arc(bl + hr * 0.4, -0.5, hr, 0, 7)
+    cx.fillStyle = L.kind === 'gull' ? '#f4f3ee' : body; cx.fill(); cx.strokeStyle = CIT_INK; cx.lineWidth = 0.9; cx.stroke()
+    const hook = L.kind === 'hawk' || L.kind === 'carrion'
+    cx.fillStyle = L.kind === 'gull' ? '#e0b02c' : hook ? '#d8c890' : '#3a3024'
+    cx.beginPath(); cx.moveTo(bl + hr * 1.3, -1); cx.lineTo(bl + hr * 1.3 + (hook ? 2.2 : 2.6), hook ? 0 : -0.4); cx.lineTo(bl + hr * 1.3, 0.2); cx.fill()
+  }
+  cx.restore()
+}
+function drawHopper(L, X, Y, lift, stretch) {
+  const dir = L.face ?? 1
+  cx.save(); cx.translate(X, Y - lift); cx.scale(dir, 1)
+  cx.lineJoin = 'round'
+  if (L.kind === 'hare') {
+    const c = '#8a7352', dk = '#5e4c34'
+    // haunch and back, a hind foot pushing out when it jumps
+    cx.beginPath(); cx.ellipse(-1.5, -3.6, 5.2, 3.8, -0.15, 0, 7); inked(c)
+    if (stretch > 0) { cx.beginPath(); cx.ellipse(-5 - stretch * 2, -0.6, 2.4, 0.9, 0.3, 0, 7); inked(dk) }
+    cx.fillStyle = '#f2eee4'; cx.beginPath(); cx.arc(-6.4, -4.4, 1.4, 0, 7); cx.fill()      // the scut
+    cx.beginPath(); cx.ellipse(1.8, -1.2, 1.6, 0.9, 0, 0, 7); inked(dk)                     // a forefoot
+    cx.beginPath(); cx.ellipse(4, -6.2, 2.8, 2.3, 0.2, 0, 7); inked(c)                      // the head
+    // the ears are the whole of a hare: long, laid back, black at the tips
+    for (const [ox, a] of [[2.6, -0.5], [4, -0.3]]) {
+      cx.save(); cx.translate(ox, -7.6); cx.rotate(a)
+      cx.beginPath(); cx.ellipse(0, -3.6, 1, 3.8, 0, 0, 7); inked(c)
+      cx.fillStyle = '#1c1812'; cx.beginPath(); cx.ellipse(0, -6.6, 0.8, 1, 0, 0, 7); cx.fill()
+      cx.restore()
+    }
+    cx.fillStyle = '#1c1812'; cx.beginPath(); cx.arc(5, -6.8, 0.6, 0, 7); cx.fill()
+  } else {
+    const c = '#55783e', dk = '#2f4a26'
+    // hind legs folded at its sides, or kicked out straight behind in a hop
+    if (stretch > 0) {
+      cx.strokeStyle = dk; cx.lineWidth = 1.6; cx.lineCap = 'round'
+      cx.beginPath(); cx.moveTo(-2.5, -1.5); cx.lineTo(-6 - stretch * 2, 0.5); cx.moveTo(-2.5, -0.5); cx.lineTo(-5.5 - stretch * 2, 1.8); cx.stroke()
+    } else {
+      cx.beginPath(); cx.ellipse(-3, -0.8, 2.6, 1.6, 0.4, 0, 7); inked(dk)
+    }
+    cx.beginPath(); cx.ellipse(0, -2.4, 4.6, 3, 0, 0, 7); inked(c)
+    cx.fillStyle = dk                                         // the spots on its back
+    cx.beginPath(); cx.arc(-1.4, -3.4, 0.8, 0, 7); cx.arc(1, -2.4, 0.6, 0, 7); cx.fill()
+    cx.fillStyle = '#c9cf9a'; cx.beginPath(); cx.ellipse(2.6, -1.2, 1.6, 0.8, 0, 0, 7); cx.fill()   // the throat
+    for (const ex of [1.6, 3.6]) {                            // eyes up on top
+      cx.beginPath(); cx.arc(ex, -4.8, 1.1, 0, 7); inked('#d8c24a', 0.7)
+      cx.fillStyle = '#141008'; cx.fillRect(ex - 0.6, -5, 1.2, 0.5)
+    }
+  }
+  cx.restore()
+}
 function drawScene(now) {
   const s = curState; if (!s || !groundReady) return
   cx.setTransform(ZR, 0, 0, ZR, 0, 0) // the whole frame, a step closer (and in HD, twice as fine)
@@ -18869,55 +18991,14 @@ function drawScene(now) {
       const wx = L.x, wy = L.y, hi = L.hi
       layer.push({ kind: 'life', z: Z(wy, 9), draw: () => {
         const X = px(wx) + 20, Y = py(wy) + 20
-        const flap = Math.sin(now / (L.kind === 'hawk' ? 460 : L.kind === 'moth' ? 70 : 150) + L.bob)
         const fade = age < 0.1 ? age * 10 : age > 0.85 ? (1 - age) * 6.7 : 1
         cx.globalAlpha = Math.max(0, Math.min(1, fade))
-        // the shadow is the whole of what says FLYING rather than standing
         // the shadow sits on the ground well below it, which is the whole of
         // what says FLYING rather than standing
+        const sz = (LIFE_LOOK[L.kind] ?? LIFE_LOOK.flit)[3]
         cx.fillStyle = 'rgba(0,0,0,.20)'
-        cx.beginPath(); cx.ellipse(X, Y + 10, 5.5, 2, 0, 0, 7); cx.fill()
-        const ink = L.kind === 'crow' || L.kind === 'carrion' ? '#1d1c22'
-          : L.kind === 'gull' ? '#e8e6de' : L.kind === 'hawk' ? '#6b5334'
-          : L.kind === 'heron' ? '#9aa3a8' : L.kind === 'moth' ? '#d8cfae'
-          : L.kind === 'swallow' ? '#2e3540' : L.kind === 'lark' ? '#6e5a3a' : '#43402f'
-        // A PAIR OF HAIRLINES IS NOT A BIRD. The first cut drew two 1.6px
-        // curves six pixels wide in a dark ink on dark grass, and the only
-        // way to find one in a photograph was to compute where it ought to be
-        // and crop to it. Something meant to be noticed out of the corner of
-        // an eye has to have mass: a body, wings with some span, and a pale
-        // edge so it reads against the ground as well as against the sky.
-        const sp = L.kind === 'heron' ? 13 : L.kind === 'hawk' ? 12
-          : L.kind === 'gull' || L.kind === 'crow' || L.kind === 'carrion' ? 10
-          : L.kind === 'moth' || L.kind === 'flit' ? 5 : 8
-        const bodyR = L.kind === 'moth' || L.kind === 'flit' ? 1.6 : 2.6
-        cx.lineWidth = L.kind === 'moth' || L.kind === 'flit' ? 1.8 : 2.6
-        cx.lineJoin = 'round'; cx.lineCap = 'round'
-        const wingY = Y - hi + flap * 3
-        // the pale edge first, a shade wider, so the shape survives whatever
-        // it happens to be passing over
-        // THE EDGE IS A LIFT, NOT A COLOUR. At .45 and a pixel and a half
-        // wider it swallowed the small birds whole: a flit came out as a pale
-        // crescent, which is a gull, and the one thing the Greenwood's bird
-        // must not look like is the shore's.
-        cx.strokeStyle = 'rgba(246,243,232,.26)'
-        cx.lineWidth += 1.1
-        cx.beginPath()
-        cx.moveTo(X - sp, wingY)
-        cx.quadraticCurveTo(X, Y - hi - flap * 3.4, X + sp, wingY)
-        cx.stroke()
-        cx.lineWidth -= 1.1
-        cx.strokeStyle = ink
-        cx.beginPath()
-        cx.moveTo(X - sp, wingY)
-        cx.quadraticCurveTo(X, Y - hi - flap * 3.4, X + sp, wingY)
-        cx.stroke()
-        cx.fillStyle = ink
-        cx.beginPath(); cx.ellipse(X, Y - hi, bodyR * 1.5, bodyR, 0, 0, 7); cx.fill()
-        if (L.kind === 'heron' || L.kind === 'carrion' || L.kind === 'hawk') {
-          cx.strokeStyle = ink; cx.lineWidth = 2
-          cx.beginPath(); cx.moveTo(X + bodyR, Y - hi); cx.lineTo(X + bodyR + 4, Y - hi + 1); cx.stroke()
-        }
+        cx.beginPath(); cx.ellipse(X, Y + 10, sz * 0.55, sz * 0.2, 0, 0, 7); cx.fill()
+        drawFlier(L, X, Y - hi, now)
         cx.globalAlpha = 1
       } })
     } else {
@@ -18930,7 +19011,8 @@ function drawScene(now) {
         // does when it has nowhere to go.
         const hx9 = (Math.random() - 0.5) * 1.6, hy9 = (Math.random() - 0.5) * 1.2
         const ok9 = lifeMayStand(L.kind, Math.round(L.x + hx9), Math.round(L.y + hy9))
-        L.hx = ok9 ? hx9 : 0; L.hy = ok9 ? hy9 : 0 }
+        L.hx = ok9 ? hx9 : 0; L.hy = ok9 ? hy9 : 0
+        if (ok9 && Math.abs(hx9) > 0.1) L.face = hx9 < 0 ? -1 : 1 }
       const k = Math.min(1, (now - L.hopAt) / 420)
       const hopX = L.x + L.hx * k, hopY = L.y + L.hy * k
       const lift = Math.sin(k * Math.PI) * 5
@@ -18940,23 +19022,8 @@ function drawScene(now) {
         const fade = age < 0.1 ? age * 10 : age > 0.85 ? (1 - age) * 6.7 : 1
         cx.globalAlpha = Math.max(0, Math.min(1, fade))
         cx.fillStyle = 'rgba(0,0,0,.18)'
-        cx.beginPath(); cx.ellipse(X, Y + 2, 4, 1.5, 0, 0, 7); cx.fill()
-        // the same lesson the birds taught: a thing meant to catch the corner
-        // of an eye needs a little mass and an edge against the ground
-        cx.fillStyle = L.kind === 'hare' ? '#8a7352' : '#4a6b3a'
-        cx.beginPath(); cx.ellipse(X, Y - 3 - lift, 5.5, 4, 0, 0, 7); cx.fill()
-        cx.strokeStyle = 'rgba(246,243,232,.22)'; cx.lineWidth = 1.2
-        cx.beginPath(); cx.ellipse(X, Y - 3 - lift, 5.5, 4, 0, 0, 7); cx.stroke()
-        if (L.kind === 'hare') {   // the ears are the whole of a hare
-          cx.strokeStyle = '#8a7352'; cx.lineWidth = 1.2
-          cx.strokeStyle = '#8a7352'; cx.lineWidth = 1.4
-          cx.beginPath(); cx.moveTo(X + 1, Y - 7 - lift); cx.lineTo(X + 2, Y - 13 - lift); cx.stroke()
-          cx.beginPath(); cx.moveTo(X + 3.4, Y - 7 - lift); cx.lineTo(X + 5.2, Y - 12.4 - lift); cx.stroke()
-        } else {                   // a frog sits low and wide, with two eyes up
-          cx.fillStyle = '#2f4a26'
-          cx.beginPath(); cx.arc(X - 2, Y - 6 - lift, 1.3, 0, 7); cx.fill()
-          cx.beginPath(); cx.arc(X + 2, Y - 6 - lift, 1.3, 0, 7); cx.fill()
-        }
+        cx.beginPath(); cx.ellipse(X, Y + 2, 5, 1.6, 0, 0, 7); cx.fill()
+        drawHopper(L, X, Y + 1, lift, L.hx || L.hy ? Math.sin(k * Math.PI) : 0)
         cx.globalAlpha = 1
       } })
     }
