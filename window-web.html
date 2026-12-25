@@ -412,7 +412,32 @@
    the door keeps its own full-bleed layout, and a phone on its side keeps the
    stacked one, because a world given the height of a sideways phone is a
    letterbox. */
-#strip, #tabbar, #tabbody, #vitals { display: none; }
+#strip { display: none; }
+/* THE TABS ON A WIDE SCREEN (see PHONE_TABS): the name and the health bar on
+   one line, the tabs under them, the open tab, and then the talk, which takes
+   whatever height is left. */
+body:not(.at-door) #vitals { display: flex; align-items: center; gap: 10px; flex: none; order: -3; }
+#vitals #whoami { flex: none; margin: 0; }
+#vitals #hpbar { flex: 1 1 auto; height: 16px; }
+#vitals #hptext { line-height: 16px; font-size: 11px; }
+body:not(.at-door) #tabbar { display: flex; gap: 4px; flex: none; order: -2; }
+#tabbar button { flex: 1 1 0; margin: 0; padding: 4px 4px; border-radius: 3px; line-height: 0; cursor: pointer;
+  background: var(--stone-dk); border: 1px solid var(--edge); }
+#tabbar button:hover { border-color: var(--stone-lt); }
+#tabbar button[aria-pressed="true"] { border-color: var(--gold); background: #3a2a12; }
+#tabbar button[aria-pressed="false"] img { opacity: .62; }
+body:not(.at-door) #tabbody:not([hidden]) { display: block; flex: 1 1 auto; min-height: 0; order: -1;
+  overflow-y: auto; overscroll-behavior: contain; }
+/* and the talk is a steady size under it rather than everything left over:
+   given the whole remainder it was a third of the screen of empty board */
+body:not(.at-door) #feed { flex: 0 0 auto; height: clamp(110px, 20vh, 200px); min-height: 0; }
+#tabbody[hidden] { display: none; }
+#tabbody .tabsec { display: flex; flex-direction: column; gap: 6px; }
+#tabbody .tabsec[hidden] { display: none; }
+/* the tab names the panel, so the panel's own heading and fold go */
+#tabbody #packh, #tabbody #wornh, #tabbody #skillsbtn, #tabbody #bookbtn { display: none !important; }
+#tabbody #skills { display: grid !important; }
+#tabbody #bookpanel { display: block !important; border: 0 !important; background: none !important; }
 @media (max-width: 900px) and (orientation: portrait) {
   body:not(.at-door) { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   body:not(.at-door) #frame { width: 100%; height: 100%; max-height: 100%; border: 0; flex-direction: column; }
@@ -424,24 +449,11 @@
   #strip .srow { display: flex; justify-content: space-between; gap: 10px; color: #cbbf9e; }
   #strip .stime { color: #9a8f78; white-space: nowrap; }
   body:not(.at-door) #panel { flex: none; overflow: hidden; padding: 6px 8px 8px; gap: 6px; }
-  body:not(.at-door) #vitals { display: flex; align-items: center; gap: 10px; flex: none; }
-  #vitals #whoami { flex: none; }
-  #vitals #hpbar { flex: 1 1 auto; height: 16px; }
-  #vitals #hptext { line-height: 16px; }
+  body:not(.at-door) #vitals { order: 0; }
   body:not(.at-door) #feed { flex: none; height: 78px; min-height: 0; font-size: 11px; }
-  body:not(.at-door) #tabbar { display: flex; gap: 4px; flex: none; }
-  #tabbar button { flex: 1 1 0; margin: 0; padding: 4px 4px; border-radius: 3px; line-height: 0;
-    background: var(--stone-dk); border: 1px solid var(--edge); color: var(--dim);
-    font: 11px Verdana, Geneva, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
-  #tabbar button[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); background: #3a2a12; }
-  #tabbar button[aria-pressed="false"] img { opacity: .62; }
-  body:not(.at-door) #tabbody:not([hidden]) { display: block; flex: none; max-height: 36dvh;
+  body:not(.at-door) #tabbar { order: 0; }
+  body:not(.at-door) #tabbody:not([hidden]) { order: 0; flex: none; max-height: 36dvh;
     overflow-y: auto; overscroll-behavior: contain; }
-  #tabbody .tabsec { display: flex; flex-direction: column; gap: 6px; }
-  #tabbody .tabsec[hidden] { display: none; }
-  /* the tab names the panel, so the panel's own heading and fold go */
-  #tabbody #packh, #tabbody #wornh, #tabbody #skillsbtn { display: none; }
-  #tabbody #skills { display: grid !important; }
   #tabbody #topnav { margin: 4px 0 0; flex: none; }
   /* said in the strip instead */
   #noughthud, #wayout, #noughtbanner, #dial { display: none !important; }
@@ -3429,6 +3441,13 @@ const UI_GLYPHS = {
     g.strokeStyle = 'rgba(80,60,40,.6)'; g.lineWidth = 1
     g.beginPath(); for (const y of [13, 16.5, 20]) { g.moveTo(11.5, y); g.lineTo(y === 20 ? 17 : 20.5, y) } g.stroke()
   },
+  spells: (g) => {                                 // a book, shut, with a sigil on the board
+    g.fillStyle = '#5a3a5a'; g.beginPath(); g.roundRect(7, 5, 19, 23, 2); g.fill(); g.stroke()
+    g.fillStyle = '#e4d6b0'; g.fillRect(24, 7, 2.4, 19); g.strokeRect(24, 7, 2.4, 19)
+    g.fillStyle = '#3a2440'; g.fillRect(7, 5, 3.4, 23)
+    g.strokeStyle = '#e2b63e'; g.lineWidth = 1.4
+    g.beginPath(); g.arc(17, 16.5, 5, 0, 7); g.moveTo(17, 10); g.lineTo(17, 23); g.moveTo(11.5, 13.5); g.lineTo(22.5, 19.5); g.moveTo(22.5, 13.5); g.lineTo(11.5, 19.5); g.stroke()
+  },
   // ---- the common book ----
   transmute: (g) => {                              // a thing into a coin, with a spark
     g.fillStyle = '#8a6a44'; g.beginPath(); g.roundRect(4, 15, 9, 9, 1.5); g.fill(); g.stroke()
@@ -3533,9 +3552,18 @@ const PHONE_TABS = [
   // with it: each is inserted just before #inv, wherever #inv is
   ['pack', 'Pack', ['packh', 'choosebar', 'haulbar', 'sellbar', 'inv', 'itemname']],
   ['worn', 'Worn', ['wornh', 'worn', 'stylebar']],
-  ['skills', 'Skills', ['skillsbtn', 'skills', 'bookbtn', 'bookpanel']],
+  ['skills', 'Skills', ['skillsbtn', 'skills']],
+  ['spells', 'Spells', ['bookbtn', 'bookpanel']],
   ['more', 'More', ['kitbtn', 'kitpanel', 'mystint', 'friendsh', 'friends', 'sndtoggle', 'topnav', 'status']],
 ]
+// THE TABS ARE THE PANEL ON EVERY SCREEN. A desktop had the same parts as a
+// stack of fold-bars (a triangle and a word in capitals, open or shut), which
+// is how a settings page looks rather than a game. Now it has the phone's
+// tabs too, under the health bar. Only the site's own links and the status
+// line stay where they were on a wide screen: there they have a place of
+// their own, above the frame and under the say box.
+const PHONE_ONLY_IN_TABS = new Set(['topnav', 'status'])
+const tabIds = (ids) => phoneQ.matches ? ids : ids.filter((id) => !PHONE_ONLY_IN_TABS.has(id))
 let phoneTab = 'pack'
 try { const t = localStorage.getItem('interval.tab'); if (t !== null) phoneTab = t } catch {}
 // where each moved element came from, held by a marker left in its place
@@ -3563,6 +3591,9 @@ function phoneLayout(on) {
     return
   }
   const panel = document.getElementById('panel')
+  // a page with no tree to move things about in (the reach check's stand-in
+  // for a browser) keeps the panel as written, which it presses directly
+  if (typeof panel?.prepend !== 'function') return
   if (!_phoneBuilt) {
     const vitals = document.createElement('div'); vitals.id = 'vitals'
     const bar = document.createElement('div'); bar.id = 'tabbar'
@@ -3572,7 +3603,9 @@ function phoneLayout(on) {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.tab = k
       b.innerHTML = glyphImg(k, 24); b.title = name; b.setAttribute('aria-label', name)
       b.onclick = () => {
-        phoneTab = phoneTab === k ? '' : k
+        // on a phone a second press folds the panel away to give the world
+        // the room; a wide screen has the room, and an empty panel is a hole
+        phoneTab = phoneTab === k && phoneQ.matches ? '' : k
         try { localStorage.setItem('interval.tab', phoneTab) } catch {}
         phonePaint()
       }
@@ -3586,7 +3619,11 @@ function phoneLayout(on) {
   panel.prepend(vitals)
   phoneMove(document.getElementById('whoami'), vitals)
   phoneMove(document.getElementById('hpbar'), vitals)
-  for (const [k, , ids] of PHONE_TABS) for (const id of ids) phoneMove(document.getElementById(id), secs[k])
+  for (const [k, , ids] of PHONE_TABS) for (const id of tabIds(ids)) phoneMove(document.getElementById(id), secs[k])
+  // the spell book is its own tab now, so it is open whenever it is seen.
+  // At load this runs before the book's own flag exists, which starts true.
+  try { bookOpen = true } catch {}
+  if (!phoneTab && !phoneQ.matches) phoneTab = 'pack'
   panel.appendChild(bar); panel.appendChild(body)
   phonePaint()
 }
@@ -3595,9 +3632,11 @@ function phonePaint() {
   for (const b of _phoneBuilt.bar.children) b.setAttribute('aria-pressed', String(b.dataset.tab === phoneTab))
   for (const [k, sec] of Object.entries(_phoneBuilt.secs)) sec.hidden = k !== phoneTab
   _phoneBuilt.body.hidden = !phoneTab
+  if (phoneTab === 'spells' && typeof drawBook === 'function') try { drawBook() } catch {}
 }
-phoneQ.addEventListener('change', (e) => phoneLayout(e.matches))
-phoneLayout(phoneQ.matches)
+// turning a phone puts everything home and lays it out again for the new shape
+phoneQ.addEventListener('change', () => { phoneLayout(false); phoneLayout(true) })
+phoneLayout(true)
 
 // The strip: what the floating boxes said, in one or two lines. Each part is
 // written by the code that owns it (the practice notice, the way out, the
@@ -7887,7 +7926,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b136'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b137'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -20041,7 +20080,9 @@ function panel(s) {
     }
     sb2.onclick = () => { open2 = !open2; try { localStorage.setItem('iv.skills', open2 ? '1' : '0') } catch {}; paint2() }
     paint2()
-    document.getElementById('bookbtn').onclick = () => { bookOpen = !bookOpen; drawBook() }
+    document.getElementById('bookbtn').onclick = () => {
+      if (_phoneBuilt) { phoneTab = 'spells'; bookOpen = true; phonePaint(); drawBook(); return }
+      bookOpen = !bookOpen; drawBook() }
     const sb = document.getElementById('scopeBtn')
     if (sb) { sb.onclick = () => setChatScope(chatScope === 'far' ? 'near' : 'far'); setChatScope(chatScope) }
   }
@@ -21810,7 +21851,7 @@ function drawBook() {
       describeSpell(sp, castable(sp, world?.players?.[myId], world)) }
   })
 }
-let bookOpen = false, _bookWired = false
+let bookOpen = true, _bookWired = false
 // §7ek: `castArmed` is gone with the arming mode. A word is spoken at the
 // thing it lands on, from that thing's own menu, by `speakAt` above: one
 // place, so the beast menu, the citizen menu and the book cannot drift into
