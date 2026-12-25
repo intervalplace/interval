@@ -7743,7 +7743,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b133'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b134'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -12283,43 +12283,60 @@ let groundReady = false
 // to the other. Each now has the small things that say what it is, and how
 // many is read from the same smooth field as the colour, so they gather in
 // patches rather than being sown evenly like a wallpaper.
-function groundDetail(g, x, y, t) {
+// THE GROUND IS BAKED, AND WHAT STANDS UP OFF IT IS NOT. Grass, reeds, ferns
+// and flowers were painted into the ground cache with everything else, so a
+// meadow stood perfectly still in a wind that was moving every banner. Called
+// twice: once while baking (live is null) for what lies flat, and once a frame
+// (live is the clock) for what stands, which leans with the wind. The lean is
+// a slow wave rolling across the country plus a flutter of its own per tuft,
+// so a field moves together without moving in step.
+const LIVE_GROUND = new Set(['heartlands', 'greenwood', 'downs', 'wilds', 'fens'])
+function groundDetail(g, x, y, t, live = null) {
   const X0 = px(x), Y0 = py(y)
   const r = (k) => (tileHash(x, y, 300 + k) % 1024) / 1024
   const at = (k, m = 4) => [X0 + m + r(k) * (TILE - 2 * m), Y0 + m + r(k + 50) * (TILE - 2 * m)]
   const dense = smoothField(x + 31.7, y + 17.3, 3.2)            // 0..1, in patches
   const count = (lo, hi) => Math.floor(lo + (hi - lo) * dense + r(99) * 1.4)
+  const flat = live == null
+  const wave = flat ? 0 : 0.55 + 0.45 * Math.sin(live / 4300 - x * 0.23 - y * 0.09)
+  const lean = (k) => flat ? 0 : wave + Math.sin(live / 640 + x * 0.9 + y * 0.37 + k * 1.7) * 0.35
   const tuft = (k, col, h = 3.2) => {                           // three blades from one root
-    const [bx, by] = at(k); g.strokeStyle = col; g.lineWidth = 1
+    const [bx, by] = at(k), w = lean(k) * h * 0.45; g.strokeStyle = col; g.lineWidth = 1
     g.beginPath()
-    g.moveTo(bx, by); g.lineTo(bx - 1.6, by - h * 0.8)
-    g.moveTo(bx + 0.6, by); g.lineTo(bx + 0.8, by - h)
-    g.moveTo(bx + 1.2, by); g.lineTo(bx + 2.8, by - h * 0.7)
+    g.moveTo(bx, by); g.lineTo(bx - 1.6 + w, by - h * 0.8)
+    g.moveTo(bx + 0.6, by); g.lineTo(bx + 0.8 + w, by - h)
+    g.moveTo(bx + 1.2, by); g.lineTo(bx + 2.8 + w, by - h * 0.7)
     g.stroke()
   }
   const dot = (k, col, w = 1.6, h = w) => { const [bx, by] = at(k); g.fillStyle = col; g.fillRect(bx, by, w, h) }
-  const flower = (k, petal) => {
-    const [bx, by] = at(k, 6); g.fillStyle = petal
+  const flower = (k, petal) => {                                // on a stalk, so it nods
+    const [bx0, by0] = at(k, 6), w = lean(k) * 1.6, bx = bx0 + w, by = by0 - 3
+    g.strokeStyle = 'rgba(40,70,20,.55)'; g.lineWidth = 1
+    g.beginPath(); g.moveTo(bx0 + 0.5, by0 + 1); g.lineTo(bx + 0.5, by + 0.5); g.stroke()
+    g.fillStyle = petal
     g.fillRect(bx - 1.2, by, 1, 1); g.fillRect(bx + 1.2, by, 1, 1); g.fillRect(bx, by - 1.2, 1, 1); g.fillRect(bx, by + 1.2, 1, 1)
     g.fillStyle = '#e8c84a'; g.fillRect(bx, by, 1, 1)
   }
   if (t === 'heartlands') {
+    if (flat) { if (r(23) < 0.25) { dot(24, 'rgba(30,60,14,.35)', 2.6, 1.8); dot(25, 'rgba(30,60,14,.3)', 1.8, 1.8) } return }   // clover
     for (let k = 0; k < count(1, 5); k++) tuft(k, 'rgba(18,40,8,.42)')
     for (let k = 0; k < count(0, 2); k++) tuft(10 + k, 'rgba(190,220,120,.16)', 2.6)
     if (r(20) < 0.10 + dense * 0.12) flower(21, ['#f2efe4', '#e8d44f', '#d98aa8', '#9fb8e8'][tileHash(x, y, 22) % 4])
-    if (r(23) < 0.25) { dot(24, 'rgba(30,60,14,.35)', 2.6, 1.8); dot(25, 'rgba(30,60,14,.3)', 1.8, 1.8) }   // clover
   } else if (t === 'greenwood') {
+    if (!flat) {
+      if (r(34) < 0.22) {                                      // a fern, its tip nodding
+        const [bx, by] = at(35, 8), w = lean(34) * 1.4; g.strokeStyle = 'rgba(60,110,36,.55)'; g.lineWidth = 1
+        g.beginPath(); g.moveTo(bx, by + 4); g.quadraticCurveTo(bx + 1, by, bx + 4 + w, by - 3)
+        for (let f = 0; f < 3; f++) { const fw = w * f / 3; g.moveTo(bx + 0.6 + f * 1.1 + fw, by + 2 - f * 1.6); g.lineTo(bx - 1.6 + f * 1.1 + fw, by - f * 1.6) }
+        g.stroke()
+      }
+      return
+    }
     for (let k = 0; k < count(2, 6); k++)                      // leaf litter
       dot(k, ['rgba(120,78,30,.45)', 'rgba(150,100,40,.38)', 'rgba(70,50,24,.45)'][tileHash(x, y, 330 + k) % 3], 2.2, 1.4)
     if (r(30) < 0.35 + dense * 0.3) {                          // moss, a soft darker patch
       const [bx, by] = at(31, 8); g.fillStyle = 'rgba(20,48,14,.35)'
       g.beginPath(); g.ellipse(bx, by, 5 + r(32) * 4, 3 + r(33) * 2, 0, 0, 7); g.fill()
-    }
-    if (r(34) < 0.22) {                                        // a fern
-      const [bx, by] = at(35, 8); g.strokeStyle = 'rgba(60,110,36,.55)'; g.lineWidth = 1
-      g.beginPath(); g.moveTo(bx, by + 4); g.quadraticCurveTo(bx + 1, by, bx + 4, by - 3)
-      for (let f = 0; f < 3; f++) { g.moveTo(bx + 0.6 + f * 1.1, by + 2 - f * 1.6); g.lineTo(bx - 1.6 + f * 1.1, by - f * 1.6) }
-      g.stroke()
     }
     if (r(36) < 0.15) { const [bx, by] = at(37); g.strokeStyle = 'rgba(70,50,30,.6)'; g.lineWidth = 1   // a twig
       g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + 6, by + 1.5); g.moveTo(bx + 3, by + 0.8); g.lineTo(bx + 4.5, by - 1.4); g.stroke() }
@@ -12335,21 +12352,24 @@ function groundDetail(g, x, y, t) {
     }
     if (r(45) < 0.2 + dense * 0.2) dot(46, 'rgba(190,196,120,.35)', 2, 1.6)   // lichen
   } else if (t === 'downs') {
+    if (flat) { if (r(70) < 0.3) dot(71, 'rgba(240,236,220,.45)', 2.2, 1.4); return }   // chalk showing through
     for (let k = 0; k < count(1, 4); k++) tuft(k, 'rgba(70,80,30,.32)', 2.4)
-    if (r(70) < 0.3) dot(71, 'rgba(240,236,220,.45)', 2.2, 1.4)              // chalk showing through
     if (r(72) < 0.06 + dense * 0.08) flower(73, ['#9fb8e8', '#b9a0e0', '#f2efe4'][tileHash(x, y, 74) % 3])
   } else if (t === 'wilds') {
+    if (flat) { if (r(82) < 0.3) dot(83, 'rgba(40,30,20,.3)', 3, 1.6); return }
     for (let k = 0; k < count(1, 4); k++) tuft(k, 'rgba(150,120,70,.4)', 3.6)   // dry grass
     if (r(80) < 0.08) {                                        // a thistle
-      const [bx, by] = at(81, 8); g.strokeStyle = 'rgba(70,80,50,.7)'; g.lineWidth = 1
-      g.beginPath(); g.moveTo(bx, by + 4); g.lineTo(bx, by); g.stroke()
-      g.fillStyle = '#8a5a9a'; g.fillRect(bx - 1, by - 2, 2.2, 2)
+      const [bx, by] = at(81, 8), w = lean(80) * 1.4; g.strokeStyle = 'rgba(70,80,50,.7)'; g.lineWidth = 1
+      g.beginPath(); g.moveTo(bx, by + 4); g.lineTo(bx + w, by); g.stroke()
+      g.fillStyle = '#8a5a9a'; g.fillRect(bx + w - 1, by - 2, 2.2, 2)
     }
-    if (r(82) < 0.3) dot(83, 'rgba(40,30,20,.3)', 3, 1.6)
   } else if (t === 'fens') {
-    for (let k = 0; k < count(1, 4); k++) {                   // reeds, upright
-      const [bx, by] = at(k); g.strokeStyle = 'rgba(60,80,30,.6)'; g.lineWidth = 1
-      g.beginPath(); for (let q = 0; q < 3; q++) { g.moveTo(bx + q * 1.4, by); g.lineTo(bx + q * 1.4 + (q - 1) * 0.6, by - 4 - r(q + 90) * 2) } g.stroke()
+    if (!flat) {
+      for (let k = 0; k < count(1, 4); k++) {                 // reeds, swaying from the root
+        const [bx, by] = at(k), w = lean(k) * 1.8; g.strokeStyle = 'rgba(60,80,30,.6)'; g.lineWidth = 1
+        g.beginPath(); for (let q = 0; q < 3; q++) { g.moveTo(bx + q * 1.4, by); g.lineTo(bx + q * 1.4 + (q - 1) * 0.6 + w, by - 4 - r(q + 90) * 2) } g.stroke()
+      }
+      return
     }
     if (r(91) < 0.3 + dense * 0.2) {                           // standing water, with the sky in it
       const [bx, by] = at(92, 8); g.fillStyle = 'rgba(30,50,46,.55)'
@@ -12608,6 +12628,7 @@ function paintGroundTile(g, x, y) {
     }
 }
 let gCacheKey = ''
+const groundLive = []   // x, y, kind: the tiles whose grass is drawn each frame
 // §7ek: AND IT THROWS THE BAKED PATCH AWAY.
 //
 // The ground is baked into a viewport-sized patch and re-baked only when the
@@ -12862,6 +12883,11 @@ function ensureGroundCache() {
     gg.clearRect(0, 0, ground.width, ground.height)
     gg.save(); gg.translate(-ox * TILE, -oy * TILE)
     for (let y = oy; y < Math.min(H, oy + ch); y++) for (let x = ox; x < Math.min(W, ox + cw); x++) paintGroundTile(gg, x, y)
+    // and which tiles have something standing up off them, for the frame
+    groundLive.length = 0
+    if (HD) for (let y = oy; y < Math.min(H, oy + ch); y++) for (let x = ox; x < Math.min(W, ox + cw); x++) {
+      const t = terrainOf(x, y); if (LIVE_GROUND.has(t)) groundLive.push(x, y, t)
+    }
     for (let y = oy; y < Math.min(H, oy + ch); y++) for (let x = ox; x < Math.min(W, ox + cw); x++) {
       paintSeam(gg, x, y, x, y + 1, true); paintSeam(gg, x, y, x + 1, y, false)
     }
@@ -14213,6 +14239,13 @@ function drawScene(now) {
   cx.translate(-cam.x * TILE, -cam.y * TILE)
   // blit the cached ground patch (re-baked only when we cross a tile)
   { const gc = ensureGroundCache(); cx.drawImage(ground, gc.ox * TILE, gc.oy * TILE) }
+  // the grass on it, leaning with the wind: only what the camera can see
+  { const x0 = Math.floor(cam.x) - 1, y0 = Math.floor(cam.y) - 1
+    const x1 = cam.x + cv.width / (TILE * ZR) + 1, y1 = cam.y + cv.height / (TILE * ZR) + 1
+    for (let i = 0; i < groundLive.length; i += 3) {
+      const gx = groundLive[i], gy = groundLive[i + 1]
+      if (gx >= x0 && gx <= x1 && gy >= y0 && gy <= y1) groundDetail(cx, gx, gy, groundLive[i + 2], now)
+    } }
 
   // painter's algorithm: everything sorts by its tile row (then a layer
   // priority within the row), so a citizen north of a tree stands BEHIND
