@@ -176,6 +176,8 @@
   #skills > div > b { margin-left: auto; flex: 0 0 auto; }
   #skills b { color: var(--parch); font-weight: normal; float: right; }
   #inv { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+  /* the coin a citizen carries, which the window had never shown anywhere */
+  #purse { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gold); padding: 1px 2px; }
   /* §5t: WHAT A CITIZEN IS WEARING, laid out as a body rather than a list.
      The pack told you what you carried and nothing told you what you had ON;
      equipment was five fields you could only see by their effects. */
@@ -505,7 +507,7 @@ body:not(.at-door) #feed { flex: 1 1 auto; min-height: 110px; }
   <div id="gatebox" class="stone">
     <div class="torch l"></div><div class="torch r"></div>
     <h1>INTERVAL</h1>
-    <div class="sub">a world that runs on rules, not servers</div>
+    <div class="sub">a world nobody owns</div>
     <div id="gateinfo">waking the world&hellip;</div>
     <input id="gatename" maxlength="12" placeholder="choose a name (optional)" autocomplete="off">
     <!-- appearance is set at a looking-glass in the world, not here. The
@@ -614,7 +616,7 @@ body:not(.at-door) #feed { flex: 1 1 auto; min-height: 110px; }
          than four lines above in a header that no longer exists. -->
     <div id="stylebar" style="margin-top:2px" title="how you swing: 1 aim, 2 even, 3 force"></div>
     <div id="wornname"></div>
-    <h2 id="packh">Pack</h2><div id="inv"></div>
+    <h2 id="packh">Pack</h2><div id="purse"></div><div id="inv"></div>
     <div id="itemname"></div>
     <div id="feed" class="stone"></div>
     <div id="sndtoggle" style="font-size:10px;color:var(--dim);cursor:pointer;user-select:none"></div>
@@ -3722,7 +3724,7 @@ function refreshCursor() {
 const PHONE_TABS = [
   // the bars the window slips in over the pack (selling, a haul, a choice) go
   // with it: each is inserted just before #inv, wherever #inv is
-  ['pack', 'Pack', ['packh', 'choosebar', 'haulbar', 'sellbar', 'inv', 'itemname']],
+  ['pack', 'Pack', ['packh', 'purse', 'choosebar', 'haulbar', 'sellbar', 'inv', 'itemname']],
   ['worn', 'Worn', ['wornh', 'worn', 'stylebar', 'wornname']],
   ['skills', 'Skills', ['skillsbtn', 'skills']],
   ['spells', 'Spells', ['bookbtn', 'bookpanel']],
@@ -6894,8 +6896,12 @@ let _dial = null, _dialHidden = false
 ;(async () => {
   try {
     const { makeDial } = await import('/dial.mjs')
-    _dial = makeDial({ corner: 'bottom-right' })
+    // on the world's own bottom-left corner, not the page's bottom-right: there
+    // it sat over the end of the say box, which is the one thing in the panel
+    // a citizen must always be able to reach
+    _dial = makeDial({ corner: 'bottom-left' })
     _dial.el.id = 'dial'
+    _dial.el.style.left = '30px'; _dial.el.style.bottom = '32px'
     document.body.appendChild(_dial.el)
     try { _dialHidden = localStorage.getItem('interval.dial') === 'off' } catch {}
     _dial.setHidden(_dialHidden)
@@ -8227,7 +8233,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b156'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b157'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9419,6 +9425,56 @@ const CALLING_NAMES = {
   toll: 'the bridge-keeper',
   beekeeper: 'the beekeeper',
 }
+// A NEWCOMER IS POINTED ONWARD BY THE PEOPLE WHO LIVE HERE. Played as a
+// stranger, the first hour had no thread in it: the log said "click a tree"
+// with no tree in sight, the chart is land only, and every keeper said "fine
+// day for it". So each keeper tells somebody new the one thing their trade
+// knows: which way to go for it, and where that is, by place or country.
+// Never how far or how many: that is found by walking (a gate yes, a yield
+// no). Worked out from the world as it is when you ask, so it is always true.
+// A citizen of some standing hears the old line instead.
+const POINT_FOR = {
+  lumber: 'trees', sawyer: 'trees', drover: 'trees', shepherd: 'trees', beekeeper: 'trees',
+  delve: 'seams', delver: 'seams', quarrier: 'seams', collier: 'seams', arms: 'goblins', armour: 'goblins',
+  fisher: 'fish', innkeeper: 'fish', brewer: 'fish', miller: 'fish',
+  mourner: 'eels', banker: 'market', merchant: 'market', seed: 'market', bows: 'market',
+  watchman: 'goblins', guard: 'goblins',
+}
+const POINT_NEWCOMER = 30            // below this standing, a keeper points the way
+function compass8(dx, dy) {
+  const a = Math.atan2(-dy, dx), k = Math.round(a / (Math.PI / 4))
+  return ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'][(k + 8) % 8]
+}
+function placeWord(x, y) {
+  const L = localeToldAt(x, y)
+  if (L) return 'at ' + L
+  const r = regionNameAt(x, y)
+  return r ? 'in ' + r : ''
+}
+function pointLine(what, from) {
+  const me = world?.players?.[myId]; if (!me || !world) return null
+  const nearest = (pred, list) => {
+    let best = null, bd = Infinity
+    for (const n of list) { if (!pred(n)) continue
+      const d = Math.max(Math.abs(n.x - from.x), Math.abs(n.y - from.y)); if (d < bd) { bd = d; best = n } }
+    return best
+  }
+  const nodes = Object.values(world.nodes ?? {}), mobs = Object.values(world.mobs ?? {})
+  const way = (t) => { const w = compass8(t.x - from.x, t.y - from.y), at = placeWord(t.x, t.y); return w + (at ? ', ' + at : '') }
+  if (what === 'trees') { const t = nearest((n) => n.type === 'tree' || n.type === 'oak-tree', nodes)
+    return t && '\u201cTrees an axe will take? Go ' + way(t) + '. Look for the pale cut low on the trunk.\u201d' }
+  if (what === 'seams') { const t = nearest((n) => n.type === 'iron-rock' || n.type === 'rock', nodes)
+    return t && '\u201cThe iron is ' + way(t) + '. Bring a pick, and something to carry it home in.\u201d' }
+  if (what === 'fish') { const t = nearest((n) => n.type === 'fishing-spot', nodes)
+    return t && '\u201cThe fish rise ' + way(t) + '. A rod and patience is all it asks.\u201d' }
+  if (what === 'eels') { const t = nearest((n) => n.type === 'eel-spot', nodes)
+    return t && '\u201cIf you have nothing, go ' + way(t) + ' to the eel run. The traps are set already: it takes hands, not tools.\u201d' }
+  if (what === 'goblins') { const t = nearest((m) => m.type === 'goblin' && (m.hp ?? m.health ?? 1) > 0, mobs)
+    return t && '\u201cGoblins, ' + way(t) + '. They will fight you with whatever you have, and that is how you learn.\u201d' }
+  if (what === 'market') { const t = nearest((n) => n.type === 'stall' && n.kind === 'lumber', nodes)
+    return t && '\u201cCoin buys a hatchet from the axe man, ' + way(t) + '. Twenty of it, and you have ' + (me.gold ?? 0) + '.\u201d' }
+  return null
+}
 const CALLING_LINE_W = {
   banker: 'She keeps the ledger, and the vault behind it.',
   merchant: 'He buys what you carry in and sells it on.',
@@ -10372,8 +10428,13 @@ function updateGate(s, worldId) {
   const awakeN = Object.values(s.players).filter(p => isAwake(p, s.tick)).length
   // one line: the world is running and people are in it. The world's id
   // goes with the key, for whoever needs it.
-  document.getElementById('gateinfo').textContent =
-    awakeN + ' of ' + souls + ' citizen' + (souls === 1 ? '' : 's') + ' awake in Tallyholm, at interval ' + s.tick.toLocaleString() + '.'
+  // in plain words: "0 of 0 citizens awake, at interval 222" read to a
+  // newcomer as a dead world and a number they had no use for
+  document.getElementById('gateinfo').textContent = souls === 0
+    ? 'Tallyholm is waiting for its first citizen.'
+    : awakeN > 0
+      ? (awakeN === 1 ? 'One citizen' : awakeN + ' citizens') + ' awake in Tallyholm now, of ' + souls + '.'
+      : souls + ' citizen' + (souls === 1 ? '' : 's') + ' in Tallyholm, none awake just now.'
   gateWorld = worldId ?? ''
   const btn = document.getElementById('gatebtn')
   keepAttending(s)
@@ -10400,7 +10461,7 @@ function updateGate(s, worldId) {
   } else if (me && !inNought) {
     // an existing citizen: this gate is a door, not a birth
     btn.disabled = !myId
-    btn.textContent = 'Enter as ' + (me.name ?? 'citizen ' + myId.slice(0, 6) + '\u2026')
+    btn.textContent = me.name ? 'Enter as ' + me.name : 'Return to the world'
     crossArmed = false
   } else if (true) {
     // §0e: A WINDOW OPENS IN NOUGHT. Walking in is not crossing and asks
@@ -10426,12 +10487,12 @@ function updateGate(s, worldId) {
   const det = document.getElementById('gatedetail')
   if (det) det.innerHTML = crossArmed && crossingOpen
     ? '<b>Everything you hold and everything you learned in Nought ends here.</b><br>'
-      + 'This key can never be in Nought again, in this world, ever.<br>'
-      + 'The key is the only thing that crosses.':
+      + 'You can never come back to the practice world, in this world, ever.<br>'
+      + 'Only you cross. Nothing you carry comes with you.':
     crossingOpen ? (nl ?? ''):
     (me && !inNought) ? '':
-    'Tallyholm, unwalked. Nothing here is in the world, nothing here is lost, '
-      + 'and nothing here can hurt you. The fountain in Anchor is the way out.'
+    'First you arrive in a practice copy of the island, where nothing is kept and nothing can hurt you. '
+      + 'The fountain in Anchor takes you into the real world when you are ready.'
   document.getElementById('gatename').style.display = (me?.name) ? 'none' : 'block'
   const keyEl = document.getElementById('gatekey')
   if (keyEl) keyEl.textContent = (ownKey
@@ -10833,14 +10894,14 @@ function noughtHud(s) {
   hudEl.style.display = ''
   hudEl.innerHTML =
     '<b style="color:#e8c06a">You are not in Tallyholm yet.</b> '
-    + who + ' there now, at tick ' + (s.tick ?? 0).toLocaleString() + '.'
+    + who + ' there now, at interval ' + (s.tick ?? 0).toLocaleString() + '.'
     + '<br><span style="color:#9a8f78">'
     + (left === null ? 'Asking the world to expect you\u2026':
       left === 0 ? 'You can cross now, the fountain in Anchor.':
       'You can cross in ' + wordFor(left) + '.')
     + '</span>'
   stripSet({
-    tally: live + ' in Tallyholm, tick ' + (s.tick ?? 0).toLocaleString(),
+    tally: live + ' in Tallyholm, interval ' + (s.tick ?? 0).toLocaleString(),
     cross: left === null ? 'asking the world to expect you' : left === 0
       ? '<b>you can cross now</b>' : 'cross in ' + wordFor(left),
   })
@@ -10868,20 +10929,18 @@ function noughtCard() {
   d.innerHTML = '<div style="max-width:460px;background:#14110d;border:1px solid #4a3f2e;'
     + 'padding:20px 22px;font:13px/1.65 Verdana,Geneva,sans-serif;color:#cdbf9f">'
     + '<div style="font-size:11px;letter-spacing:.2em;color:#e0a94a;text-transform:uppercase;margin-bottom:12px">You are not in the world yet</div>'
-    + '<p style="margin:0 0 11px"><b style="color:#e8dcc0">There are two worlds here.</b> Tallyholm is the real one, it has other people in it, '
-    + 'it has been running for a while, and everything that happens there is permanent.</p>'
-    + '<p style="margin:0 0 11px">You are in the other one. It is called <b style="color:#e8dcc0">Nought</b>: a practice copy of the same island, '
-    + 'where <b style="color:#e0a94a">nothing is saved and nothing can be lost</b>. Think of it as the tutorial.</p>'
-    + '<p style="margin:0 0 11px">Other people are here too, on their way in, everyone arrives through this. '
-    + 'You each have your own copy of the island, so you can see one another walking about but not much more than that.</p>'
-    + '<p style="margin:0 0 11px">Everything works exactly as it does in the real world, same rules, same speed, same danger, but none of it is recorded. '
-    + 'You can die for free. When you cross you start over with nothing, no matter how long you stayed or what you got.</p>'
-    + '<p style="margin:0 0 11px">So use it. You have every tool and plenty of gold. Chop, mine, fish, fight something far too big for you.</p>'
-    + '<p style="margin:0 0 16px;color:#9a8f78">In about ten minutes you can cross. Walk to the <b style="color:#cdbf9f">fountain in Anchor</b>, '
+    + '<p style="margin:0 0 11px"><b style="color:#e8dcc0">There are two worlds here.</b> Tallyholm is the real one: '
+    + 'other people live there, and everything that happens there is permanent.</p>'
+    + '<p style="margin:0 0 11px">This is <b style="color:#e8dcc0">Nought</b>, a practice copy of the same island, with the same rules. '
+    + '<b style="color:#e0a94a">Nothing here is saved and nothing can be lost</b>, so you can die for free. '
+    + 'Others on their way in are here too, each on their own copy.</p>'
+    + '<p style="margin:0 0 11px">You have every tool and plenty of gold. Chop, mine, fish, fight something far too big for you. '
+    + 'When you cross you start over with nothing.</p>'
+    + '<p style="margin:0 0 16px;color:#9a8f78">In ' + wordFor(VIGIL_TICKS) + ' you can cross. Walk to the <b style="color:#cdbf9f">fountain in Anchor</b>, '
     + 'the town you are standing in, and click it. That happens once and cannot be undone.</p>'
     + '<p style="margin:0 0 16px;padding:9px 11px;background:#0d0b08;border-left:2px solid #5d4e37;color:#9a8f78">'
     + '<b style="color:#cdbf9f">Not sure you believe any of that?</b><br>'
-    + 'Look your key up on any pillar\u2019s hiscores, or open a second window. You are not there. That check needs no trust in this page.</p>'
+    + 'Open the hiscores in another tab: everyone in Tallyholm is on them, and you are not, yet.</p>'
     + '<button id="ncardok" style="width:100%;padding:9px;background:#2a2418;border:1px solid #5d4e37;'
     + 'color:#e8dcc0;font:12px Verdana,Geneva,sans-serif;cursor:pointer">Start practising</button></div>'
   document.body.appendChild(d)
@@ -10902,7 +10961,9 @@ function fountainMark(st) {
   if (!fountainEl) {
     fountainEl = document.createElement('div')
     fountainEl.id = 'wayout'
-    fountainEl.style.cssText = 'position:fixed;right:10px;top:44px;z-index:62;'
+    // over the world's top-left, clear of the chart and of the panel: on the
+    // right it lay across the health bar
+    fountainEl.style.cssText = 'position:fixed;left:30px;top:72px;z-index:62;'
       + 'font:10px/1.6 Verdana,Geneva,sans-serif;letter-spacing:.08em;color:#b8a882;'
       + 'background:rgba(12,10,8,.8);border:1px solid #3a3227;padding:5px 9px;'
       + 'border-radius:3px;pointer-events:none;text-align:right'
@@ -11076,7 +11137,7 @@ function noughtNudge(s) {
   }
   if (!saidOnce.kit && t > 45) {
     saidOnce.kit = 1
-    feed('You are carrying an axe, a pickaxe, a rod, a sword, a bow and ten thousand gold. None of it comes with you into the real world, so spend it badly.')
+    feed('An axe in your hand, a pickaxe, a rod, a sword and a bow in your pack, and ten thousand gold. None of it comes with you into the real world, so spend it badly.')
   }
   if (!saidOnce.try && t > 90 && !me.action) {
     saidOnce.try = 1
@@ -11247,6 +11308,12 @@ function _onState(s, worldId, local) {
         : 'Tallyholm. The same coastline, the same streets, the same fountain, and nobody here yet but you. What it becomes starts now.')
     if (others > 0) feed('You will not see it empty again. Nobody does, twice.')
     feed('Nothing you did there came with you. That was the arrangement.')
+    // AND ONE THREAD TO PULL. Played as a stranger, this was the moment with
+    // nothing in it: a few coins nobody mentioned, no tool, no direction. The
+    // people of the town know where things are now; this says to ask them.
+    { const g0 = s.players?.[myId]?.gold ?? 0
+      feed('You have ' + (g0 ? g0 + ' gold' : 'no coin') + ' and the clothes you stand in. '
+        + 'The people of Anchor know where the work is: talk to them.') }
   }
   world = s
   // §7dv/§7dw: THE DIAL, refreshed on every state the world sends. It is a
@@ -20769,6 +20836,13 @@ function panel(s) {
   // Only rewrite the inventory DOM when it actually changes. It used to be
   // rebuilt every animation frame (~60/s), which destroyed the slot elements
   // between a tap's press and release so the click event almost never fired.
+  // THE PURSE. Coin is not an item and lives beside the pack, so it was shown
+  // nowhere: a newcomer arrived with twenty-two gold and no way to know it,
+  // and a hatchet costs twenty.
+  { const pu = document.getElementById('purse'), g = me.gold ?? 0
+    if (pu && pu.dataset.g !== String(g)) { pu.dataset.g = String(g)
+      pu.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.6" fill="#e2b63e" stroke="#1a120a" stroke-width="1.2"/>'
+        + '<circle cx="7" cy="7" r="3" fill="none" stroke="#a07a1e" stroke-width="1"/></svg>' + g.toLocaleString() + ' gold' } }
   const invSig = me.inventory.slice(0, INV_SLOTS).map(it => it ? it.item + 'x' + (it.qty || 1) : '-').join(',')
   if (invSig !== _invSig) {
     _invSig = invSig
@@ -21341,7 +21415,7 @@ function validateGateName(s) {
     btn.disabled = !myId
     const me2 = world?.players[myId]
     btn.textContent = me2
-      ? 'Enter as ' + (me2.name ?? 'citizen ' + myId.slice(0, 6) + '\u2026'):
+      ? (me2.name ? 'Enter as ' + me2.name : 'Return to the world'):
       'Enter the world'
   }
 }
@@ -24001,7 +24075,10 @@ function worldPress(e, asLeft) {
         // tile for its own run and clears it again. §7ek: and it NAMES the
         // node, so a creature that wandered onto the tile while the menu was
         // open cannot take the press meant for the thing underneath it.
-        chooseAction([{ label: ONE_ACTION[n.type],
+        // the fountain is the way out of the practice world, and the menu
+        // said "look into it", so a newcomer told to click the fountain and
+        // reaching for the right button saw no way out at all
+        chooseAction([{ label: (n.type === 'fountain' && inNought) ? 'go through to Tallyholm' : ONE_ACTION[n.type],
           act: () => { _onlyNode = id
             try { worldPress(e, true) }
             finally { _onlyNode = null; settleFlash(); _pressTile = null; _pressName = null; _pressLook = null; _pressLookAs = null } } },
@@ -24133,7 +24210,10 @@ function worldPress(e, asLeft) {
         smithBest(me); return
       }
       // 6ch: the standing stone, and the recall it offered, are gone.
-      if (n.type === 'guard') { feed('The guard nods. "The road is watched, citizen."'); return }
+      if (n.type === 'guard') {
+        const meG = world?.players?.[myId]
+        const pg = meG && standingOf(meG) < POINT_NEWCOMER ? pointLine('goblins', n) : null
+        feed(pg ? 'The guard nods. ' + pg : 'The guard nods. "The road is watched, citizen."'); return }
       if (n.type === 'smith') { feed('The smith gestures at the anvil. "Ore and logs. The rest is rhythm."'); return }
       if (n.type === 'well') {
         // A WELL IS FOR DRINKING, and this window only ever peered into one.
@@ -25014,7 +25094,11 @@ function worldPress(e, asLeft) {
         // his own now; this is what the window does with any keeper whose
         // name and trade are the same word, in this world or an older one.
         const who9 = (call9 && call9 !== nm9) ? nm9 + ', ' + call9 : nm9
-        const line9 = (n.kind && CALLING_LINE_W[n.kind])
+        const meK = world?.players?.[myId]
+        const point9 = meK && standingOf(meK) < POINT_NEWCOMER && POINT_FOR[n.kind]
+          ? pointLine(POINT_FOR[n.kind], n) : null
+        const line9 = point9 ? point9
+          : (n.kind && CALLING_LINE_W[n.kind])
           ? CALLING_LINE_W[n.kind]:
           ['\u201cFine day for it.\u201d', '\u201cMind the step.\u201d',
              '\u201cBeen here since the founding, and I\u2019ll be here after you.\u201d'][tileHash(n.x, n.y, 3) % 3]
