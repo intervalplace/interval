@@ -1263,16 +1263,24 @@ test('a keeper is what the world says they are', () => {
   assert.deepEqual(orphans, [], `a calling points at a look with no palette: ${orphans.join(', ')}`)
 })
 
+// The sand is drawn along the seam now, once per join: every tile's lower
+// and right joins are visited, which between them are all four sides of
+// every tile, and the beach goes on whichever side of the curve is dry.
 test('a coast wears sand whichever way it faces', () => {
   const code = win.replace(/\/\*[\s\S]*?\*\//g, '')
     .split('\n').map((l) => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
-  const at = code.indexOf('const wt = curState?._waterTiles')
+  const at = code.indexOf('function paintSeam(')
   assert.ok(at > 0, 'the shoreline is gone or renamed')
-  const body = code.slice(at, at + 700)
-  // one question, asked four times. Two of the four used to leave out the sea.
-  assert.match(body, /const wet = \(qx, qy\) =>/, 'the four sides ask different questions again')
-  const asked = (body.match(/if \(wet\(/g) ?? []).length
-  assert.equal(asked, 4, `a side of the coast is unasked: ${asked} of 4`)
+  const body = code.slice(at, code.indexOf('\nfunction ', at + 10))
+  // one question, asked of both sides
+  assert.match(body, /const wa = wetTile\(ax, ay\), wb = wetTile\(bx, by\)/,
+    'the two sides of a join ask different questions about water')
+  assert.match(body, /if \(wa !== wb\)/, 'a join between water and land wears no beach')
+  assert.match(body, /trace\(wa \? /, 'the beach does not follow whichever side is dry')
+  // and both joins of every tile are visited
+  const cache = code.slice(code.indexOf('function ensureGroundCache('))
+  assert.match(cache, /paintSeam\(gg, x, y, x, y \+ 1, true\)/, 'the joins below are not drawn')
+  assert.match(cache, /paintSeam\(gg, x, y, x \+ 1, y, false\)/, 'the joins to the right are not drawn')
 })
 
 // ---- EVERYTHING THE ENGINE LETS YOU WEAR, THIS WINDOW LETS YOU WEAR ----
@@ -1858,8 +1866,8 @@ test('the bank and the counter open a list, like the stall does', () => {
 // literal `=== 'floor'` and broke the day the exemption became a set, which
 // is a test about how the code is written rather than about what it does.
 test('nothing somebody laid frays into its neighbour', () => {
-  const at = win.indexOf('const seamAt = (qx, qy, side)')
-  assert.ok(at > 0, 'window-web no longer frays its seams')
+  const at = win.indexOf('function paintSeam(')
+  assert.ok(at > 0, 'window-web no longer draws its seams')
   const i = win.indexOf('const BUILT_EDGE = new Set(')
   assert.ok(i > 0, 'window-web has no list of built ground')
   const a = win.indexOf('[', i)
@@ -1871,6 +1879,10 @@ test('nothing somebody laid frays into its neighbour', () => {
     assert.ok(!built.has(k), k + ' is a yard and wears into what is beside it')
   const fn = win.slice(at, at + 1400)
   assert.ok(/BUILT_EDGE\.has/.test(fn), 'the seam no longer asks whether the ground was laid')
+  // and the straight step line, which marks a join, is drawn only where it was laid
+  const step = win.indexOf('const _step = (qx, qy) =>')
+  assert.ok(step > 0 && /BUILT_EDGE\.has/.test(win.slice(step, step + 200)),
+    'a ruled line is drawn along worn ground again')
 })
 
 // §7ef: A SHEEP STANDING IN A FIELD IS NOT OFFERING YOU A NUMBER.
