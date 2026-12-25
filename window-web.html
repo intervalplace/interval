@@ -3328,7 +3328,17 @@ function fitCanvas() {
   // number of rows changes: a phone held upright sees further north and
   // south, never a smaller citizen.
   const room = phoneOn() ? cv.parentElement.clientHeight : 0
-  const cssH = room > 80 ? room : Math.round(cssW * 400 / BASE_W)       // the window's own shape
+  // AND ON A DESKTOP, the height of the window. The world was always ten
+  // rows to fourteen columns, so whenever the panel beside it was taller the
+  // frame grew to the panel and the world sat in a black band, which on a
+  // laptop was most of a hand's width of nothing under the ground. It fills
+  // the height now, between a letterbox and a column.
+  let deskH = 0
+  if (!room && innerWidth > 900 && !document.body.classList.contains('at-door')) {
+    const top = cv.getBoundingClientRect().top
+    deskH = Math.max(cssW * 0.5, Math.min(cssW * 0.9, innerHeight - top - 22))
+  }
+  const cssH = room > 80 ? room : deskH > 80 ? Math.round(deskH) : Math.round(cssW * 400 / BASE_W)       // the window's own shape
   let w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssH * dpr))
   // a ceiling, so a very large display does not ask for a canvas nobody can paint
   const CAP = 2600
@@ -7733,7 +7743,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b128'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b129'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
