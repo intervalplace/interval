@@ -1535,17 +1535,14 @@ console.log('\n--- 8l. a ground that wants a tool says so ---')
       : 'a magic stone at level 0 said: ' + (ctx.__h.said().join(' / ') || 'nothing'))
 }
 
-console.log('\n--- 8m. one word to a cluster, not one to a tile ---')
+console.log('\n--- 8m. a thing says its name when it is pointed at, and not before ---')
 {
   // "I think it is kind of noisy with the name above the resource nodes, like
-  // with so many rockfall rocks, it looks weird."
-  //
-  // Forty-one rockfalls stand on this island and they come in scatters: one
-  // field of them put FORTY captions reading ROCKFALL on the screen at once.
-  // Taking the names away was the other answer and it is the wrong one, since
-  // somebody walked the whole Greenwood without finding a tree and the labels
-  // exist so an iron seam can be told from a coal seam at a glance. The noise
-  // was the repetition. So the word belongs to the group.
+  // with so many rockfall rocks, it looks weird." That made the word belong to
+  // a cluster instead of a tile, and a wood still read as a page of captions.
+  // Now nothing gatherable is named until the pointer is on it: the blaze on a
+  // felling tree and the tool the pointer carries over a gatherable are what
+  // find them. (A phone names the one at your elbow, which a pointer cannot.)
   //
   // Read off the pen: this is what the window actually wrote.
   const st = fresh()
@@ -1562,20 +1559,18 @@ console.log('\n--- 8m. one word to a cluster, not one to a tile ---')
   ok(!threw, threw ? 'drawing a frame full of rockfalls threw: ' + threw
     : 'a frame with ten rockfalls in four tiles draws')
   const words = penSaid.filter((t) => t === 'rockfall')
-  ok(words.length === 1, words.length === 1
-    ? 'and writes the word once over the ten of them'
-    : 'it wrote "rockfall" ' + words.length + ' times for ten rocks in one scatter')
-  // and the one under the pointer is still named, so nothing is unnameable
+  ok(words.length === 0, words.length === 0
+    ? 'and names none of them while nothing is pointed at'
+    : 'it wrote "rockfall" ' + words.length + ' times with nothing pointed at')
   ctx.__h.hover(11, 10)
   penSaid.length = 0
   try { ctx.__h.draw() } catch (e) { ok(false, 'hovering a rock threw: ' + e.message) }
-  ok(penSaid.filter((t) => t === 'rockfall').length === 2,
-    penSaid.filter((t) => t === 'rockfall').length === 2
-      ? 'and the one under the pointer is named as well as the cluster'
+  ok(penSaid.filter((t) => t === 'rockfall').length === 1,
+    penSaid.filter((t) => t === 'rockfall').length === 1
+      ? 'and names the one under the pointer, once'
       : 'hovering a rock in the scatter wrote the word '
         + penSaid.filter((t) => t === 'rockfall').length + ' time(s)')
-  // two KINDS beside each other each keep their own word: the cluster is per
-  // kind, or a coal seam beside an iron one would go unnamed
+  // and it is the one pointed at that is named, not its neighbour of another kind
   const two = fresh()
   two.nodes.a1 = { type: 'iron-rock', x: 10, y: 11 }
   two.nodes.a2 = { type: 'coal-rock', x: 11, y: 11 }
@@ -1583,13 +1578,13 @@ console.log('\n--- 8m. one word to a cluster, not one to a tile ---')
   await new Promise((r) => setImmediate(r))
   ctx.__h.set(two, ID)
   ctx.__h.useCur()
-  ctx.__h.hover(null)
+  ctx.__h.hover(11, 11)
   penSaid.length = 0
   try { ctx.__h.draw() } catch (e) { ok(false, 'two seams threw: ' + e.message) }
-  ok(penSaid.includes('iron') && penSaid.includes('coal'),
-    penSaid.includes('iron') && penSaid.includes('coal')
-      ? 'and an iron seam beside a coal seam is still two words'
-      : 'two kinds side by side wrote: ' + [...new Set(penSaid)].join(' | ').slice(0, 80))
+  ok(penSaid.includes('coal') && !penSaid.includes('iron'),
+    penSaid.includes('coal') && !penSaid.includes('iron')
+      ? 'and pointing at the coal beside the iron names the coal'
+      : 'pointing at coal beside iron wrote: ' + [...new Set(penSaid)].join(' | ').slice(0, 80))
 }
 
 console.log('\n--- 8n. the toll bar lies across the way ---')

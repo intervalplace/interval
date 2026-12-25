@@ -619,3 +619,20 @@ npm ci                             # exact reproduction from the committed lockf
 npm run evidence                   # core suites
 INTERVAL_LIVE=1 npm run evidence   # + live libp2p and multi-process E2E
 ```
+
+## The window, pressed in a real browser (`node check-window-browser.mjs`)
+
+Most window checks read its source or run it in a stand-in that answers
+`querySelectorAll` with nothing, so a fault a player meets can pass all of
+them. This one stands the real window up in Chrome over the real island and
+presses what a player can: every tab, skill, spell, worn slot, a full pack
+(left, right and every menu option), and one of every kind of thing in the
+world and every kind of beast (left, right and every menu option), on a
+desktop and again on an upright phone. Any error fails it, named by what was
+being pressed. A group with nothing to press fails too.
+
+The island page is built once into `sweep-out/` (about two and a half
+minutes, the world generator runs) and reused; `--rebuild` builds it again.
+Run it after any change to `window-web.html`. `CHECK_WINDOW=<file>` points
+it at another copy, which is how it was shown to fail on the old skill-guide
+fault and on a phone-only error at load.

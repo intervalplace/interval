@@ -943,6 +943,9 @@ const page = WIN.replace('<head>', '<head>' + BEFORE).replace('</body>', AFTER(p
 if (!page.includes('__socks')) { console.log('could not inject the socket: window-web.html has no <head>'); process.exit(1) }
 if (!page.includes('SWEEPDONE')) { console.log('could not inject the driver: window-web.html has no </body>'); process.exit(1) }
 writeFileSync(pagePath, page)
+// --page: write the island page and stop, for a checker that drives the
+// window itself (check-window-browser.mjs presses everything in it)
+if (process.argv.includes('--page')) { console.log('wrote ' + pagePath); process.exit(0) }
 
 console.log(`${plan.length} pictures to take, ${towns.length} settlements`)
 console.log('driving the window...')

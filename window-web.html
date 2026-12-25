@@ -612,6 +612,8 @@ body:not(.at-door) #feed { flex: 1 1 auto; min-height: 110px; }
     <div id="itemname"></div>
     <div id="feed" class="stone"></div>
     <div id="sndtoggle" style="font-size:10px;color:var(--dim);cursor:pointer;user-select:none"></div>
+    <div id="errlink" hidden style="font-size:10px;color:#c9a227;cursor:pointer;user-select:none"
+         title="the window's own errors, with the build, ready to paste to whoever mends it"></div>
     <div id="sayrow" style="display:flex;gap:4px;align-items:stretch">
       <button id="scopeBtn" title="heard by those around you, click for far"
         style="background:var(--stone-dk);border:1px solid var(--stone-lt);color:var(--dim);
@@ -3512,6 +3514,26 @@ const UI_GLYPHS = {
     g.strokeStyle = '#e2b63e'; g.lineWidth = 1.4
     g.beginPath(); g.arc(17, 16.5, 5, 0, 7); g.moveTo(17, 10); g.lineTo(17, 23); g.moveTo(11.5, 13.5); g.lineTo(22.5, 19.5); g.moveTo(22.5, 13.5); g.lineTo(11.5, 19.5); g.stroke()
   },
+  // ---- what the pointer carries over a thing it can gather ----
+  axe: (g) => {
+    g.strokeStyle = '#6b4a2a'; g.lineWidth = 3; g.lineCap = 'round'
+    g.beginPath(); g.moveTo(9, 27); g.lineTo(21, 8); g.stroke()
+    g.strokeStyle = 'rgba(18,12,7,.9)'; g.lineWidth = 1.2
+    g.fillStyle = '#b8bcc2'; g.beginPath(); g.moveTo(17, 6); g.quadraticCurveTo(27, 4, 28, 13); g.lineTo(21, 13); g.lineTo(19, 10); g.closePath(); g.fill(); g.stroke()
+  },
+  pick: (g) => {
+    g.strokeStyle = '#6b4a2a'; g.lineWidth = 3; g.lineCap = 'round'
+    g.beginPath(); g.moveTo(9, 28); g.lineTo(20, 9); g.stroke()
+    g.strokeStyle = 'rgba(18,12,7,.9)'; g.lineWidth = 1.2
+    g.fillStyle = '#9aa0a6'; g.beginPath(); g.moveTo(6, 8); g.quadraticCurveTo(19, 2, 30, 12); g.quadraticCurveTo(19, 7, 7, 11); g.closePath(); g.fill(); g.stroke()
+  },
+  rod: (g) => {
+    g.strokeStyle = '#6b4a2a'; g.lineWidth = 2.4; g.lineCap = 'round'
+    g.beginPath(); g.moveTo(6, 28); g.quadraticCurveTo(16, 12, 27, 5); g.stroke()
+    g.strokeStyle = 'rgba(230,230,220,.8)'; g.lineWidth = 0.8
+    g.beginPath(); g.moveTo(27, 5); g.lineTo(26, 20); g.stroke()
+    g.fillStyle = '#c0392b'; g.beginPath(); g.arc(26, 21, 2, 0, 7); g.fill()
+  },
   // ---- the common book ----
   transmute: (g) => {                              // a thing into a coin, with a spark
     g.fillStyle = '#8a6a44'; g.beginPath(); g.roundRect(4, 15, 9, 9, 1.5); g.fill(); g.stroke()
@@ -3668,6 +3690,27 @@ function setCursor(held) {
     + (heldCur ? ' ' + rule('#world', heldCur) : '')
 }
 try { setCursor(null) } catch {}
+// what the pointer over the world carries: a held spell first, then the tool
+// for whatever gatherable it is on, then nothing. Rebuilt only when it changes.
+const TOOL_FOR = (t) => !t ? null : famOf(t) === 'tree' ? 'axe'
+  : /^(fishing-spot|deep-fish-spot|gibbet-shoal)$/.test(t) ? 'rod'
+  : /rock$|^mother-lode$|^brimstone-vent$|^rockfall$|^salt-pan$/.test(t) ? 'pick' : null
+let _curKey = null
+function refreshCursor() {
+  let key = null
+  if (typeof spellHeld !== 'undefined' && spellHeld) key = spellHeld.v
+  else if (hoverT && world) {
+    for (const [dy, tree] of [[0, false], [1, true]]) {
+      const hit = nodesNear(world, hoverT.x, hoverT.y + dy, hoverT.x, hoverT.y + dy)
+        .find(([, n]) => n.x === hoverT.x && n.y === hoverT.y + dy && (!tree || famOf(n.type) === 'tree')
+          && !((n.depletedUntil ?? 0) > (world.tick ?? 0)) && TOOL_FOR(n.type))
+      if (hit) { key = TOOL_FOR(hit[1].type); break }
+    }
+  }
+  if (key === _curKey) return
+  _curKey = key
+  setCursor(key)
+}
 
 const PHONE_TABS = [
   // the bars the window slips in over the pack (selling, a haul, a choice) go
@@ -3676,7 +3719,7 @@ const PHONE_TABS = [
   ['worn', 'Worn', ['wornh', 'worn', 'stylebar', 'wornname']],
   ['skills', 'Skills', ['skillsbtn', 'skills']],
   ['spells', 'Spells', ['bookbtn', 'bookpanel']],
-  ['more', 'More', ['kitbtn', 'kitpanel', 'mystint', 'friendsh', 'friends', 'sndtoggle', 'topnav', 'status']],
+  ['more', 'More', ['kitbtn', 'kitpanel', 'mystint', 'friendsh', 'friends', 'sndtoggle', 'errlink', 'topnav', 'status']],
 ]
 // THE TABS ARE THE PANEL ON EVERY SCREEN. A desktop had the same parts as a
 // stack of fold-bars (a triangle and a word in capitals, open or shut), which
@@ -6547,6 +6590,7 @@ const NODE_TINT = {
 // GROUND, near the thing, and only when you are close enough that a person
 // standing there would know what they were looking at. The map stays clean at
 // distance and legible at hand.
+const COARSE = (() => { try { return matchMedia('(pointer: coarse)').matches } catch { return false } })()
 const NODE_NAME = {
   'tree': 'tree', 'oak-tree': 'oak', 'ironbark-tree': 'ironbark',
   'heartwood-tree': 'heartwood', 'gallows-oak': 'gallows oak',
@@ -8109,7 +8153,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b143'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b145'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8295,8 +8339,12 @@ function _noteFrameErr(what, err) {
       b.onclick = () => b.remove()
       document.body.appendChild(b)
     }
-    b.textContent = 'The window hit an error in ' + what + '. The world is fine and '
-      + 'still ticking; this frame was skipped.\n' + msg + '\n(tap to dismiss)'
+    noteErr(what + ': ' + msg)
+    b.textContent = ERR_RAW
+      ? 'The window hit an error in ' + what + '. The world is fine and '
+        + 'still ticking; this frame was skipped.\n' + msg + '\n(tap to dismiss)'
+      : 'The window stumbled drawing ' + what + '. The world is fine and still ticking. '
+        + 'The details are kept under More. (tap to dismiss)'
   } catch {}
 }
 // §7dk: THE TAKING OF ANOTHER CITIZEN'S GOODS IS A DELIBERATE ACT.
@@ -10003,18 +10051,43 @@ function capeOf(p) {
 const isAwake = (p, tick) => p.action !== null || tick - (p.lastInput ?? 0) <= SLEEP_AFTER
 // errors confess (v0.78): an uncaught throw prints its address to the
 // feed instead of silently killing whatever feature it died inside
+//
+// AND A CITIZEN IS NOT HANDED A STACK TRACE. "[err] Uncaught TypeError:
+// object is not iterable @play:20652:30" told a player nothing they could use
+// and was gone up the feed before anybody could copy it. A player is told, in
+// a plain line, that the window stumbled and the world did not; the details
+// are kept, with the build, and a line under More copies them, so whoever hit
+// it can hand it over whole. `?debug` on the address, or interval.debug in
+// storage, shows the raw line as it always was.
 const __errSeen = new Set()
+const ERR_LOG = []
+const ERR_RAW = (() => { try { return /[?&]debug\b/.test(location.search)
+  || localStorage.getItem('interval.debug') === '1' } catch { return false } })()
+function noteErr(detail) {
+  ERR_LOG.push((new Date()).toISOString().slice(11, 19) + ' ' + BUILD + ' ' + detail)
+  if (ERR_LOG.length > 20) ERR_LOG.shift()
+  try {
+    const el = document.getElementById('errlink')
+    if (el) { el.hidden = false; el.textContent = 'copy what went wrong (' + ERR_LOG.length + ')' }
+  } catch {}
+}
+function sayErr(detail) {
+  noteErr(detail)
+  try { feed(ERR_RAW ? '[err] ' + detail
+    : 'The window stumbled there. The world is fine. The details are kept under More.') } catch {}
+}
 addEventListener('error', (e) => {
   const key = (e.message ?? '') + '@' + (e.lineno ?? 0)
   if (__errSeen.has(key) || __errSeen.size > 3) return
   __errSeen.add(key)
-  try { feed('[err] ' + (e.message ?? 'unknown') + ' @' + (e.filename ?? '').split('/').pop() + ':' + e.lineno + ':' + e.colno) } catch {}
+  sayErr((e.message ?? 'unknown') + ' @' + (e.filename ?? '').split('/').pop() + ':' + e.lineno + ':' + e.colno
+    + (e.error?.stack ? ' | ' + String(e.error.stack).split('\n').slice(1, 4).map((l) => l.trim()).join(' | ') : ''))
 })
 addEventListener('unhandledrejection', (e) => {
   const key = 'rej:' + (e.reason?.message ?? e.reason ?? '')
   if (__errSeen.has(key) || __errSeen.size > 3) return
   __errSeen.add(key)
-  try { feed('[err] ' + (e.reason?.message ?? e.reason ?? 'rejection')) } catch {}
+  sayErr(String(e.reason?.message ?? e.reason ?? 'rejection'))
 })
 let xpDrops = []      // { amt, x, y, at }: floating +xp for gathering/cooking
 let arrowShots = []   // { x0, y0, x1, y1, at, fire }: tracers for arrows in flight
@@ -13145,7 +13218,9 @@ function drawChopTree(X, Y, n, now, dep, shape) {
   const trunk = (w, top, col) => {
     rbox(X + 20 - w / 2, Y + top, w, 37 - top, w * 0.3); inked(col, 0.9)
     cx.fillStyle = 'rgba(0,0,0,.22)'; cx.fillRect(X + 20 + w * 0.1, Y + top + 1, w * 0.34, 35 - top)
+    blazeW = w
   }
+  let blazeW = 0
   const tiers = (list, dark, lit) => {
     const tri = (w, yb, k) => { cx.beginPath(); cx.moveTo(X + 20 + sw * (k + 1) * 0.4, Y + (yb - 16) * s9)
       cx.lineTo(X + 20 - w * s9, Y + yb * s9); cx.lineTo(X + 20 + w * s9, Y + yb * s9); cx.closePath() }
@@ -13191,6 +13266,17 @@ function drawChopTree(X, Y, n, now, dep, shape) {
     const hi = t ? t.lit : ['#4a8f2e', '#448a44', '#529630'][v]
     trunk(5, 22, '#4a3319')
     tiers([[[15, 12, 17][v], 32], [[12, 9, 13][v], 23], [[8, 6, 9][v], 13]], dk, hi)
+  }
+  // THE BLAZE: a strip of bark cut away low on the trunk, pale new wood
+  // showing, which is how a forester marks the trees that are to come down.
+  // It is what tells a tree an axe takes from the thousands it does not, from
+  // across the screen and without a word. Drawn last and low, under the
+  // lowest boughs, so every shape of tree shows it.
+  if (blazeW) {
+    const bw = Math.max(3, blazeW * 0.62), bx = X + 20 - blazeW * 0.06, by = Y + 33.2
+    cx.beginPath(); cx.ellipse(bx, by, bw / 2, 2.3, 0, 0, 7)
+    cx.fillStyle = '#ecd8a6'; cx.fill(); cx.strokeStyle = 'rgba(40,24,10,.8)'; cx.lineWidth = 0.7; cx.stroke()
+    cx.fillStyle = 'rgba(150,104,52,.55)'; cx.fillRect(bx - bw / 4, by - 0.35, bw / 2, 0.7)
   }
 }
 // THE SEAM IS ONE LINE, AND IT WANDERS.
@@ -19898,16 +19984,25 @@ function drawScene(now) {
   // the map stays clean at distance and legible at hand.
   {
     const meN = world?.players?.[myId]
+    // whether the pointed tile holds a gatherable of its own, in which case
+    // the crown of the tree below it does not answer for it
+    const _hoverHasNode = !!hoverT && nodesNear(world, hoverT.x, hoverT.y, hoverT.x, hoverT.y)
+      .some(([, q]) => q.x === hoverT.x && q.y === hoverT.y && NODE_NAME[q.type])
     if (meN) {
       cx.font = '10px Verdana'; cx.textAlign = 'center'
       for (const n of (world._nodesV ?? Object.values(world.nodes ?? {}))) {
         const nm = NODE_NAME[n.type]; if (!nm) continue
-        // one word to a cluster, and whatever the pointer is on
-        if (!(world._seamLead?.has(n) ?? true)
-            && !(hoverT && hoverT.x === n.x && hoverT.y === n.y)) continue
+        // ONLY WHAT YOU POINT AT. Every gatherable within eight tiles wore its
+        // name on the ground, so a wood read as a page of words. The names
+        // were there so the few trees an axe takes could be found among the
+        // thousands it does not; the blaze on their trunks and the tool the
+        // pointer carries over them do that now without a word. A thumb
+        // cannot point, so on a phone the thing at your elbow says its name.
         const d = Math.max(Math.abs(n.x - meN.x), Math.abs(n.y - meN.y))
-        if (d > NAME_RANGE) continue
-        const fade = d > NAME_RANGE - 2 ? (NAME_RANGE - d) / 2 : 1
+        const pointed = hoverT && hoverT.x === n.x && (hoverT.y === n.y
+          || (famOf(n.type) === 'tree' && hoverT.y === n.y - 1 && !_hoverHasNode))
+        if (!pointed && !(COARSE && d <= 1)) continue
+        const fade = 1
         // above the crown for a tree, which stands a tile and a half tall now
         const LX = px(n.x) + 20, LY = py(n.y) - (famOf(n.type) === 'tree' ? 18 : 2)
         cx.fillStyle = 'rgba(0,0,0,' + (0.55 * fade) + ')'
@@ -21012,6 +21107,13 @@ function enterWorld() {
   feed('The interval begins.')
 }
 const sndEl = document.getElementById('sndtoggle')
+// the window's own stumbles, copied whole for whoever mends it (see sayErr)
+document.getElementById('errlink').onclick = () => {
+  const text = 'interval window ' + BUILD + ', ' + navigator.userAgent + '\n' + ERR_LOG.join('\n')
+  const done = () => feed('Copied. Paste it to whoever is mending the window.')
+  try { navigator.clipboard.writeText(text).then(done, () => { prompt('Copy this:', text) }) }
+  catch { try { prompt('Copy this:', text) } catch {} }
+}
 const sndLabel = () => sndEl.textContent = 'sound: ' + (soundOn ? 'on' : 'off') + ' (tap to toggle)'
 // ---- the WebGL composite: initialize, or fall back without fuss ----
 if (HD) try {
@@ -22094,7 +22196,7 @@ function castHeld(targetId, t, me) {
   speakAt(sp, targetId, t, me)
 }
 function drawBook() {
-  try { setCursor(spellHeld ? spellHeld.v : null) } catch {}
+  try { refreshCursor() } catch {}
   const me = world?.players?.[myId]; if (!me) return
   const btn = document.getElementById('bookbtn'), pan = document.getElementById('bookpanel')
   const book = bookOf(me)
@@ -22984,8 +23086,8 @@ const _hoverFrom = (e) => {
   if (x < 0 || x >= W || y < 0 || y >= H) return null
   return { x, y }
 }
-cv.addEventListener('pointermove', (e) => { hoverT = _hoverFrom(e) })
-cv.addEventListener('pointerleave', () => { hoverT = null })
+cv.addEventListener('pointermove', (e) => { hoverT = _hoverFrom(e); try { refreshCursor() } catch {} })
+cv.addEventListener('pointerleave', () => { hoverT = null; try { refreshCursor() } catch {} })
 
 // §7ei: THE RIGHT BUTTON WAS THE BROWSER'S, NOT THE WORLD'S.
 //
