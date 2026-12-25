@@ -952,11 +952,13 @@ console.log('\n--- 8b. hold a spell, then click what it lands on ---')
     // button too, so a local idea of whether it is open goes stale and the
     // tiles read back are whatever was drawn last
     try { ctx.__h.openBook() } catch (e) {}
-    const tile = doc.querySelectorAll('[data-sp]').find((t) =>
-      t.textContent.trim() === name)
+    // a tile is a drawing now, so it is found by the name it carries for a
+    // screen reader, which is also what a hover says
+    const spName = (t) => t.getAttribute('aria-label') ?? ''
+    const tile = doc.querySelectorAll('[data-sp]').find((t) => spName(t) === name)
     if (!tile) { ok(false, where + ': the book has no tile called ' + name
       + ' (the book is ' + ctx.__h.bookNow() + ' and has '
-      + doc.querySelectorAll('[data-sp]').map((t) => t.textContent.trim()).join(', ') + ')'); return }
+      + doc.querySelectorAll('[data-sp]').map(spName).join(', ') + ')'); return }
     sent.length = 0
     tile.click()
     // NOT "nothing was sent": a tile that refused the press sends nothing
@@ -997,9 +999,8 @@ console.log('\n--- 8b. hold a spell, then click what it lands on ---')
     ctx.__h.set(st, ID)
     try { ctx.__h.openBook() } catch (e) {}
     const tiles = doc.querySelectorAll('[data-sp]')
-    const look = (nm) => (tiles.find((t) => t.textContent.trim() === nm)
-      ?.getAttribute('style') ?? '')
-    const dim = (nm) => /var\(--dim\)/.test(look(nm))
+    const dim = (nm) => tiles.find((t) => t.getAttribute('aria-label') === nm)
+      ?.getAttribute('data-dim') === '1'
     ok(dim('the sealing') && dim('the unmaking') && dim('transmute'),
       'a spell you cannot cast is drawn dim (sealing '
         + dim('the sealing') + ', unmaking ' + dim('the unmaking')

@@ -430,10 +430,11 @@
   #vitals #hptext { line-height: 16px; }
   body:not(.at-door) #feed { flex: none; height: 78px; min-height: 0; font-size: 11px; }
   body:not(.at-door) #tabbar { display: flex; gap: 4px; flex: none; }
-  #tabbar button { flex: 1 1 0; margin: 0; padding: 7px 4px; border-radius: 3px;
+  #tabbar button { flex: 1 1 0; margin: 0; padding: 4px 4px; border-radius: 3px; line-height: 0;
     background: var(--stone-dk); border: 1px solid var(--edge); color: var(--dim);
     font: 11px Verdana, Geneva, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
-  #tabbar button[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); }
+  #tabbar button[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); background: #3a2a12; }
+  #tabbar button[aria-pressed="false"] img { opacity: .62; }
   body:not(.at-door) #tabbody:not([hidden]) { display: block; flex: none; max-height: 36dvh;
     overflow-y: auto; overscroll-behavior: contain; }
   #tabbody .tabsec { display: flex; flex-direction: column; gap: 6px; }
@@ -3385,6 +3386,148 @@ window.addEventListener('resize', () => { fitCanvas() })
 // time, chosen from a row of tabs. Tap the open tab and it closes, and the
 // world takes the room. Nothing is rebuilt for this: the same elements are
 // moved into the tabs and moved home again when the phone turns sideways.
+// THE PANEL SPEAKS IN PICTURES TOO. The tabs and the spells were words in
+// capitals, which is a form rather than a game. Each is now a small drawing
+// in the same hand as the items: filled masses with the one ink line, lit
+// from the top left. Every spell's drawing is the mark it leaves in the world
+// (the rings of the stilling, the bead the taking draws home, the bars of
+// the withering), so the book and the field say the same thing. The words
+// are still there for anybody who asks: as the button's name for a screen
+// reader, on a hover, and on a right press.
+const GLYPH_INK = 'rgba(18,12,7,.9)'
+const UI_GLYPHS = {
+  pack: (g) => {                                   // a satchel, flap down
+    g.fillStyle = '#7a5530'; g.beginPath(); g.roundRect(6, 11, 20, 16, 3); g.fill(); g.stroke()
+    g.strokeStyle = '#4a3220'; g.lineWidth = 2; g.beginPath(); g.moveTo(10, 11); g.quadraticCurveTo(16, 2, 22, 11); g.stroke()
+    g.strokeStyle = GLYPH_INK; g.lineWidth = 1.2
+    g.fillStyle = '#946a3c'; g.beginPath(); g.moveTo(6, 13); g.lineTo(26, 13); g.lineTo(24, 20); g.lineTo(8, 20); g.closePath(); g.fill(); g.stroke()
+    g.fillStyle = '#d8b25a'; g.fillRect(14.5, 18, 3, 3.4); g.strokeRect(14.5, 18, 3, 3.4)
+  },
+  worn: (g) => {                                   // a tunic with a belt
+    g.fillStyle = '#5a6a7a'
+    g.beginPath(); g.moveTo(12, 5); g.lineTo(20, 5); g.lineTo(27, 10); g.lineTo(24, 15); g.lineTo(22, 13)
+    g.lineTo(22, 27); g.lineTo(10, 27); g.lineTo(10, 13); g.lineTo(8, 15); g.lineTo(5, 10); g.closePath(); g.fill(); g.stroke()
+    g.fillStyle = '#3a4652'; g.beginPath(); g.moveTo(13, 5); g.quadraticCurveTo(16, 9, 19, 5); g.fill(); g.stroke()
+    g.fillStyle = '#5a3a1e'; g.fillRect(10, 18, 12, 3); g.strokeRect(10, 18, 12, 3)
+    g.fillStyle = '#d8b25a'; g.fillRect(15, 18.3, 2.4, 2.4)
+  },
+  skills: (g) => {                                 // a hammer over a pick: the crafts
+    g.lineCap = 'round'
+    g.strokeStyle = '#6b4a2a'; g.lineWidth = 3
+    g.beginPath(); g.moveTo(8, 26); g.lineTo(24, 8); g.moveTo(24, 26); g.lineTo(9, 9); g.stroke()
+    g.strokeStyle = GLYPH_INK; g.lineWidth = 1.2
+    g.fillStyle = '#9aa0a6'                          // the pick's head
+    g.beginPath(); g.moveTo(17, 3.5); g.quadraticCurveTo(25, 4, 29, 12); g.quadraticCurveTo(24, 8, 19, 7.5); g.closePath(); g.fill(); g.stroke()
+    g.fillStyle = '#7d848c'                          // the hammer's head
+    g.save(); g.translate(9, 9); g.rotate(-0.78); g.beginPath(); g.roundRect(-6, -3.4, 12, 6.8, 1.4); g.fill(); g.stroke(); g.restore()
+  },
+  more: (g) => {                                   // a scroll, half unrolled
+    g.fillStyle = '#e4d6b0'; g.beginPath(); g.rect(8, 8, 16, 16); g.fill(); g.stroke()
+    g.fillStyle = '#c9b88a'
+    g.beginPath(); g.ellipse(16, 8, 9.5, 2.6, 0, 0, 7); g.fill(); g.stroke()
+    g.beginPath(); g.ellipse(16, 24, 9.5, 2.6, 0, 0, 7); g.fill(); g.stroke()
+    g.strokeStyle = 'rgba(80,60,40,.6)'; g.lineWidth = 1
+    g.beginPath(); for (const y of [13, 16.5, 20]) { g.moveTo(11.5, y); g.lineTo(y === 20 ? 17 : 20.5, y) } g.stroke()
+  },
+  // ---- the common book ----
+  transmute: (g) => {                              // a thing into a coin, with a spark
+    g.fillStyle = '#8a6a44'; g.beginPath(); g.roundRect(4, 15, 9, 9, 1.5); g.fill(); g.stroke()
+    g.strokeStyle = '#d8b25a'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(14.5, 19.5); g.lineTo(18, 19.5)
+    g.moveTo(16.5, 17.5); g.lineTo(18.5, 19.5); g.lineTo(16.5, 21.5); g.stroke()
+    g.strokeStyle = GLYPH_INK; g.lineWidth = 1.2
+    g.fillStyle = '#e2b63e'; g.beginPath(); g.arc(23.5, 19.5, 5.5, 0, 7); g.fill(); g.stroke()
+    g.strokeStyle = '#a07a1e'; g.beginPath(); g.arc(23.5, 19.5, 3.2, 0, 7); g.stroke()
+    g.fillStyle = '#fff3c0'; g.beginPath()
+    g.moveTo(20, 5); g.lineTo(21, 8.5); g.lineTo(24.5, 9.5); g.lineTo(21, 10.5); g.lineTo(20, 14); g.lineTo(19, 10.5); g.lineTo(15.5, 9.5); g.lineTo(19, 8.5); g.closePath(); g.fill()
+  },
+  mend: (g) => {                                   // a leaf over a bound cut
+    g.fillStyle = '#e4d6b0'; g.beginPath(); g.roundRect(6, 13, 20, 8, 2); g.fill(); g.stroke()
+    g.strokeStyle = 'rgba(80,60,40,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(11, 13); g.lineTo(11, 21); g.moveTo(21, 13); g.lineTo(21, 21); g.stroke()
+    g.strokeStyle = GLYPH_INK; g.lineWidth = 1.2
+    g.fillStyle = '#5f9a48'; g.beginPath(); g.moveTo(16, 4); g.quadraticCurveTo(24, 9, 16, 19); g.quadraticCurveTo(8, 9, 16, 4); g.fill(); g.stroke()
+    g.strokeStyle = '#2f5a24'; g.beginPath(); g.moveTo(16, 6); g.lineTo(16, 17); g.stroke()
+  },
+  mendp: (g) => {                                  // the leaf, sent from one hand to another
+    g.strokeStyle = '#9fd07a'; g.lineWidth = 1.4; g.setLineDash([2, 2])
+    g.beginPath(); g.moveTo(5, 24); g.quadraticCurveTo(16, 10, 27, 24); g.stroke(); g.setLineDash([])
+    g.strokeStyle = GLYPH_INK; g.lineWidth = 1.2
+    g.fillStyle = '#5f9a48'; g.beginPath(); g.moveTo(16, 5); g.quadraticCurveTo(23, 10, 16, 18); g.quadraticCurveTo(9, 10, 16, 5); g.fill(); g.stroke()
+    g.fillStyle = '#c9a07a'
+    g.beginPath(); g.ellipse(6, 25, 3.6, 2.6, -0.4, 0, 7); g.fill(); g.stroke()
+    g.beginPath(); g.ellipse(26, 25, 3.6, 2.6, 0.4, 0, 7); g.fill(); g.stroke()
+  },
+  still: (g) => {                                  // the rings the stilling leaves
+    g.lineWidth = 2
+    for (const [r, a] of [[12, .45], [8, .7], [4, 1]]) { g.strokeStyle = 'rgba(190,225,240,' + a + ')'; g.beginPath(); g.arc(16, 16, r, 0, 7); g.stroke() }
+    g.fillStyle = '#e8f6ff'; g.beginPath(); g.arc(16, 16, 1.8, 0, 7); g.fill()
+  },
+  seal: (g) => {                                   // a bundle under a wax seal
+    g.fillStyle = '#8a6a44'; g.beginPath(); g.roundRect(5, 9, 22, 16, 2); g.fill(); g.stroke()
+    g.strokeStyle = '#4a3220'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(5, 17); g.lineTo(27, 17); g.moveTo(16, 9); g.lineTo(16, 25); g.stroke()
+    g.strokeStyle = GLYPH_INK; g.lineWidth = 1.2
+    g.fillStyle = '#7fb84a'; g.beginPath()
+    for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5, r = k % 2 ? 5.4 : 6.4; g.lineTo(16 + Math.cos(a) * r, 17 + Math.sin(a) * r) }
+    g.closePath(); g.fill(); g.stroke()
+    g.strokeStyle = '#3e6a22'; g.beginPath(); g.arc(16, 17, 2.6, 0, 7); g.stroke()
+  },
+  unmake: (g) => {                                 // a thing coming apart into nothing
+    g.fillStyle = '#8a6a44'
+    g.beginPath(); g.moveTo(6, 10); g.lineTo(15, 9); g.lineTo(13, 16); g.lineTo(16, 24); g.lineTo(7, 25); g.closePath(); g.fill(); g.stroke()
+    g.globalAlpha = 0.75
+    g.beginPath(); g.moveTo(17, 9); g.lineTo(22, 10); g.lineTo(19, 15); g.lineTo(22, 22); g.lineTo(18, 24); g.lineTo(15.5, 16); g.closePath(); g.fill(); g.stroke()
+    g.globalAlpha = 1
+    g.fillStyle = '#7fb84a'
+    for (const [x, y, r] of [[25, 11, 1.6], [27, 16, 1.3], [25.5, 21, 1.1], [29, 9, .9], [29.5, 20, .8]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill() }
+  },
+  // ---- the barrow-work ----
+  rot: (g) => {                                    // a green blot, spreading and dripping
+    g.fillStyle = '#6e9650'; g.beginPath()
+    for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, r = k % 2 ? 7.5 : 10; g.lineTo(16 + Math.cos(a) * r, 14 + Math.sin(a) * r * 0.8) }
+    g.closePath(); g.fill(); g.stroke()
+    g.fillStyle = '#8cb46a'; g.beginPath(); g.arc(13, 11.5, 3, 0, 7); g.fill()
+    g.fillStyle = '#4e7036'
+    for (const [x, y] of [[11, 26], [19, 28], [23, 24]]) { g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill(); g.stroke() }
+  },
+  taking: (g) => {                                 // the bead of life drawn home along its line
+    g.strokeStyle = 'rgba(190,60,70,.9)'; g.lineWidth = 2.2; g.lineCap = 'round'
+    g.beginPath(); g.moveTo(5, 27); g.quadraticCurveTo(10, 8, 27, 6); g.stroke()
+    g.strokeStyle = GLYPH_INK; g.lineWidth = 1.2
+    g.fillStyle = '#dc5a5a'; g.beginPath(); g.moveTo(14, 8); g.quadraticCurveTo(20, 15, 14, 19); g.quadraticCurveTo(8, 15, 14, 8); g.fill(); g.stroke()
+    g.fillStyle = '#ffb0a8'; g.beginPath(); g.arc(12.6, 14.6, 1.3, 0, 7); g.fill()
+  },
+  waking: (g) => {                                 // the two violet rings, and a hand out of the earth
+    for (const [r, a] of [[13, .55], [8, .85]]) { g.strokeStyle = 'rgba(150,120,200,' + a + ')'; g.lineWidth = 2; g.beginPath(); g.arc(16, 16, r, 0, 7); g.stroke() }
+    g.strokeStyle = GLYPH_INK; g.lineWidth = 1.2
+    g.fillStyle = '#d8cfbf'                          // bone fingers, reaching up
+    for (const [x, y, a] of [[11.2, 12, -0.25], [14.4, 8.5, -0.08], [17.6, 8, 0.06], [20.8, 11, 0.22]]) {
+      g.save(); g.translate(x, 24); g.rotate(a); g.beginPath(); g.roundRect(-1.3, y - 24, 2.6, 24 - y, 1.3); g.fill(); g.stroke(); g.restore()
+    }
+    g.beginPath(); g.roundRect(10.5, 17, 11, 7, 2); g.fill(); g.stroke()   // the palm
+    g.fillStyle = '#4a3a2a'; g.beginPath(); g.ellipse(16, 25, 9, 2.6, 0, 0, 7); g.fill(); g.stroke()
+  },
+  withering: (g) => {                              // the bars that close over them
+    g.fillStyle = '#4a3a52'; g.beginPath(); g.roundRect(6, 6, 20, 20, 2); g.fill(); g.stroke()
+    g.fillStyle = '#1c1420'
+    for (let b = 0; b < 4; b++) { g.fillRect(8.4 + b * 4.6, 6, 2.2, 20) }
+    g.fillStyle = '#7a6a50'                          // a leaf gone brown behind them
+    g.beginPath(); g.moveTo(16, 10); g.quadraticCurveTo(21, 15, 15, 22); g.quadraticCurveTo(11, 15, 16, 10); g.fill()
+    g.fillStyle = '#1c1420'; for (let b = 0; b < 4; b++) g.fillRect(8.4 + b * 4.6, 6, 2.2, 20)
+    g.strokeStyle = GLYPH_INK; g.lineWidth = 1.2; g.strokeRect(6, 6, 20, 20)
+  },
+}
+const _glyphUrl = {}
+function glyphImg(key, px = 22, dim = false) {
+  const draw = UI_GLYPHS[key]; if (!draw) return ''
+  if (!_glyphUrl[key]) {
+    const c = document.createElement('canvas'); c.width = c.height = 64
+    const g = c.getContext('2d'); g.scale(2, 2); g.lineJoin = 'round'
+    g.strokeStyle = GLYPH_INK; g.lineWidth = 1.2
+    draw(g)
+    _glyphUrl[key] = c.toDataURL()
+  }
+  return '<img src="' + _glyphUrl[key] + '" alt="" width="' + px + '" height="' + px + '" style="display:block;margin:0 auto;'
+    + (dim ? 'filter:grayscale(1) brightness(.6);opacity:.55;' : '') + '">'
+}
 const PHONE_TABS = [
   // the bars the window slips in over the pack (selling, a haul, a choice) go
   // with it: each is inserted just before #inv, wherever #inv is
@@ -3426,7 +3569,8 @@ function phoneLayout(on) {
     const body = document.createElement('div'); body.id = 'tabbody'
     const secs = {}
     for (const [k, name] of PHONE_TABS) {
-      const b = document.createElement('button'); b.type = 'button'; b.dataset.tab = k; b.textContent = name
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.tab = k
+      b.innerHTML = glyphImg(k, 24); b.title = name; b.setAttribute('aria-label', name)
       b.onclick = () => {
         phoneTab = phoneTab === k ? '' : k
         try { localStorage.setItem('interval.tab', phoneTab) } catch {}
@@ -7743,7 +7887,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b135'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b136'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -21641,15 +21785,15 @@ function drawBook() {
   pan.style.display = bookOpen ? 'block' : 'none'
   if (!bookOpen) return
   const barred = inListsW(world, me.x, me.y)
-  pan.innerHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px">'
+  pan.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:3px;padding:3px">'
     + SPELLBOOK[book].map((sp, i) => {
       const why = castable(sp, me, world)
       const on = spellHeld && spellHeld.v === sp.v
-      return '<div data-sp="' + i + '" style="padding:5px 4px;text-align:center;cursor:pointer;'
+      return '<div data-sp="' + i + '"' + (why ? ' data-dim="1"' : '') + ' role="button" aria-label="' + sp.name + '" title="' + sp.name + '" '
+        + 'style="padding:5px 4px;text-align:center;cursor:pointer;border-radius:3px;'
         + 'background:' + (on ? '#3a2a12' : 'var(--stone-dk)') + ';'
-        + 'border:1px solid ' + (on ? 'var(--gold)' : 'var(--edge)') + ';'
-        + 'color:' + (why ? 'var(--dim)' : 'var(--gold)') + '">'
-        + sp.name + '</div>'
+        + 'border:1px solid ' + (on ? 'var(--gold)' : 'var(--edge)') + '">'
+        + glyphImg(sp.v, 30, !!why) + '</div>'
     }).join('')
     + '</div>'
     // §7ek: AND NO STANDING INSTRUCTION. Two lines telling you how to use the
