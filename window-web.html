@@ -426,11 +426,13 @@ body:not(.at-door) #tabbar { display: flex; gap: 4px; flex: none; order: -2; }
 #tabbar button:hover { border-color: var(--stone-lt); }
 #tabbar button[aria-pressed="true"] { border-color: var(--gold); background: #3a2a12; }
 #tabbar button[aria-pressed="false"] img { opacity: .62; }
-body:not(.at-door) #tabbody:not([hidden]) { display: block; flex: 1 1 auto; min-height: 0; order: -1;
-  overflow-y: auto; overscroll-behavior: contain; }
-/* and the talk is a steady size under it rather than everything left over:
-   given the whole remainder it was a third of the screen of empty board */
-body:not(.at-door) #feed { flex: 0 0 auto; height: clamp(110px, 20vh, 200px); min-height: 0; }
+/* ONE BOX FOR EVERY TAB, the size of a full pack, so switching tabs does not
+   move the talk up and down; the talk takes whatever height is over. Given
+   all the spare height, a tab trailed into empty board below whatever it
+   held; given all of it, the talk was a third of the screen of nothing. */
+body:not(.at-door) #tabbody:not([hidden]) { display: block; flex: 0 0 auto; height: clamp(300px, 46vh, 430px);
+  order: -1; overflow-y: auto; overscroll-behavior: contain; }
+body:not(.at-door) #feed { flex: 1 1 auto; min-height: 110px; }
 #tabbody[hidden] { display: none; }
 #tabbody .tabsec { display: flex; flex-direction: column; gap: 6px; }
 #tabbody .tabsec[hidden] { display: none; }
@@ -438,6 +440,36 @@ body:not(.at-door) #feed { flex: 0 0 auto; height: clamp(110px, 20vh, 200px); mi
 #tabbody #packh, #tabbody #wornh, #tabbody #skillsbtn, #tabbody #bookbtn { display: none !important; }
 #tabbody #skills { display: grid !important; }
 #tabbody #bookpanel { display: block !important; border: 0 !important; background: none !important; }
+/* EACH TAB FILLS ITS PANEL. The parts were sized for a column they shared
+   with five others, so a tab of its own showed them in a corner of empty
+   board: the body was held to 156 pixels across, the skills were 11px
+   lines, the spells were small tiles. */
+#tabbody #worn { max-width: 440px; width: 100%; margin: 4px auto 6px; gap: 8px;
+  grid-template-columns: 1fr 1.5fr 1fr; grid-template-rows: repeat(3, auto); }
+#tabbody .wfig { grid-column: 2; grid-row: 1 / 4; position: relative; border-radius: 4px;
+  background: radial-gradient(ellipse at 50% 62%, #3a3022 0%, var(--stone-dk) 70%); border: 1px solid var(--edge); }
+#tabbody #wornfig { position: absolute; inset: 0; width: 100%; height: 100%; background: none; cursor: default; }
+#tabbody .w-head { grid-column: 1; grid-row: 1; }
+#tabbody .w-body { grid-column: 1; grid-row: 2; }
+#tabbody .w-legs { grid-column: 1; grid-row: 3; }
+#tabbody .w-weapon { grid-column: 3; grid-row: 1; }
+#tabbody .w-offhand { grid-column: 3; grid-row: 2; }
+#tabbody .wslot { border-radius: 4px; cursor: pointer; }
+#tabbody .wslot:hover { border-color: var(--gold); }
+#tabbody .wslot img { width: 66% !important; height: 66% !important; }
+#tabbody .wslot .wlabel { font-size: 9px; bottom: 3px; letter-spacing: .06em; }
+#tabbody #stylebar { display: flex; gap: 6px; }
+#tabbody #stylebar > * { flex: 1 1 0; text-align: center; padding: 7px 4px; }
+#tabbody #wornname { font-size: 11.5px; color: var(--gold); line-height: 1.4; padding: 2px; }
+#tabbody #skills { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5px; font-size: 12.5px; }
+#tabbody #skills > div { padding: 5px 8px; min-width: 0; border-radius: 3px; border: 1px solid var(--edge); gap: 0 7px; }
+#tabbody #skills .skico { width: 24px; height: 24px; }
+#tabbody #skills > div > b { font-size: 14px; font-weight: bold; }
+#tabbody #skills .skbar { height: 3px; margin-top: 5px; border-radius: 2px; }
+#tabbody #skills .skbar > i { border-radius: 2px; }
+#tabbody #bookpanel > div:first-child { grid-template-columns: repeat(3, 1fr) !important; gap: 6px !important; padding: 2px !important; }
+#tabbody #bookpanel [data-sp] { padding: 12px 4px !important; }
+#tabbody #bookpanel [data-sp] img { width: 46px; height: 46px; }
 @media (max-width: 900px) and (orientation: portrait) {
   body:not(.at-door) { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   body:not(.at-door) #frame { width: 100%; height: 100%; max-height: 100%; border: 0; flex-direction: column; }
@@ -452,7 +484,9 @@ body:not(.at-door) #feed { flex: 0 0 auto; height: clamp(110px, 20vh, 200px); mi
   body:not(.at-door) #vitals { order: 0; }
   body:not(.at-door) #feed { flex: none; height: 78px; min-height: 0; font-size: 11px; }
   body:not(.at-door) #tabbar { order: 0; }
-  body:not(.at-door) #tabbody:not([hidden]) { order: 0; flex: none; max-height: 36dvh;
+  #tabbody #worn { max-width: 300px; }
+  #tabbody #skills > div { padding: 5px 7px; }
+  body:not(.at-door) #tabbody:not([hidden]) { order: 0; flex: none; height: auto; max-height: 36dvh;
     overflow-y: auto; overscroll-behavior: contain; }
   #tabbody #topnav { margin: 4px 0 0; flex: none; }
   /* said in the strip instead */
@@ -573,6 +607,7 @@ body:not(.at-door) #feed { flex: 0 0 auto; height: clamp(110px, 20vh, 200px); mi
     <!-- §5t-iii: and how you swing sits under the hand it applies to, rather
          than four lines above in a header that no longer exists. -->
     <div id="stylebar" style="margin-top:2px" title="how you swing: 1 aim, 2 even, 3 force"></div>
+    <div id="wornname"></div>
     <h2 id="packh">Pack</h2><div id="inv"></div>
     <div id="itemname"></div>
     <div id="feed" class="stone"></div>
@@ -3327,7 +3362,11 @@ const DAY = 2400              // ticks per day: a full day every 24 minutes
 // the sky is derived from the tick: shared by every window, stored by none
 const lightCv = document.createElement('canvas')
 let vignette = null
-const cv = document.getElementById('world'), cx = cv.getContext('2d')
+// `cx` is let, not const, for one reason: the Worn tab borrows drawCitizen to
+// draw your citizen large (see drawWornFigure), and every helper it calls
+// draws on `cx`. It is pointed at the figure for that one call and back.
+const cv = document.getElementById('world')
+let cx = cv.getContext('2d')
 // keep the canvas the size it is shown at, times the device ratio
 const BASE_W = 560   // the keyhole: what this window has always shown
 // A PHONE HELD UPRIGHT IS ONE SCREEN. See phoneLayout.
@@ -3398,6 +3437,31 @@ window.addEventListener('resize', () => { fitCanvas() })
 // time, chosen from a row of tabs. Tap the open tab and it closes, and the
 // world takes the room. Nothing is rebuilt for this: the same elements are
 // moved into the tabs and moved home again when the phone turns sideways.
+// YOUR CITIZEN, LARGE, IN THE MIDDLE OF WHAT THEY WEAR. The Worn tab was five
+// small boxes in a cross and a panel of empty board round them. Now the
+// citizen stands between the slots as the world last drew them, in the same
+// hand and the same gear, breathing and holding what they hold, so what you
+// have on is a picture of you rather than a diagram. Drawn only while the
+// tab is open.
+let _meLook = null
+function drawWornFigure(now) {
+  const c = document.getElementById('wornfig')
+  if (!c || !_meLook || !c.offsetParent) return
+  const dpr = window.devicePixelRatio || 1
+  const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr)
+  if (!w || !h) return
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h }
+  const g = c.getContext('2d')
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h)
+  // a citizen stands in a forty-pixel tile; what they hold reaches past it
+  const k = Math.min(w / 36, h / 44)
+  g.setTransform(k, 0, 0, k, w / 2 - 20 * k, h / 2 - 22 * k)
+  const keep = cx
+  cx = g
+  try { drawCitizen(0, 0, { ..._meLook, now, face: 1, portrait: true, mine: false, name: '' }) }
+  finally { cx = keep }
+}
+
 // THE PANEL SPEAKS IN PICTURES TOO. The tabs and the spells were words in
 // capitals, which is a form rather than a game. Each is now a small drawing
 // in the same hand as the items: filled masses with the one ink line, lit
@@ -3551,7 +3615,7 @@ const PHONE_TABS = [
   // the bars the window slips in over the pack (selling, a haul, a choice) go
   // with it: each is inserted just before #inv, wherever #inv is
   ['pack', 'Pack', ['packh', 'choosebar', 'haulbar', 'sellbar', 'inv', 'itemname']],
-  ['worn', 'Worn', ['wornh', 'worn', 'stylebar']],
+  ['worn', 'Worn', ['wornh', 'worn', 'stylebar', 'wornname']],
   ['skills', 'Skills', ['skillsbtn', 'skills']],
   ['spells', 'Spells', ['bookbtn', 'bookpanel']],
   ['more', 'More', ['kitbtn', 'kitpanel', 'mystint', 'friendsh', 'friends', 'sndtoggle', 'topnav', 'status']],
@@ -7253,7 +7317,7 @@ function loadTracks() {
   if (!trackFetch) {
     trackFetch = fetch(api('/api/audio'))
       .then((r) => r.json())
-      .then((j) => { TRACK_LIST = j.tracks ?? []; return TRACK_LIST })
+      .then((j) => { TRACK_LIST = (j.tracks ?? []).filter((n) => !/^sfx-/.test(n)); return TRACK_LIST })
       .catch(() => { trackFetch = null; return null })
   }
   return trackFetch
@@ -7439,6 +7503,7 @@ function setMusic(on) {
 function wakeAudio() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)() } catch {} }
   if (AC && AC.state === 'suspended') { try { AC.resume() } catch {} }
+  loadSamples()
 }
 function tone(freq, dur, opts = {}) {
   if (!AC || !soundOn) return
@@ -7501,18 +7566,59 @@ function noise(dur, vol, o = {}) {
   n.connect(f); f.connect(g); g.connect(AC.destination); n.start(t0)
 }
 
+// RECORDED SOUNDS, WHERE THERE ARE ANY. Every blow, chop and footstep here was
+// an oscillator and a burst of filtered noise, and it sounded like it: a
+// sword and a fist landed with the same beep. These are real recordings (CC0,
+// see audio/README.md), loaded once the ear is awake, a few of each so the
+// same blow twice is not the same sound twice, and played a hair off pitch
+// each time for the same reason. Anything not loaded yet, or not found, falls
+// back to the synthesised sound it replaces, so a window with no audio folder
+// is no quieter than it was.
+const SAMPLE_SETS = {
+  blade: 3, heavy: 3, light: 3, punch: 3, punchh: 3, soft: 3, wood: 3, woodh: 2,
+  mine: 3, chop: 3, coins: 2, cloth: 3, book: 3, draw: 2, knife: 2, drop: 2, pot: 2,
+  stepgrass: 4, stepwood: 3, stepstone: 3,
+}
+const _sbuf = {}
+let _samplesAsked = false
+function loadSamples() {
+  if (_samplesAsked || !AC) return
+  _samplesAsked = true
+  for (const [set, n] of Object.entries(SAMPLE_SETS)) for (let i = 1; i <= n; i++) {
+    const f = 'sfx-' + set + '-' + i + '.ogg'
+    fetch('/audio/' + f).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+      .then((b) => new Promise((ok, no) => AC.decodeAudioData(b, ok, no)))
+      .then((buf) => { (_sbuf[set] ??= []).push(buf) })
+      .catch(() => {})
+  }
+}
+// true if it played, so the caller can fall back to the synthesised sound
+function sample(set, vol = 0.5, o = {}) {
+  if (!AC || !soundOn) return false
+  const list = _sbuf[set]
+  if (!list || !list.length) return false
+  const src = AC.createBufferSource()
+  src.buffer = list[(Math.random() * list.length) | 0]
+  src.playbackRate.value = (o.rate ?? 1) * (0.94 + Math.random() * 0.12)
+  const g = AC.createGain(); g.gain.value = vol
+  src.connect(g); g.connect(AC.destination)
+  src.start(AC.currentTime + (o.at ?? 0))
+  return true
+}
+
 const SFX = {
-  logs:   () => { thud(0.08, 0.16); tone(190, 0.09, { type: 'square', vol: 0.045, glide: 120 }) },
-  ore:    () => { thud(0.06, 0.13, 0, true); tone(900, 0.06, { type: 'square', vol: 0.035, glide: 500 }) },
+  logs:   () => { if (sample('chop', 0.55)) return; thud(0.08, 0.16); tone(190, 0.09, { type: 'square', vol: 0.045, glide: 120 }) },
+  ore:    () => { if (sample('mine', 0.5)) return; thud(0.06, 0.13, 0, true); tone(900, 0.06, { type: 'square', vol: 0.035, glide: 500 }) },
   'raw-fish': () => { tone(300, 0.16, { type: 'sine', vol: 0.07, glide: 90 }); thud(0.12, 0.05, 0.02, true) },
   'cooked-fish': () => { tone(520, 0.1, { vol: 0.05 }); tone(660, 0.12, { vol: 0.05, at: 0.09 }) },
   'burnt-fish': () => { thud(0.3, 0.06, 0, true); tone(140, 0.25, { type: 'sawtooth', vol: 0.02, glide: 60 }) },
   bones:  () => { tone(240, 0.05, { type: 'square', vol: 0.05 }); tone(180, 0.05, { type: 'square', vol: 0.05, at: 0.07 }) },
   eat:    () => tone(160, 0.14, { type: 'sine', vol: 0.08, glide: 70 }),
-  hit:    () => { thud(0.1, 0.18); tone(110, 0.12, { type: 'sawtooth', vol: 0.04, glide: 55 }) },
+  hit:    () => { if (sample('punchh', 0.5)) return; thud(0.1, 0.18); tone(110, 0.12, { type: 'sawtooth', vol: 0.04, glide: 55 }) },
   fire:   () => { thud(0.5, 0.07, 0, true); tone(90, 0.4, { type: 'sawtooth', vol: 0.02, glide: 45 }) },
-  trade:  () => { tone(880, 0.09, { vol: 0.06 }); tone(1320, 0.14, { vol: 0.06, at: 0.09 }) },
-  smith:  () => { tone(1400, 0.05, { type: 'square', vol: 0.05, glide: 900 }); thud(0.05, 0.1, 0, true); tone(1400, 0.05, { type: 'square', vol: 0.04, glide: 900, at: 0.16 }) },
+  trade:  () => { if (sample('coins', 0.45)) return; tone(880, 0.09, { vol: 0.06 }); tone(1320, 0.14, { vol: 0.06, at: 0.09 }) },
+  smith:  () => { if (sample('light', 0.4)) { sample('light', 0.3, { at: 0.16, rate: 1.05 }); return }
+    tone(1400, 0.05, { type: 'square', vol: 0.05, glide: 900 }); thud(0.05, 0.1, 0, true); tone(1400, 0.05, { type: 'square', vol: 0.04, glide: 900, at: 0.16 }) },
   levelup: () => { // the little fanfare you'll hum later
     tone(523, 0.14, { vol: 0.09 }); tone(659, 0.14, { vol: 0.09, at: 0.13 })
     tone(784, 0.16, { vol: 0.09, at: 0.26 }); tone(1047, 0.34, { vol: 0.1, at: 0.4 })
@@ -7564,7 +7670,19 @@ function strikeSound(item, gambit) {
   const g = !!gambit
   if (g) noise(0.12, 0.05, { hz: 300, to: 1500, q: 0.8, swell: 1 })   // the wind-up
   const t = g ? 0.1 : 0
-  switch (v) {
+  // the landing, recorded, for every blow that has a body to it; the air of
+  // the swing and the ring of quickmetal stay drawn by hand below
+  const LAND = { mell: ['woodh', 0.6], spear: ['soft', 0.55], chain: ['heavy', 0.5], staff: ['wood', 0.5],
+    tool: ['wood', 0.45], bare: ['punch', 0.5], bow: ['soft', 0.45], torch: ['soft', 0.45],
+    blade: [m === 'great' ? 'heavy' : m === 'quick' ? 'light' : 'blade', 0.45] }
+  const land = LAND[v] ?? LAND.blade
+  if (sample(land[0], land[1] * big, { at: t + (v === 'bow' ? 0.16 : v === 'chain' ? 0.1 : 0.01) })) {
+    if (v === 'blade' || v === 'spear') noise(0.05, 0.035, { hz: 2400, to: 1100, q: 1.6, at: t })   // the edge
+    if (v === 'spear') sample('knife', 0.25, { at: t })
+    if (v === 'mell') sample('punchh', 0.35, { at: t + 0.01 })
+    if (v === 'chain') noise(0.14, 0.04, { hz: 500, to: 1400, q: 0.9, swell: 1, at: t })
+    if (v === 'bow') { tone(240, 0.05, { type: 'square', vol: 0.04, glide: 90, at: t }); noise(0.05, 0.035, { hz: 2600, to: 1200, q: 1.2, at: t + 0.01 }) }
+  } else switch (v) {
     case 'mell':
       thud(0.16 * big, 0.2 * big, t)
       tone(70, 0.22, { type: 'sawtooth', vol: 0.05 * big, glide: 38, at: t })
@@ -7683,17 +7801,18 @@ const creatureVoice = (type) => (CREATURE_VOICE[type]
 const sawWood = () => { for (let i = 0; i < 3; i++) {
     noise(0.13, 0.05, { hz: 1500, to: 900, q: 1.1, at: i * 0.17 })
     noise(0.09, 0.035, { hz: 1100, to: 1700, q: 1.1, at: i * 0.17 + 0.13 }) } }
-const forge = () => { tone(1500, 0.05, { type: 'square', vol: 0.05, glide: 800 })
+const forge = () => { if (sample('light', 0.4)) { noise(0.5, 0.04, { hz: 600, to: 300, q: 0.6, swell: 1, at: 0.08 }); return }
+    tone(1500, 0.05, { type: 'square', vol: 0.05, glide: 800 })
     thud(0.06, 0.1, 0, true)
     noise(0.5, 0.05, { hz: 600, to: 300, q: 0.6, swell: 1, at: 0.08 }) }
 const spade = () => { noise(0.16, 0.09, { hz: 700, to: 300, q: 0.8 }); thud(0.1, 0.08, 0.1) }
-const cloth = () => noise(0.13, 0.05, { hz: 1800, to: 900, q: 0.9 })
-const coins = () => { for (let i = 0; i < 3; i++)
+const cloth = () => { if (!sample('cloth', 0.4)) noise(0.13, 0.05, { hz: 1800, to: 900, q: 0.9 }) }
+const coins = () => { if (sample('coins', 0.45)) return; for (let i = 0; i < 3; i++)
     tone(1800 + Math.random() * 900, 0.04, { type: 'square', vol: 0.03, at: i * 0.045 }) }
-const steelOn = () => { noise(0.07, 0.04, { hz: 2600, to: 1300, q: 1.5 })
+const steelOn = () => { if (sample('draw', 0.4)) return; noise(0.07, 0.04, { hz: 2600, to: 1300, q: 1.5 })
     tone(1100, 0.07, { type: 'square', vol: 0.035, glide: 600, at: 0.02 }) }
 const water = () => noise(0.5, 0.07, { hz: 800, to: 350, q: 0.5, swell: 1 })
-const sizzle = () => { noise(0.6, 0.06, { hz: 2400, to: 1200, q: 0.5, swell: 1 })
+const sizzle = () => { sample('pot', 0.3); noise(0.6, 0.06, { hz: 2400, to: 1200, q: 0.5, swell: 1 })
     for (let i = 0; i < 6; i++) noise(0.04, 0.02, { hz: 3000 + Math.random() * 1500, q: 2, at: 0.1 + i * 0.07 }) }
 const gulp = () => { tone(190, 0.1, { type: 'sine', vol: 0.06, glide: 120 })
     tone(150, 0.12, { type: 'sine', vol: 0.05, glide: 95, at: 0.12 }) }
@@ -7701,7 +7820,7 @@ const resonant = () => { tone(330, 0.5, { type: 'sine', vol: 0.05, glide: 495 })
     tone(495, 0.6, { type: 'sine', vol: 0.03, at: 0.1 })
     tone(660, 0.7, { type: 'sine', vol: 0.02, at: 0.2 }) }
 const soft = () => tone(640, 0.07, { type: 'sine', vol: 0.03, glide: 820 })
-const pageTurn = () => noise(0.14, 0.04, { hz: 2200, to: 1100, q: 0.8 })
+const pageTurn = () => { if (!sample('book', 0.45)) noise(0.14, 0.04, { hz: 2200, to: 1100, q: 0.8 }) }
 const fireCatch = () => { noise(0.45, 0.07, { hz: 500, to: 1400, q: 0.6, swell: 1 })
     for (let i = 0; i < 5; i++) noise(0.04, 0.025, { hz: 2400 + Math.random() * 1400, q: 2, at: 0.1 + i * 0.07 }) }
 const bellRope = () => { tone(262, 1.4, { type: 'sine', vol: 0.07 })      // the bell itself
@@ -7729,7 +7848,7 @@ const ACTION_VOICE = {
   plant: spade, harvest: spade, bury: spade, lay: spade, settle: spade,
   build_brewpot: spade,
   sail: water, drink: gulp, brew: water, cook: sizzle,
-  pickup: cloth, drop: cloth, collect: cloth, unload: cloth, rifle: cloth,
+  pickup: () => { if (!sample('drop', 0.4)) cloth() }, drop: () => { if (!sample('drop', 0.4)) cloth() }, collect: cloth, unload: cloth, rifle: cloth,
   deposit: cloth, deposit_all: cloth, withdraw: cloth, consign: cloth, deliver: cloth,
   wield: steelOn, unwield: steelOn, nock: cloth, set_look: cloth,
   buy: coins, trade: coins, untrade: coins, price_market: coins,
@@ -7795,6 +7914,12 @@ function footstep(x, y) {
   _stepFoot ^= 1                             // left, right: a hair apart in pitch
   const t = (() => { try { return String(terrainOf(x, y) ?? '') } catch (e) { return '' } })()
   const v = 0.055, p = _stepFoot ? 1 : 0.92
+  // recorded where there is a recording of that ground; sand and water keep
+  // their drawn sounds, which are closer than any of these
+  if (/floor|board|deck|span|bridge/.test(t) && sample('stepwood', 0.22, { rate: p })) return
+  if (/chalk|stone|rock|crag|scree|cobble|flag|road|path/.test(t) && sample('stepstone', 0.18, { rate: p })) return
+  if (!/sand|shore|beach|water|ford|marsh|fen|bog|floor|board|deck|span|bridge|chalk|stone|rock|crag|scree|cobble|flag|road|path/.test(t)
+    && sample('stepgrass', 0.2, { rate: p })) return
   if (/floor|board|deck|span|bridge/.test(t)) {
     thud(0.05, v * 1.4); tone(150 * p, 0.06, { type: 'square', vol: 0.028, glide: 95 })
   } else if (/sand|shore|beach/.test(t)) {
@@ -7926,7 +8051,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b137'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b141'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9041,6 +9166,12 @@ let tickOffset = null  // wall-clock anchor of tick 0 (smoothed)
 let worstFrame = 0, lastFrameAt = 0, worstJitter = 0, meterAt = 0, meterText = ''
 const hitFlash = {}   // pid -> ms timestamp of last damage taken
 const mobHit = {}     // §7ej: and the same for everything the world sends at you
+// A BEAST DIES WHERE IT STOOD. It vanished on the interval its health reached
+// nothing, so the blow that killed it landed on empty grass. Now it is kept
+// for a moment longer: it falls over on its side, lies there, and goes into
+// the ground in a little dust. When the killing blow lands, not before.
+const mobDied = {}
+const DEATH_MS = 1500
 // §7ef: HOW LONG A WOUND IS NEWS.
 //
 // The first rule was "while wounded", which meant a citizen who took one blow
@@ -11279,6 +11410,7 @@ function _onState(s, worldId, local) {
   // needed; nothing new goes on the wire.
   if (prevState) for (const mid in s.mobs) {
     const o = prevState.mobs?.[mid]
+    if (o && o.hp > 0 && s.mobs[mid].hp <= 0) mobDied[mid] = performance.now() + BLOW_LANDS * TICK_MS
     if (o && s.mobs[mid].hp < o.hp) {
       // §7ep: THE FLINCH AND THE NOISE WAIT FOR THE WEAPON TOO. Both fired on
       // the state's arrival, so a creature jerked backwards and the sword rang
@@ -13123,6 +13255,7 @@ function lookOf(pidOrPlayer, maybeId) {
 // the little citizen: shadow, legs, tunic, arms, tool, head. ~26px tall.
 function drawCitizen(X, Y, o) {
   const now = o.now
+  if (o.mine && !o.portrait) _meLook = o
   // §11: THE LOAD IS ON THEIR BACK, and it is drawn before the body so it sits
   // behind them. Roped crates, stacked as high as the container is full -- a
   // citizen carrying one slot and a citizen carrying twenty-eight should not
@@ -16791,6 +16924,53 @@ function drawScene(now) {
         const y1 = wd ? Y + 40 : Y + 40 - drop
         const v = tileHash(n.x, n.y, 5) % 3
         const face = ramp ? ['#6b5436', '#755c3b', '#634d32'][v] : ['#5c4a30', '#614f34', '#57462c'][v]
+        // A CORNER IS TWO RUNS MEETING AT A POST, NOT A SLAB. A tile with a
+        // neighbour across AND a neighbour up or down took the box spanning
+        // both, so every corner, tee and crossing of every building was a
+        // square block nearly a tile wide standing proud of the two walls it
+        // joined. Now each run is drawn at its own thickness into the middle
+        // of the tile, the across run along the foot and the down run up the
+        // centre, exactly where their neighbours put them, and a post stands
+        // over the join.
+        if ((wl || wr) && (wu || wd)) {
+          const cL = X + (40 - thick) / 2, cR = X + (40 + thick) / 2
+          const hy0 = Y + 40 - drop - thick, hy1 = Y + 40 - drop
+          const runs = [
+            { a: wl ? X : cL, b: wr ? X + 40 : cR, c0: hy0, c1: hy1, across: true },
+            { a: wu ? Y : hy0, b: wd ? Y + 40 : hy1, c0: cL, c1: cR, across: false },
+          ]
+          for (const r of runs) {
+            const [rx, ry, rw, rh] = r.across ? [r.a, r.c0, r.b - r.a, r.c1 - r.c0] : [r.c0, r.a, r.c1 - r.c0, r.b - r.a]
+            cx.fillStyle = face; cx.fillRect(rx, ry, rw, rh)
+            const step = ramp ? 5 : 13
+            cx.fillStyle = ramp ? 'rgba(0,0,0,.26)' : 'rgba(0,0,0,.15)'
+            if (r.across) {
+              for (let xx = rx + step - 1.2; xx < rx + rw - 1; xx += step) cx.fillRect(xx, ry, ramp ? 1.2 : 1.5, rh)
+              if (!ramp) for (let yy = ry + 7; yy < ry + rh - 2; yy += 7) cx.fillRect(rx, yy, rw, 1.5)
+            } else {
+              for (let yy = ry + step - 1.2; yy < ry + rh - 1; yy += step) cx.fillRect(rx, yy, rw, ramp ? 1.2 : 1.5)
+              if (!ramp) for (let xx = rx + 7; xx < rx + rw - 2; xx += 7) cx.fillRect(xx, ry, 1.5, rh)
+            }
+            cx.strokeStyle = '#2c2216'; cx.lineWidth = 1.4; cx.beginPath()
+            if (r.across) { cx.moveTo(rx, ry); cx.lineTo(rx + rw, ry); cx.moveTo(rx, ry + rh); cx.lineTo(rx + rw, ry + rh) }
+            else { cx.moveTo(rx, ry); cx.lineTo(rx, ry + rh); cx.moveTo(rx + rw, ry); cx.lineTo(rx + rw, ry + rh) }
+            cx.stroke()
+          }
+          // the shadow along the foot of the run across, as a straight run has
+          cx.fillStyle = 'rgba(0,0,0,.22)'; cx.fillRect(wl ? X : cL, hy1 - 2.5, (wr ? X + 40 : cR) - (wl ? X : cL), 2.5)
+          // the post: a little proud of both runs, lit on top
+          const px0 = cL - 2, py0 = hy0 - 3, pw = thick + 4, ph = thick + 4
+          cx.fillStyle = 'rgba(0,0,0,.25)'; cx.fillRect(px0 + 1, py0 + ph - 1, pw, 2.5)
+          rbox(px0, py0, pw, ph, ramp ? 5 : 2.5)
+          cx.fillStyle = ramp ? '#7d6442' : '#66543a'; cx.fill()
+          cx.strokeStyle = '#2c2216'; cx.lineWidth = 1.4; cx.stroke()
+          cx.fillStyle = 'rgba(255,255,255,.10)'; cx.fillRect(px0 + 2.5, py0 + 2, pw - 5, 2)
+          if (ramp) {                                     // the end grain of a driven post
+            cx.strokeStyle = 'rgba(0,0,0,.22)'; cx.lineWidth = 1
+            cx.beginPath(); cx.arc(px0 + pw / 2, py0 + ph / 2, pw * 0.22, 0, 7); cx.stroke()
+          }
+          return
+        }
         cx.fillStyle = face
         cx.fillRect(x0, y0, x1 - x0, y1 - y0)
         const along = !vert
@@ -17579,7 +17759,8 @@ function drawScene(now) {
   const _mvx0 = cam.x - 3, _mvy0 = cam.y - 3
   const _mvx1 = cam.x + _vw + 3, _mvy1 = cam.y + _vh + 3
   for (const [id, m] of (s._mobsE ?? Object.entries(s.mobs))) {
-    if (m.hp <= 0) continue
+    const _died = mobDied[id], _dying = m.hp <= 0 && _died !== undefined && now - _died < DEATH_MS
+    if (m.hp <= 0 && !_dying) continue
     if (m.x < _mvx0 || m.x > _mvx1 || m.y < _mvy0 || m.y > _mvy1) continue
     const mo = prevState?.mobs?.[id]
     // §3.3: a respawn REUSES THE ID, so the old body and the new one are the
@@ -17672,6 +17853,27 @@ function drawScene(now) {
       // A finally runs on the way out of a return. That is the whole fix.
       cx.save()
       cx.translate(-MF * _mhurt * 7 + MF * _lunge + (engaged ? MF * 2 : 0), _mhurt * 2.5)
+      // the fall: over onto its side away from the blow, about its feet, then
+      // still, then down into the ground. Drawn on the whole beast here, once,
+      // for the same reason the flinch is.
+      const _dk = _dying ? Math.max(0, Math.min(1, (now - _died) / DEATH_MS)) : 0
+      if (_dk > 0) {
+        const fx = px(mix) + 20, fy = py(miy) + 33
+        const tip = 1 - Math.pow(1 - Math.min(1, _dk / 0.3), 3)          // eased, over the first third
+        const sink = _dk > 0.6 ? (_dk - 0.6) / 0.4 : 0
+        cx.translate(fx, fy)
+        cx.rotate(-MF * tip * 1.2)
+        cx.scale(1, 1 - sink * 0.85)
+        cx.translate(-fx, -fy + tip * 3)
+        cx.globalAlpha = 1 - sink * 0.9
+      }
+      // whether this creature's own drawing put up its health bar. Eight of
+      // them did not -- the boar, the goat, the crow, the adder, the gibbet
+      // dead, the wight, the imp and the sheep lost it when they were drawn
+      // again -- so a beast you were fighting showed no health at all. The
+      // finally below puts up a plain one for any drawing that did not, so a
+      // new drawing cannot lose it again.
+      let _barDone = false, _barWanted = false
       try {
 
       const X = px(mix), Y = py(miy)
@@ -17762,7 +17964,8 @@ function drawScene(now) {
       // full health standing in a field is not in a fight and has nothing to
       // report. Drawn in twelve places, one per creature, so the decision is
       // made once here and every one of them reads it.
-      const _showHp = _hov || engaged || _hurt
+      const _showHp = (_hov || engaged || _hurt) && !_dying
+      _barWanted = _showHp
       if (_hov || engaged || _hurt) {
         cx.font = 'bold 7px Verdana'; cx.textAlign = 'center'
         // and only the hovered one says the whole sentence. A wounded beast
@@ -17945,7 +18148,7 @@ function drawScene(now) {
           }
         }
 
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#4a1008'; cx.fillRect(X + 2, Y - 34, 36, 4.4)
             cx.fillStyle = '#c0392b'; cx.fillRect(X + 2, Y - 34, 36 * Math.max(0, m.hp / 420), 4.4)
@@ -18026,7 +18229,7 @@ function drawScene(now) {
           cx.font = '600 7px ui-monospace,monospace'; cx.textAlign = 'center'
           cx.fillText('taken', X + 20, Y - 4); cx.textAlign = 'left'
         }
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#1c3038'; cx.fillRect(X + 6, Y - 1, 28, 3.4)
             cx.fillStyle = mine2 ? '#7fd4e8' : '#4a8a9c'
@@ -18093,7 +18296,7 @@ function drawScene(now) {
         cx.strokeStyle = 'rgba(226,232,240,.22)'; cx.lineWidth = 1
         cx.beginPath(); cx.moveTo(X + 20, Y + 7); cx.lineTo(X + 20, Y - 20); cx.stroke()
         cx.restore()
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#2b1a20'; cx.fillRect(X + 2, Y - 8, 36, 4.4)
             cx.fillStyle = '#a8446a'; cx.fillRect(X + 2, Y - 8, 36 * Math.max(0, m.hp / 300), 4.4)
@@ -18248,7 +18451,7 @@ function drawScene(now) {
         // has left of the sixty-four it was born with. It is the only number
         // in this world that only ever goes down.
         const left = 64 - (m.slain ?? 0)
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#22301e'; cx.fillRect(X + 6, Y - 1, 28, 3.4)
             cx.fillStyle = '#8fbf6a'
@@ -18266,7 +18469,7 @@ function drawScene(now) {
         // It is still the only number in the world that goes down, and it is
         // still shown; it is shown when you are looking at the thing, like
         // everything else.
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.fillStyle = '#4a5a3a'; cx.fillRect(X + 6, Y + 3, 28, 2)
           cx.fillStyle = left <= 8 ? '#d8a03a' : '#7a9a5a'
           cx.fillRect(X + 6, Y + 3, 28 * Math.max(0, left / 64), 2)
@@ -18496,7 +18699,7 @@ function drawScene(now) {
           cx.beginPath(); cx.moveTo(X + 20 + side * 9, Y + 18); cx.lineTo(cxp, cyp + 1); cx.stroke()
         }
         cx.restore()
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#4a1008'; cx.fillRect(X + 8, Y + 2, 24, 3)
             cx.fillStyle = '#c0392b'; cx.fillRect(X + 8, Y + 2, 24 * Math.max(0, m.hp / 45), 3)
@@ -18518,7 +18721,7 @@ function drawScene(now) {
         cx.fillStyle = '#4a3a26'; cx.fillRect(-2, -14, 4, 16)
         cx.fillStyle = '#5c4a32'; cx.beginPath(); cx.arc(0, -14, 4.4, 0, 7); cx.fill()
         cx.restore()
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#4a1008'; cx.fillRect(X + 10, Y + 1, 20, 3.4)
             cx.fillStyle = '#c0392b'; cx.fillRect(X + 10, Y + 1, 20 * (m.hp / 20), 3.4)
@@ -18549,7 +18752,7 @@ function drawScene(now) {
         cx.fillStyle = '#1c130b'; cx.beginPath(); cx.arc(X + 39, Y + 21.4 + lum, 1.1, 0, 7); cx.fill()
         cx.fillStyle = '#c9302c'; cx.fillRect(X + 33.4, Y + 18.4 + lum, 1.9, 1.9)
         cx.restore()
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#4a1008'; cx.fillRect(X + 11, Y + 4, 18, 3)
             cx.fillStyle = '#c0392b'; cx.fillRect(X + 11, Y + 4, 18 * (m.hp / 14), 3)
@@ -18584,7 +18787,7 @@ function drawScene(now) {
         cx.fillStyle = '#161619'; cx.beginPath(); cx.arc(X + 39, Y + 21.6 + lope, 1, 0, 7); cx.fill()
         cx.fillStyle = '#c9302c'; cx.fillRect(X + 32.3, Y + 18.6 + lope, 1.7, 1.7)
         cx.restore()
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#4a1008'; cx.fillRect(X + 13, Y + 14, 14, 3)
             cx.fillStyle = '#c0392b'; cx.fillRect(X + 13, Y + 14, 14 * (m.hp / 8), 3)
@@ -18626,7 +18829,7 @@ function drawScene(now) {
         poly([[-1.6,-1],[1.6,-1],[1.6,-16],[0,-19],[-1.6,-16]], '#cfd2cc', '#7a7d78') // blade
         cx.restore()
         // hp bar
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#4a1008'; cx.fillRect(X + 11, Y, 18, 3)
             cx.fillStyle = '#c0392b'; cx.fillRect(X + 11, Y, 18 * (m.hp / 18), 3)
@@ -18699,7 +18902,7 @@ function drawScene(now) {
         }
         // hp bar (scaled body: bar tracks hp against m.maxHp)
         const mh = m.maxHp || 120
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#4a1008'; cx.fillRect(X + 10, Y - 1, 20, 3)
             cx.fillStyle = '#b83a86'; cx.fillRect(X + 10, Y - 1, 20 * Math.max(0, m.hp / mh), 3)
@@ -18730,7 +18933,7 @@ function drawScene(now) {
         cx.beginPath(); cx.arc(X + 20, Y + 9 - lurch, 4.6, 0, 7); inked('#7a7a68')
         cx.fillStyle = '#20221c'; cx.fillRect(X + 17.6, Y + 8 - lurch, 1.9, 2); cx.fillRect(X + 20.5, Y + 8 - lurch, 1.9, 2)
         cx.fillStyle = '#b060c0'; cx.fillRect(X + 18 + MF * 0.4, Y + 8.3 - lurch, 0.9, 0.9); cx.fillRect(X + 20.9 + MF * 0.4, Y + 8.3 - lurch, 0.9, 0.9)
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#3a1010'; cx.fillRect(X + 13, Y + 2, 14, 2.4)
             cx.fillStyle = '#8a4a9a'; cx.fillRect(X + 13, Y + 2, 14 * Math.max(0, m.hp / 12), 2.4)
@@ -18782,7 +18985,7 @@ function drawScene(now) {
         poly([[X+21, Y+3+breathe], [X+22.5, Y-2+breathe], [X+24, Y+3+breathe]], '#e8c84a')
         // hp bar (his 200)
         cx.restore()
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#2a0820'; cx.fillRect(X + 6, Y - 10, 28, 3.4)
             cx.fillStyle = '#a040c0'; cx.fillRect(X + 6, Y - 10, 28 * Math.max(0, m.hp / (m.maxHp || 200)), 3.4)
@@ -18822,7 +19025,7 @@ function drawScene(now) {
         cx.beginPath(); cx.arc(cxm - 3.6 + MF * 1.2, cym - h * 0.1, 1.6, 0, 7); cx.fill()
         cx.beginPath(); cx.arc(cxm + 3.6 + MF * 1.2, cym - h * 0.1, 1.6, 0, 7); cx.fill()
         cx.restore()
-        if (_showHp) {
+        if (_showHp) { _barDone = true
           cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
             cx.fillStyle = '#4a1008'; cx.fillRect(X + 13, Y + 14, 14, 3)
             cx.fillStyle = '#c0392b'
@@ -18858,14 +19061,26 @@ function drawScene(now) {
       rbox(-1.2, -8, 2.4, 10, 0.8); inked('#5c4023', 0.6)
       cx.beginPath(); cx.arc(0, -9, 3, 0, 7); inked('#6e5433', 0.7)
       cx.restore()
-      if (_showHp) {
+      if (_showHp) { _barDone = true
         cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
           cx.fillStyle = '#4a1008'; cx.fillRect(X + 13, Y + 4, 14, 3)
-          cx.fillStyle = '#c0392b'; cx.fillRect(X + 13, Y + 4, 14 * (m.hp / 5), 3)
+          cx.fillStyle = '#c0392b'; cx.fillRect(X + 13, Y + 4, 14 * Math.max(0, m.hp / (m.maxHp || 5)), 3)
         cx.restore()
       }
       // ---- CREATURE CHAIN ENDS ----
-      } finally { cx.restore() }
+      } finally {
+        cx.restore()
+        if (_dying && now - _died > DEATH_MS * 0.55) {                  // the dust it goes down in
+          const q = (now - _died - DEATH_MS * 0.55) / (DEATH_MS * 0.45), dx0 = px(mix) + 20, dy0 = py(miy) + 32
+          cx.fillStyle = 'rgba(150,132,104,' + (0.4 * (1 - q)).toFixed(3) + ')'
+          for (const k of [-1, 0, 1]) { cx.beginPath(); cx.ellipse(dx0 + k * (5 + q * 9), dy0 - q * 3 - (k ? 0 : 2), 3 + q * 4, 1.6 + q * 2, 0, 0, 7); cx.fill() }
+        }
+        if (_barWanted && !_barDone) {
+          const bx = px(mix), by = py(miy), mh = m.maxHp || mobMaxHp(m.type)
+          cx.fillStyle = '#4a1008'; cx.fillRect(bx + 10, by + 1, 20, 3)
+          cx.fillStyle = '#c0392b'; cx.fillRect(bx + 10, by + 1, 20 * Math.max(0, Math.min(1, m.hp / mh)), 3)
+        }
+      }
 
     }})
   }
@@ -19932,6 +20147,7 @@ requestAnimationFrame(function frame(now) {
       worstFrame = 0; worstJitter = 0; meterAt = now
     }
     _guarded('the world view', () => drawScene(now))
+    _guarded('the worn figure', () => drawWornFigure(now))
   } catch (err) {
     _noteFrameErr('the frame', err)
   } finally {
@@ -20129,6 +20345,8 @@ function panel(s) {
   {
     const el = document.getElementById('itemname')
     if (el && _namedItem !== el.dataset.shown) { el.dataset.shown = _namedItem; el.innerHTML = describeItem(_namedItem) }
+    const wn = document.getElementById('wornname')
+    if (wn && _wornNamed !== wn.dataset.shown) { wn.dataset.shown = _wornNamed; wn.innerHTML = _wornNamed ? describeItem(_wornNamed) : '' }
   }
 
   // §5t: THE BODY, and the named thing under it.
@@ -20141,7 +20359,8 @@ function panel(s) {
   const wornSig = EQUIP_SLOTS.map(k => me.equipment?.[k]?.item ?? '-').join(',')
   if (wornSig !== _wornSig) {
     _wornSig = wornSig
-    document.getElementById('worn').innerHTML = EQUIP_SLOTS.map(k => {
+    document.getElementById('worn').innerHTML = '<div class="wfig"><canvas id="wornfig"></canvas></div>'
+      + EQUIP_SLOTS.map(k => {
       const it = me.equipment?.[k]
       return '<div class="wslot w-' + k + (it ? '' : ' empty') + '"'
         + ' data-worn="' + k + '" title="' + (it ? it.item.replace(/-/g, ' ') : k) + '">'
@@ -21842,6 +22061,10 @@ function drawBook() {
     // a spell says what to do with it, in the feed, at the moment it is worth
     // knowing; and right-click-to-hear is the rule the whole window follows.
     // The one thing that is NOT general gets said and nothing else does.
+    // the tile is a picture, so the one held says its name and its cost
+    // under the book, where the words used to be
+    + (spellHeld ? '<div style="padding:8px 7px 4px;color:var(--parch);font-size:11.5px;line-height:1.45">'
+      + '<b style="color:var(--gold)">' + spellHeld.name + '</b>, ' + spellCost(spellHeld) + '.</div>' : '')
     + (barred ? '<div style="padding:4px 7px;border-top:1px solid var(--edge);'
       + 'color:var(--dim);font-size:10px">No spell is cast in the Lists.</div>' : '')
   pan.querySelectorAll('[data-sp]').forEach((el) => {
@@ -22665,6 +22888,7 @@ document.getElementById('worn').addEventListener('click', (e) => {
   const gear = w.dataset.worn
   const worn = me2?.equipment?.[gear]?.item ?? ''
   _namedItem = worn
+  _wornNamed = worn
   // §5t-ii: AND TAPPING IT AGAIN TAKES IT OFF.
   //
   // Naming a thing and removing it are the two things somebody wants from a
@@ -22677,7 +22901,7 @@ document.getElementById('worn').addEventListener('click', (e) => {
   else _wornTapped = gear
 })
 // which slot was last asked about, so the second tap is the one that acts
-let _wornTapped = null
+let _wornTapped = null, _wornNamed = ''   // what the Worn tab names under the figure
 
 // §7ef: WHAT IS UNDER THE CURSOR, so the world can stop labelling itself.
 //

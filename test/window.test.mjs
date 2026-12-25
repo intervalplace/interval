@@ -1337,7 +1337,14 @@ test('a living citizen is drawn in the gear they are actually wearing', () => {
   // Four now: the falling, the living, the keepers, and the guards, smiths
   // and criers, who are all drawn as the same figure in their trade's
   // colours and hand over their armour on the same terms.
-  const calls = [...code.matchAll(/(?<!function )drawCitizen\(/g)].map((m) => m.index)
+  // And a fifth, the Worn tab's figure, which hands over nothing of its own:
+  // it spreads the options the world last drew your citizen with, so it
+  // carries every field they carry. It is checked for that and set aside.
+  const all = [...code.matchAll(/(?<!function )drawCitizen\(/g)].map((m) => m.index)
+  const portrait = all.filter((at) => /^drawCitizen\(0, 0, \{ \.\.\._meLook,/.test(code.slice(at, at + 40)))
+  assert.equal(portrait.length, 1, 'the Worn tab draws your citizen from the options the world drew them with')
+  assert.ok(/if \(o\.mine && !o\.portrait\) _meLook = o/.test(draw), 'and those options are taken from the living citizen')
+  const calls = all.filter((at) => !portrait.includes(at))
   assert.equal(calls.length, 4, `expected four drawCitizen calls, found ${calls.length}`)
   for (const at of calls) {
     const opts = code.slice(at, at + 3600)
@@ -2004,8 +2011,10 @@ test('every node type the island stands up, drawScene has a branch for', async (
 // and this holds that, because the next creature somebody draws will copy a
 // neighbour and the neighbour has to be right.
 test('no creature draws a health bar outside the one gate', () => {
-  const at = win.indexOf('const _showHp = _hov || engaged || _hurt')
+  // and not while it is falling down dead, when there is no health to show
+  const at = win.indexOf('const _showHp = (_hov || engaged || _hurt) && !_dying')
   assert.ok(at > 0, 'the creature health bars no longer share one decision')
+  assert.ok(win.includes('_barWanted = _showHp'), 'and the plain bar does not read it')
   // every bar: a fillRect scaled by m.hp. Each must sit inside an if (_showHp)
   const lines = win.split('\n')
   const bad = []
@@ -2014,7 +2023,10 @@ test('no creature draws a health bar outside the one gate', () => {
     if (!/fillRect\(/.test(lines[i])) continue
     // walk back a few lines for the gate
     let ok = false
-    for (let k = i; k >= 0 && k > i - 5; k--) if (lines[k].includes('if (_showHp) {')) { ok = true; break }
+    // the plain bar put up for a drawing that has none of its own reads the
+    // same decision, carried out of the drawing's scope as `_barWanted`
+    for (let k = i; k >= 0 && k > i - 5; k--) if (lines[k].includes('if (_showHp) {')
+      || lines[k].includes('if (_barWanted && !_barDone) {')) { ok = true; break }
     if (!ok) bad.push((i + 1) + ': ' + lines[i].trim().slice(0, 80))
   }
   assert.deepEqual(bad, [],
@@ -2381,11 +2393,11 @@ test('every way out of the creature draw leaves the canvas balanced', () => {
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .split('\n').map((l) => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
   // a save that is answered by a `finally` is safe whatever returns below it
-  const guarded = /cx\.save\(\)[\s\S]*?try \{[\s\S]*?\} finally \{ cx\.restore\(\) \}/.test(body)
+  const guarded = /cx\.save\(\)[\s\S]*?try \{[\s\S]*?\} finally \{\s*cx\.restore\(\)/.test(body)
   // count the stack as it stands at each return
   let depth = 0
   const unbalanced = []
-  const tok = /cx\.save\(\)|cx\.restore\(\)|\breturn\b|\} finally \{ cx\.restore\(\) \}/g
+  const tok = /cx\.save\(\)|cx\.restore\(\)|\breturn\b|\} finally \{\s*cx\.restore\(\)( \})?/g
   for (const m of body.matchAll(tok)) {
     if (m[0].includes('finally')) { depth--; continue }
     if (m[0] === 'cx.save()') depth++

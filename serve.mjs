@@ -1848,7 +1848,7 @@ const server = http.createServer((req, res) => {
     if (path === '/api/audio') {
       let names = []
       try { names = fs.readdirSync(new URL('./audio/', import.meta.url))
-        .filter(n => /\.(mp3|ogg|m4a|wav|opus|flac)$/i.test(n)) } catch {}
+        .filter(n => /\.(mp3|ogg|m4a|wav|opus|flac)$/i.test(n) && !/^sfx-/.test(n)) } catch {}   // effects are not music
       // A large uncompressed file is a minute of silence at the door on mobile
       // data, for music whose whole purpose is to be playing already. Say so
       // once, at startup, rather than letting visitors discover it.
