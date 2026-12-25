@@ -1334,11 +1334,11 @@ test('a living citizen is drawn in the gear they are actually wearing', () => {
   // and both call sites must hand them over
   // the CALLS, not the declaration: `function drawCitizen(X, Y, o)` matches
   // the same text and hands over nothing, which is not a fault in it
-  // Three now: the falling, the living, and the keepers, who are drawn as
-  // the same figure in their trade's colours and hand over their armour on
-  // the same terms.
+  // Four now: the falling, the living, the keepers, and the guards, smiths
+  // and criers, who are all drawn as the same figure in their trade's
+  // colours and hand over their armour on the same terms.
   const calls = [...code.matchAll(/(?<!function )drawCitizen\(/g)].map((m) => m.index)
-  assert.equal(calls.length, 3, `expected three drawCitizen calls, found ${calls.length}`)
+  assert.equal(calls.length, 4, `expected four drawCitizen calls, found ${calls.length}`)
   for (const at of calls) {
     const opts = code.slice(at, at + 3600)
     for (const field of ['headItem', 'bodyItem', 'cape']) {
