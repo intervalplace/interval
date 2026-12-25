@@ -7743,7 +7743,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b131'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b132'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -20606,8 +20606,12 @@ function skillIcon(name) {
 }
 function drawBanner(now) {
   const g = bannerCtx
+  // the overlay keeps the view's shape, so a banner on a phone's taller view
+  // is not stretched; its width stays 1120 and everything is drawn across it
+  const bh9 = Math.round(1120 * VIEW_ASPECT)
+  if (bannerCv.height !== bh9) bannerCv.height = bh9
   g.setTransform(1, 0, 0, 1, 0, 0)
-  g.clearRect(0, 0, 1120, 800)
+  g.clearRect(0, 0, 1120, bannerCv.height)
   // global milestone cries take the stage first, they outrank a personal level-up
   if (!announceShow && announceQueue.length) {
     const nx = announceQueue.shift()
