@@ -66,9 +66,10 @@ vm.runInContext(code + '\n;globalThis.__api = { configure, terrainOf, regionName
 const { configure, terrainOf, regionNameAt } = sandbox.__api
 
 // ---- the world that was actually founded ---------------------------------
-// SPEC 21e: expanse7, 896x512. v7 pins its own seed (V7_SEED), so the island
-// is a function of the generator and the dimensions alone.
-const W = 896, H = 512
+// expanse7 at its founding size, 634x362 since the island was halved. v7 pins
+// its own seed (V7_SEED), so the island is a function of the generator and the
+// dimensions alone.
+const W = 634, H = 362
 console.log(configure({ worldW: W, worldH: H, generator: 'interval-expanse-v7' }))
 
 // ---- palette lifted verbatim from buildMini() ----------------------------
@@ -152,7 +153,7 @@ function crc32(buf) {
 
 // ---- draw ----------------------------------------------------------------
 fs.mkdirSync(OUT, { recursive: true })
-const S = 2                      // 896x512 -> 1792x1024
+const S = 2                      // 634x362 -> 1268x724
 for (const [stem, title, regions] of TRACKS) {
   const set = regions ? new Set(regions) : null
   const px = Buffer.alloc(W*S * H*S * 3)

@@ -93,13 +93,13 @@ export const FIELDS_V7 = {
   // THE CAPITAL. Two furlongs west of the walls, between the town and the
   // river, and a close hard against the south gate.
   anchor: [
-    { dx: -48, dy: -13, rows: FURLONG },
-    { dx: -49, dy: 2, rows: FURLONG },
+    { dx: -54, dy: -7, rows: FURLONG },
+    { dx: -52, dy: 5, rows: FURLONG },
     // NOT -12,+20: a third of it was inside the capital's own rect.
     { dx: 0, dy: 21, rows: CLOSE },
-    { dx: 30, dy: -20, rows: HALF_FURLONG },
-    { dx: 29, dy: -3, rows: FURLONG },
-    { dx: -20, dy: 28, rows: HALF_FURLONG },
+    { dx: 17, dy: -29, rows: HALF_FURLONG },
+    { dx: 8, dy: 21, rows: FURLONG },
+    { dx: -17, dy: 25, rows: HALF_FURLONG },
   ],
   // THE MARKET. It buys more than it grows, but the mill has to be fed.
   millbrook: [
@@ -111,7 +111,7 @@ export const FIELDS_V7 = {
     // unfinished", and the warning was never going to find it. The check that
     // did is cheap and does not need a world built: see the note in
     // worldgen-expanse7.mjs over the refusal tally.
-    { dx: 8, dy: 21, rows: HALF_FURLONG },
+    { dx: 29, dy: 0, rows: HALF_FURLONG },
     // NOT +22,+14: that is INSIDE the town. Millbrook's rect is 52 by 36 about
     // its centre, so a close at +22 starts at x+22 and runs to x+30 -- the far
     // half of its own market square. The founding said so every time it ran
@@ -119,40 +119,40 @@ export const FIELDS_V7 = {
     // taught to name the refusal: town 24, road 1. Due south clears the wall
     // by two tiles and lays all thirty, which is what a close is for -- a
     // small enclosed field hard against the town rather than a furlong out.
-    { dx: 0, dy: 21, rows: CLOSE },
+    { dx: 5, dy: 21, rows: CLOSE },
     { dx: 30, dy: -22, rows: FURLONG },
     // NOT -30,+6: that is the Millbrook Bridge road and the river bank.
     // Millbrook's west side is river, road and bridge; its second furlong
     // goes east into the open ground behind the market instead.
-    { dx: 28, dy: -7, rows: HALF_FURLONG },
+    { dx: 29, dy: -9, rows: HALF_FURLONG },
   ],
   // THE CROSSING. Fields along the water, where the ground is good.
   oxenford: [
     // NOT -30,-6: the Oxenlea Mill and its lane take most of that ground.
-    { dx: -29, dy: -31, rows: FURLONG },
-    { dx: 25, dy: -2, rows: HALF_FURLONG },
-    { dx: -5, dy: 19, rows: CLOSE },
-    { dx: 16, dy: -27, rows: HALF_FURLONG },
+    { dx: -36, dy: -26, rows: FURLONG },
+    { dx: 24, dy: -3, rows: HALF_FURLONG },
+    { dx: -7, dy: 17, rows: CLOSE },
+    { dx: 12, dy: -33, rows: HALF_FURLONG },
   ],
   // THE FORGE. Scrub and charcoal country; two closes and no more.
   thornbury: [
-    { dx: -28, dy: 2, rows: CLOSE },
+    { dx: -27, dy: 1, rows: CLOSE },
     // NOT +24,-10: the Thornvale Maze stands there and refused all 85 tiles.
-    { dx: -14, dy: -35, rows: HALF_FURLONG },
+    { dx: -6, dy: -37, rows: HALF_FURLONG },
   ],
   // THE FARM. This is what Hollybarrow IS.
   hollybarrow: [
     { dx: -38, dy: -16, rows: FURLONG },
     { dx: -38, dy: 7, rows: FURLONG },
-    { dx: 24, dy: -14, rows: FURLONG },
-    { dx: 24, dy: 6, rows: HALF_FURLONG },
+    { dx: 24, dy: -19, rows: FURLONG },
+    { dx: 23, dy: 5, rows: HALF_FURLONG },
     { dx: -6, dy: 18, rows: CLOSE },
     { dx: 8, dy: -24, rows: CLOSE },
   ],
   // THE TIMBER TOWN. Assarts: ground taken from the wood a year at a time,
   // and the stumps are still in it because pulling them is a winter's work.
   greenhollow: [
-    { dx: -25, dy: 5, rows: ASSART },
+    { dx: -26, dy: 4, rows: ASSART },
     { dx: 20, dy: 2, rows: ASSART },
     { dx: -2, dy: 14, rows: ASSART },
   ],

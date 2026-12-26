@@ -20,7 +20,7 @@ const world = () => G
 // generator's own `buildWorld`, so anything asking about CONTENT must use it.
 // Built ONCE. A full expanse founding takes the better part of a minute, and
 // twelve of them is a test file nobody will run. Each test deep-copies.
-const G = makeExpanse7Genesis('buck-test', RULES, 0, 896, 512)
+const G = makeExpanse7Genesis('buck-test', RULES, 0)
 const BUILT = buildWorld(G)
 const built = () => JSON.parse(JSON.stringify(BUILT))
 

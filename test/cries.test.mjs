@@ -29,7 +29,7 @@ const RH = rulesHash(new URL('../', import.meta.url))
 //
 // Founding the real island was tried and is the wrong tool twice over: a minute
 // per run for a question about a list, and the v7 road solver only converges at
-// the full 896x512, so the small world that would have made it quick is refused
+// the founding size, so the small world that would have made it quick is refused
 // outright with "the crossings or the passes have sealed a settlement off".
 const GEN = readFileSync(new URL('../worldgen-expanse7.mjs', import.meta.url), 'utf8')
 const TIDE = (() => {

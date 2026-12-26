@@ -18,7 +18,7 @@ const RULES = 'a'.repeat(64)
 // A small pool so a test can finish a crossing in a handful of interventions,
 // without changing anything about how the pool behaves.
 function genesis(pool = 12, perLay = 5) {
-  const g = makeExpanse7Genesis('span-test', RULES, 0, 896, 512)
+  const g = makeExpanse7Genesis('span-test', RULES, 0)
   g.span = { pool, perLay, xpPerPlank: 6 }
   return g
 }
@@ -332,11 +332,11 @@ test('a finished span is decking: walked onto AND across, by anybody', () => {
 // whether a citizen can get in, so that is the question, asked by walking.
 //
 // One flood over the whole island rather than one per structure, because
-// there are a hundred of them and the island is 896 by 512.
+// there are a hundred of them and the island is the size of an island.
 test('every walled structure can be walked into', () => {
-  const g = WG.makeExpanse7Genesis('doors', 'a'.repeat(64), 0, 896, 512)
+  const g = WG.makeExpanse7Genesis('doors', 'a'.repeat(64), 0)
   const w = WG.buildWorld(g)
-  const W0 = 896, H0 = 512
+  const W0 = g.worldW, H0 = g.worldH
   // the engine lets a citizen stand on these, and on nothing else a node owns
   const WALKABLE = new Set(['brewpot', 'watchfire', 'cart', 'dedication'])
   const blocked = new Uint8Array(W0 * H0)

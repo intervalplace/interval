@@ -292,14 +292,18 @@ export function bayShoreX(g, y) {
 }
 export function islesOf(g) {
   const ey = emY(g), sh = bayShoreX(g, ey) ?? Math.round(g.worldW * 0.7)
+  // where each isle lies is said on the old island and scales with this one;
+  // how big each isle is does not, because a rock you cross in a minute is
+  // the size it is
+  const k = K7(g), at = (n) => Math.round(n * k)
   return [
-    { x: sh + 20, y: ey + 24, rx: 10, ry: 7, tag: 'shrine' },
+    { x: sh + at(20), y: ey + at(24), rx: 10, ry: 7, tag: 'shrine' },
     // §7bu: WHITING ISLE, east of the shrine and reachable only by boat.
     //
     // The sea was a border and not a place. An island you can WALK to is a
     // peninsula, so this one has no bridge, no ford and no shallows: a ferry at
     // Eastmere's quay and a ferry on the isle, and nothing else touches it.
-    { x: sh + 58, y: ey + 8, rx: 12, ry: 8, tag: 'whiting' },
+    { x: sh + at(58), y: ey + at(8), rx: 12, ry: 8, tag: 'whiting' },
     // §7cs: THE LISTS, off Fenmarch. A second CROSSING and not a second
     // destination from the same quay -- Eastmere with two boats would be a hub
     // and the ferry would become a coach service.
@@ -307,7 +311,7 @@ export function islesOf(g) {
     // What it is for is a fight that is only about the fight: no armour, no
     // magic, no prayer, and anybody may strike anybody. Every other variable
     // gone, so a mell and a bare blade can be compared honestly.
-    { x: 300, y: 452, rx: 9, ry: 6, tag: 'lists' },
+    { x: at(300), y: Math.round(452 * g.worldH / 512), rx: 9, ry: 6, tag: 'lists' },
     { x: Math.round(g.worldW * 0.175), y: Math.round(g.worldH * 0.09), rx: 8, ry: 5, tag: 'farshore' },
     // §7ea: THE DRAGON'S ISLE, and it is a different KIND of place from the
     // three above.
@@ -336,7 +340,7 @@ export function islesOf(g) {
     // twelve-by-eight rock. Ninety minutes is the whole allowance and the walk
     // spends a real share of it, so the destination has to hold the rest of
     // the evening or nobody makes the trip twice.
-    { x: 34, y: 30, rx: 30, ry: 22, tag: 'dragon' },
+    { x: at(34), y: at(30), rx: at(30), ry: at(22), tag: 'dragon' },
   ]
 }
 // §7eb: AN ISLE HAS A SHORE, not a circumference.
@@ -478,6 +482,13 @@ const SEEDS = [
   ['moor',       0.38, 0.27, 0.58, 431],
 ]
 const VSQUASH = 1.9 // the vertical metric: countries run wide, like real ones
+// THE BENDS ARE THE OLD ISLAND'S, SHRUNK WITH IT. A wavelength in tiles is a
+// fixed size, so on a smaller island the same river swung across a larger
+// share of it, ran through the middle of Anchor's seat and put the capital on
+// the other bank. Every wobble that is a function of position is asked at the
+// old island's scale and answered at this one's, so the river, the ridge and
+// the borders between countries are the old ones in miniature.
+export const K7 = (g) => g.worldW / 896
 export function regionAt(g, x, y) {
   let best = 'heartlands', bd = Infinity
   for (const [tag, fx, fy, wt, jt] of SEEDS) {
@@ -491,8 +502,9 @@ export function regionAt(g, x, y) {
     // tile for forty tiles, which is not a treeline, it is television snow.
     // Two long octaves (wavelength 150 and 60 tiles) displace the boundary
     // by twenty or thirty tiles and leave it a LINE.
-    const j = meander(g, jt, x + y * 0.6, 150, 26) + meander(g, jt + 40, x - y * 0.45, 60, 9)
-    const d = (dx * dx + dy * dy) / (wt * wt) + j * 460
+    const k = K7(g)
+    const j = meander(g, jt, (x + y * 0.6) / k, 150, 26) + meander(g, jt + 40, (x - y * 0.45) / k, 60, 9)
+    const d = (dx * dx + dy * dy) / (wt * wt) + j * 460 * k * k
     if (d < bd) { bd = d; best = tag }
   }
   return best
@@ -519,33 +531,33 @@ export const LOCALES = [
   // enter deliberately, having spent something to get there, works anywhere
   // that is true -- and it is more true of this shore than of anywhere else in
   // the world.
-  { tag: 'scaleshore', name: 'Scaleshore', fx: 0.038, fy: 0.059, rx: 32, ry: 24 },
+  { tag: 'scaleshore', name: 'Scaleshore', fx: 0.038, fy: 0.059, rx: 23, ry: 17 },
   // heartlands
-  { tag: 'anchorvale',  name: 'Anchor Vale',       fx: 0.50, fy: 0.50, rx: 46, ry: 30 },
-  { tag: 'watersmeet',  name: 'Watersmeet',        anchor: 'watersmeet', rx: 30, ry: 20 },
-  { tag: 'barrow',      name: 'the Barrow',        anchor: 'barrow',     rx: 34, ry: 21 },
-  { tag: 'oxenlea',     name: 'Oxenlea',           fx: 0.37, fy: 0.58, rx: 32, ry: 22 },
-  { tag: 'thornvale',   name: 'Thornvale',         fx: 0.62, fy: 0.42, rx: 30, ry: 20 },
+  { tag: 'anchorvale',  name: 'Anchor Vale',       fx: 0.50, fy: 0.50, rx: 33, ry: 21 },
+  { tag: 'watersmeet',  name: 'Watersmeet',        anchor: 'watersmeet', rx: 21, ry: 14 },
+  { tag: 'barrow',      name: 'the Barrow',        anchor: 'barrow',     rx: 24, ry: 15 },
+  { tag: 'oxenlea',     name: 'Oxenlea',           fx: 0.37, fy: 0.58, rx: 23, ry: 16 },
+  { tag: 'thornvale',   name: 'Thornvale',         fx: 0.62, fy: 0.42, rx: 21, ry: 14 },
   // greenwood
-  { tag: 'deepwood',    name: 'the Deepwood',      fx: 0.52, fy: 0.07, rx: 54, ry: 22 },
-  { tag: 'kingswood',   name: 'the Kingswood',     fx: 0.68, fy: 0.14, rx: 40, ry: 20 },
-  { tag: 'hollychase',  name: 'Hollybarrow Chase', fx: 0.36, fy: 0.16, rx: 34, ry: 18 },
+  { tag: 'deepwood',    name: 'the Deepwood',      fx: 0.52, fy: 0.07, rx: 38, ry: 16 },
+  { tag: 'kingswood',   name: 'the Kingswood',     fx: 0.68, fy: 0.14, rx: 28, ry: 14 },
+  { tag: 'hollychase',  name: 'Hollybarrow Chase', fx: 0.36, fy: 0.16, rx: 24, ry: 13 },
   // crags
-  { tag: 'highdelving', name: 'the High Delving',  fx: 0.81, fy: 0.38, rx: 30, ry: 20 },
-  { tag: 'sentinel',    name: 'the Sentinel Screes', fx: 0.86, fy: 0.55, rx: 30, ry: 20 },
-  { tag: 'cragscar',    name: 'Cragfoot Scar',     fx: 0.90, fy: 0.28, rx: 28, ry: 18 },
+  { tag: 'highdelving', name: 'the High Delving',  fx: 0.81, fy: 0.38, rx: 21, ry: 14 },
+  { tag: 'sentinel',    name: 'the Sentinel Screes', fx: 0.86, fy: 0.55, rx: 21, ry: 14 },
+  { tag: 'cragscar',    name: 'Cragfoot Scar',     fx: 0.90, fy: 0.28, rx: 20, ry: 13 },
   // downs
-  { tag: 'sheepfolds',  name: 'the Sheepfolds',    fx: 0.72, fy: 0.71, rx: 30, ry: 18 },
-  { tag: 'whitechalk',  name: 'Whitechalk',        fx: 0.80, fy: 0.78, rx: 32, ry: 18 },
+  { tag: 'sheepfolds',  name: 'the Sheepfolds',    fx: 0.72, fy: 0.71, rx: 21, ry: 13 },
+  { tag: 'whitechalk',  name: 'Whitechalk',        fx: 0.80, fy: 0.78, rx: 23, ry: 13 },
   // fens
-  { tag: 'eelmarsh',    name: 'Eelmarsh',          fx: 0.48, fy: 0.85, rx: 36, ry: 18 },
-  { tag: 'fenmouth',    name: 'the Fen Mouth',     fx: 0.58, fy: 0.90, rx: 30, ry: 16 },
+  { tag: 'eelmarsh',    name: 'Eelmarsh',          fx: 0.48, fy: 0.85, rx: 25, ry: 13 },
+  { tag: 'fenmouth',    name: 'the Fen Mouth',     fx: 0.58, fy: 0.90, rx: 21, ry: 11 },
   // moor
-  { tag: 'bleakfell',   name: 'Bleakfell',         fx: 0.29, fy: 0.15, rx: 34, ry: 20 },
-  { tag: 'ninestone',   name: 'Ninestone Moor',    fx: 0.38, fy: 0.26, rx: 30, ry: 18 },
+  { tag: 'bleakfell',   name: 'Bleakfell',         fx: 0.29, fy: 0.15, rx: 24, ry: 14 },
+  { tag: 'ninestone',   name: 'Ninestone Moor',    fx: 0.38, fy: 0.26, rx: 21, ry: 13 },
   // wilds
-  { tag: 'deadreach',   name: "Deadman's Reach",   fx: 0.12, fy: 0.30, rx: 38, ry: 26 },
-  { tag: 'boneyard',    name: 'the Boneyard',      fx: 0.09, fy: 0.62, rx: 34, ry: 24 },
+  { tag: 'deadreach',   name: "Deadman's Reach",   fx: 0.12, fy: 0.30, rx: 27, ry: 18 },
+  { tag: 'boneyard',    name: 'the Boneyard',      fx: 0.09, fy: 0.62, rx: 24, ry: 17 },
 ]
 // A locale placed by CANVAS FRACTION is one coastline away from being in the
 // sea -- the same mistake that drowned Fenmarch, and it had quietly killed
@@ -626,7 +638,13 @@ export function localesOf(g) { return LOCALES.map(L => ({ ...L, ...localeCentre(
 // new: a blocked upland sitting in the heartlands south-east of Anchor, so
 // that the shortest line from the capital to the bay is not the road, and
 // the road has a reason a traveller can see.
-export const ridgeX = (g, y) => Math.round(g.worldW * 0.695 + meander(g, 311, y, 30, 11))
+// The ridge stands a share of the island's width in from the west, and
+// Eastmere stands a fixed fourteen tiles in from the shore with a drawing
+// thirty-eight wide. Shrink the island and the gap between them shrinks while
+// the port does not, until the ridge ran through the port's west wall and
+// sealed its keepers in. So on a smaller island the ridge stands a little
+// further west, by the room the port needs.
+export const ridgeX = (g, y) => Math.round(g.worldW * (0.695 - 0.05 * (1 - K7(g))) + K7(g) * meander(g, 311, y / K7(g), 30, 11))
 export const passesOf = (g) => [Math.round(g.worldH * 0.34), Math.round(g.worldH * 0.62)]
 
 // §7dl: THE CLEAT IS GONE, AND WHY -- the note stays so nobody rebuilds it.
@@ -695,9 +713,10 @@ export function onRidge(g, x, y) {
 export function barrowC(g) { return { x: Math.round(g.worldW * 0.575), y: Math.round(g.worldH * 0.585) } }
 export function onBarrow(g, x, y) {
   const c = barrowC(g)
-  const dx = (x - c.x) / 26, dy = (y - c.y) / 15
+  const k = K7(g)
+  const dx = (x - c.x) / (26 * k), dy = (y - c.y) / (15 * k)
   const r2 = dx * dx + dy * dy
-  const j = meander(g, 330, x + y, 18, 12) / 190
+  const j = meander(g, 330, (x + y) / K7(g), 18, 12) / 190
   // a solid crown of stone; roads go around. NOTE the missing `&& r2 > 0`:
   // an earlier draft had it, which excluded the exact centre tile and left
   // a single walkable hole in the middle of an impassable hill -- a tile no
@@ -717,14 +736,15 @@ export function onBarrow(g, x, y) {
 // an estuary, which is what the mouth of a great river IS.
 export const SRC_YF = 0.06
 export function riverX(g, y) {
-  return Math.floor(g.worldW / 2) + Math.round(meander(g, 21, y, 52, 30) + meander(g, 22, y, 16, 6))
+  const k = K7(g)
+  return Math.floor(g.worldW / 2) + Math.round(k * (meander(g, 21, y / k, 52, 30) + meander(g, 22, y / k, 16, 6)))
 }
 export const confY = (g) => Math.round(g.worldH * 0.63)
 export function marchWY(g, x) {
   const cyy = confY(g)
-  const reach = riverX(g, cyy) - 8 - x
-  const t = reach < 0 ? 0 : reach > 70 ? 1 : reach / 70
-  return cyy + Math.round(meander(g, 25, x, 36, 12) * t)
+  const reach = riverX(g, cyy) - 8 - x, full = 70 * K7(g)
+  const t = reach < 0 ? 0 : reach > full ? 1 : reach / full
+  return cyy + Math.round(K7(g) * meander(g, 25, x / K7(g), 36, 12) * t)
 }
 export function inRiver(g, x, y) {
   const srcY = Math.round(g.worldH * SRC_YF)
@@ -769,7 +789,7 @@ export function lakeC(g) { return { x: Math.round(g.worldW * 0.745), y: Math.rou
 // unifying them DELETED THE LAKE by leaving one reader on a stale list.
 export function inlandWaters(g) {
   return [...WATERS,
-    { x: lakeC(g).x, y: lakeC(g).y, rx: 24, ry: 13, kind: 'mere', name: 'Stillwater' }]
+    { x: lakeC(g).x, y: lakeC(g).y, rx: Math.round(24 * K7(g)), ry: Math.round(13 * K7(g)), kind: 'mere', name: 'Stillwater' }]
 }
 // THE INLAND WATERS. Stillwater, and the hand-drawn meres, tarns, pools and
 // becks of worldgen-water-v7.mjs. Memoised as a tile set because this is asked
@@ -1063,8 +1083,6 @@ export function settlementsOf(g) {
   const cx = Math.floor(W / 2), cy = Math.floor(H / 2)
   const ey = emY(g)
   const shore = bayShoreX(g, ey) ?? Math.round(W * 0.7)
-  const mby = cy - 62                       // Millbrook: one river-bend north
-  const oxy = cy + 30
   // The shire towns take their footprint FROM THEIR DRAWING, so the
   // walls, the rect, and the art can never disagree about where the town
   // ends. Change the ascii, the rect follows.
@@ -1104,18 +1122,36 @@ export function settlementsOf(g) {
   // latitudes: a drawing cannot know where the water went, so the author
   // places the town clear of it. Spawn (the world's exact centre) still
   // falls inside, by the east gate, with the river beyond.
-  seat({ tag: 'anchor', name: 'Anchor', nomX: cx, nomY: cy, kind: 'capital', ring: 'shire' })
+  //
+  // THE SHIRE IS SAID AS GAPS FROM ANCHOR. It was said as offsets from the
+  // island's centre, and on the half-size island the centre is in the river:
+  // the capital wandered north looking for ground, Millbrook went with it up
+  // into the Greenwood, and Thornbury landed in Anchor's fields. So Anchor
+  // stands on the east bank with its west wall two tiles off the water, and
+  // each shire town is described by the open ground between its walls and
+  // Anchor's. A wall cannot shrink with the island and the ground between
+  // walls can, so the gaps are the old island's scaled by K7 and the drawings
+  // are the drawings. On the old island these are exactly the seats it had.
+  const k7 = K7(g), gap = (n) => Math.round(n * k7)
+  const eastOfRiver = (tag, y) => riverX(g, y) + 2 + (P(tag).w >> 1)
+  const A = seat({ tag: 'anchor', name: 'Anchor', nomX: eastOfRiver('anchor', cy + gap(9)), nomY: cy + gap(9),
+                   kind: 'capital', ring: 'shire' })
+  const hw = (tag) => P(tag).w >> 1, hh = (tag) => P(tag).h >> 1
   // Millbrook stands with the river along its WEST wall, not through its
   // middle -- and now says so in terms of its own drawing.
+  const mby = A.y - hh('anchor') - gap(30) - hh('millbrook')
   seat({ tag: 'millbrook', name: 'Millbrook', nomX: westOfRiver('millbrook', mby), nomY: mby,
          kind: 'market', ring: 'shire' })
-  seat({ tag: 'oxenford', name: 'Oxenford', nomX: cx - 104, nomY: oxy + 10, kind: 'crossing', ring: 'shire' })
-  seat({ tag: 'thornbury', name: 'Thornbury', nomX: cx + 78, nomY: cy - 34, kind: 'forge', ring: 'shire' })
+  seat({ tag: 'oxenford', name: 'Oxenford', nomX: A.x - hw('anchor') - gap(78) - hw('oxenford'), nomY: A.y + gap(31),
+         kind: 'crossing', ring: 'shire' })
+  seat({ tag: 'thornbury', name: 'Thornbury', nomX: A.x + hw('anchor') + gap(20) + hw('thornbury'),
+         nomY: A.y - hh('anchor') - gap(13) - hh('thornbury'), kind: 'forge', ring: 'shire' })
   // Hollybarrow sits a full field west of the river, not in Millbrook's
   // lap: the shire's spacing band is 55 to 90 tiles (33 to 54 seconds),
   // which is RuneScape's Lumbridge-to-Draynor and Draynor-to-Port Sarim.
   // Closer than that and two towns read as one town with a gap in it.
-  seat({ tag: 'hollybarrow', name: 'Hollybarrow', nomX: cx - 96, nomY: cy - 52, kind: 'farm', ring: 'shire' })
+  seat({ tag: 'hollybarrow', name: 'Hollybarrow', nomX: A.x - hw('anchor') - gap(70) - hw('hollybarrow'),
+         nomY: A.y - hh('anchor') - gap(31) - hh('hollybarrow'), kind: 'farm', ring: 'shire' })
   // ---- THE FRONTIER ----
   // Every settlement on the island is DRAWN now. "Slightly generic is
   // correct for a frontier outpost" was a rationalisation for not doing
@@ -1198,7 +1234,7 @@ export function bridgesOf(g) {
 // and still not be across. Without it the bare site is a free crossing, and a
 // beck anybody can step over is a beck no one would ever bridge.
 export const SPAN_SITES = [
-  { x: 172, y: 291, name: 'the Drowning Span', from: { dx: -1, dy: 0 } },   // the beck's narrows, deep in the Wilds
+  { x: 125, y: 209, name: 'the Drowning Span', from: { dx: -1, dy: 0 } },   // the beck's narrows, deep in the Wilds
 ]
 export function spanSiteAt(g, x, y) {
   for (const s of SPAN_SITES) if (s.x === x && s.y === y) return s
@@ -1395,39 +1431,39 @@ function octave(salt, x, y, shift) {
 // these, so deleting one moves every road that answers it.
 const HANDMADE = [
   // --- the long north-south run beside the river, above Anchor ---
-  { name: 'the Vale Copse',      x: 484, y: 259, rx: 8,  ry: 6,  kind: 'copse' },
-  { name: 'the Sallows',         x: 486, y: 291, rx: 7,  ry: 8,  kind: 'mire' },
+  { name: 'the Vale Copse',      x: 342, y: 183, rx: 6, ry: 5,  kind: 'copse' },
+  { name: 'the Sallows',         x: 344, y: 206, rx: 6, ry: 6,  kind: 'mire' },
   // --- the run east of Anchor, on the way up to the North Pass ---
-  { name: 'the Thornvale Spinney', x: 571, y: 197, rx: 9, ry: 6, kind: 'copse' },
+  { name: 'the Thornvale Spinney', x: 404, y: 139, rx: 7, ry: 5, kind: 'copse' },
   // --- the long straight through the Crags below the pass ---
-  { name: 'the Fallen Scree',    x: 666, y: 180, rx: 10, ry: 5,  kind: 'scree' },
-  { name: 'the Sentinel Slip',   x: 717, y: 287, rx: 7,  ry: 6,  kind: 'scree' },
+  { name: 'the Fallen Scree',    x: 471, y: 127, rx: 8, ry: 4,  kind: 'scree' },
+  { name: 'the Sentinel Slip',   x: 507, y: 203, rx: 6, ry: 5,  kind: 'scree' },
   // --- the Hollybarrow-Norwick road, west of the crossing ---
-  { name: 'the Oxen Copse',      x: 335, y: 214, rx: 8,  ry: 5,  kind: 'copse' },
-  { name: 'the Long Holt',       x: 255, y: 221, rx: 7,  ry: 5,  kind: 'copse' },
+  { name: 'the Oxen Copse',      x: 237, y: 151, rx: 6, ry: 4,  kind: 'copse' },
+  { name: 'the Long Holt',       x: 180, y: 156, rx: 6, ry: 4,  kind: 'copse' },
   // --- Watersmeet, where the road runs down the river meadow ---
-  { name: 'the Meadow Mire',     x: 476, y: 342, rx: 6,  ry: 8,  kind: 'mire' },
+  { name: 'the Meadow Mire',     x: 337, y: 242, rx: 5, ry: 6,  kind: 'mire' },
   // --- the Downs road out of Eastmere ---
-  { name: 'the Sheepfold Thorns', x: 520, y: 381, rx: 8, ry: 5,  kind: 'copse' },
+  { name: 'the Sheepfold Thorns', x: 368, y: 269, rx: 6, ry: 4,  kind: 'copse' },
   // --- the Fens, where the road runs dead south ---
-  { name: 'the Drowned Holt',    x: 485, y: 378, rx: 6,  ry: 7,  kind: 'mire' },
+  { name: 'the Drowned Holt',    x: 343, y: 267, rx: 5, ry: 6,  kind: 'mire' },
   // --- second pass: the straights that surfaced once the first ten were in ---
   //
   // Placing a thing moves the road that answers it, and a moved road finds new
   // level ground to run straight across. That is not a fault in the method, it
   // is the method: each pass measures, places, and measures again. Sixteen long
   // runs became nine; these are aimed at those nine.
-  { name: 'the Hollybarrow Hedge', x: 316, y: 204, rx: 9,  ry: 5,  kind: 'copse' },
-  { name: 'the Anchor Withies',    x: 394, y: 340, rx: 7,  ry: 6,  kind: 'mire' },
-  { name: 'the Oxenlea Copse',     x: 320, y: 300, rx: 8,  ry: 6,  kind: 'copse' },
-  { name: 'the Lea Marsh',         x: 305, y: 332, rx: 6,  ry: 7,  kind: 'mire' },
-  { name: 'the Barrow Thorns',     x: 347, y: 229, rx: 6,  ry: 6,  kind: 'copse' },
+  { name: 'the Hollybarrow Hedge', x: 224, y: 144, rx: 7, ry: 4,  kind: 'copse' },
+  { name: 'the Anchor Withies',    x: 279, y: 240, rx: 6, ry: 5,  kind: 'mire' },
+  { name: 'the Oxenlea Copse',     x: 226, y: 212, rx: 6, ry: 5,  kind: 'copse' },
+  { name: 'the Lea Marsh',         x: 216, y: 235, rx: 5, ry: 6,  kind: 'mire' },
+  { name: 'the Barrow Thorns',     x: 246, y: 162, rx: 5, ry: 5,  kind: 'copse' },
   // --- third pass: nine became four, and these are the four ---
-  { name: 'the Vale Alders',    x: 432, y: 237, rx: 7,  ry: 5,  kind: 'copse' },
-  { name: 'the Millbrook Osiers', x: 497, y: 212, rx: 6, ry: 5,  kind: 'mire' },
-  { name: 'the Thornvale Holt', x: 523, y: 249, rx: 6,  ry: 6,  kind: 'copse' },
-  { name: 'the High Delving Scree', x: 711, y: 206, rx: 8, ry: 5, kind: 'scree' },
-  { name: 'the Nordhead Slip',  x: 704, y: 212, rx: 7,  ry: 5,  kind: 'scree' },
+  { name: 'the Vale Alders',    x: 306, y: 168, rx: 6, ry: 4,  kind: 'copse' },
+  { name: 'the Millbrook Osiers', x: 352, y: 150, rx: 5, ry: 4,  kind: 'mire' },
+  { name: 'the Thornvale Holt', x: 370, y: 176, rx: 5, ry: 5,  kind: 'copse' },
+  { name: 'the High Delving Scree', x: 503, y: 146, rx: 6, ry: 4, kind: 'scree' },
+  { name: 'the Nordhead Slip',  x: 498, y: 150, rx: 6, ry: 4,  kind: 'scree' },
 ];
 // which placed thing is here, if any. An ellipse, because nothing in a
 // landscape has corners.
@@ -2035,7 +2071,10 @@ export function quietQuartersOf(g) {
       const x = 3 + (h % (W - 6)), y = 3 + (((h >>> 11) % (H - 6)))
       if (isWater(g, x, y) || biomeAt(g, x, y) === 'sea') continue
       if (roadDistAt(g, x, y) < QUIET_MIN_ROAD) continue
-      const r = 30 + (thash(g, n, att, 331) % 29)      // 30 to 58 tiles across
+      // 30 to 58 tiles on the old island, and a share of the island rather than
+      // a number of tiles: unscaled, the quarters covered twice the land on the
+      // half-size island and swept the scenes out of it
+      const r = Math.round((30 + (thash(g, n, att, 331) % 29)) * K7(g))
       // A quarter that swallows a town is not a quiet quarter, it is a bug.
       // The first draft tested only its CENTRE against the road field, and
       // one 42-tile disc closed over Fenmarch: 143 built things inside
@@ -3273,7 +3312,15 @@ E.registerTerrain(GENERATOR_ID, {
 
 const FOUNDER_KEY = '9e18ba7bc57d23737fefd36223acf7c173bbd26ffc3355d177f0a5fedfb220af'
 
-export function makeExpanse7Genesis(genesisSeed, rulesHash, anchorMs = 0, W = 896, H = 512) {
+// THE ISLAND IS HALF THE SIZE IT WAS DRAWN AT. Tallyholm was laid out at 896
+// by 512 to hold a crowd, and played as a stranger the first hour was mostly
+// walking through empty country between a handful of people. Every table of
+// hand-placed coordinates (the camps, seams, holdings, residents, waters,
+// scenes) was moved onto this island once, by remap-v7.mjs: what stands in a
+// town moved with its town, what stands in the country moved with the land.
+// A world that outgrows it is a new founding at a larger size, not a change.
+export const V7_W = 634, V7_H = 362
+export function makeExpanse7Genesis(genesisSeed, rulesHash, anchorMs = 0, W = V7_W, H = V7_H) {
   const g = E.makeGenesis(genesisSeed, rulesHash, anchorMs, W, H)
   g.worldGenerator = GENERATOR_ID
   const cx = Math.floor(W / 2), cy = Math.floor(H / 2)
@@ -3476,7 +3523,7 @@ export function makeExpanse7Genesis(genesisSeed, rulesHash, anchorMs = 0, W = 89
   // The SHAPE is untouched and it is the good part: exploration is the one
   // skill whose balance lever is the map itself, and it still pays for how far
   // OUT a rumour lies, so the frontier is worth more than the doorstep.
-  g.survey = { k: 16, base: 20, perTile: 1, max: 20 + 1 * Math.ceil(Math.max(896, 512) / 2) }
+  g.survey = { k: 16, base: 20, perTile: 1, max: 20 + 1 * Math.ceil(Math.max(W, H) / 2) }
   return g
 }
 
@@ -4128,7 +4175,10 @@ export function buildWorld(genesis) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue
       const x = sp8.x + dx, y = sp8.y + dy
       if ((x === sp8.x && y === sp8.y) || !inB(x, y) || isWater(g, x, y)) continue
-      if (blockedAt(g, x, y) || occupied(x, y)) continue
+      // and never ON the road: the sweep that keeps the streets open clears
+      // whatever loose thing stands on one, and on the half-size island it
+      // took the capital's half of the pair without a word
+      if (blockedAt(g, x, y) || occupied(x, y) || onRoad(g, x, y)) continue
       taken.add(key(x, y))
       put('tally-anchor', 'landmark', x, y, { kind: 'tally-half' })
       seated = true; break seekT
@@ -4423,12 +4473,47 @@ export function buildWorld(genesis) {
     {
       const byTag = Object.fromEntries(SCENES.map((sc) => [sc.tag, sc]))
       let props = 0, laid = 0, skipped = 0
+      // GROUND THAT IS ALREADY PROMISED. The scenes are laid early, and three
+      // later passes clear what stands in their way: the plough takes a field
+      // block's ground, a place clears its own footprint, and the quiet
+      // quarters round the towns are swept of scenery. On the half-size island
+      // that took every flowerbed, birdbath and daub mark there was. So a
+      // scene looks for ground none of them will want.
+      const promised = new Set()
+      for (const st of settlementsOf(g)) for (const blk of (FIELDS_V7[st.tag] || []))
+        for (let ry = 0; ry < blk.rows.length; ry++) for (let rx = 0; rx < blk.rows[ry].length; rx++)
+          if (blk.rows[ry][rx] !== '~' && blk.rows[ry][rx] !== ' ') promised.add((st.x + blk.dx + rx) + ',' + (st.y + blk.dy + ry))
+      for (const P of placeSeatsOf(g)) for (let ry = 0; ry < P.h; ry++) for (let rx = 0; rx < P.w; rx++)
+        if (P.rows[ry][rx] !== '~') promised.add((P.x0 + rx) + ',' + (P.y0 + ry))
+      const quiet = quietQuartersOf(g)
+      const spokenFor = (x, y) => promised.has(x + ',' + y)
+        || quiet.some((q) => (x - q.x) * (x - q.x) + (y - q.y) * (y - q.y) < q.r * q.r)
       for (let si = 0; si < SCENE_SEATS.length; si++) {
         const seat = SCENE_SEATS[si]
         const sc = byTag[seat.tag]
         if (!sc) { console.warn('WORLDGEN: no scene called ' + seat.tag); continue }
         const pw = sc.rows[0].length, ph = sc.rows.length
-        const x0 = seat.x - (pw >> 1), y0 = seat.y - (ph >> 1)
+        // A SCENE THAT DOES NOT FIT LOOKS ROUND FOR GROUND THAT TAKES ALL OF
+        // IT. Moved onto the half-size island by arithmetic, a scene could
+        // land half in a mere or across a road and lose most of its props; a
+        // woodcutter's yard eight tiles over is the same yard.
+        const misses = (cx, cy) => {
+          let n = 0
+          for (let ry = 0; ry < ph; ry++) for (let rx = 0; rx < pw; rx++) {
+            if (sc.rows[ry][rx] === '~') continue
+            const x = cx - (pw >> 1) + rx, y = cy - (ph >> 1) + ry
+            if (!inB(x, y) || isWater(g, x, y) || blockedAt(g, x, y) || !free(x, y) || spokenFor(x, y)) n++
+          }
+          return n
+        }
+        let sx = seat.x, sy = seat.y, worst = misses(sx, sy)
+        look: for (let r = 1; r <= 20 && worst > 0; r++)
+          for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue
+            const m = misses(seat.x + dx, seat.y + dy)
+            if (m < worst) { worst = m; sx = seat.x + dx; sy = seat.y + dy; if (!m) break look }
+          }
+        const x0 = sx - (pw >> 1), y0 = sy - (ph >> 1)
         let any = false
         for (let ry = 0; ry < ph; ry++) for (let rx = 0; rx < pw; rx++) {
           const ch = sc.rows[ry][rx]
@@ -4667,36 +4752,44 @@ export function buildWorld(genesis) {
       const wallAt4 = (x, y) => Object.values(w.nodes).some((q) =>
         q.x === x && q.y === y && (q.type === 'wall' || q.type === 'palisade'))
       let seated = 0, refused = 0
+      const why = []
+      // A RESIDENT WHOSE TILE IS TAKEN STEPS TO THE NEXT ONE. Eight of the
+      // thirty-nine were written onto a wall or a hearth or a doorway and
+      // quietly left out, which is eight townsfolk the window never had, on
+      // the old island as on this one. The census put each one in a room; the
+      // nearest tile that passes every test below is that room.
+      const standOk = (x, y) => {
+        if (!inB(x, y) || blockedAt(g, x, y)) return 'blocked ground'
+        // A PERSON BEATS A TABLE: most cottages are furnished to capacity, so a
+        // resident may take the tile of a table, shelf or barrel, and never the
+        // bed or the hearth. And NOT a groundKindAt test: a town cottage's
+        // floor does not report as 'floor', which refused 27 of 37 once.
+        const on = Object.values(w.nodes).find((q) => q.x === x && q.y === y)
+        if (on && !(on.type === 'landmark' && ['table', 'shelf', 'barrel'].includes(on.kind))) return 'a ' + (on.kind ?? on.type) + ' is there'
+        if ((wallAt4(x - 1, y) && wallAt4(x + 1, y)) || (wallAt4(x, y - 1) && wallAt4(x, y + 1))) return 'in a doorway'
+        return null
+      }
       for (let i = 0; i < RESIDENTS.length; i++) {
-        const r = RESIDENTS[i]
-        if (!inB(r.x, r.y) || blockedAt(g, r.x, r.y)) { refused++; continue }
-        // NOT a groundKindAt test. A town cottage's interior does not report
-        // as 'floor' -- that kind belongs to the lone rooms out in the country
-        // -- so requiring it refused 27 of 37 residents from rooms that
-        // plainly have floorboards. The seats come from the room census and
-        // are inside a room by construction.
-        // A PERSON BEATS A TABLE. Most of these cottages are furnished to
-        // capacity -- a three-by-two interior with a bed, a hearth and a table
-        // has no free tile at all -- so a resident may take the tile a table,
-        // shelf or barrel stands on, and never the bed or the hearth. A room
-        // with a bed, a fire and somebody in it is better furnished than a
-        // room with one more table and nobody. The seat finder allowed this
-        // and the builder did not, which is why seven of eight refusals were
-        // a person standing politely outside their own house.
-        const sitting = Object.entries(w.nodes).find(([, q]) => q.x === r.x && q.y === r.y)
-        if (sitting) {
-          const [sid, sn] = sitting
-          const movable = sn.type === 'landmark' && ['table', 'shelf', 'barrel'].includes(sn.kind)
-          if (!movable) { refused++; continue }
-          delete w.nodes[sid]
+        const r0 = RESIDENTS[i]
+        let r = r0
+        const first = standOk(r0.x, r0.y)
+        if (first) {
+          let alt = null
+          step: for (let rad = 1; rad <= 2; rad++)
+            for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+              if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue
+              if (!standOk(r0.x + dx, r0.y + dy)) { alt = { ...r0, x: r0.x + dx, y: r0.y + dy }; break step }
+            }
+          if (!alt) { refused++; why.push(r0.name + ' at ' + r0.x + ',' + r0.y + ': ' + first); continue }
+          r = alt
         }
-        if ((wallAt4(r.x - 1, r.y) && wallAt4(r.x + 1, r.y))
-         || (wallAt4(r.x, r.y - 1) && wallAt4(r.x, r.y + 1))) { refused++; continue }
+        const sitting = Object.entries(w.nodes).find(([, q]) => q.x === r.x && q.y === r.y)
+        if (sitting) delete w.nodes[sitting[0]]
         put('resident-' + i, 'keeper', r.x, r.y, { kind: r.kind, name: r.name })
         seated++
       }
       if (refused) console.warn('WORLDGEN: ' + refused + ' of ' + RESIDENTS.length
-        + ' residents had nowhere to stand')
+        + ' residents had nowhere to stand: ' + why.join('; '))
       _residentCount = seated
     }
 
@@ -4722,8 +4815,8 @@ export function buildWorld(genesis) {
       // resident moved in and there was nothing left to walk on. Four pieces
       // to a room, all on the back wall.
       const LOCKUPS = [
-        [446, 193, 'barrel'], [447, 193, 'shelf'], [448, 193, 'barrel'],
-        [453, 193, 'barrel'], [454, 193, 'shelf'], [455, 193, 'barrel'],
+        [332, 119, 'barrel'], [333, 119, 'shelf'], [334, 119, 'barrel'],
+        [339, 119, 'barrel'], [340, 119, 'shelf'], [341, 119, 'barrel'],
       ]
       let n3 = 0
       for (const [x, y, kind] of LOCKUPS) {
@@ -4872,9 +4965,13 @@ export function buildWorld(genesis) {
           // is a tier and could stand anywhere, but salt needs a windy shore
           // with nothing behind it, and there is one such place.
           let sp = 0
+          // and not on a place's drawing, which clears its own footprint later
+          // and took three of the five pans on the half-size island
+          const placeAt = (x, y) => placeSeatsOf(g).some((P) => x >= P.x0 && y >= P.y0 && x < P.x0 + P.w && y < P.y0 + P.h
+            && P.rows[y - P.y0][x - P.x0] !== '~')
           for (let dx = -4; dx <= 4 && sp < 5; dx++) for (let dy = -3; dy <= 3 && sp < 5; dy++) {
             const x = put2[0] + dx, y = put2[1] + dy
-            if (!inB(x, y) || isWater(g, x, y) || blockedAt(g, x, y) || !free(x, y)) continue
+            if (!inB(x, y) || isWater(g, x, y) || blockedAt(g, x, y) || !free(x, y) || placeAt(x, y)) continue
             if (Math.abs(dx) + Math.abs(dy) < 2) continue
             put('saltpan-' + sp, 'salt-pan', x, y, {}); sp++
           }
@@ -5230,6 +5327,16 @@ export function buildWorld(genesis) {
         // find the lane leaving the town
         let cx2 = hb.x, cy2 = hb.y, dirx = 0, diry = 1
         for (let k = 1; k < 30 && !roadAt(cx2, cy2); k++) { cy2 = hb.y + k }
+        // the road out of the village is not always due south of its middle;
+        // on the half-size island it leaves by another side, and the avenue
+        // came out with five oaks. Failing south, the nearest road tile.
+        if (!roadAt(cx2, cy2)) {
+          near: for (let r = 1; r < 30; r++)
+            for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+              if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue
+              if (roadAt(hb.x + dx, hb.y + dy)) { cx2 = hb.x + dx; cy2 = hb.y + dy; break near }
+            }
+        }
         const been = new Set()
         for (let step = 0; step < 90 && laid < 44; step++) {
           been.add(cx2 + ',' + cy2)
@@ -5556,8 +5663,11 @@ export function buildWorld(genesis) {
   // One glass, in one hall, in the capital. Scarce on purpose: it is a
   // Schelling point like the seams, and the walk is the whole point of it.
   {
-    // Anchor's Hall 2 (4x9 at 473,270) -- the hearth room off the south lane
-    const gx = 475, gy = 274
+    // Anchor's Hall 2 (4x9, its corner seven east and five south of the
+    // capital's middle) -- the hearth room off the south lane. Said from
+    // Anchor's seat, because the seat moves when the island does.
+    const a0 = settlementsOf(g).find((t) => t.tag === 'anchor')
+    const gx = a0.x + 9, gy = a0.y + 9
     if (inB(gx, gy) && !blockedAt(g, gx, gy)) {
       for (const [id, q] of Object.entries(w.nodes)) if (q.x === gx && q.y === gy) delete w.nodes[id]
       put('looking-glass', 'looking-glass', gx, gy, {})
@@ -6157,13 +6267,15 @@ export function buildWorld(genesis) {
   //
   // A stone that says what another stone within sight already said is not a
   // milestone, it is a repeated asset, and that is exactly what makes a
-  // countryside read as generated. A league is the unit the stones are cut
-  // in, so a league is the distance: the same words may be true again further
-  // off, and this is a world where somebody walked out and cut them.
+  // countryside read as generated. And not only within sight: two stones
+  // with the same words anywhere on the island cannot tell you which of the
+  // two you are standing at (test/signs.test.mjs asks exactly that).
   const milesSaid = []
-  const MILE_APART = LEAGUE
-  const alreadySaidNear = (txt, x, y) => milesSaid.some((m) =>
-    m.txt === txt && Math.hypot(m.x - x, m.y - y) <= MILE_APART)
+  // ANYWHERE, not only nearby. On the half-size island two roads out of the
+  // Oxenford country both came to "Oxenford 1, Oxenlea 1" well apart, and a
+  // post that says exactly what another says somewhere else on the island is
+  // not telling you where you are.
+  const alreadySaidNear = (txt) => milesSaid.some((m) => m.txt === txt)
   for (const { tag, path } of routedPathsOf(g)) {
     const PL = path.length
     if (PL < 24) continue
@@ -6597,9 +6709,15 @@ export function buildWorld(genesis) {
       // fold's, so the ground east of it is whatever the drawing left: if the
       // first offset will not take a six-by-five room, try further out rather
       // than quietly founding the Downs with no bank.
-      for (const [ox, oy] of [[8, -6], [-14, -6], [8, 2], [-14, 2], [8, -12], [-14, -12]]) {
+      // And past those six, outward in rings: on the half-size island the fold
+      // sits closer to everything, and all six offsets were taken.
+      const tries = [[8, -6], [-14, -6], [8, 2], [-14, 2], [8, -12], [-14, -12]]
+      for (let rad = 6; rad <= 26; rad++)
+        for (let oy = -rad; oy <= rad; oy++) for (let ox = -rad; ox <= rad; ox++)
+          if (Math.max(Math.abs(ox), Math.abs(oy)) === rad) tries.push([ox, oy])
+      for (const [ox, oy] of tries) {
         const bx = c.x + ox, by = c.y + oy
-        let ok = true
+        let ok = free(bx + 3, by + 5)              // the door opens onto ground
         for (let yy = by; yy < by + 5 && ok; yy++) for (let xx = bx; xx < bx + 6; xx++) if (!free(xx, yy)) { ok = false; break }
         if (!ok) continue
         let bi = 0
@@ -7920,6 +8038,7 @@ export function buildWorld(genesis) {
       delete w.nodes[id]; cleared++
     }
     let laid = 0, refused = 0
+    const refusedBy = []
     for (let si = 0; si < SEAMS.length; si++) {
       const sm = SEAMS[si]
       // §7u: A SEAM OUTRANKS A TREE. The landmark trees are laid in an earlier
@@ -7928,17 +8047,46 @@ export function buildWorld(genesis) {
       // it as a warning nobody would have read. Ninety-six seams are the whole
       // economy of this island; eight hundred trees are scenery. If a piece of
       // scenery is in the way, the scenery moves.
-      const _onSpot = Object.entries(w.nodes).find(([, q]) => q.x === sm.x && q.y === sm.y)
+      //
+      // AND A SEAM THAT LANDS ON A ROAD OR UNDER A WALL STEPS ASIDE. The table
+      // was moved onto the half-size island by arithmetic, and the roads are
+      // routed afresh, so here and there a rock came out in the middle of the
+      // Cragfoot road or under a palisade, and a later pass cleared it away
+      // without a word: four of the ten iron rocks were lost that way. A seam
+      // is a place people remember, not a tile; the nearest clear ground is the
+      // same seam.
+      const nodeOn = (x, y) => Object.entries(w.nodes).find(([, q]) => q.x === x && q.y === y)
+      const clearFor = (x, y) => {
+        if (!inB(x, y) || onRoad(g, x, y)) return false
+        // the fish are in the water and everything else is on the land (the
+        // eel traps stand on the bank, as they always did)
+        const wants = sm.type === 'fishing-spot' || sm.type === 'deep-fish-spot' || sm.type === 'gibbet-shoal'
+        if (isWater(g, x, y) !== wants) return false
+        if (!wants && blockedAt(g, x, y)) return false
+        const on = nodeOn(x, y)
+        return !on || on[1].type === 'landmark'
+      }
+      let sx = sm.x, sy = sm.y
+      if (!clearFor(sx, sy)) {
+        let found = null
+        near: for (let r = 1; r <= 5; r++)
+          for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue
+            if (clearFor(sm.x + dx, sm.y + dy) && !SEAMS.some((o) => o.x === sm.x + dx && o.y === sm.y + dy)) { found = [sm.x + dx, sm.y + dy]; break near }
+          }
+        if (found) [sx, sy] = found
+      }
+      const _onSpot = nodeOn(sx, sy)
       if (_onSpot) {
         const [oid, on] = _onSpot
         const isScenery = on.type === 'landmark'
-        if (!isScenery) { refused++; continue }
+        if (!isScenery) { refused++; refusedBy.push(sm.type + ' at ' + sx + ',' + sy + ' under a ' + on.type); continue }
         delete w.nodes[oid]
       }
-      E.addNode(w, 'seam-' + si, sm.type, sm.x, sm.y, {})
-      taken.add(key(sm.x, sm.y)); laid++
+      E.addNode(w, 'seam-' + si, sm.type, sx, sy, {})
+      taken.add(key(sx, sy)); laid++
     }
-    if (refused) console.warn('WORLDGEN: ' + refused + ' seams of ' + SEAMS.length + ' had something on them')
+    if (refused) console.warn('WORLDGEN: ' + refused + ' seams of ' + SEAMS.length + ' had something on them: ' + refusedBy.join('; '))
     counts.seamsCleared = cleared
     counts.seamsLaid = laid
   }
@@ -7975,7 +8123,7 @@ export function buildWorld(genesis) {
     //
     // This seat was chosen by scoring every tile within ten of that road for
     // conflicts against everything already standing: 0 of 143.
-    const seat = { x: 354, y: 259 }
+    const seat = { x: 250, y: 183 }
     let gp = 0
     const PW = 11, PH = 8
     for (let dy = 0; dy < PH; dy++) for (let dx = 0; dx < PW; dx++) {
@@ -8163,12 +8311,16 @@ export function buildWorld(genesis) {
       for (let i = 0; i < A(26); i++) {
         const hh = H32('dragonsign', i)
         // thickest near the dragon, thinning outward: it has been ranging
-        const rad = 6 + (hh[0] % 46)
+        // (the isle shrank with the island, so its ranging does too: unscaled,
+        // most of the signs fell in the sea and no stone came out glassy)
+        const rad = (6 + (hh[0] % 46)) * K7(g)
         const ang = (hh.readUInt16BE(1) / 65536) * Math.PI * 2
         const x = Math.round(d.x + Math.cos(ang) * rad)
         const y = Math.round(d.y + Math.sin(ang) * rad * 0.7)
         if (!free(x, y) || blockedAt(g, x, y) || isWater(g, x, y)) continue
-        const kind = ['scorched-ring', 'burnt-tree', 'glass-stone', 'burnt-tree'][hh[3] % 4]
+        // by how many have been laid, not by a roll per sign: with half the
+        // signs the roll came up without a single glass stone
+        const kind = ['scorched-ring', 'burnt-tree', 'glass-stone', 'burnt-tree'][sc % 4]
         taken.add(key(x, y)); put('dragonsign-' + i, 'landmark', x, y, { kind }); sc++
       }
     }
@@ -8196,6 +8348,15 @@ export function buildWorld(genesis) {
         for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++)
           if (!blockedAt(g, x + dx, y + dy) && !isWater(g, x + dx, y + dy)) open++
         if (open < 44) continue
+        // and the round-house must have its whole footprint and the ground
+        // outside its door: on the half-size island one mill came up with its
+        // door against a field's hedge and nobody could get in to the stone
+        let room = true
+        for (let dy = -2; dy <= 3 && room; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const qx = x + dx, qy = y + dy
+          if (!free(qx, qy) || blockedAt(g, qx, qy) || isWater(g, qx, qy) || onRoad(g, qx, qy)) { room = false; break }
+        }
+        if (!room) continue
         // §7j: A MILL IS A BUILDING, NOT A TRINKET.
         //
         // The mill was one tile of landmark standing in a field, which read as

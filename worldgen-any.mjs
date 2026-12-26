@@ -29,7 +29,7 @@ const GENERATORS = {
 // seals its geography, watchfire, and survey retunes into the genesis.
 export function foundGenesis(genId, seed, rulesHash, anchorMs, W = 0, H = 0) {
   if (genId === expanse7.GENERATOR_ID)
-    return expanse7.makeExpanse7Genesis(seed, rulesHash, anchorMs, W || 896, H || 512)
+    return expanse7.makeExpanse7Genesis(seed, rulesHash, anchorMs, W || expanse7.V7_W, H || expanse7.V7_H)
   if (genId === expanse6.GENERATOR_ID)
     return expanse6.makeExpanse6Genesis(seed, rulesHash, anchorMs, W || 896, H || 512)
   if (genId === expanse5.GENERATOR_ID)

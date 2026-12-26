@@ -53,25 +53,25 @@ export const WATERS = [
   // of a burial mound, which is exactly the kind of thing that looks fine in a
   // table and absurd on a chart. It sits below the mound's southern flank now,
   // which is where water off a hill would actually gather.
-  { x: 476, y: 324, rx: 13, ry: 8, kind: 'mere', name: 'the Barrow Mere' },
-  { x: 430, y: 246, rx: 7, ry: 5, kind: 'pond', name: 'the Millpond' },
-  { x: 372, y: 262, rx: 9, ry: 6, kind: 'mere', name: 'Oxenmere' },
-  { x: 540, y: 268, rx: 3, ry: 2, kind: 'pond', name: null },
+  { x: 337, y: 229, rx: 10, ry: 6, kind: 'mere', name: 'the Barrow Mere' },
+  { x: 304, y: 174, rx: 5, ry: 4, kind: 'pond', name: 'the Millpond' },
+  { x: 263, y: 185, rx: 7, ry: 5, kind: 'mere', name: 'Oxenmere' },
+  { x: 382, y: 189, rx: 3, ry: 2, kind: 'pond', name: null },
 
   // ---- THE GREENWOOD: dark water under the trees ----
-  { x: 476, y: 92, rx: 19, ry: 10, kind: 'mere', name: 'the Blackwater' },
-  { x: 566, y: 130, rx: 4, ry: 3, kind: 'pond', name: null },
-  { x: 588, y: 88, rx: 7, ry: 5, kind: 'pond', name: "the Sawyer's Pool" },   // clear of ridge and oak
+  { x: 337, y: 65, rx: 14, ry: 8, kind: 'mere', name: 'the Blackwater' },
+  { x: 400, y: 92, rx: 4, ry: 3, kind: 'pond', name: null },
+  { x: 416, y: 62, rx: 5, ry: 4, kind: 'pond', name: "the Sawyer's Pool" },   // clear of ridge and oak
 
   // ---- THE CRAGS: tarns, high and cold ----
-  { x: 700, y: 176, rx: 8, ry: 7, kind: 'tarn', name: 'the Black Tarn' },
-  { x: 748, y: 214, rx: 6, ry: 5, kind: 'tarn', name: 'Sentinel Tarn' },
-  { x: 664, y: 236, rx: 3, ry: 3, kind: 'tarn', name: null },
+  { x: 495, y: 124, rx: 6, ry: 5, kind: 'tarn', name: 'the Black Tarn' },
+  { x: 529, y: 151, rx: 5, ry: 4, kind: 'tarn', name: 'Sentinel Tarn' },
+  { x: 470, y: 167, rx: 3, ry: 3, kind: 'tarn', name: null },
 
   // ---- THE MOOR: peat-black hollows ----
-  { x: 300, y: 108, rx: 9, ry: 6, kind: 'moss', name: 'the Bleak Water' },
-  { x: 250, y: 142, rx: 3, ry: 3, kind: 'moss', name: null },
-  { x: 340, y: 88, rx: 3, ry: 2, kind: 'moss', name: null },
+  { x: 212, y: 76, rx: 7, ry: 5, kind: 'moss', name: 'the Bleak Water' },
+  { x: 177, y: 100, rx: 3, ry: 3, kind: 'moss', name: null },
+  { x: 241, y: 62, rx: 3, ry: 2, kind: 'moss', name: null },
 
   // ---- THE FENS: broad shallow meres, which is what a fen IS ----
   // THE GREAT MERE, and it is now great. Nineteen waters that were all much
@@ -79,17 +79,17 @@ export const WATERS = [
   // of blobs however good each outline is -- variety of SCALE is doing most of
   // the work on the map this island is compared with, where one enormous body
   // with islands in it sits among a dozen little ones.
-  { x: 352, y: 396, rx: 34, ry: 14, kind: 'mere', name: 'the Great Mere' },
-  { x: 268, y: 376, rx: 17, ry: 8, kind: 'mere', name: 'the West Mere' },
-  { x: 534, y: 392, rx: 12, ry: 6, kind: 'mere', name: 'Eelmere' },
-  { x: 424, y: 420, rx: 5, ry: 3, kind: 'pond', name: null },       // a fen pool
+  { x: 249, y: 280, rx: 26, ry: 11, kind: 'mere', name: 'the Great Mere' },
+  { x: 190, y: 266, rx: 13, ry: 6, kind: 'mere', name: 'the West Mere' },
+  { x: 378, y: 277, rx: 9, ry: 5, kind: 'mere', name: 'Eelmere' },
+  { x: 300, y: 297, rx: 4, ry: 3, kind: 'pond', name: null },       // a fen pool
 
   // ---- THE DOWNS: chalk holds no water, so there is almost none ----
   // (the dew ponds in worldgen-country-v7 are man-made, and that is the point)
-  { x: 690, y: 300, rx: 4, ry: 3, kind: 'pond', name: 'the Sheep Wash' },
+  { x: 488, y: 212, rx: 4, ry: 3, kind: 'pond', name: 'the Sheep Wash' },
 
   // ---- THE WILDS: one, and it is not a nice one ----
-  { x: 150, y: 268, rx: 14, ry: 9, kind: 'moss', name: 'the Drowning Pool' },
+  { x: 106, y: 189, rx: 11, ry: 7, kind: 'moss', name: 'the Drowning Pool' },
 ]
 
 // BECKS. Short watercourses that run from somewhere to somewhere -- out of a
@@ -108,33 +108,19 @@ export const BECKS = [
   // another water, in eight to twelve reaches, and each was checked against
   // every town, place and holding on the island. The first cut of THESE ran
   // straight through Eastmere and through Oxenford.
-  { name: 'the Black Beck', path: [
-    [700, 183], [697, 191], [692, 197], [688, 205], [683, 210],
-    [677, 214], [672, 221], [668, 228], [665, 233]] },          // into the tarn below
+  { name: 'the Black Beck', path: [[495,129],[493,135],[490,139],[487,145],[483,148],[479,151],[476,156],[473,161],[471,165]] },          // into the tarn below
 
   // off the chalk, round the east of Eastmere, to the sea
-  { name: 'the Sheep Beck', path: [
-    [690, 304], [696, 308], [705, 310], [712, 316], [715, 326], [714, 337], [713, 347],
-    [714, 358], [714, 369], [711, 381], [706, 391], [700, 399],
-    [692, 406], [683, 412]] },                                   // to the southern sea
+  { name: 'the Sheep Beck', path: [[488,215],[492,218],[499,219],[504,223],[506,230],[505,238],[505,245],[505,253],[505,261],[503,269],[500,276],[495,282],[490,287],[483,291]] },                                   // to the southern sea
 
   // out of Oxenmere, EAST of Oxenford, down to the march at Watersmeet
-  { name: 'the Oxenbeck', path: [
-    [376, 268], [381, 277], [383, 287], [386, 297], [388, 307],
-    [391, 316], [396, 322], [404, 325], [413, 326], [423, 325],
-    [430, 324], [434, 322]] },      // into the Great River (it runs x430-435 here)
+  { name: 'the Oxenbeck', path: [[266,189],[270,196],[271,203],[273,210],[275,217],[277,223],[280,228],[286,230],[292,230],[299,230],[304,229],[307,228]] },      // into the Great River (it runs x430-435 here)
 
   // out of the Blackwater, threading the Greenwood, into the Great River
-  { name: 'the Blackbeck', path: [
-    [478, 103], [477, 113], [474, 122], [470, 131], [468, 140],
-    [468, 148], [469, 156], [468, 163], [464, 168], [459, 171]] },  // the river runs x458-459 here
+  { name: 'the Blackbeck', path: [[338,73],[338,80],[335,86],[333,93],[331,99],[331,105],[332,110],[331,115],[328,119],[325,121]] },  // the river runs x458-459 here
 
   // off the Moor, south-east, into the Great River above Millbrook
-  { name: 'the Bleak Beck', path: [
-    [302, 116], [307, 126], [313, 136], [319, 146], [326, 154],
-    [335, 160], [346, 166], [358, 171], [370, 175], [383, 179],
-    [396, 178], [409, 178], [421, 177], [432, 177], [441, 177],
-    [449, 178]] },   // the river above Millbrook, x448-450 -- NOT down onto the town
+  { name: 'the Bleak Beck', path: [[214,82],[217,89],[221,96],[226,103],[231,109],[237,113],[245,117],[253,121],[262,124],[271,127],[280,126],[289,126],[298,125],[306,125],[312,125],[318,126]] },   // the river above Millbrook, x448-450 -- NOT down onto the town
 
   // THE WILDS HAD ORPHAN WATER. The Drowning Pool sat alone in the west with
   // no inlet and no outlet -- a closed shape in wet green country, which is the
@@ -158,9 +144,7 @@ export const BECKS = [
   // source-first, from the pool's south edge down to where it meets the march.
   // This is the one watercourse in the Wilds, and the wild crossing (worldgen
   // SPAN_SITES) sits on it where it runs narrow.
-  { name: 'the Drowning Beck', path: [
-    [156, 274], [160, 277], [164, 281], [168, 286], [172, 291],
-    [176, 296], [180, 301], [184, 306], [188, 311], [192, 316]] },  // out of the pool, down to the Marchwater
+  { name: 'the Drowning Beck', path: [[110,194],[113,196],[116,199],[119,202],[122,206],[125,209],[127,213],[130,216],[133,220],[136,223]] },  // out of the pool, down to the Marchwater
 ]
 
 
@@ -183,7 +167,7 @@ export const BECKS = [
 // Baked, for the reason given over BECK_FORDS: the water cannot ask about the
 // roads without the router asking about the water.
 export const BECK_PLANKS = [
-[301,115], [301,116], [301,117], [301,119], [301,120], [301,121], [301,122], [302,115], [302,116], [302,117], [302,119], [302,120], [302,121], [302,122], [303,115], [303,116], [303,117], [303,119], [303,120], [303,121], [303,122], [306,129], [306,130], [306,131], [307,129], [307,130], [307,131], [307,132], [308,129], [308,130], [308,131], [308,132], [308,133], [309,130], [309,131], [309,132], [309,133], [309,134], [310,131], [310,132], [310,133], [310,134], [310,135], [311,131], [311,132], [311,133], [311,134], [311,135], [311,136], [312,132], [312,133], [312,134], [312,135], [312,136], [313,133], [313,134], [313,135], [313,136], [314,134], [314,135], [314,136]
+[213,80], [213,81], [213,82], [213,84], [213,85], [213,86], [213,87], [214,80], [214,81], [214,82], [214,84], [214,85], [214,86], [214,87], [215,80], [215,81], [215,82], [215,84], [215,85], [215,86], [215,87], [215,90], [215,91], [215,92], [216,90], [216,91], [216,92], [216,93], [217,90], [217,91], [217,92], [217,93], [217,94], [218,91], [218,92], [218,93], [218,94], [218,95], [219,92], [219,93], [219,94], [219,95], [219,96], [220,92], [220,93], [220,94], [220,95], [220,96], [220,97], [221,93], [221,94], [221,95], [221,96], [221,97], [222,94], [222,95], [222,96], [222,97], [223,95], [223,96], [223,97]
 ]
 
 export const BECK_FORDS = [

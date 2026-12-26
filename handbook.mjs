@@ -139,7 +139,7 @@ const COUNTRIES = (() => {
 // the plate over a body.
 const RETURN_TO = (() => {
   try {
-    const g = E.makeGenesis('handbook', 'a'.repeat(64), 0, 896, 512)
+    const g = E.makeGenesis('handbook', 'a'.repeat(64), 0, WG.V7_W, WG.V7_H)
     g.worldGenerator = 'interval-expanse-v7'
     const sp = E.spawnOf(g)
     if (!sp) return ''
@@ -329,12 +329,11 @@ const priced = (i) => (T('PRICES')[i] != null ? `${T('PRICES')[i]}` : '')
 // coast drawn this way cannot be out of date: add an isle to the generator and
 // the next print has it.
 //
-// THE SIZE IS NOT IN THE GENERATOR, which takes it from the founding record.
-// Established rather than guessed: at 896 by 512 the land comes out at 50.5%,
-// which matches the survey to a tenth of a percent, and the Lists isle is
-// written into the generator at y=452, so anything shorter puts it off the
-// edge of the world. WORLDGEN_MIN is 448 by 256, exactly half of each.
-const WORLD_W = 896, WORLD_H = 512
+// THE SIZE IS THE GENERATOR'S OWN DEFAULT, which every founding that does not
+// ask for another size gets. It was 896 by 512 until the island was halved;
+// reading it from the generator means the printed coast cannot be drawn at a
+// size the world is not.
+const WORLD_W = WG.V7_W, WORLD_H = WG.V7_H
 // THE LAND COSTS A MINUTE, so it is remembered. Not a shortcut around
 // computing it: the same computation, kept, and thrown away the moment the
 // generator's source changes. `TIDE` below reads the generator's SOURCE for
@@ -376,7 +375,7 @@ const coast = () => {
   // geometry: every separate SVG element is rasterised and composited on its
   // own, so two rectangles that share an edge each cover their own half of
   // the boundary pixel and the two halves do not add back up to one. A seam
-  // is left on every row, 512 of them.
+  // is left on every row, one per row of the island.
   //
   // It was first patched by making each row 1.04 tall so the rows overlap.
   // That hides it at the size the thing was looked at and no further: on the

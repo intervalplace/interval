@@ -438,7 +438,7 @@ test('only one thing on the island is the drowned bell', async () => {
   const WG = await import('../worldgen-expanse7.mjs')
   const quiet = console.log
   console.log = () => {}
-  const g = WG.makeExpanse7Genesis('one-bell', 'a'.repeat(64), 0, 896, 512)
+  const g = WG.makeExpanse7Genesis('one-bell', 'a'.repeat(64), 0)
   const w = WG.buildWorld(g)
   console.log = quiet
   const bells = Object.values(w.nodes).filter((n) =>

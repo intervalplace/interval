@@ -1450,8 +1450,8 @@ are exactly as losable at ninety-nine as at one.
 forty, and ten a tile from where souls arrive -- and then capped. The
 cap was eighteen hundred, which the sum reaches at a hundred and
 seventy-six tiles: exactly right for a world of 320 by 200, whose far
-corner sat a hundred and eighty-nine tiles out. Tallyholm is 896 by
-512 and its furthest walkable tile is four hundred and forty-seven
+corner sat a hundred and eighty-nine tiles out. Tallyholm was then 896
+by 512 and its furthest walkable tile four hundred and forty-seven
 away, so for four foundings MORE THAN HALF THE ISLAND paid what a
 middling walk paid, and nothing said so.
 
@@ -12431,9 +12431,11 @@ distrusting its own prior arithmetic, which was never the rule.
 
 ## 21e. The world is the floor, not the crowd
 
-Measured on the world that will actually be founded: expanse7, 896x512,
+Measured on the world that was to be founded: expanse7, 896x512,
 10,515 nodes, 706 beasts, an interval costs **119 ms before a single
-citizen exists**, and about 35 ms per thousand citizens after.
+citizen exists**, and about 35 ms per thousand citizens after. The island
+has since been halved to 634x362 (about 9,600 nodes and 660 beasts), so
+these figures are an upper bound for it.
 
 Every capacity figure before this one came from the classic 320x200
 generator with roughly 1,300 nodes, and every one treated cost as

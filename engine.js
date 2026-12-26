@@ -7997,8 +7997,8 @@ function makeGenesis(genesisSeed, rulesHash, anchorMs = 0, worldW = 320, worldH 
            // DERIVED FROM THE WORLD, so it cannot go stale again. The note
            // above was right and was not followed: 1800 was calibrated for a
            // world of 320 x 200, whose far corner sat 189 tiles from spawn --
-           // and the cap bit at 176, which just covered it. Tallyholm is
-           // 896 x 512 and its furthest walkable tile is 447 tiles out, so
+           // and the cap bit at 176, which just covered it. Tallyholm was
+           // then 896 x 512 and its furthest walkable tile 447 tiles out, so
            // for four foundings more than half the island paid what a
            // middling walk paid, and nobody noticed because nothing said so.
            //

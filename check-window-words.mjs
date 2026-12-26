@@ -25,7 +25,7 @@
 import { readFileSync } from 'node:fs'
 import * as WG from './worldgen-expanse7.mjs'
 const quiet = console.log; console.log = () => {}
-const g = WG.makeExpanse7Genesis('sweep', 'a'.repeat(64), 0, 896, 512)
+const g = WG.makeExpanse7Genesis('sweep', 'a'.repeat(64), 0)
 const w = WG.buildWorld(g)
 console.log = quiet
 

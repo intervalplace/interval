@@ -27,9 +27,8 @@ const HERE = fileURLToPath(new URL('.', import.meta.url))
 const OUT = HERE + '../interval/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/'
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
-// The founding record holds the world's size; see the note in handbook.mjs for
-// how 896 by 512 was established rather than guessed.
-const WORLD_W = 896, WORLD_H = 512
+// the island at the size it is founded at: the generator's own default
+const WORLD_W = WG.V7_W, WORLD_H = WG.V7_H
 
 const coast = () => {
   const g = { genesisSeed: WG.TALLYHOLM_SEED, worldW: WORLD_W, worldH: WORLD_H }

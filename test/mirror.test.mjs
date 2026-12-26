@@ -38,7 +38,7 @@ const ANCHOR = 1700000000000
 // the size it is actually founded at. v1 and v2 are included because a world
 // founded under them is still computable and still has to be drawable.
 const WORLDS = [
-  ['interval-expanse-v7', 896, 512],
+  ['interval-expanse-v7', 634, 362],   // the island was halved; see V7_W
   ['interval-expanse-v6', 896, 512],
   ['interval-expanse-v5', 896, 512],
   ['interval-expanse-v4', 896, 512],
@@ -111,7 +111,7 @@ for (const [gen, w, h] of WORLDS) {
 // thousand tiles in four hundred and fifty thousand, which a careless
 // tolerance would swallow.
 test('every isle the world has is drawn by the window', () => {
-  const g = found('interval-expanse-v7', 896, 512)
+  const g = found('interval-expanse-v7', 634, 362)
   const world = generatorFor(g)
   // islesOf is the generator's own list, so this cannot drift from it
   const isles = world.islesOf ? world.islesOf(g) : null
@@ -122,7 +122,7 @@ test('every isle the world has is drawn by the window', () => {
     let land = 0
     for (let y = i.y - i.ry; y <= i.y + i.ry; y++) {
       for (let x = i.x - i.rx; x <= i.x + i.rx; x++) {
-        if (x < 0 || y < 0 || x >= 896 || y >= 512) continue
+        if (x < 0 || y < 0 || x >= g.worldW || y >= g.worldH) continue
         if (!WET.has(TM.terrainOf(x, y))) land++
       }
     }

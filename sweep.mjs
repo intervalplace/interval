@@ -32,7 +32,7 @@ const arg = (f) => { const i = process.argv.indexOf(f); return i > 0 ? process.a
 // creatures: this is not a test fixture, it is the place.
 const quiet = console.log
 console.log = () => {}
-const g = WG.makeExpanse7Genesis('sweep', 'a'.repeat(64), 0, 896, 512)
+const g = WG.makeExpanse7Genesis('sweep', 'a'.repeat(64), 0)
 const world = WG.buildWorld(g)
 console.log = quiet
 delete world._composition          // the generator's own notes, not world state

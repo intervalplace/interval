@@ -47,7 +47,7 @@
   and the world is found rather than published. The handbook says the same on every page it
   could have listed them on.</p>
   <div id="chartwrap">
-    <canvas id="chart" width="896" height="512"></canvas>
+    <canvas id="chart" width="634" height="362"></canvas>
     <div id="growing">the island is growing from the seed&hellip;</div>
     <div id="whereis"></div>
   </div>
@@ -56,7 +56,7 @@
   not at all. Nineteen <b>meres, tarns and pools</b> lie inland, and six becks run off the high
   ground into the Great River and the sea. Where the passes are, which of them is shut, and what
   stands beside any of it are things to find out.</p>
-  <p class="maplegend">generator <code>interval-expanse-v7</code> &middot; rules <code>2bee2170dddbd7dd&hellip;</code>
+  <p class="maplegend">generator <code>interval-expanse-v7</code> &middot; rules <code>28c646b16c937613&hellip;</code>
   &middot; the island is frozen: every founding under v7 stands on this same Tallyholm, whatever
   seed its ledger carries, so a chart drawn once is true in every world</p>
 </main>
@@ -565,7 +565,9 @@ function biomeAtE4(x, y) {
   _bio4[i] = BIO4.indexOf(b)
   return b
 }
-const ridgeX4 = (y) => Math.round(W * 0.695 + meander(311, y, 30, 11))
+// v7's island is half the size it was drawn at (see terrain-mirror.mjs K7M)
+const K7M = () => (GEN === 'interval-expanse-v7' ? W / 896 : 1)
+const ridgeX4 = (y) => Math.round(W * (0.695 - 0.05 * (1 - K7M())) + K7M() * meander(311, y / K7M(), 30, 11))
 const passes4 = () => [Math.round(H * 0.34), Math.round(H * 0.62)]
 function onRidge4(x, y) {
   const rx = ridgeX4(y), d = x - rx < 0 ? rx - x: x - rx
@@ -582,8 +584,8 @@ function onRidge4(x, y) {
 }
 const barrowC4 = () => ({ x: Math.round(W * 0.575), y: Math.round(H * 0.585) })
 function onBarrow4(x, y) {
-  const c = barrowC4(), dx = (x - c.x) / 26, dy = (y - c.y) / 15
-  return dx * dx + dy * dy < 1 + meander(330, x + y, 18, 12) / 190
+  const k = K7M(), c = barrowC4(), dx = (x - c.x) / (26 * k), dy = (y - c.y) / (15 * k)
+  return dx * dx + dy * dy < 1 + meander(330, (x + y) / k, 18, 12) / 190
 }
 function riverX4(y) { return Math.floor(W / 2) + Math.round(meander(21, y, 52, 30) + meander(22, y, 16, 6)) }
 const confY4 = () => Math.round(H * 0.63)
@@ -1173,39 +1175,39 @@ function octave(salt, x, y, shift) {
 // these, so deleting one moves every road that answers it.
 const HANDMADE = [
   // --- the long north-south run beside the river, above Anchor ---
-  { name: 'the Vale Copse',      x: 484, y: 259, rx: 8,  ry: 6,  kind: 'copse' },
-  { name: 'the Sallows',         x: 486, y: 291, rx: 7,  ry: 8,  kind: 'mire' },
+  { name: 'the Vale Copse',      x: 342, y: 183, rx: 6, ry: 5,  kind: 'copse' },
+  { name: 'the Sallows',         x: 344, y: 206, rx: 6, ry: 6,  kind: 'mire' },
   // --- the run east of Anchor, on the way up to the North Pass ---
-  { name: 'the Thornvale Spinney', x: 571, y: 197, rx: 9, ry: 6, kind: 'copse' },
+  { name: 'the Thornvale Spinney', x: 404, y: 139, rx: 7, ry: 5, kind: 'copse' },
   // --- the long straight through the Crags below the pass ---
-  { name: 'the Fallen Scree',    x: 666, y: 180, rx: 10, ry: 5,  kind: 'scree' },
-  { name: 'the Sentinel Slip',   x: 717, y: 287, rx: 7,  ry: 6,  kind: 'scree' },
+  { name: 'the Fallen Scree',    x: 471, y: 127, rx: 8, ry: 4,  kind: 'scree' },
+  { name: 'the Sentinel Slip',   x: 507, y: 203, rx: 6, ry: 5,  kind: 'scree' },
   // --- the Hollybarrow-Norwick road, west of the crossing ---
-  { name: 'the Oxen Copse',      x: 335, y: 214, rx: 8,  ry: 5,  kind: 'copse' },
-  { name: 'the Long Holt',       x: 255, y: 221, rx: 7,  ry: 5,  kind: 'copse' },
+  { name: 'the Oxen Copse',      x: 237, y: 151, rx: 6, ry: 4,  kind: 'copse' },
+  { name: 'the Long Holt',       x: 180, y: 156, rx: 6, ry: 4,  kind: 'copse' },
   // --- Watersmeet, where the road runs down the river meadow ---
-  { name: 'the Meadow Mire',     x: 476, y: 342, rx: 6,  ry: 8,  kind: 'mire' },
+  { name: 'the Meadow Mire',     x: 337, y: 242, rx: 5, ry: 6,  kind: 'mire' },
   // --- the Downs road out of Eastmere ---
-  { name: 'the Sheepfold Thorns', x: 520, y: 381, rx: 8, ry: 5,  kind: 'copse' },
+  { name: 'the Sheepfold Thorns', x: 368, y: 269, rx: 6, ry: 4,  kind: 'copse' },
   // --- the Fens, where the road runs dead south ---
-  { name: 'the Drowned Holt',    x: 485, y: 378, rx: 6,  ry: 7,  kind: 'mire' },
+  { name: 'the Drowned Holt',    x: 343, y: 267, rx: 5, ry: 6,  kind: 'mire' },
   // --- second pass: the straights that surfaced once the first ten were in ---
   //
   // Placing a thing moves the road that answers it, and a moved road finds new
   // level ground to run straight across. That is not a fault in the method, it
   // is the method: each pass measures, places, and measures again. Sixteen long
   // runs became nine; these are aimed at those nine.
-  { name: 'the Hollybarrow Hedge', x: 316, y: 204, rx: 9,  ry: 5,  kind: 'copse' },
-  { name: 'the Anchor Withies',    x: 394, y: 340, rx: 7,  ry: 6,  kind: 'mire' },
-  { name: 'the Oxenlea Copse',     x: 320, y: 300, rx: 8,  ry: 6,  kind: 'copse' },
-  { name: 'the Lea Marsh',         x: 305, y: 332, rx: 6,  ry: 7,  kind: 'mire' },
-  { name: 'the Barrow Thorns',     x: 347, y: 229, rx: 6,  ry: 6,  kind: 'copse' },
+  { name: 'the Hollybarrow Hedge', x: 224, y: 144, rx: 7, ry: 4,  kind: 'copse' },
+  { name: 'the Anchor Withies',    x: 279, y: 240, rx: 6, ry: 5,  kind: 'mire' },
+  { name: 'the Oxenlea Copse',     x: 226, y: 212, rx: 6, ry: 5,  kind: 'copse' },
+  { name: 'the Lea Marsh',         x: 216, y: 235, rx: 5, ry: 6,  kind: 'mire' },
+  { name: 'the Barrow Thorns',     x: 246, y: 162, rx: 5, ry: 5,  kind: 'copse' },
   // --- third pass: nine became four, and these are the four ---
-  { name: 'the Vale Alders',    x: 432, y: 237, rx: 7,  ry: 5,  kind: 'copse' },
-  { name: 'the Millbrook Osiers', x: 497, y: 212, rx: 6, ry: 5,  kind: 'mire' },
-  { name: 'the Thornvale Holt', x: 523, y: 249, rx: 6,  ry: 6,  kind: 'copse' },
-  { name: 'the High Delving Scree', x: 711, y: 206, rx: 8, ry: 5, kind: 'scree' },
-  { name: 'the Nordhead Slip',  x: 704, y: 212, rx: 7,  ry: 5,  kind: 'scree' },
+  { name: 'the Vale Alders',    x: 306, y: 168, rx: 6, ry: 4,  kind: 'copse' },
+  { name: 'the Millbrook Osiers', x: 352, y: 150, rx: 5, ry: 4,  kind: 'mire' },
+  { name: 'the Thornvale Holt', x: 370, y: 176, rx: 5, ry: 5,  kind: 'copse' },
+  { name: 'the High Delving Scree', x: 503, y: 146, rx: 6, ry: 4, kind: 'scree' },
+  { name: 'the Nordhead Slip',  x: 498, y: 150, rx: 6, ry: 4,  kind: 'scree' },
 ];
 // which placed thing is here, if any. An ellipse, because nothing in a
 // landscape has corners.
@@ -2010,11 +2012,11 @@ const ISLES6_V6 = () => {
 const ISLES6_V7 = () => {
   const ey = emY6(), sh = bayShoreX6(ey) ?? Math.round(W * 0.7)
   return [
-    { x: sh + 20, y: ey + 24, rx: 10, ry: 7 },
-    { x: sh + 58, y: ey + 8, rx: 12, ry: 8 },        // Whiting
-    { x: 300, y: 452, rx: 9, ry: 6 },                // the Lists
+    { x: sh + Math.round(20 * W / 896), y: ey + Math.round(24 * W / 896), rx: 10, ry: 7 },
+    { x: sh + Math.round(58 * W / 896), y: ey + Math.round(8 * W / 896), rx: 12, ry: 8 },   // Whiting
+    { x: Math.round(300 * W / 896), y: Math.round(452 * H / 512), rx: 9, ry: 6 },          // the Lists
     { x: Math.round(W * 0.175), y: Math.round(H * 0.09), rx: 8, ry: 5 },
-    { x: 34, y: 30, rx: 30, ry: 22 },                // the Dragon's Isle
+    { x: Math.round(34 * W / 896), y: Math.round(30 * W / 896), rx: Math.round(30 * W / 896), ry: Math.round(22 * W / 896) },   // the Dragon's Isle
   ]
 }
 const IS_V7 = () => GEN === 'interval-expanse-v7'
@@ -2062,8 +2064,9 @@ function regionAt6(x, y) {
   for (const [tag, fx, fy, wt, jt] of SEEDS6) {
     const sx = fx * W, sy = fy * H
     const dx = x - sx, dy = (y - sy) * VSQUASH6
-    const j = meander(jt, x + y * 0.6, 150, 26) + meander(jt + 40, x - y * 0.45, 60, 9)
-    const d = (dx * dx + dy * dy) / (wt * wt) + j * 460
+    const k = K7M()
+    const j = meander(jt, (x + y * 0.6) / k, 150, 26) + meander(jt + 40, (x - y * 0.45) / k, 60, 9)
+    const d = (dx * dx + dy * dy) / (wt * wt) + j * 460 * k * k
     if (d < bd) { bd = d; best = tag }
   }
   return best
@@ -2083,14 +2086,15 @@ function biomeAt6(x, y) {
 // still unknown and freeze v6's answer for every world.
 const SRC_YF6 = () => (V7() ? 0.06 : 0.105)
 function riverX6(y) {
-  return Math.floor(W / 2) + Math.round(meander(21, y, 52, 30) + meander(22, y, 16, 6))
+  const k = K7M()
+  return Math.floor(W / 2) + Math.round(k * (meander(21, y / k, 52, 30) + meander(22, y / k, 16, 6)))
 }
 const confY6 = () => Math.round(H * 0.63)
 function marchWY6(x) {
   const cyy = confY6()
   const reach = riverX6(cyy) - 8 - x
-  const t = reach < 0 ? 0: reach > 70 ? 1: reach / 70
-  return cyy + Math.round(meander(25, x, 36, 12) * t)
+  const full = 70 * K7M(), t = reach < 0 ? 0 : reach > full ? 1 : reach / full
+  return cyy + Math.round(K7M() * meander(25, x / K7M(), 36, 12) * t)
 }
 function inRiver6(x, y) {
   const srcY = Math.round(H * SRC_YF6())
@@ -2148,8 +2152,8 @@ const isWater6 = (x, y) => inSea6(x, y) || inRiver6(x, y)
 // cobble on ground the world did not agree was a town.
 const V7 = () => GEN === 'interval-expanse-v7'
 const V7_SEED = 'solo-50'
-const W7 = [[476,324,13,8,'mere'], [430,246,7,5,'pond'], [372,262,9,6,'mere'], [540,268,3,2,'pond'], [476,92,19,10,'mere'], [566,130,4,3,'pond'], [588,88,7,5,'pond'], [700,176,8,7,'tarn'], [748,214,6,5,'tarn'], [664,236,3,3,'tarn'], [300,108,9,6,'moss'], [250,142,3,3,'moss'], [340,88,3,2,'moss'], [352,396,34,14,'mere'], [268,376,17,8,'mere'], [534,392,12,6,'mere'], [424,420,5,3,'pond'], [690,300,4,3,'pond'], [150,268,14,9,'moss']]
-const B7 = [[[700,183],[697,191],[692,197],[688,205],[683,210],[677,214],[672,221],[668,228],[665,233]],[[690,304],[696,308],[705,310],[712,316],[715,326],[714,337],[713,347],[714,358],[714,369],[711,381],[706,391],[700,399],[692,406],[683,412]],[[376,268],[381,277],[383,287],[386,297],[388,307],[391,316],[396,322],[404,325],[413,326],[423,325],[430,324],[434,322]],[[478,103],[477,113],[474,122],[470,131],[468,140],[468,148],[469,156],[468,163],[464,168],[459,171]],[[302,116],[307,126],[313,136],[319,146],[326,154],[335,160],[346,166],[358,171],[370,175],[383,179],[396,178],[409,178],[421,177],[432,177],[441,177],[449,178]],[[156,274],[160,277],[164,281],[168,286],[172,291],[176,296],[180,301],[184,306],[188,311],[192,316]]]
+const W7 = [[337,229,10,6, 'mere'], [304,174,5,4, 'pond'], [263,185,7,5, 'mere'], [382,189,3,2, 'pond'], [337,65,14,8, 'mere'], [400,92,4,3, 'pond'], [416,62,5,4, 'pond'], [495,124,6,5, 'tarn'], [529,151,5,4, 'tarn'], [470,167,3,3, 'tarn'], [212,76,7,5, 'moss'], [177,100,3,3, 'moss'], [241,62,3,2, 'moss'], [249,280,26,11, 'mere'], [190,266,13,6, 'mere'], [378,277,9,5, 'mere'], [300,297,4,3, 'pond'], [488,212,4,3, 'pond'], [106,189,11,7, 'moss']]
+const B7 = [[[495,129],[493,135],[490,139],[487,145],[483,148],[479,151],[476,156],[473,161],[471,165]],[[488,215],[492,218],[499,219],[504,223],[506,230],[505,238],[505,245],[505,253],[505,261],[503,269],[500,276],[495,282],[490,287],[483,291]],[[266,189],[270,196],[271,203],[273,210],[275,217],[277,223],[280,228],[286,230],[292,230],[299,230],[304,229],[307,228]],[[338,73],[338,80],[335,86],[333,93],[331,99],[331,105],[332,110],[331,115],[328,119],[325,121]],[[214,82],[217,89],[221,96],[226,103],[231,109],[237,113],[245,117],[253,121],[262,124],[271,127],[280,126],[289,126],[298,125],[306,125],[312,125],[318,126]],[[110,194],[113,196],[116,199],[119,202],[122,206],[125,209],[127,213],[130,216],[133,220],[136,223]]]
 
 let _w7 = null
 function inland7(x, y) {
@@ -2160,7 +2164,7 @@ function inland7(x, y) {
     // disagrees with the lake's whole shoreline -- which was all sixty-eight
     // of the remaining disagreements when this was checked tile by tile.
     const c0 = lakeC6()
-    const ALL7 = [...W7, [c0.x, c0.y, 24, 13, 'mere']]
+    const ALL7 = [...W7, [c0.x, c0.y, Math.round(24 * K7M()), Math.round(13 * K7M()), 'mere']]
     for (let i = 0; i < ALL7.length; i++) {
       const [cx, cy, rx, ry, kind] = ALL7[i]
       const k = kind === 'tarn' ? 0.10: kind === 'pond' ? 0.20: kind === 'moss' ? 0.26: 0.34
@@ -2328,8 +2332,9 @@ const params = new URLSearchParams(location.search)
 configure({
   generator: params.get('gen') || 'interval-expanse-v7',
   seed: params.get('seed') || 'tallyholm',
-  worldW: Math.max(448, parseInt(params.get('w') || '896', 10) || 896),
-  worldH: Math.max(256, parseInt(params.get('h') || '512', 10) || 512),
+  // the generator's own founding size, since the island was halved
+  worldW: Math.max(448, parseInt(params.get('w') || '634', 10) || 634),
+  worldH: Math.max(256, parseInt(params.get('h') || '362', 10) || 362),
 })
 // THE CHART DRAWS THE WORLD THAT WAS FOUNDED. Unless the URL names a generator
 // or seed, ask the live node what it actually founded and reconfigure from that,
@@ -2343,7 +2348,7 @@ async function chartTheLiveWorld() {
     const j = await r.json(); const gen = j && j.genesis
     if (!gen) return
     configure({ generator: gen.worldGenerator || GEN, seed: gen.genesisSeed || GSEED,
-      worldW: gen.worldW || 896, worldH: gen.worldH || 512 })
+      worldW: gen.worldW || 634, worldH: gen.worldH || 362 })
     const leg = document.querySelector('.maplegend code')
     if (leg && gen.worldGenerator) leg.textContent = gen.worldGenerator
     // the real roads, from the node that laid them

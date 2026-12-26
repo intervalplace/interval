@@ -26,7 +26,7 @@ const PERIODS = [40, 63]
 const OPENS = [12, 20]
 
 function genesis({ tide = true, stint = true, cap = 60, sample = 5, remembers = 8, meets = 10 } = {}) {
-  const g = makeExpanse7Genesis('stint-test', RULES, 0, 896, 512)
+  const g = makeExpanse7Genesis('stint-test', RULES, 0)
   // the real founding now carries both tables (§7dv), so a test of a world
   // WITHOUT them has to take them off rather than merely not add them
   if (tide) g.tide = { periods: [...PERIODS], opens: [...OPENS] }; else delete g.tide

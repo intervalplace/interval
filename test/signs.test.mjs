@@ -26,7 +26,7 @@ import * as WG from '../worldgen-any.mjs'
 
 const g = WG.foundGenesis('interval-expanse-v7', 'solo-538',
   '6cde7f4e2631a1af4ff405cb51d1bf78f66ba3ec83531d18adee6599d8ca1cdd',
-  1789813895202, 896, 512)
+  1789813895202)
 const world = WG.buildWorld(g)
 const nodes = Object.entries(world.nodes ?? {})
 

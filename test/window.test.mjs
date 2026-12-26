@@ -1510,7 +1510,7 @@ test('the window knows the same crossing sites the generator lays', async () => 
   assert.deepEqual(mine, theirs, 'the window offers a crossing the generator does not lay, or misses one')
   // and the rate, which the window offers as a choice
   const per = Number(win.match(/const PER_LAY = (\d+)/)[1])
-  const g = WG.makeExpanse7Genesis('rate', 'a'.repeat(64), 0, 896, 512)
+  const g = WG.makeExpanse7Genesis('rate', 'a'.repeat(64), 0)
   assert.equal(per, g.span.perLay, 'the window offers a different number of planks than the founding allows')
 })
 
@@ -1968,7 +1968,7 @@ test('every node type the island stands up, drawScene has a branch for', async (
   const WG = await import('../worldgen-any.mjs')
   const g = WG.foundGenesis('interval-expanse-v7', 'undrawn-check',
     '6cde7f4e2631a1af4ff405cb51d1bf78f66ba3ec83531d18adee6599d8ca1cdd',
-    1789813895202, 896, 512)
+    1789813895202)
   const _quiet = console.warn; console.warn = () => {}
   const world = WG.buildWorld(g)
   console.warn = _quiet

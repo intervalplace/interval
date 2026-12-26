@@ -111,46 +111,46 @@ export const COUNTRY_WORKS = {
 // what they are for. The downs works are spread across the chalk between the
 // Barrow and the sea. The camps sit on the only inland shore the island has.
 export const COUNTRY_SEATS = [
-  { kind: 'stilt-hut', x: 642, y: 361, name: 'the Causeway Hut' },
-  { kind: 'eel-traps', x: 652, y: 396, name: null },
-  { kind: 'peat-cutting', x: 661, y: 396, name: 'the Turf Pits' },
-  { kind: 'eel-traps', x: 682, y: 403, name: null },
-  { kind: 'fowler', x: 691, y: 399, name: 'the Fowler\'s Hide' },
-  { kind: 'stilt-hut', x: 472, y: 403, name: 'Reedhouse' },
-  { kind: 'peat-cutting', x: 440, y: 400, name: 'the Fen Turbary' },
-  { kind: 'eel-traps', x: 449, y: 405, name: null },
-  { kind: 'fowler', x: 420, y: 392, name: null },
-  { kind: 'stilt-hut', x: 396, y: 386, name: 'Sallowstead' },
-  { kind: 'peat-cutting', x: 366, y: 380, name: null },
-  { kind: 'fowler', x: 330, y: 372, name: null },
-  { kind: 'stilt-hut', x: 300, y: 366, name: 'Lowhithe' },
-  { kind: 'eel-traps', x: 262, y: 362, name: null },
-  { kind: 'peat-cutting', x: 234, y: 358, name: 'the West Turbary' },
-  { kind: 'fowler', x: 499, y: 419, name: null },
-  { kind: 'peat-cutting', x: 520, y: 408, name: null },
-  { kind: 'fold', x: 600, y: 330, name: null },
-  { kind: 'dew-pond', x: 610, y: 337, name: 'the Upper Dew Pond' },
-  { kind: 'shepherd-hut', x: 592, y: 322, name: 'Highfold' },
-  { kind: 'fold', x: 659, y: 319, name: null },
-  { kind: 'dew-pond', x: 672, y: 326, name: null },
-  { kind: 'fold', x: 702, y: 337, name: null },
-  { kind: 'shepherd-hut', x: 688, y: 334, name: 'Whitelease' },
-  { kind: 'fold', x: 720, y: 300, name: null },
-  { kind: 'dew-pond', x: 732, y: 306, name: null },
-  { kind: 'fold', x: 559, y: 349, name: null },
-  { kind: 'shepherd-hut', x: 548, y: 344, name: 'Barrowlease' },
-  { kind: 'fold', x: 620, y: 380, name: null },
-  { kind: 'dew-pond', x: 624, y: 388, name: 'the Long Dew Pond' },
+  { kind: 'stilt-hut', x: 445, y: 248, name: 'the Causeway Hut' },
+  { kind: 'eel-traps', x: 454, y: 288, name: null },
+  { kind: 'peat-cutting', x: 463, y: 288, name: 'the Turf Pits' },
+  { kind: 'eel-traps', x: 485, y: 288, name: null },
+  { kind: 'fowler', x: 490, y: 283, name: 'the Fowler\'s Hide' },
+  { kind: 'stilt-hut', x: 342, y: 270, name: 'Reedhouse' },
+  { kind: 'peat-cutting', x: 311, y: 270, name: 'the Fen Turbary' },
+  { kind: 'eel-traps', x: 324, y: 275, name: null },
+  { kind: 'fowler', x: 297, y: 277, name: null },
+  { kind: 'stilt-hut', x: 280, y: 273, name: 'Sallowstead' },
+  { kind: 'peat-cutting', x: 259, y: 269, name: null },
+  { kind: 'fowler', x: 234, y: 263, name: null },
+  { kind: 'stilt-hut', x: 212, y: 259, name: 'Lowhithe' },
+  { kind: 'eel-traps', x: 185, y: 256, name: null },
+  { kind: 'peat-cutting', x: 166, y: 253, name: 'the West Turbary' },
+  { kind: 'fowler', x: 359, y: 290, name: null },
+  { kind: 'peat-cutting', x: 368, y: 288, name: null },
+  { kind: 'fold', x: 425, y: 233, name: null },
+  { kind: 'dew-pond', x: 432, y: 238, name: 'the Upper Dew Pond' },
+  { kind: 'shepherd-hut', x: 419, y: 228, name: 'Highfold' },
+  { kind: 'fold', x: 466, y: 226, name: null },
+  { kind: 'dew-pond', x: 476, y: 230, name: null },
+  { kind: 'fold', x: 497, y: 238, name: null },
+  { kind: 'shepherd-hut', x: 487, y: 236, name: 'Whitelease' },
+  { kind: 'fold', x: 509, y: 212, name: null },
+  { kind: 'dew-pond', x: 518, y: 216, name: null },
+  { kind: 'fold', x: 396, y: 247, name: null },
+  { kind: 'shepherd-hut', x: 388, y: 243, name: 'Barrowlease' },
+  { kind: 'fold', x: 432, y: 267, name: null },
+  { kind: 'dew-pond', x: 432, y: 274, name: 'the Long Dew Pond' },
   // NO FOLD at 692,406: that corner of the chalk is the Sheep Beck's mouth
   // and four of its sixteen hedge tiles stood in the water. The seat tool
   // could not move it -- its neighbours had already claimed the dry ground
   // round it -- and a ninth fold is not worth a drowned one.
-  { kind: 'shepherd-hut', x: 668, y: 352, name: 'Sheepwalk' },
-  { kind: 'fold', x: 721, y: 341, name: null },
-  { kind: 'dew-pond', x: 731, y: 335, name: null },
-  { kind: 'fold', x: 534, y: 314, name: null },
-  { kind: 'shepherd-hut', x: 499, y: 315, name: 'Barrowfoot' },
-  { kind: 'fish-camp', x: 657, y: 92, name: 'the Stillwater Camp' },
+  { kind: 'shepherd-hut', x: 473, y: 246, name: 'Sheepwalk' },
+  { kind: 'fold', x: 510, y: 241, name: null },
+  { kind: 'dew-pond', x: 517, y: 237, name: null },
+  { kind: 'fold', x: 378, y: 222, name: null },
+  { kind: 'shepherd-hut', x: 353, y: 223, name: 'Barrowfoot' },
+  { kind: 'fish-camp', x: 465, y: 65, name: 'the Stillwater Camp' },
   // Stillwater's traps, on the south-west shore. Four earlier seats for these
   // laid nothing at all -- in open water they were built and then swept (a node
   // with no walkable tile beside it is unreachable and the founding is right to
@@ -158,8 +158,8 @@ export const COUNTRY_SEATS = [
   // one lays all eight. The lesson is not about eels: it is that "the tile
   // looks empty" and "a drawing may stand here" are different questions, and
   // only the founding can answer the second.
-  { kind: 'eel-traps', x: 648, y: 122, name: null },
-  { kind: 'fish-camp', x: 662, y: 124, name: 'the South Landing' },
+  { kind: 'eel-traps', x: 459, y: 86, name: null },
+  { kind: 'fish-camp', x: 468, y: 88, name: 'the South Landing' },
 ]
 
 // THE DROVE ROAD. Sheep are walked to market, and the track they are walked
@@ -206,22 +206,22 @@ export const QUAYS = [
   // raft. This is the other end of that: a jetty that does not leave it.
   // Turned to follow the water out instead, keeping the dry first tile that
   // makes it reachable, and every tile after it is sea.
-  { name: 'the North Quay', path: [[664, 362], [665, 362], [666, 361], [667, 361], [668, 360], [669, 360]] },
+  { name: 'the North Quay', path: [[468,250],[469,250],[470,249],[471,249],[472,248],[473,248]] },
   // and the working quay, off the bank below the town
-  { name: 'the Fish Quay', path: [[666, 368], [667, 367], [668, 366], [669, 365], [670, 364], [671, 363]] },
+  { name: 'the Fish Quay', path: [[472,258],[473,257],[474,256],[475,255],[476,254],[477,253]] },
 ]
 
 export const TRACKS = [
   // from the Greenhollow-Kingswood road, north-east to the Stillwater camp
-  [[610, 72], [620, 76], [630, 80], [638, 85], [645, 89], [652, 92], [657, 96]],
+  [[446,47], [454,51], [454,53], [450,61], [456,63], [461,65], [465,68]],
   // and down the western shore to the south landing
-  [[657, 100], [654, 106], [652, 113], [654, 119], [659, 124]],
+  [[465,71], [463,75], [461,80], [463,84], [466,88]],
   // the road below the lake up to the south landing, so the shore is a THROUGH
   // route rather than a dead end -- a shore you pass is a shore you notice
-  [[660, 172], [661, 162], [660, 152], [662, 142], [661, 132], [660, 126]],
+  [[467,122], [468,115], [467,107], [468,100], [468,93], [467,89]],
 ]
 
 export const DROVE = [
-  [560, 352], [580, 344], [600, 334], [620, 330], [640, 326], [660, 322],
-  [680, 328], [700, 342], [710, 356], [712, 372], [706, 388], [694, 396],
+  [396,249], [410,243], [425,236], [439,233], [453,230], [467,228],
+  [481,232], [495,242], [502,252], [504,263], [500,274], [491,280],
 ]

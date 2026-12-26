@@ -134,7 +134,7 @@ export const PLACES_V7 = {
   // nobody put them. This is a graveyard: walled, gated, laid out in rows, with
   // a mort-house and a mourner and yews at the corners. Somebody dug these.
   moorgrave: {
-    name: 'the Moorgrave', at: { x: 330, y: 118 }, locale: 'ninestone', floors: true,
+    name: 'the Moorgrave', at: { x: 232, y: 80 }, locale: 'ninestone', floors: true,
     sign: 'the Moorgrave',
     rows: [
       '~~~RRRRRRRRRRRRRRRRRRRRRRR~~~',

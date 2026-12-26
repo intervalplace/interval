@@ -405,94 +405,94 @@ export const SCENES = [
 // ---------------------------------------------------------------------------
 export const SCENE_SEATS = [
   // ---- THE GREENWOOD: 12 ----
-  { tag: 'the-splitting-yard', x: 322, y: 22 },   // The Splitting Yard
-  { tag: 'the-felling', x: 362, y: 34 },   // The Felling
-  { tag: 'the-charcoal-road', x: 434, y: 50 },   // The Charcoal Road
-  { tag: 'the-sawpit-trestle', x: 462, y: 58 },   // The Sawpit Trestle
-  { tag: 'the-windthrow', x: 410, y: 62 },   // The Windthrow
-  { tag: 'hollychase-stand', x: 426, y: 86 },   // The Hollychase Stand
-  { tag: 'the-old-coppice', x: 586, y: 98 },   // The Old Coppice
-  { tag: 'the-bee-clearing', x: 374, y: 102 },   // The Bee Clearing
-  { tag: 'the-deer-leap', x: 502, y: 110 },   // The Deer Leap
-  { tag: 'the-rag-thorn', x: 414, y: 114 },   // The Rag Thorn
-  { tag: 'the-lost-boundary', x: 602, y: 122 },   // The Lost Boundary
-  { tag: 'blackmans-clamp', x: 598, y: 158 },   // Blackman’s Clamp
+  { tag: 'the-splitting-yard', x: 228, y: 16 },   // The Splitting Yard
+  { tag: 'the-felling', x: 255, y: 22 },   // The Felling
+  { tag: 'the-charcoal-road', x: 307, y: 35 },   // The Charcoal Road
+  { tag: 'the-sawpit-trestle', x: 327, y: 41 },   // The Sawpit Trestle
+  { tag: 'the-windthrow', x: 290, y: 43 },   // The Windthrow
+  { tag: 'hollychase-stand', x: 301, y: 61 },   // The Hollychase Stand
+  { tag: 'the-old-coppice', x: 416, y: 70 },   // The Old Coppice
+  { tag: 'the-bee-clearing', x: 265, y: 72 },   // The Bee Clearing
+  { tag: 'the-deer-leap', x: 353, y: 79 },   // The Deer Leap
+  { tag: 'the-rag-thorn', x: 293, y: 81 },   // The Rag Thorn
+  { tag: 'the-lost-boundary', x: 426, y: 86 },   // The Lost Boundary
+  { tag: 'blackmans-clamp', x: 423, y: 111 },   // Blackman’s Clamp
   // ---- THE HEARTLANDS: 12 ----
-  { tag: 'the-crows-field', x: 242, y: 182 },   // The Crow’s Field
-  { tag: 'lanes-end', x: 566, y: 198 },   // Lane’s End
-  { tag: 'the-wayside', x: 410, y: 202 },   // The Wayside
-  { tag: 'the-milestone-oaks', x: 430, y: 218 },   // The Milestone Oaks
-  { tag: 'the-tithe-trestle', x: 374, y: 234 },   // The Tithe Trestle
-  { tag: 'the-garden', x: 294, y: 246 },   // The Garden
-  { tag: 'harvest-corner', x: 334, y: 258 },   // Harvest Corner
-  { tag: 'the-cart-willows', x: 390, y: 258 },   // The Cart Willows
-  { tag: 'the-orchard-corner', x: 514, y: 266 },   // The Orchard Corner
-  { tag: 'the-apiary', x: 242, y: 270 },   // The Apiary
-  { tag: 'the-half-built', x: 550, y: 290 },   // The Half-Built
-  { tag: 'the-haywards-post', x: 446, y: 346 },   // The Hayward’s Post
+  { tag: 'the-crows-field', x: 171, y: 129 },   // The Crow’s Field
+  { tag: 'lanes-end', x: 404, y: 138 },   // Lane’s End
+  { tag: 'the-wayside', x: 289, y: 142 },   // The Wayside
+  { tag: 'the-milestone-oaks', x: 307, y: 151 },   // The Milestone Oaks
+  { tag: 'the-tithe-trestle', x: 265, y: 165 },   // The Tithe Trestle
+  { tag: 'the-garden', x: 200, y: 188 },   // The Garden
+  { tag: 'harvest-corner', x: 235, y: 181 },   // Harvest Corner
+  { tag: 'the-cart-willows', x: 274, y: 180 },   // The Cart Willows
+  { tag: 'the-orchard-corner', x: 370, y: 191 },   // The Orchard Corner
+  { tag: 'the-apiary', x: 174, y: 192 },   // The Apiary
+  { tag: 'the-half-built', x: 389, y: 205 },   // The Half-Built
+  { tag: 'the-haywards-post', x: 314, y: 244 },   // The Hayward’s Post
   // ---- THE DOWNS: 12 ----
-  { tag: 'the-dew-pond', x: 650, y: 290 },   // The Dew Pond
-  { tag: 'the-salt-track', x: 626, y: 302 },   // The Salt Track
-  { tag: 'the-hurdle-store', x: 754, y: 310 },   // The Hurdle Store
-  { tag: 'the-dry-valley', x: 530, y: 342 },   // The Dry Valley
-  { tag: 'the-shepherds-mark', x: 510, y: 354 },   // The Shepherd’s Mark
-  { tag: 'the-chalk-digging', x: 542, y: 358 },   // The Chalk Digging
-  { tag: 'the-drove-halt', x: 458, y: 362 },   // The Drove Halt
-  { tag: 'the-lambing-pens', x: 490, y: 366 },   // The Lambing Pens
-  { tag: 'the-white-cut', x: 586, y: 378 },   // The White Cut
-  { tag: 'the-wool-thorn', x: 542, y: 402 },   // The Wool Thorn
-  { tag: 'the-lost-flock', x: 574, y: 406 },   // The Lost Flock
-  { tag: 'the-watchers-cairn', x: 634, y: 406 },   // The Watcher’s Cairn
+  { tag: 'the-dew-pond', x: 460, y: 205 },   // The Dew Pond
+  { tag: 'the-salt-track', x: 443, y: 214 },   // The Salt Track
+  { tag: 'the-hurdle-store', x: 535, y: 217 },   // The Hurdle Store
+  { tag: 'the-dry-valley', x: 375, y: 242 },   // The Dry Valley
+  { tag: 'the-shepherds-mark', x: 361, y: 250 },   // The Shepherd’s Mark
+  { tag: 'the-chalk-digging', x: 384, y: 253 },   // The Chalk Digging
+  { tag: 'the-drove-halt', x: 324, y: 259 },   // The Drove Halt
+  { tag: 'the-lambing-pens', x: 347, y: 259 },   // The Lambing Pens
+  { tag: 'the-white-cut', x: 415, y: 267 },   // The White Cut
+  { tag: 'the-wool-thorn', x: 384, y: 284 },   // The Wool Thorn
+  { tag: 'the-lost-flock', x: 406, y: 279 },   // The Lost Flock
+  { tag: 'the-watchers-cairn', x: 446, y: 290 },   // The Watcher’s Cairn
   // ---- THE MOOR: 12 ----
-  { tag: 'the-black-cut', x: 266, y: 82 },   // The Black Cut
-  { tag: 'the-lost-ewe', x: 334, y: 82 },   // The Lost Ewe
-  { tag: 'the-drowned-thorn', x: 310, y: 86 },   // The Drowned Thorn
-  { tag: 'the-bog-pools', x: 278, y: 106 },   // The Bog Pools
-  { tag: 'the-peat-road', x: 318, y: 110 },   // The Peat Road
-  { tag: 'the-turf-stacks', x: 398, y: 126 },   // The Turf Stacks
-  { tag: 'the-peat-cutting', x: 298, y: 130 },   // The Peat Cutting
-  { tag: 'the-nine-that-fell', x: 270, y: 138 },   // The Nine That Fell
-  { tag: 'the-shieling', x: 362, y: 138 },   // The Shieling
-  { tag: 'the-moor-cross', x: 338, y: 150 },   // The Moor Cross
-  { tag: 'the-gibbet-road', x: 314, y: 154 },   // The Gibbet Road
-  { tag: 'the-fallen-circle', x: 282, y: 158 },   // The Fallen Circle
+  { tag: 'the-black-cut', x: 188, y: 58 },   // The Black Cut
+  { tag: 'the-lost-ewe', x: 236, y: 58 },   // The Lost Ewe
+  { tag: 'the-drowned-thorn', x: 219, y: 61 },   // The Drowned Thorn
+  { tag: 'the-bog-pools', x: 197, y: 75 },   // The Bog Pools
+  { tag: 'the-peat-road', x: 222, y: 77 },   // The Peat Road
+  { tag: 'the-turf-stacks', x: 282, y: 89 },   // The Turf Stacks
+  { tag: 'the-peat-cutting', x: 211, y: 92 },   // The Peat Cutting
+  { tag: 'the-nine-that-fell', x: 189, y: 96 },   // The Nine That Fell
+  { tag: 'the-shieling', x: 258, y: 98 },   // The Shieling
+  { tag: 'the-moor-cross', x: 239, y: 108 },   // The Moor Cross
+  { tag: 'the-gibbet-road', x: 223, y: 108 },   // The Gibbet Road
+  { tag: 'the-fallen-circle', x: 197, y: 115 },   // The Fallen Circle
   // ---- THE FENS: 12 ----
-  { tag: 'the-cut-and-stack', x: 310, y: 338 },   // The Cut and Stack
-  { tag: 'the-fen-thorn', x: 346, y: 350 },   // The Fen Thorn
-  { tag: 'the-reed-beds', x: 278, y: 366 },   // The Reed Beds
-  { tag: 'the-trap-line', x: 250, y: 382 },   // The Trap Line
-  { tag: 'the-sunken-fold', x: 334, y: 382 },   // The Sunken Fold
-  { tag: 'the-boat-out', x: 434, y: 382 },   // The Boat Out
-  { tag: 'the-withy-cutting', x: 206, y: 390 },   // The Withy Cutting
-  { tag: 'the-drowned-wall', x: 230, y: 402 },   // The Drowned Wall
-  { tag: 'the-fen-hearth', x: 390, y: 414 },   // The Fen Hearth
-  { tag: 'the-old-landing', x: 426, y: 414 },   // The Old Landing
-  { tag: 'the-staithe', x: 514, y: 414 },   // The Staithe
-  { tag: 'the-eel-stand', x: 290, y: 422 },   // The Eel Stand
+  { tag: 'the-cut-and-stack', x: 218, y: 238 },   // The Cut and Stack
+  { tag: 'the-fen-thorn', x: 245, y: 247 },   // The Fen Thorn
+  { tag: 'the-reed-beds', x: 197, y: 259 },   // The Reed Beds
+  { tag: 'the-trap-line', x: 177, y: 270 },   // The Trap Line
+  { tag: 'the-sunken-fold', x: 234, y: 268 },   // The Sunken Fold
+  { tag: 'the-boat-out', x: 307, y: 270 },   // The Boat Out
+  { tag: 'the-withy-cutting', x: 152, y: 279 },   // The Withy Cutting
+  { tag: 'the-drowned-wall', x: 163, y: 284 },   // The Drowned Wall
+  { tag: 'the-fen-hearth', x: 275, y: 292 },   // The Fen Hearth
+  { tag: 'the-old-landing', x: 295, y: 280 },   // The Old Landing
+  { tag: 'the-staithe', x: 364, y: 293 },   // The Staithe
+  { tag: 'the-eel-stand', x: 205, y: 298 },   // The Eel Stand
   // ---- THE CRAGS: 12 ----
-  { tag: 'the-scree-cairns', x: 626, y: 170 },   // The Scree Cairns
-  { tag: 'the-counting-post', x: 682, y: 170 },   // The Counting Post
-  { tag: 'the-quarry-road', x: 718, y: 174 },   // The Quarry Road
-  { tag: 'the-ladder-pitch', x: 754, y: 186 },   // The Ladder Pitch
-  { tag: 'the-crag-camp', x: 678, y: 206 },   // The Crag Camp
-  { tag: 'the-old-working', x: 650, y: 210 },   // The Old Working
-  { tag: 'the-broken-winch', x: 690, y: 230 },   // The Broken Winch
-  { tag: 'the-shot-face', x: 730, y: 242 },   // The Shot Face
-  { tag: 'the-adit', x: 702, y: 246 },   // The Adit
-  { tag: 'the-ore-heaps', x: 714, y: 262 },   // The Ore Heaps
-  { tag: 'the-cave-mouth', x: 774, y: 262 },   // The Cave Mouth
-  { tag: 'the-glass-stone', x: 762, y: 290 },   // The Glass Stone
+  { tag: 'the-scree-cairns', x: 443, y: 120 },   // The Scree Cairns
+  { tag: 'the-counting-post', x: 483, y: 120 },   // The Counting Post
+  { tag: 'the-quarry-road', x: 508, y: 123 },   // The Quarry Road
+  { tag: 'the-ladder-pitch', x: 535, y: 132 },   // The Ladder Pitch
+  { tag: 'the-crag-camp', x: 480, y: 146 },   // The Crag Camp
+  { tag: 'the-old-working', x: 460, y: 148 },   // The Old Working
+  { tag: 'the-broken-winch', x: 488, y: 163 },   // The Broken Winch
+  { tag: 'the-shot-face', x: 517, y: 170 },   // The Shot Face
+  { tag: 'the-adit', x: 496, y: 175 },   // The Adit
+  { tag: 'the-ore-heaps', x: 504, y: 184 },   // The Ore Heaps
+  { tag: 'the-cave-mouth', x: 545, y: 192 },   // The Cave Mouth
+  { tag: 'the-glass-stone', x: 539, y: 205 },   // The Glass Stone
   // ---- THE WILDS: 12 ----
-  { tag: 'the-scorch', x: 170, y: 182 },   // The Scorch
-  { tag: 'the-ash-pit', x: 82, y: 194 },   // The Ash Pit
-  { tag: 'the-daubs', x: 150, y: 202 },   // The Daubs
-  { tag: 'the-bone-field', x: 182, y: 206 },   // The Bone Field
-  { tag: 'the-last-fire', x: 66, y: 214 },   // The Last Fire
-  { tag: 'the-burnt-stand', x: 170, y: 226 },   // The Burnt Stand
-  { tag: 'the-hanging-tree', x: 50, y: 270 },   // The Hanging Tree
-  { tag: 'somebody-camped', x: 178, y: 286 },   // Somebody Camped Here
-  { tag: 'the-web', x: 98, y: 306 },   // The Web
-  { tag: 'the-grave-row', x: 130, y: 310 },   // The Grave Row
-  { tag: 'the-barricade', x: 110, y: 322 },   // The Barricade
-  { tag: 'the-broken-stones', x: 150, y: 326 },   // The Broken Stones
+  { tag: 'the-scorch', x: 122, y: 127 },   // The Scorch
+  { tag: 'the-ash-pit', x: 59, y: 137 },   // The Ash Pit
+  { tag: 'the-daubs', x: 112, y: 148 },   // The Daubs
+  { tag: 'the-bone-field', x: 129, y: 146 },   // The Bone Field
+  { tag: 'the-last-fire', x: 47, y: 151 },   // The Last Fire
+  { tag: 'the-burnt-stand', x: 120, y: 160 },   // The Burnt Stand
+  { tag: 'the-hanging-tree', x: 35, y: 190 },   // The Hanging Tree
+  { tag: 'somebody-camped', x: 126, y: 202 },   // Somebody Camped Here
+  { tag: 'the-web', x: 53, y: 200 },   // The Web
+  { tag: 'the-grave-row', x: 102, y: 228 },   // The Grave Row
+  { tag: 'the-barricade', x: 90, y: 234 },   // The Barricade
+  { tag: 'the-broken-stones', x: 106, y: 230 },   // The Broken Stones
 ]

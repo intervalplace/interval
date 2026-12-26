@@ -25,7 +25,7 @@ import { PLACES_V7 } from '../worldgen-places-v7.mjs'
 import { readFileSync } from 'node:fs'
 
 const g = WG.foundGenesis('interval-expanse-v7', 'cave-test', 'a'.repeat(64),
-  1789813895202, 896, 512)
+  1789813895202)
 const G = WG.generatorFor(g)
 
 test('the Smother says what its ground is', () => {
@@ -44,8 +44,8 @@ test('the generator returns it, and the mouth is inside it', () => {
 
 test('it is a chamber and not a handful of tiles', () => {
   let cave = 0
-  for (let y = 0; y < 512; y++) {
-    for (let x = 0; x < 896; x++) if (G.groundKindAt(g, x, y) === 'cave') cave++
+  for (let y = 0; y < g.worldH; y++) {
+    for (let x = 0; x < g.worldW; x++) if (G.groundKindAt(g, x, y) === 'cave') cave++
   }
   // a hundred and fifty-two on the founded island. The bar is loose on purpose:
   // the drawing may change and a cave is still a cave. What this catches is the
