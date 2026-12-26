@@ -63,7 +63,7 @@ test('no write reaches the caller\'s state: one citizen striking another', () =>
     const w = world()
     return w
   }, {
-    inputs: (s, ids) => [sign(ids[0], { type: 'attackp', targetId: ids[1].playerId, style: 'even' }, s)],
+    inputs: (s, ids) => [sign(ids[0], { type: 'attackp', targetId: ids[1].playerId }, s)],
   }))
   assert.equal(leak, null, leak ?? '')
 })
@@ -74,7 +74,7 @@ test('no write reaches the caller\'s state: a beast choosing a victim', () => {
     E.addMob(w.s, 'gob', 'goblin', 11, 10)
     return w
   }, {
-    inputs: (s, ids) => [sign(ids[0], { type: 'attack', mobId: 'gob', style: 'force' }, s)],
+    inputs: (s, ids) => [sign(ids[0], { type: 'attack', mobId: 'gob' }, s)],
   }))
   assert.equal(leak, null, leak ?? '')
 })
@@ -122,7 +122,7 @@ test('dirty and fast clones agree byte for byte through a fight', () => {
       ids.forEach((id, i) => E.addPlayer(s, id.playerId, 10 + i, 10))
       for (const id of ids) s.players[id.playerId].skills.prowess = E.XP_TABLE[60]
       E.addMob(s, 'gob', 'goblin', 12, 10)
-      s = E.nextState(s, [sign(ids[0], { type: 'attackp', targetId: ids[1].playerId, style: 'even' }, s)])
+      s = E.nextState(s, [sign(ids[0], { type: 'attackp', targetId: ids[1].playerId }, s)])
       for (let i = 0; i < 30; i++) s = E.nextState(s, [])
       return E.stateHash(s)
     } finally { E._phase2Testing.setClone(null) }

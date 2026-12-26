@@ -1179,12 +1179,12 @@ page('', `
 // they cannot see, with nothing in the book about it, has been given a bug
 // rather than a rule.
 //
-// The window draws all six now, which is what makes them worth naming here: a
+// The window draws all five now, which is what makes them worth naming here: a
 // reader can look at somebody and match what they see to a word on this page.
 page('', `
   ${h('What a spell leaves on you')}
   ${pd(`A spell is cast in one interval and is over. What it leaves on the
-      person it hit is not, and there are six of these. You will meet them
+      person it hit is not, and there are five of these. You will meet them
       before you ever cast anything.`)}
   <table class="tight rites">
     <tr><td class="k">stilled</td><td>You cannot strike. It wears off.</td></tr>
@@ -1192,12 +1192,11 @@ page('', `
     <tr><td class="k">burning</td><td>You lose health every interval until it goes out.</td></tr>
     <tr><td class="k">rotting</td><td>The same, slower, and it came from the barrow book.</td></tr>
     <tr><td class="k">withered</td><td>Your blows land for less while it lasts.</td></tr>
-    <tr><td class="k">branded</td><td>A mark on you that others can see.</td></tr>
   </table>
   ${orn}
   ${p(`Each of them ends by itself after a number of intervals. Nothing you
       carry removes one early, and dying does not clear them either.`)}
-  ${p(`<i>You can see all six on somebody from across a square, which is the
+  ${p(`<i>You can see all five on somebody from across a square, which is the
       only warning this world gives you that a stranger has already cast.</i>`)}`)
 
 // ---- DYING ----
@@ -1206,9 +1205,10 @@ page('', `
 // killed, which is the one rule a reader most needs before it happens to them.
 page('', `
   ${h('Dying')}
-  ${pd(`When you are killed you drop everything you were carrying. It lies on
-      the ground where you fell, for anyone to pick up, and it rots after a
-      while like anything else left out.`)}
+  ${pd(`When you are killed you lose what you were carrying and wearing.
+      Struck down by another citizen in the Wilds, it spills where you fell
+      for anyone to pick up, and rots after a while like anything else left
+      out. Anywhere else, or to a beast, it is simply gone.`)}
   ${p(`The world pauses over you for ${CONST('DEATH_TICKS')} intervals and
       then gives you back whole${RETURN_TO ? `, at ${RETURN_TO}` : ''},
       wherever on the island you fell. Nothing is taken from your crafts:
@@ -1231,10 +1231,14 @@ page('', `
   ${orn}
   ${h('What can be saved')}
   ${p(`At mourning ${CONST('PRAYER_KEEP')} the most valuable priced thing
-      you are carrying survives your death. Priced means a stall somewhere
-      asks a price for it: the ore, the blades, the plate. What this world is
-      really worth keeping is on no such list, and a sigil, a chart or an old
-      chain is exactly as losable as it always was.`)}
+      you are carrying survives your death, and at mastery the two most
+      valuable do. Priced means a stall somewhere asks a price for it: the
+      ore, the blades, the plate. A sigil, a chart or an old chain is on no
+      such list. Mourning is learned by laying bones to rest beside an
+      ossuary, at the monastery on the Downs, the Moorgrave or the Boneyard.`)}
+  ${p(`<b>Nothing comes home from the Wilds.</b> Die there, to anybody or
+      anything, and you keep nothing but your keepsakes, however well you
+      mourn.`)}
   ${p(`Somebody with a goo-staff can also seal your dropped pack where it
       lies, which holds it for you and stops it rotting. See the spells.`)}`)
 
@@ -1269,7 +1273,8 @@ page('', `
       something worth taking.`)}
   ${p(`Magic will not carry you out of it, and nothing else will: this world
       has no way to step out of one place and into another. You walk out of
-      the Wilds or you die in them.`)}
+      the Wilds or you die in them, and if you die in them nothing you carried
+      comes home.`)}
   ${orn}
   ${h('The Lists')}
   ${pd(`An isle off Fenmarch, reached by boat. Anybody may strike anybody, and
@@ -1403,13 +1408,14 @@ const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
 const word = (n) => WORDS[n] ?? String(n)
 page('', `
   ${h('Gambits')}
-  ${p(`Seven weapons have a move of their own. Blows is how many it lands.
-      Recovery is how many intervals your arm is spent for afterwards. Costs
-      is that recovery measured against the weapon's ordinary swing: how many
-      normal blows you gave up to make this one.`)}
+  ${p(`Seven weapons have a move of their own, and it may be spent on a
+      citizen or a beast. Blows is how many it lands. Rests is how many
+      intervals pass before your arm can strike again. Costs is that rest
+      measured against the weapon's ordinary swing: how many normal blows you
+      gave up to make this one.`)}
   <table class="tight gambits">
     <tr class="head"><td></td><td></td><td></td>
-        <td class="lv">blows</td><td class="lv">recovery</td>
+        <td class="lv">blows</td><td class="lv">rests</td>
         <td class="lv">costs</td></tr>
     ${gambits.map(([w, g]) => {
       // WORKED OUT, NOT QUOTED. The engine's own note says a gambit "costs TWO
@@ -1418,7 +1424,9 @@ page('', `
       // instead, so the default never applies and the real figure runs from
       // three quarters of a blow to four.
       const every = g.every ?? 2
-      const rec = g.rec ?? every * 2
+      const rec0 = g.rec ?? every * 2
+      // §65d: the arm is ready again this many intervals after the gambit
+      const rec = (g.gambit === 'now' ? Math.max(1, rec0 - 1) : Math.max(1, rec0 - every)) + every
       const cost = rec / every
       return `<tr>
       <td class="em">${pic(w)}</td>
@@ -1448,7 +1456,7 @@ page('', `
   ${p(`What a gambit costs is not the same for every weapon. The recovery is
       measured against that weapon's own swing, so the cost column on the
       previous page is how many ordinary blows you gave up for it: four for a
-      quick dagger, two for a mell, less than one for a handgonne.`)}
+      quick dagger, two for a mell, and never less than a swing and a part.`)}
   ${p(`Each kind is meant to pay that cost back in its own coin. A flurry pays
       in blows, a whole in size, a now in timing, a far in distance.`)}
   ${p(`Master your own craft and the arm comes back a quarter sooner, which is
@@ -1899,7 +1907,7 @@ page('', `
   ${p(`A keepsake is worn and defends nothing. It has no price, so it cannot be
       turned into coin. It cannot be traded, sold, sealed into a load or
       dropped. It may be put in your vault, and it comes home with you from
-      every death, branded or on the Lists.`)}`)
+      every death, in the Wilds or on the Lists.`)}`)
 
 page('', `
   ${h('If this world stops')}

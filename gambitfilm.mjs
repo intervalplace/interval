@@ -74,7 +74,7 @@ function sceneFor (item) {
   // carried no `since`, so it defaulted to zero, 601 is odd, and every film
   // so far caught the citizen on the OFF beat, standing in the small ready
   // guard. The swing was there the whole time and was never pointed at.
-  p.action = { type: 'attack', mobId: 'm1', since: 601, style: 'even' }
+  p.action = { type: 'attack', mobId: 'm1', since: 601 }
   return { me, before, after: JSON.parse(JSON.stringify(s)) }
 }
 

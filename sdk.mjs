@@ -123,8 +123,7 @@ export class IntervalClient {
   settle() { return this.#send({ type: 'settle' }) }
   untrade() { return this.#send({ type: 'untrade' }) }
   cook(slot) { return this.#send({ type: 'cook', slot }) }
-  // §6as-iii: style is 'even' (the split), 'aim' (attack) or 'force' (strength)
-  attack(mobId, style = 'even') { return this.#send({ type: 'attack', mobId, style }) }
+  attack(mobId) { return this.#send({ type: 'attack', mobId }) }
   eat(slot) { return this.#send({ type: 'eat', slot }) }
   drop(slot) { return this.#send({ type: 'drop', slot }) }
   // §7dk: taking another citizen's pile is a deliberate act and the engine
@@ -134,7 +133,7 @@ export class IntervalClient {
   light(slot) { return this.#send({ type: 'light', slot }) }
   bury(slot) { return this.#send({ type: 'bury', slot }) }
   fletch(slot, make) { return this.#send({ type: 'fletch', slot, make }) }
-  attackp(targetId, style = 'even') { return this.#send({ type: 'attackp', targetId, style }) }
+  attackp(targetId) { return this.#send({ type: 'attackp', targetId }) }
   plant(slot) { return this.#send({ type: 'plant', slot }) }
   harvest(nodeId) { return this.#send({ type: 'harvest', nodeId }) }
   // §6l: `sell` is repealed. A keeper buys nothing; raise a stall (§6al)
@@ -204,7 +203,7 @@ export class IntervalClient {
   // citizen's, but `still` and `gambit` are things a citizen DOES, and a bot
   // that cannot root an opponent or spend a gambit is fighting with one hand.
   still(target) { return this.#send({ type: 'still', target }) }
-  gambit(targetId, style = 'even') { return this.#send({ type: 'gambit', targetId, style }) }
+  gambit(targetId) { return this.#send({ type: 'gambit', targetId }) }
   mendp(target) { return this.#send({ type: 'mendp', target }) }
   // ---- trading with another citizen ----
   // The SDK could not do this at all: a script could buy from a keeper and

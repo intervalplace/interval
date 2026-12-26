@@ -124,9 +124,9 @@ test('ONE constitutional item registry: unknown items are contraband everywhere'
 test('relational validation: no dangling references are constitutionally permitted', () => {
   const world = makeWorld()
   const cases = [
-    [s => { s.players[alice.playerId].action = { type: 'attack', mobId: 'ghost-mob', since: 0, style: 'even' } }, /references a missing mob/],
+    [s => { s.players[alice.playerId].action = { type: 'attack', mobId: 'ghost-mob', since: 0 } }, /references a missing mob/],
     [s => { s.players[alice.playerId].action = { type: 'gather', nodeId: 'ghost-node' } }, /references a missing node/],
-    [s => { s.players[alice.playerId].action = { type: 'attackp', targetId: bob.playerId, since: 0, style: 'even' } }, /references a missing player/],
+    [s => { s.players[alice.playerId].action = { type: 'attackp', targetId: bob.playerId, since: 0 } }, /references a missing player/],
     [s => { s.players[alice.playerId].trade = { with: bob.playerId, slots: [0], items: [{ item: 'logs', qty: 1 }], gold: 1, settled: false } }, /missing partner/],
     // §6ch: THE WAYSTONES ARE GONE, so there is no stone for an attunement to
     // dangle from and no rule left to break. `attuned` survives as a bounded
@@ -142,7 +142,7 @@ test('relational validation: no dangling references are constitutionally permitt
   // POSITIVE: resolved references validate, a live fight, a live trade, a real attunement
   const s = build(world)
   E.addPlayer(s, bob.playerId, 6, 5)
-  s.players[alice.playerId].action = { type: 'attack', mobId: 'gob-1', since: 0, style: 'even' }
+  s.players[alice.playerId].action = { type: 'attack', mobId: 'gob-1', since: 0 }
   s.players[alice.playerId].attuned = ['ws-east']
   s.players[bob.playerId].trade = { with: alice.playerId, slots: [0], items: [{ item: 'logs', qty: 1 }], gold: 0, settled: false }
   assert.equal(E.validateState(s), null)

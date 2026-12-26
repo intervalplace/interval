@@ -138,7 +138,7 @@ test('a real PvP kill writes the wound and the tally through the engine path', (
   let s = world()
   s = E.nextState(s, [])
   // (5,5) and (6,5) are both inside the Wilds, so mayStrike passes
-  s = E.nextState(s, [sign({ tick: s.tick, type: 'attackp', targetId: bob.playerId, style: 'force' })])
+  s = E.nextState(s, [sign({ tick: s.tick, type: 'attackp', targetId: bob.playerId })])
   assert.equal(s.players[alice.playerId].action?.type, 'attackp', 'the fight actually started')
   // swing until bob falls; the death SITE writes the wound, not this test
   for (let i = 0; i < 400 && s.players[bob.playerId].deaths === undefined; i++) {

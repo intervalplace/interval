@@ -47,10 +47,10 @@ function richState() {
   // §5c-ii: one side of a table, with the goods named as well as the slots
   p1.trade = { with: pids[1], slots: [0], items: [{ item: 'arrows', qty: 17 }], gold: 0, settled: false }
   p1.lightsTried = { logs: 7 }; p1.cooksTried = { 'raw-fish': 3 }   // per-item tallies, not scalars
-  p2.action = { type: 'attack', mobId, since: 41, style: 'even' }   // style is part of the action
+  p2.action = { type: 'attack', mobId, since: 41 }   // style is part of the action
   p2.rootedUntil = 100; p2.rootImmuneUntil = 120; p2.rootCdUntil = 400
-  p2.brandedUntil = 900; p2.lastInput = 40
-  p3.action = { type: 'attackp', targetId: pids[1], since: 42, style: 'even' }
+  p2.lastInput = 40
+  p3.action = { type: 'attackp', targetId: pids[1], since: 42 }
   p4.health = 0; p4.deadUntil = 60
   // nodes: planted plot, brewing brewpot, burning fire
   // §21e: REPLACE the node, do not write into it. Canonical bytes are memoised

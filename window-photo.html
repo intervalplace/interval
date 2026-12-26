@@ -597,27 +597,7 @@ const TUNE_DEF = { expo: 1, bloom: 1, sharp: 1, dof: 1, vol: 1, volDens: 1,
 const TUNE = { ...TUNE_DEF }
 try { Object.assign(TUNE, JSON.parse(localStorage.getItem('interval-tune') || '{}')) } catch {}
 
-// ---- §6as-iii: HOW YOU SWING ----
-// One choice, two consequences, and a window has to carry both or it carries
-// neither: `style` decides where the LESSON goes -- attack, strength, or split
-// -- and it shapes the BLOW, narrow and dependable against wild and swingy.
-// The mean is identical, so no style is stronger and none is a trap.
-//
-// It lives here rather than at every call site because a citizen chooses it
-// once and then forgets it, the way they choose which way to face.
-let combatStyle = 'even'
-const STYLE_TEXT = {
-  even:  ['Even',  'splits the lesson; a middling spread'],
-  aim:   ['Aim',   'teaches attack; narrow and dependable'],
-  force: ['Force', 'teaches strength; wild, and the bigger ceiling'],
-}
-function setCombatStyle(v) {
-  if (!STYLE_TEXT[v]) return
-  combatStyle = v
-  try { localStorage.setItem('interval.style', v) } catch {}
-  if (typeof drawStyleBar === 'function') drawStyleBar()
-}
-try { const s0 = localStorage.getItem('interval.style'); if (STYLE_TEXT[s0]) combatStyle = s0 } catch {}
+// §5s (v8): there are no stances; every blow lands as Even did.
 
 // ---- the same wire AND the same key as /play and /deluxe: one citizen,
 // three windows. Walk here; watch yourself move in pixels over there. ----
@@ -664,7 +644,7 @@ const BRIDGE = (a) =>
   // §6as-iii: every combat verb carries the STYLE it is swung in -- aim,
   // even or force. A citizen picks it once and forgets it, so the bridge
   // fills it from `combatStyle` rather than asking at every call site.
-  a.do === 'attack' ? { type: 'attack', mobId: a.mobId, style: a.style ?? combatStyle }:
+  a.do === 'attack' ? { type: 'attack', mobId: a.mobId }:
   a.do === 'gather' ? { type: 'gather', nodeId: a.nodeId }:
   a.do === 'eat' ? { type: 'eat', slot: a.slot }:
   a.do === 'drop' ? { type: 'drop', slot: a.slot }:
@@ -696,13 +676,13 @@ const BRIDGE = (a) =>
   a.do === 'cast' ? { type: 'cast', spell: a.spell ?? 'anchor' }:
   a.do === 'still' ? { type: 'still', target: a.target }:
   a.do === 'survey' ? { type: 'survey' }:
-  a.do === 'attackp' ? { type: 'attackp', targetId: a.targetId, style: a.style ?? combatStyle }:
+  a.do === 'attackp' ? { type: 'attackp', targetId: a.targetId }:
   // §6af: the special, which this window could not send at all.
   // §7f-vii: and it was filed under `special`, which is not a word this
   // world uses for it: window-web says `gambit`, the engine says `gambit`, and
   // two windows with two names for one verb is how a sheet written against one
   // of them sends something the other cannot translate.
-  a.do === 'gambit' ? { type: 'gambit', targetId: a.targetId, style: a.style ?? combatStyle }:
+  a.do === 'gambit' ? { type: 'gambit', targetId: a.targetId }:
   a.do === 'build_brewpot' ? { type: 'build_brewpot' }:
   a.do === 'brew' ? { type: 'brew', nodeId: a.nodeId, slot: a.slot }:
   a.do === 'collect' ? { type: 'collect', nodeId: a.nodeId }:
@@ -10278,12 +10258,10 @@ function nodeSheet(id, n) {
     const who = STALL_NAME[n.kind] ?? 'a trader'
     if (!stock.length) { feed(cap1(who) + ' has nothing out.'); return }
     const purse = me.gold ?? 0
-    const marked = (me.brandedUntil ?? 0) > (world?.tick ?? 0)
     rows.push({ head: who + ' · you have ' + purse + 'g' })
     for (const [item, pr] of stock) rows.push({ label: say1(item) + '  ' + pr + 'g',
-      dim: marked || purse < pr,
+      dim: purse < pr,
       act: () => {
-        if (marked) { feed('no keeper will take your money while the mark is on you'); return }
         if (purse < pr) { feed('the ' + say1(item) + ' is ' + pr + ' gold and you have ' + purse); return }
         walk('you make for ' + who, () => { send({ do: 'buy', item })
           feed('you buy the ' + say1(item) + ' for ' + pr + ' gold') })

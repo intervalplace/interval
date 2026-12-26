@@ -9,7 +9,7 @@ p().equipment.weapon={item:'quick-sword',qty:1}
 s.mobs['g1']={type:'goblin',x:11,y:10,hx:11,hy:10,hp:5,respawnAt:0}
 const sign=(f)=>E.signInput({worldId:WID,playerId:a.playerId,...f},a.privateKey)
 let bad=0; const ok=(c,m)=>{console.log((c?'  ok  ':'  FAIL')+'  '+m); if(!c)bad++}
-for(let t=0;t<40 && s.mobs['g1'].hp>0;t++) s=E.nextState(s,[sign({tick:t,type:'attack',mobId:'g1',style:'even'})])
+for(let t=0;t<40 && s.mobs['g1'].hp>0;t++) s=E.nextState(s,[sign({tick:t,type:'attack',mobId:'g1'})])
 console.log('\n--- a goblin killed at its post ---')
 ok(s.mobs['g1'].hp<=0, 'it is dead')
 console.log('  grudge while dead:', s.mobs['g1'].mad ? 'held' : 'none')

@@ -16,7 +16,7 @@ for (const gap of [1,3]) {
   A.equipment.weapon={item:'quick-javelin',qty:1}; A.inventory[0]={item:'quick-javelin',qty:500}
   const before={...A.skills}
   const sign=(f)=>E.signInput({worldId:WID,playerId:a.playerId,...f},a.privateKey)
-  for(let t=0;t<40;t++) s=E.nextState(s,[sign({tick:t,type:'attackp',targetId:b.playerId,style:'even'})])
+  for(let t=0;t<40;t++) s=E.nextState(s,[sign({tick:t,type:'attackp',targetId:b.playerId})])
   const af=s.players[a.playerId].skills
   console.log(`  gap ${gap}: ranged +${af.ranged-before.ranged}  attack +${af.attack-before.attack}  strength +${af.strength-before.strength}  hitpoints +${af.hitpoints-before.hitpoints}`)
 }
@@ -52,12 +52,12 @@ function duel(archerWpn, otherWpn, startGap){
       // the archer: shoot when it can do so at range, otherwise keep away
       const aReady=s.tick-(A.lastSwing??-99)>=(wa.every??2)
       if(g>=2 && g<=(wa.reach??1) && aReady)
-        ins.push(sign({tick:t,type:'attackp',targetId:pr.b.playerId,style:'even'},pr.a))
+        ins.push(sign({tick:t,type:'attackp',targetId:pr.b.playerId},pr.a))
       else ins.push(sign({tick:t,type:'move',dx:A.x>=B.x?1:-1,dy:0},pr.a))
       // the other: strike when in reach, otherwise close
       const bReady=s.tick-(B.lastSwing??-99)>=(wb.every??2)
       if(g<=(wb.reach??1) && bReady)
-        ins.push(sign({tick:t,type:'attackp',targetId:pr.a.playerId,style:'even'},pr.b))
+        ins.push(sign({tick:t,type:'attackp',targetId:pr.a.playerId},pr.b))
       else ins.push(sign({tick:t,type:'move',dx:B.x>A.x?-1:1,dy:0},pr.b))
     }
     s=E.nextState(s,ins); s.mobs={}

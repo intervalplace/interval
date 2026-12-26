@@ -1964,7 +1964,10 @@ console.log('\n--- 8s. a deed pressed in Nought actually lands ---')
   // pressed, so the eat was refused for a reason that had nothing to do with
   // what was being measured
   for (const [what, press] of [
-    ['bury the dragon bones', row9('0', /^bury/)],
+    // §5v (v8): beside an ossuary, which is the only place bones are laid down
+    ['lay the dragon bones in the ossuary', () => {
+      E.addNode(ctx.__h.noughtState(), 'oss-9', 'ossuary', ctx.__h.noughtState().players[ID].x, ctx.__h.noughtState().players[ID].y + 1)
+      world9hurt(); row9('0', /^lay them in the ossuary/)() }],
     ['eat the cooked deep fish', () => {
       ctx.__h.noughtState().players[ID].hp = 1
       world9hurt(); row9('1', /^eat/)() }],
@@ -2151,6 +2154,9 @@ console.log('\n--- 8t. a gambit can be spent in the training yard ---')
     // plainly landed: the butt was seven light and the log said so.
     const q9 = ctx.__h.noughtQueue()
     const queued = ctx.__h.noughtRun()
+    // §6af (v8): a gambit on a beast is the fight it starts, and its blows land
+    // in the next interval's exchange, as an ordinary first blow does
+    ctx.__h.noughtRun()
     const now = ctx.__h.noughtState().mobs['b'.repeat(64)].health
     // IN NOUGHT NOTHING REACHES `send`. Every deed a resident files goes into
     // the practice world's own queue, so the thing to read is the queue.
@@ -2187,7 +2193,7 @@ console.log('\n--- 8t. a gambit can be spent in the training yard ---')
     // when the intent clears stops before the deed has been drained: it read
     // "walked and never spent it" about a gambit sitting in the queue.
     for (let i = 0; i < 14; i++) { ctx.__h.noughtRun(); if (!ctx.__h.intent() && i > 1) break }
-    ctx.__h.noughtRun()
+    ctx.__h.noughtRun(); ctx.__h.noughtRun()
     const now = ctx.__h.noughtState().mobs['b'.repeat(64)].health
     ok(walking && walking.kind === 'gambitmob',
       walking ? 'a gambit out of reach walks in (' + walking.kind + ')'
@@ -2206,30 +2212,32 @@ console.log('\n--- 8t. a gambit can be spent in the training yard ---')
     ctx.__h.hush(); sent.length = 0
     arm()
     ctx.__h.press(11, 10, false)
-    ctx.__h.noughtRun()
+    ctx.__h.noughtRun(); ctx.__h.noughtRun()
     const log = (ctx.__h.noughtState().announce ?? []).map((a) => a.text).join(' / ')
     ok(/strikes the dummy/.test(log),
       /strikes the dummy/.test(log) ? 'and a gambit on a pell says so in the world log'
         : 'the log of a gambit on a pell reads: ' + (log || 'nothing'))
     ctx.__h.leaveNought()
   }
-  // A GOBLIN IS NOT A YARD TARGET. 20e grants the dummy and nothing else, so
-  // the window must say that rather than send a deed the pillar throws away
-  // without a word, and must not spend the arm saying it.
+  // §6af (v8): A GOBLIN TAKES ONE TOO. The rule no longer confines the move
+  // to citizens and the yard, so pressing a beast with the gambit armed files
+  // it, and the goblin feels it on the next exchange.
   {
     const st = yard()
     ctx.__h.enterNought(st, E, me)
     ctx.__h.hush(); sent.length = 0
     arm()
+    const gid9 = 'g'.repeat(64)
+    const was = ctx.__h.noughtState().mobs[gid9].health
     ctx.__h.press(12, 12, false)
-    const act = sent.find((a) => a && a.do === 'gambit')
-    const said = ctx.__h.said().join(' ')
-    ok(!act && /gambit/i.test(said) && ctx.__h.armed(),
-      !act && /gambit/i.test(said) && ctx.__h.armed()
-        ? 'a gambit aimed at a goblin is refused in words, and stays armed'
-        : 'pressing a goblin with a gambit armed: sent '
-          + (act ? 'a gambit anyway' : 'nothing') + ', said "' + said
-          + '", armed ' + ctx.__h.armed())
+    const q9 = ctx.__h.noughtQueue()
+    for (let i = 0; i < 4; i++) ctx.__h.noughtRun()
+    const m9 = ctx.__h.noughtState().mobs[gid9]
+    const hurt = !m9 || m9.health < was || (m9.respawnAt ?? 0) > 0
+    ok(q9.includes('gambit') && hurt, q9.includes('gambit') && hurt
+      ? 'a gambit aimed at a goblin is filed, and lands'
+      : 'pressing a goblin with a gambit armed filed ' + (q9.join(', ') || 'nothing')
+        + ' and the goblin ' + (hurt ? 'was hurt' : 'was untouched'))
     ctx.__h.leaveNought()
   }
   // AND THE RIGHT BUTTON OFFERS IT BY NAME without doing the left one's work,

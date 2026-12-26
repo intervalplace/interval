@@ -64,7 +64,7 @@ const CANON = {
 }
 // one representative corruption of each kind, per action where applicable
 const WRONG_TYPE = { dx: '1', nodeId: 7, mobId: {}, targetId: 123, to: 42, with: 42, slots: '0', gold: '5', from: null, recipe: 3, slot: 1.5, gear: 0, item: [], spell: true, make: 'bows', groundId: 9, name: 12, dy: null }
-const BAD_ID = { nodeId: 'has spaces!', mobId: 'x'.repeat(80), targetId: 'AB'.repeat(32), to: 'has spaces!', with: 'not hex!', from: 'not hex!', groundId: '"; drop', name: '-lead' }
+const BAD_ID = { nodeId: 'has spaces!', mobId: 'x'.repeat(100), targetId: 'AB'.repeat(32), to: 'has spaces!', with: 'not hex!', from: 'not hex!', groundId: '"; drop', name: '-lead' }
 
 test('§13 canonical action battery: exactly one accepted representation per action', () => {
   const worldId = E.worldId(mkGenesis('battery'))

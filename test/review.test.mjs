@@ -1,0 +1,122 @@
+// v8: THE FIVE RULES THE RUNESCAPE REVIEW CHANGED, each asked of the engine
+// the way a citizen asks it: signed inputs through nextState.
+//
+//   the Lists     anyone may strike anyone on the isle (it lay outside the Wilds)
+//   stances       gone; an input carrying `style` is refused at the door
+//   the brand     gone; striking first marks nobody, and nothing comes home
+//                 from the Wilds instead
+//   gambits       a beast may take one, and the arm always pays more than a swing
+//   mourning      bones are laid to rest beside an ossuary and nowhere else
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import E from '../engine.js'
+import * as WG from '../worldgen-expanse7.mjs'
+
+const RULES = 'a'.repeat(64)
+const G = E.makeGenesis('review-seed', RULES, 0, 40, 30)   // the Wilds end at 34, 22
+const WID = E.worldId(G)
+const sign = (who, fields, wid = WID) =>
+  E.signInput({ worldId: wid, playerId: who.playerId, ...fields }, who.privateKey)
+
+function pair(at, g = G) {
+  const s = E.newWorld(g)
+  const a = E.generateIdentity(), b = E.generateIdentity()
+  E.addPlayer(s, a.playerId, at[0], at[1])
+  E.addPlayer(s, b.playerId, at[0] + 1, at[1])
+  return { s, a, b }
+}
+
+test('the Lists: a blow may be struck on the isle', () => {
+  const _q = console.warn; console.warn = () => {}
+  const g = WG.makeExpanse7Genesis('review-lists', RULES, 0)
+  const w = WG.buildWorld(g)
+  console.warn = _q
+  const q = w.nodes['ferry-lists']
+  assert.ok(q, 'the founded island has a Lists quay')
+  assert.ok(!E.inWilds(g, q.x, q.y), 'the isle is not Wilds ground, which is why this was broken')
+  const s = structuredClone(w)
+  const a = E.generateIdentity(), b = E.generateIdentity()
+  E.addPlayer(s, a.playerId, q.x + 2, q.y + 2)
+  E.addPlayer(s, b.playerId, q.x + 3, q.y + 2)
+  const t = E.nextState(s, [sign(a, { tick: s.tick, type: 'attackp', targetId: b.playerId }, E.worldId(g))])
+  assert.equal(t.players[a.playerId].action?.type, 'attackp', 'the strike is taken on the Lists')
+})
+
+test('stances: an input carrying a style is refused at the door', () => {
+  assert.throws(() => E.normalizeInput({ type: 'attack', mobId: 'm1', style: 'aim' }), /unknown field style/)
+})
+
+test('the brand: striking first marks nobody', () => {
+  const { s, a, b } = pair([6, 5])
+  const t = E.nextState(s, [sign(a, { tick: s.tick, type: 'attackp', targetId: b.playerId })])
+  assert.equal(t.players[a.playerId].action?.type, 'attackp')
+  assert.equal(t.players[a.playerId].brandedUntil, undefined, 'there is no brand to wear')
+  assert.equal(t.players[b.playerId].action?.targetId, a.playerId, 'and the struck still strike back')
+})
+
+test('nothing comes home from the Wilds, even from a beast', () => {
+  const s = E.newWorld(G)
+  const a = E.generateIdentity()
+  E.addPlayer(s, a.playerId, 6, 5)
+  const p = s.players[a.playerId]
+  p.skills.mourning = E.XP_TABLE[100]
+  p.inventory[0] = { item: 'quick-sword', qty: 1 }
+  E.addMob(s, 'troll-1', 'troll', 7, 5)
+  let t = E.nextState(s, [])
+  t = E.nextState(t, [sign(a, { tick: t.tick, type: 'attack', mobId: 'troll-1' })])
+  for (let i = 0; i < 400 && t.players[a.playerId].deaths === undefined; i++) {
+    t.players[a.playerId].health = Math.min(t.players[a.playerId].health, 1)
+    t = E.nextState(t, [])
+  }
+  assert.equal(t.players[a.playerId].deaths, 1, 'the troll killed them')
+  assert.deepEqual(t.players[a.playerId].inventory.filter(Boolean), [], 'a master mourner kept nothing')
+})
+
+// a gambit on a beast, one interval to file and one to land
+function gambitOn(weapon, mobType, { dist = 1, level = 60 } = {}) {
+  let s = E.newWorld(G)
+  const a = E.generateIdentity()
+  E.addPlayer(s, a.playerId, 36, 25)
+  E.addMob(s, 'm1', mobType, 36 + dist, 25)
+  const p = s.players[a.playerId]
+  p.equipment.weapon = { item: weapon, qty: 1 }
+  p.inventory[0] = { item: 'arrows', qty: 200 }
+  p.inventory[1] = { item: 'shot', qty: 50 }
+  p.skills.prowess = E.XP_TABLE[level]; p.skills.marksmanship = E.XP_TABLE[level]
+  const h0 = s.mobs.m1.health
+  s = E.nextState(s, [sign(a, { tick: s.tick, type: 'gambit', targetId: 'm1' })])
+  s = E.nextState(s, [])
+  return { s, p: s.players[a.playerId], h0 }
+}
+
+test('gambits: a beast may take one, and dies the ordinary death', () => {
+  const { s, h0 } = gambitOn('quick-dagger', 'goblin', { level: 90 })
+  const m = s.mobs.m1
+  assert.ok(m.health < h0, 'the goblin felt it')
+  if (m.health <= 0) assert.ok((m.respawnAt ?? 0) > 0, 'and a dead one is due back, as any dead beast is')
+})
+
+test('gambits: the arm always pays more than an ordinary swing', () => {
+  for (const [weapon, mob, dist] of [['great-mell', 'dummy', 1], ['handgonne', 'butt', 3], ['quick-dagger', 'dummy', 1]]) {
+    const { s, p } = gambitOn(weapon, mob, { dist })
+    const every = E.WEAPONS[weapon].every ?? 2
+    // after an ordinary swing lastSwing is the interval it was thrown
+    assert.ok(p.lastSwing > s.tick - 1, `${weapon}: the gambit spent the arm beyond a swing (lastSwing ${p.lastSwing}, tick ${s.tick})`)
+    assert.ok(p.lastSwing + every - (s.tick - 1) > every, `${weapon}: the next blow waits longer than ${every}`)
+  }
+})
+
+test('mourning: bones are laid to rest beside an ossuary and nowhere else', () => {
+  const s = E.newWorld(G)
+  const a = E.generateIdentity()
+  E.addPlayer(s, a.playerId, 36, 25)
+  s.players[a.playerId].inventory[0] = { item: 'bones', qty: 1 }
+  s.players[a.playerId].inventory[1] = { item: 'bones', qty: 1 }
+  let t = E.nextState(s, [sign(a, { tick: s.tick, type: 'bury', slot: 0 })])
+  assert.ok(t.players[a.playerId].inventory[0], 'in an open field the bones stay in the pack')
+  E.addNode(t, 'oss-1', 'ossuary', 36, 26)
+  const before = t.players[a.playerId].skills.mourning ?? 0
+  t = E.nextState(t, [sign(a, { tick: t.tick, type: 'bury', slot: 1 })])
+  assert.equal(t.players[a.playerId].inventory[1], null, 'beside the ossuary they are laid down')
+  assert.ok((t.players[a.playerId].skills.mourning ?? 0) > before, 'and it teaches mourning')
+})

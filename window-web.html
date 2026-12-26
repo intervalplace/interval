@@ -477,8 +477,6 @@ body:not(.at-door) #feed { flex: 1 1 auto; min-height: 110px; }
 #tabbody .wslot:hover { border-color: var(--gold); }
 #tabbody .wslot img { width: 66% !important; height: 66% !important; }
 #tabbody .wslot .wlabel { font-size: 9px; bottom: 3px; letter-spacing: .06em; }
-#tabbody #stylebar { display: flex; gap: 6px; }
-#tabbody #stylebar > * { flex: 1 1 0; text-align: center; padding: 7px 4px; }
 #tabbody #wornname { font-size: 11.5px; color: var(--gold); line-height: 1.4; padding: 2px; }
 #tabbody #skills { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5px; font-size: 12.5px; }
 #tabbody #skills > div { padding: 5px 8px; min-width: 0; border-radius: 3px; border: 1px solid var(--edge); gap: 0 7px; }
@@ -629,7 +627,6 @@ body:not(.at-door) #feed { flex: 1 1 auto; min-height: 110px; }
     <h2 id="wornh">Worn</h2><div id="worn"></div>
     <!-- §5t-iii: and how you swing sits under the hand it applies to, rather
          than four lines above in a header that no longer exists. -->
-    <div id="stylebar" style="margin-top:2px" title="how you swing: 1 aim, 2 even, 3 force"></div>
     <div id="wornname"></div>
     <h2 id="packh">Pack</h2><div id="purse"></div><div id="inv"></div>
     <div id="itemname"></div>
@@ -3744,7 +3741,7 @@ const PHONE_TABS = [
   // the bars the window slips in over the pack (selling, a haul, a choice) go
   // with it: each is inserted just before #inv, wherever #inv is
   ['pack', 'Pack', ['packh', 'purse', 'choosebar', 'haulbar', 'sellbar', 'inv', 'itemname']],
-  ['worn', 'Worn', ['wornh', 'worn', 'stylebar', 'wornname']],
+  ['worn', 'Worn', ['wornh', 'worn', 'wornname']],
   ['skills', 'Skills', ['skillsbtn', 'skills']],
   ['spells', 'Spells', ['bookbtn', 'bookpanel']],
   ['more', 'More', ['kitbtn', 'kitpanel', 'mystint', 'friendsh', 'friends', 'sndtoggle', 'errlink', 'topnav', 'status']],
@@ -7244,63 +7241,13 @@ async function ownIdentity() {
 }
 
 
-// ---------------------------------------------------------------------------
-// THE STYLE OF A BLOW (§6as-iii, §6as-iv)
-// ---------------------------------------------------------------------------
-// One choice, two consequences, and the window has to show both or it shows
-// neither: `style` decides where the LESSON goes -- attack, strength, or split
-// -- and it shapes the BLOW, narrow and dependable against wild and swingy.
-// The mean is identical, so no style is stronger and none is a trap; they are
-// differently useful, and the difference is worth about twenty points of
-// execute threshold on a two-blow gambit and nothing at all on a six.
-//
-// It is read here rather than passed at every call site because a citizen
-// chooses it once and then forgets it, the way they choose which way to face.
-let combatStyle = 'even'
-const STYLE_TEXT = {
-  // §5s: STYLE IS THE SWING, NOT THE SCHOOL, and this window was still
-  // describing the rule §5j repealed. Style used to decide which of attack,
-  // strength and defence a blow taught; prowess is one number now and the
-  // field teaches nothing at all. It is the per-swing lever against the
-  // calling's permanent one, and what it buys it pays for.
-  //
-  // §7em: and it says what the trade IS, not what it comes to. The engine's
-  // own measurements are in its margin and they are the player's to find.
-  even:  ['Even',  'no trade either way'],
-  aim:   ['Aim',   'accuracy, paid for in damage'],
-  force: ['Force', 'damage, paid for in accuracy'],
-}
-function setCombatStyle(s) {
-  combatStyle = s
-  try { localStorage.setItem('interval.style', s) } catch (e) {}
-  drawStyleBar()
-  if (typeof feed === 'function') feed('You will swing ' + STYLE_TEXT[s][0].toLowerCase() + ': ' + STYLE_TEXT[s][1] + '.')
-}
-function drawStyleBar() {
-  const el = document.getElementById('stylebar'); if (!el) return
-  el.innerHTML = ''
-  for (const k of ['aim', 'even', 'force']) {
-    const b = document.createElement('span')
-    b.textContent = STYLE_TEXT[k][0]
-    b.title = STYLE_TEXT[k][1]
-    b.style.cssText = 'display:inline-block;padding:3px 7px;margin-right:3px;cursor:pointer;'
-      + 'border:1px solid ' + (combatStyle === k ? 'var(--gold,#c8a24a)' : 'rgba(255,255,255,.14)') + ';'
-      + 'color:' + (combatStyle === k ? 'var(--gold,#c8a24a)' : 'rgba(255,255,255,.45)') + ';'
-      + 'letter-spacing:1px;font-size:10px;user-select:none'
-    b.onclick = () => setCombatStyle(k)
-    el.appendChild(b)
-  }
-}
-try { const s0 = localStorage.getItem('interval.style'); if (STYLE_TEXT[s0]) combatStyle = s0 } catch (e) {}
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', drawStyleBar)
-else drawStyleBar()
+// §5s (v8): THERE ARE NO STANCES. Aim, Even and Force were RuneScape's three
+// attack styles under other names, a few points of accuracy traded for one of
+// damage, chosen per swing and felt by nobody. Every blow lands as Even did.
 window.addEventListener('keydown', (e) => {
   if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return
   // stepping back from the fountain is always allowed, and costs nothing
   if (e.key === 'Escape' && crossingOpen) { closeCrossing(); feed('You step back from the fountain.'); return }
-  if (e.key === '1') setCombatStyle('aim')
-  else if (e.key === '2') setCombatStyle('even')
-  else if (e.key === '3') setCombatStyle('force')
 })
 const BRIDGE_TO_INPUT = (a) =>
     a.do === 'move' ? { type: 'move', dx: a.dx, dy: a.dy }:
@@ -7365,7 +7312,7 @@ const BRIDGE_TO_INPUT = (a) =>
   // and defence became as a LADDER; the input is still `attack`, and sending the
   // skill's name got "unknown input type" from every node, so a citizen in this
   // window could not strike a beast at all.
-  a.do === 'prowess' ? { type: 'attack', mobId: a.mobId, style: a.style ?? combatStyle }:
+  a.do === 'prowess' ? { type: 'attack', mobId: a.mobId }:
   a.do === 'eat' ? { type: 'eat', slot: a.slot }:
   a.do === 'drop' ? { type: 'drop', slot: a.slot }:
   // §7dk: `confirm` is required on every pickup and only CHECKED when the
@@ -7440,7 +7387,7 @@ const BRIDGE_TO_INPUT = (a) =>
       { type: 'swear', calling: a.calling, attester: a.attester }):
   a.do === 'teach' ? { type: 'teach', to: a.to }:
   a.do === 'part' ? { type: 'part', who: a.who }:
-  a.do === 'attackp' ? { type: 'attackp', targetId: a.targetId, style: a.style ?? combatStyle }:
+  a.do === 'attackp' ? { type: 'attackp', targetId: a.targetId }:
   // §6af: the window sent `gambit` from the ring menu and the bridge had no
   // line for it, so it answered 'no wiring for gambit yet' and swallowed the
   // only interesting decision in a fight. IT THEN DID IT AGAIN, one layer down
@@ -7448,7 +7395,7 @@ const BRIDGE_TO_INPUT = (a) =>
   // `gambit`, which `validateInputShape` answers with "unknown input type", so
   // the burst was dead in this window and nowhere else. The SDK, the bridge and
   // the server had all moved.:
-  a.do === 'gambit' ? { type: 'gambit', targetId: a.targetId, style: a.style ?? combatStyle }:
+  a.do === 'gambit' ? { type: 'gambit', targetId: a.targetId }:
   a.do === 'buy' ? { type: 'buy', item: a.item }:
   // §11b: the counter. None of the three had a line here, so the eighteenth
   // skill could not be reached from this window at all.
@@ -8378,7 +8325,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b178'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b179'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9830,6 +9777,24 @@ const GAMBIT_OF = {
   "horn-bow": "flurry",
   "handgonne": "report",
   "dragonbow": "far"
+}
+// §6af (v8): WHAT A GAMBIT COSTS, which is the whole of the decision and was
+// shown nowhere. From engine.js WEAPONS (`rec`, and `every`), held to it by
+// test/window.test.mjs. The arm is ready again `max(1, rec - every) + every`
+// intervals after a gambit, or `max(1, rec - 1) + every` after one that cuts
+// in; an ordinary swing rests `every`.
+const GAMBIT_REC = {
+  "quick-dagger": {"rec": 8, "every": 2},
+  "quick-mell": {"rec": 4, "every": 2},
+  "fire-siphon": {"rec": 4, "every": 2},
+  "great-mell": {"rec": 3, "every": 2},
+  "horn-bow": {"rec": 6, "every": 2},
+  "handgonne": {"rec": 3, "every": 4},
+  "dragonbow": {"rec": 4, "every": 2}
+}
+const gambitRests = (item) => {
+  const r = GAMBIT_REC[item]; if (!r) return null
+  return (GAMBIT_OF[item] === 'now' ? Math.max(1, r.rec - 1) : Math.max(1, r.rec - r.every)) + r.every
 }
 // The five shapes the engine has, each said in its own words rather than the
 // engine's. `haymaker` was never one of them, and `whole` and `report` were
@@ -12520,7 +12485,7 @@ function _onState(s, worldId, local) {
 
     // crossing into the Wilds is announced; leaving it, gratefully noted
     const wasWild = inWildsC(old.x, old.y), isWild = inWildsC(me.x, me.y)
-    if (!wasWild && isWild) feed('You cross into the WILDS. Here, citizens may hunt citizens. Your pack spills where you fall.')
+    if (!wasWild && isWild) feed('You cross into the WILDS. Here, citizens may hunt citizens, your pack spills where you fall, and nothing comes home.')
     if (wasWild && !isWild) feed('You step back under the law.')
 
     // loosed arrows fly: one tracer per exchange, timed by the same law
@@ -15508,7 +15473,7 @@ function drawCitizen(X, Y, o) {
   // about them, and with the name gone from everyday view (§7ef) there is
   // nothing left to push it away. Six pixels of air, and the name above that
   // when it is asked for.
-  cx.fillStyle = o.branded ? '#e8452e' : o.mine ? '#ffffff' : '#e2b63e'
+  cx.fillStyle = o.mine ? '#ffffff' : '#e2b63e'
   cx.font = 'bold 10px Verdana'; cx.textAlign = 'center'
   cx.fillText(o.name, X + 20, Y - 7)
   // §7ef: AND A CITIZEN'S ON THE SAME TERMS. This read `o.hp < o.maxHp`, so a
@@ -20585,26 +20550,9 @@ function drawScene(now) {
           ? (callName(p, pid) + ', ' + callingOf(p) + ' (' + standingOf(p) + ')')
           : '',
       hp: p.hp, maxHp: maxHpOf(p),   // §5j
-        hitAt: hitFlash[pid], branded: (p.brandedUntil ?? 0) > s.tick,
+        hitAt: hitFlash[pid],
       })
       if ((p.rootedUntil ?? 0) > s.tick) rootBind(px(ix), py(iy))
-      if ((p.brandedUntil ?? 0) > s.tick) {
-        // The Brand (spec 6u): a citizen who struck the unprovoked in the Wilds
-        // wears a hot-iron mark. No mechanical weight, the state records it, the
-        // window paints it, the rest of us decide what it means.
-        const bp = 0.5 + Math.sin(now / 300) * 0.5
-        cx.save(); cx.globalAlpha = 0.22 + bp * 0.18 // a red stain at the feet, seen from afar
-        cx.fillStyle = '#c0392b'
-        cx.beginPath(); cx.ellipse(px(ix) + 20, py(iy) + 34, 12, 4.5, 0, 0, 7); cx.fill()
-        cx.restore()
-        cx.save(); cx.translate(px(ix) + 20, py(iy) - 9); cx.globalAlpha = 0.85 + bp * 0.15
-        cx.fillStyle = '#7a1512'; cx.beginPath(); cx.arc(0, 0, 5, 0, 7); cx.fill()       // the burned seal
-        cx.strokeStyle = '#e8452e'; cx.lineWidth = 1.4; cx.lineCap = 'round'             // the mark: a scar
-        cx.beginPath(); cx.moveTo(-2.3, -2.3); cx.lineTo(2.3, 2.3); cx.moveTo(2.3, -2.3); cx.lineTo(-2.3, 2.3); cx.stroke()
-        cx.strokeStyle = 'rgba(232,69,46,' + (0.35 + bp * 0.4) + ')'; cx.lineWidth = 1    // the heat still rising
-        cx.beginPath(); cx.arc(0, 0, 6.5 + bp * 1.6, 0, 7); cx.stroke()
-        cx.restore(); cx.globalAlpha = 1
-      }
       if (!awake) { // dreaming: a little z drifts up and away
         const zt = (now / 1400 + p.x) % 1
         cx.globalAlpha = 0.8 * (1 - zt)
@@ -21559,7 +21507,7 @@ function panel(s) {
   const nearStoreSig = nodesNear(s, me.x - 2, me.y - 2, me.x + 2, me.y + 2)
     .some(([, n]) => n.type === 'store' && Math.abs(me.x - n.x) + Math.abs(me.y - n.y) === 1)
   const sig = JSON.stringify([me.hp, me.name, me.skills, me.inventory, me.equipment, me.gold, nearStoreSig,
-    nearBarSig, me.consignment, me.brandedUntil ?? 0,
+    nearBarSig, me.consignment,
     me.vaults, me.trade,
     // §5c-ii: and the OTHER side of the table, whoever is at one with me,
     // because the panel draws their goods and their acceptance too
@@ -21832,7 +21780,9 @@ function panel(s) {
       sb.style.letterSpacing = gambitArmed ? '.04em' : ''
       sb.textContent = (gambitArmed
         ? '\u25b8 ARMED, strike a target, or tap again to stand down':
-        'GAMBIT, ' + GAMBIT_SAYS[kind])
+        'GAMBIT, ' + GAMBIT_SAYS[kind] + '. Your arm rests '
+          + gambitRests(me.equipment?.weapon?.item) + ' intervals after, where a swing rests '
+          + (GAMBIT_REC[me.equipment?.weapon?.item]?.every ?? 2) + '.')
     }
   }
     + '<br>Gold: <b style="color:#e2b63e">' + (me.gold ?? 0) + '</b> ' + ICONS['gold-coin']
@@ -21883,9 +21833,7 @@ function panel(s) {
             ? ' <span style="color:#8a7f68">, discharge at ' + (haulLast(s, myHaul) ?? '?') + '</span>' : '')
           + '</div>')
       + (atEnd
-        ? (((me.brandedUntil ?? 0) > s.tick)
-          ? '<span style="color:#d08a5a;font-size:10px">Branded. No counter will take a delivery from you yet.</span>':
-          '<div style="color:#a89a7c;font-size:10px;margin:0 0 3px">Discharging is not selling: the goods '
+        ? ('<div style="color:#a89a7c;font-size:10px;margin:0 0 3px">Discharging is not selling: the goods '
             + 'leave the world and you are paid in hauling alone.</div>'
             + (myHaul.items ?? []).map((sl, k) => sl && PRICES_C[sl.item]
               ? '<button data-deliver="' + k + '" style="margin:1px;background:#3a3126;color:#e8d9a0;'
@@ -23647,7 +23595,6 @@ function lookAtCitizen(pid, p) {
   const bits = []
   bits.push(p.calling ? 'sworn ' + say1(p.calling) : 'unsworn')
   if (p.consignment) bits.push('carrying a consignment')
-  if ((p.brandedUntil ?? 0) > (world?.tick ?? 0)) bits.push('marked: no keeper will deal with them')
   if ((p.stilledUntil ?? 0) > (world?.tick ?? 0)) bits.push('stilled')
   feed(nm + ': ' + bits.join(', ') + '.')
 }
@@ -23824,6 +23771,10 @@ function lookAtItem(item) {
   const them9 = /[^s]s$/.test(w)
   say.push(item in PRICES ? 'Alchemy can unmake ' + (them9 ? 'them.' : 'it.')
     : (them9 ? 'They have no price, and alchemy cannot unmake them.' : 'It has no price, and alchemy cannot unmake it.'))
+  // §5v: and where bones are laid to rest, which is the one thing a newcomer
+  // holding them cannot find out by trying
+  if (item === 'bones' || item === 'dragon-bones')
+    say.push('Laid to rest beside an ossuary, at the monastery, the Moorgrave or the Boneyard, they teach mourning.')
   // §64: and which winter it is from, and the two things a keepsake is
   if (isKeepsakeW(item)) say.push('From the midwinter fire in the world\'s '
     + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][KEEPSAKES_W.indexOf(item)]
@@ -23976,9 +23927,9 @@ function invOptions(i) {
     const canHaft = have >= 2 && bark >= 1 && fl >= 55
     return { name, opts: [
       { label: 'look at the dragon bones', act: () => feed('Five hundred at a counter, and a keeper who does not '
-        + 'know what else they are for. Buried they are prayer. Hafted they are a spear '
+        + 'know what else they are for. Laid in an ossuary they are mourning. Hafted they are a spear '
         + 'that grows as you fail, and prayer will not save a thing that breaks in your hand.') },
-      { label: 'bury them', act: () => buryFrom(i, 'dragon') },
+      ...(besideOssuary(meNow) ? [{ label: 'lay them in the ossuary', act: () => buryFrom(i, 'dragon') }] : []),
       { label: canHaft ? 'haft a BONE SPEAR (2 bones + 1 ironbark)':
                        'haft a bone spear, ' + (fl < 55 ? 'fletching 55 (you have ' + fl + ')':
                          have < 2 ? 'you have ' + have + ' of 2 bones':
@@ -24043,7 +23994,7 @@ function invOptions(i) {
   }
 
   if (it.item === 'bones') return { name, opts: [
-    { label: 'bury the bones', act: () => buryFrom(i, 'plain') },
+    ...(besideOssuary(world.players[myId]) ? [{ label: 'lay the bones in the ossuary', act: () => buryFrom(i, 'plain') }] : []),
     { label: 'fletch arrows', act: () => send({ do: 'fletch', slot: +i, make: 'arrows' }) },
     look,
     ...tail,
@@ -24174,17 +24125,17 @@ function invOptions(i) {
   return { name, opts: nearVault ? [...bankOpt, look, ...alchOpt, drop]
                                  : [look, ...alchOpt, drop] }
 }
-// §7cm: burying, said once. Both sets of bones reach it and consecrated ground
-// pays a quarter more, so the window says which ground you are standing on.
+// §5v (v8): BONES ARE LAID TO REST BESIDE AN OSSUARY, and nowhere else: at
+// the monastery on the Downs, the Moorgrave or the Boneyard. Beside one of
+// the four sides, as the world counts beside, so the menu offers it only where
+// the world will take it.
+function besideOssuary(meNow) {
+  return !!meNow && Object.values(world.nodes).some((n) => n.type === 'ossuary'
+    && Math.abs(meNow.x - n.x) + Math.abs(meNow.y - n.y) === 1)
+}
 function buryFrom(i, which) {
-  const meNow = world.players[myId]
   send({ do: 'bury', slot: +i })
-  const oss = Object.values(world.nodes).some(n => n.type === 'ossuary'
-    && Math.abs(meNow.x - n.x) <= 1 && Math.abs(meNow.y - n.y) <= 1)
-  if (which === 'dragon') feed(oss ? 'You lay the dragon in the ossuary. The ground here is consecrated.':
-    'You bury the dragon. The earth takes it as it takes everything.')
-  else feed(oss ? 'You lay the bones in the ossuary. The ground here is consecrated.':
-    'You bury the bones. The earth accepts them.')
+  feed(which === 'dragon' ? 'You lay the dragon in the ossuary.' : 'You lay the bones in the ossuary.')
 }
 // §6bz: ONE PAIR OF HANDS, AND THE WINDOW SAYS THE TWO INPUTS.
 //
@@ -24629,9 +24580,9 @@ function worldPress(e, asLeft) {
     // 20e itself describes: two halves of one permission, disagreeing
     // quietly.
     //
-    // The target is the yard's, and nothing else. A goblin is not a gambit
-    // target under the rule, so say that rather than send a deed the pillar
-    // will refuse, and leave the gambit armed: nothing has been spent.
+    // §6af (v8): AND ON ANY BEAST, as the rule now says. It costs the arm, so
+    // against a beast it buys a swing's lead at the end of a fight and
+    // nothing over a long one.
     //
     // 7ek holds here too: the RIGHT button never does the left one's work, so
     // an armed gambit is spent by the left press and offered by name on the
@@ -24642,15 +24593,7 @@ function worldPress(e, asLeft) {
       intent = { kind: 'gambitmob', id }   // walk in, then spend it
     }
     const mayGambit = gambitArmed && !!GAMBIT_OF[me.equipment?.weapon?.item]
-      && MOB_STATS[m.type]?.dummy === true
-    if (!rightPress && gambitArmed && GAMBIT_OF[me.equipment?.weapon?.item]) {
-      if (!mayGambit) {
-        feed('A gambit is for a citizen, or for the targets in a training yard.')
-        return
-      }
-      gamb9()
-      return
-    }
+    if (!rightPress && mayGambit) { gamb9(); return }
     // §7ei: A BEAST STANDING ON A PILE HIDES IT. The creature is found before
     // the ground is looked at and returns, so what a wolf drops and then
     // stands over cannot be reached at all: right-clicking the bones struck
@@ -25206,16 +25149,14 @@ function worldPress(e, asLeft) {
         // belongs on a list with the price on it.
         if (rightPress) {
           const purseM = meS.gold ?? 0
-          const brandM = (meS.brandedUntil ?? 0) > world.tick
           chooseAction([
             { head: 'a stall, ' + (good ? qty + ' ' + say1(good) : 'empty')
               + (n.ask > 0 ? ' at ' + n.ask + ' gold' : ', unpriced')
               + ', you have ' + purseM + ' gold' },
             ...(good && n.ask > 0
               ? [{ label: 'buy the ' + say1(good) + ' (' + n.ask + 'g)',
-                  dim: brandM || purseM < n.ask || !adj,
+                  dim: purseM < n.ask || !adj,
                   act: () => {
-                    if (brandM) { feed('No keeper will take your money while the mark is on you.'); return }
                     if (purseM < n.ask) { feed('It is ' + n.ask + ' gold and you have ' + purseM + '.'); return }
                     if (!adj) { intent = { kind: 'use', id }
                       feed('You make for the stall.'); return }
@@ -25393,8 +25334,6 @@ function worldPress(e, asLeft) {
               + 'and the explorer sells one.'
           }
           if ((me.rootedUntil ?? 0) > (world.tick ?? 0)) return 'You cannot move.'
-          if ((me.brandedUntil ?? 0) > (world.tick ?? 0))
-            return 'You are branded. A brand is not sailed away from.'
           if ((world.tick ?? 0) - (me.lastSwing ?? -99) < SAIL_AFTER_BLOW_W)
             return 'You have just swung. A fight you are in is a fight you are in.'
           return null
@@ -25714,14 +25653,12 @@ function worldPress(e, asLeft) {
           return
         }
         const purse = me.gold ?? 0
-        const branded = (me.brandedUntil ?? 0) > world.tick
         chooseAction([
           { head: who + ', you have ' + purse + ' gold' },
           ...wares.map(([it, pr]) => ({
             label: say1(it) + ', ' + pr + ' gold',
-            dim: branded || purse < pr,
+            dim: purse < pr,
             act: () => {
-              if (branded) { feed('No keeper will take your money while the mark is on you.'); return }
               if (purse < pr) { feed('The ' + say1(it) + ' is ' + pr + ' gold and you have ' + purse + '.'); return }
               send({ do: 'buy', item: it })
               feed('You buy the ' + say1(it) + ' for ' + pr + ' gold.')

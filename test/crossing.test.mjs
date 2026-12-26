@@ -320,6 +320,7 @@ test('crossing mastery in play writes the mark on the citizen', async () => {
     p.calling = 'mourner'
     p.skills.mourning = E.XP_TABLE[E.MASTERY] - 1    // one deed short
     p.inventory[0] = { item: 'bones', qty: 1 }
+    E.addNode(s, 'ossuary-' + nm, 'ossuary', x, 6)   // §5v: bones are laid to rest beside one
   }
   const bury = (who) => E.signInput(
     { worldId: wid, playerId: who.playerId, tick: s.tick, type: 'bury', slot: 0 }, who.privateKey)

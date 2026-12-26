@@ -619,6 +619,12 @@ test('the window knows the same gambits as the engine, and how many blows each i
     assert.equal(blows[item], n,
       `${item} strikes ${n} time(s) and the window draws ${blows[item]}`)
   }
+  // §6af (v8): and what it costs, which the button says
+  const rec = jsonTable('GAMBIT_REC')
+  for (const [item, w] of theirs) {
+    assert.deepEqual(rec[item], { rec: w.rec ?? 2 * (w.every ?? 2), every: w.every ?? 2 },
+      `${item}: the window quotes the gambit's cost off numbers the engine does not have`)
+  }
   const invented = Object.keys(of).filter((k) => !E.WEAPONS[k]?.gambit)
   assert.deepEqual(invented, [], 'the window gives a gambit to weapons that have none: ' + invented.join(', '))
   const missed = theirs.map(([k]) => k).filter((k) => !of[k])
@@ -1118,7 +1124,7 @@ import vm from 'node:vm'
 test('the trade panel builds a table the engine will take', () => {
   const src = win.match(/const BRIDGE_TO_INPUT = \(a\) =>[\s\S]*?\n {2}null\n/)
   assert.ok(src, 'the translation table is gone or renamed')
-  const ctx = vm.createContext({ combatStyle: 'even' })
+  const ctx = vm.createContext({})
   vm.runInContext(src[0] + '\n; globalThis.T = BRIDGE_TO_INPUT;', ctx)
 
   const base = {
@@ -1580,7 +1586,7 @@ test('a stall is bought from at the stall', () => {
   assert.equal(/bar below/.test(body), false, 'the stall points at a bar again')
   // every ware is offered, and what you cannot afford is dimmed rather than
   // hidden: the price is the thing a citizen came to find out
-  assert.match(body, /dim: branded \|\| purse < pr/)
+  assert.match(body, /dim: purse < pr/)
   // and the citizen's own stall is tended where it stands
   const mk = code.indexOf("if (n.by === myId) {")
   assert.ok(mk > 0, 'the own-stall branch is gone')

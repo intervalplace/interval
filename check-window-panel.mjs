@@ -113,11 +113,6 @@ s4.players[me.playerId].consignment = { from: 'store-1', route: ['store-1'], leg
   items: [{ item: 'logs', qty: 3 }, ...Array(27).fill(null)] }
 drive('at the end of the route', s4)
 
-let s5 = fresh()
-s5.players[me.playerId].brandedUntil = s5.tick + 900
-s5.players[me.playerId].consignment = { from: 'store-1', route: ['store-1'], leg: 1,
-  items: [{ item: 'logs', qty: 3 }, ...Array(27).fill(null)] }
-drive('branded, at the end of the route', s5)
 
 let s6 = fresh()
 s6.players[me.playerId].equipment.weapon = { item: 'quick-javelin', qty: 1 }

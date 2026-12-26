@@ -2024,33 +2024,17 @@ const DEED_SET = new Set(DEEDS);
 // else the citizen had going; eating, drinking, picking a thing up, banking
 // and trading do not, because they pay nothing and a citizen should be able to
 // eat without losing their tree.
-// §2b-iv: THE MARK AND THE ANSWER, IN ONE PLACE.
-//
-// `brandedUntil` was assigned in exactly one line of this engine, inside
-// `attackp`. The `gambit` handler deals damage, kills, spills packs and ends
-// fights -- and never branded, and carried no copy of the retaliation that
-// makes a struck citizen strike back. Measured: identical kill speed, no mark,
-// and no damage taken, because the victim never answered.
-//
-// Every §2b enforcement hung off that one line, so a band that only ever sent
-// `gambit` was invisible to the law: no keeper refused them, no stone was
-// closed, prayer still covered them, and nobody was licensed to hunt them.
-// "A raiding party marks itself in public and cannot deny having been one" was
-// true of one verb out of two.
-//
-// So the mark and the answer live here, and BOTH paths call it. A future third
-// way of hurting somebody will call it too, or it will be obvious in review
-// that it did not.
+// §2b-iv: THE ANSWER, IN ONE PLACE. A struck citizen strikes back, whichever
+// verb struck them. Both paths call this, and a future third way of hurting
+// somebody will call it too, or it will be obvious in review that it did not.
+// (It carried the Brand as well, until v8 retired it: see prayerKeeps.)
 function strikeConsequences(s, pid, p, target, targetId) {
   if (!target) return;
-  const already = (target.brandedUntil ?? 0) > s.tick;
-  const swingingBack = target.action?.type === 'attackp' && target.action.targetId === pid;
-  if (!swingingBack && !already) p.brandedUntil = s.tick + BRAND_TICKS;
   if (target.health > 0 && target.action?.type !== 'attackp' && target.action?.type !== 'attack')
     // §21c: the ANSWER is written into somebody who did not act this interval,
     // so the target has to be owned before it lands. Every other write here is
     // to `p`, who is already owned by the loop that called this.
-    ownPlayer(s, targetId).action = { type: 'attackp', targetId: pid, since: s.tick + 1, style: 'even' };
+    ownPlayer(s, targetId).action = { type: 'attackp', targetId: pid, since: s.tick + 1 };
 }
 
 const TEACHES = new Set(['transmute', 'unmake', 'seal', 'char', 'bury', 'fletch', 'smith', 'cook',
@@ -2158,11 +2142,6 @@ function midwinterOf(g, tick) {
   return k >= 1 && k <= KEEPSAKES.length ? k : 0;
 }
 const besideFire = (p, n) => Math.max(Math.abs(p.x - n.x), Math.abs(p.y - n.y)) <= 1;
-// §1c: KEPT AT FIFTEEN HUNDRED, which is now twenty-five minutes and not
-// fifteen. The Brand is not measured against a human's patience but against a
-// raid: long enough that striking first is a decision, and it should stretch
-// with the fights it prices, not against a wall clock.
-const BRAND_TICKS = 1500; // strike first in the Wilds, wear it
 // the quick-dagger's root (v0.49): rare and expensive by design, a 3-tick
 // freeze on a 120-tick leash, and a 10-tick immunity after so no one is
 // chain-frozen. Landing it is a decision, not a rhythm.
@@ -3700,11 +3679,13 @@ const reachOf = (p) => Math.max(1, (weaponOf(p)?.reach ?? 1)
 //
 // Variance only survives where there are few rolls to average it, so this is a
 // dial for BURSTS, not for attrition -- see §6af-v.
-const styleInset = (M, st) => {
-  const i = st === 'aim' ? Math.floor(M / 4) : st === 'force' ? 0 : Math.floor(M / 8);
+// §5s (v8): THERE ARE NO STANCES NOW, and every blow lands the way `even`
+// did: an eighth of the range trimmed off each end, the mean untouched.
+const spreadInset = (M) => {
+  const i = Math.floor(M / 8);
   return (M - 2 * i) >= 2 ? i : 0;
 };
-const styleRoll = (r, M, st) => { const i = styleInset(M, st); return (1 + i) + (r % (M - 2 * i)); };
+const spreadRoll = (r, M) => { const i = spreadInset(M); return (1 + i) + (r % (M - 2 * i)); };
 const isRanged = (p) => weaponOf(p)?.ranged === true;
 // §6av: a gonne draws powder and shot, not arrows. Asked ONCE, for the reason
 // `isLog` is asked once: four places spend ammunition by name, and the one you
@@ -3944,15 +3925,6 @@ const WARD_GUARD = 6;   // §5k-iii
 // entirely and read as "force always wins". At twelve aim leads by thirty-one
 // per cent at mastery; at sixteen, forty-seven; at twenty, fifty-seven. The
 // trade only stays a trade at eight.
-const STYLE_ACC = 8, STYLE_HIT = 1;
-const STYLES = {
-  aim:   { acc:  STYLE_ACC, hit: -STYLE_HIT },
-  force: { acc: -STYLE_ACC, hit:  STYLE_HIT },
-  even:  { acc: 0,          hit: 0 },
-};
-// The style of the blow being thrown, which lives on the action. A citizen with
-// no action is not swinging, and 'even' is the honest answer for them.
-const styleOf = (p) => STYLES[p?.action?.style] ?? STYLES.even;
 const callingHit = (p) => p?.calling === 'berserker' ? BERSERK_HIT
   : p?.calling === 'warden' ? WARD_HIT : 0;
 // What an attacker must beat: worn armour plus whatever the guard is owed.
@@ -3960,10 +3932,10 @@ const guardOf = (q) => armourOf(q) + (q?.calling === 'warden' ? WARD_GUARD : 0);
 const hitOf = (p, t) => {
   if (clubbed(p, t)) return 0;
   const w = weaponOf(p);
-  return (w?.hit ?? 0) + callingHit(p) + styleOf(p).hit
+  return (w?.hit ?? 0) + callingHit(p)
     + (w?.desperate === true ? desperateBonus(p.health, maxHealth(p)) : 0);
 };
-const accOf = (p, t) => (weaponOf(p)?.acc ?? 0) + styleOf(p).acc + (clubbed(p, t) ? CLUB_ACC : 0);
+const accOf = (p, t) => (weaponOf(p)?.acc ?? 0) + (clubbed(p, t) ? CLUB_ACC : 0);
 const inReach = (p, t) => {
   // melee geometry (v0.79): movement is cardinal, so a reach-1 weapon
   // strikes only along lines you can step, the four faced tiles, the
@@ -6060,7 +6032,6 @@ const T = {
   // fight with one they do. It also binds two questions that are not the same
   // question -- what I swing, and what I am becoming -- and it has no honest
   // answer for the flail, the chain or the wand.
-  style: (v) => ['even', 'aim', 'force'].includes(v) || 'must be even, aim or force',
 };
 const INPUT_SCHEMAS = {
   // §5g: the way back from the archive. It carries the record the world put
@@ -6135,13 +6106,13 @@ const INPUT_SCHEMAS = {
   // fields in this constitution.
   walk: { dx: T.unit, dy: T.unit, steps: (v) => (Number.isInteger(v) && v >= 1 && v <= WALK_MAX_STEPS) || 'must be 1..' + WALK_MAX_STEPS + ' steps' },
   gather: { nodeId: T.id }, harvest: { nodeId: T.id },
-  attack: { mobId: T.id, style: T.style },
-  attackp: { targetId: T.hex64, style: T.style },
+  attack: { mobId: T.id },
+  attackp: { targetId: T.hex64 },
   // §7t: `targetId` takes an id, not only a 64-hex key. The gambit already
   // accepted a dummy in the rule below -- but the SHAPE demanded a player's
   // key, so a strike at `yard-dummy-0-1` was thrown out before the rule was
   // ever consulted. Two halves of one permission, disagreeing quietly.
-  gambit: { targetId: T.id, style: T.style },   // §6af: the same reach, a different blow
+  gambit: { targetId: T.id },   // §6af: the same reach, a different blow
   recall: { to: T.id },
   // pre-freeze §1: BOTH demand fields, always, explicitly, the canonical
   // item trade carries wantGold: 0; the canonical gold trade carries
@@ -6319,10 +6290,9 @@ function normalizeInput(fields) {
   for (const k of Object.keys(schema)) {
     let v = fields[k];
     if (v === undefined || v === null) { // canonical null/zero fills
-      if (k === 'style') v = 'even';   // §6as-iii: the default is the split
       // §5c-ii: a side of a table with nothing on it is a gift, and both of
       // its fields are canonically empty rather than missing
-      else if (fields.type === 'trade' && k === 'slots') v = [];
+      if (fields.type === 'trade' && k === 'slots') v = [];
       else if (fields.type === 'trade' && k === 'gold') v = 0;
       else if (v === undefined) throw new Error(`normalizeInput: missing field ${k} on ${fields.type}`);
     }
@@ -6399,7 +6369,7 @@ function normalizeInput(fields) {
 //
 // Odd cadences were unaffected, which is why a crossbow never showed it. Most
 // of this world swings on two.
-function teachMelee(p, dmg, style, tick, every, dummy) {
+function teachMelee(p, dmg, tick, every, dummy) {
   // §7t: A DUMMY TEACHES THE FIRST RUNGS AND NOTHING AFTER.
   //
   // Past YARD_CAP it still reports the blow -- the number is the point -- and
@@ -6411,9 +6381,8 @@ function teachMelee(p, dmg, style, tick, every, dummy) {
   // §5j: ONE BLOW, ONE PAYMENT. Attack, strength and hitpoints were three
   // numbers rising off the same event -- a landed blow paid the aim, the arm,
   // and the flesh, twice over in total. They are one skill now, and it is paid
-  // once. `style` no longer decides where experience goes; it decides how the
-  // blow lands, and nothing else. Choosing what to become is what a calling is
-  // for, and it is a thing a citizen swears rather than a thing they grind.
+  // once. Choosing what to become is what a calling is for, and it is a thing
+  // a citizen swears rather than a thing they grind.
   // §5j-ii: AND THE MERGE DID NOT NEED PAYING FOR. ONE, AND HERE IS WHY.
   //
   // This constant was three for a while, on the argument that §5j collapsed
@@ -6465,6 +6434,68 @@ function teachMelee(p, dmg, style, tick, every, dummy) {
 //
 // It is a function rather than a line at the call site so that the next person
 // to add a way of loosing an arrow has somewhere obvious to send it.
+// §6af (v8): WHERE THE ARM IS AFTER A GAMBIT. An ordinary swing leaves
+// `lastSwing` at the interval it was thrown, and the next is due `every`
+// later. A gambit leaves it `rec - every` beyond that, so the next blow is due
+// `rec` intervals on -- and never less than one interval more than a swing.
+// This was `(tick - 1) + max(1, rec - every)`, and the minus one meant a
+// great-mell or a handgonne, whose `rec` is within one of `every`, came back
+// exactly as soon as after an ordinary swing: a gambit every swing, two full
+// blows each time, at no cost at all. A `now` gambit cuts in while the arm is
+// spent and pays the whole recovery afterwards.
+function gambitSpends(tick, w9, rec, every) {
+  return tick + (w9.gambit === 'now' ? Math.max(1, rec - 1) : Math.max(1, rec - every));
+}
+// §6af (v8): THE GAMBIT ON A BEAST. The same shapes as on a citizen -- the
+// blows, the bite, the whole blow, the far shot -- rolled against the beast's
+// own defence the way an ordinary blow on it is, with the ward and the dark
+// answered as they are answered there. One round a blow when drawn. It pays
+// what the blows paid, once, and spends the arm.
+function beastGambit(s, beacon, pid, p, m, stats) {
+  delete p.action.gambit;                     // from here it is an ordinary fight
+  const w9 = WEAPONS[p.equipment?.weapon?.item];
+  if (!w9?.gambit) return;
+  const drawn9 = drawnAt(p, m);
+  const blows = w9.blows ?? (w9.gambit === 'flurry' ? 2 : 1);
+  if (drawn9 && w9.noAmmo !== true) {
+    if (countItem(p.inventory, ammoOf(p)) < Math.max(1, blows)) return;
+    if (!masterOf(p, 'marksmanship')) consumeItem(p.inventory, ammoOf(p), Math.max(1, blows));
+  }
+  gonneFired(s, beacon, pid, p);
+  const lvl9 = effLevel(drawn9 ? p.skills.marksmanship : p.skills.prowess);
+  const ord9 = drawn9
+    ? Math.max(1, 1 + Math.floor(lvl9 / 12) + (w9.hit ?? 0))
+    : Math.max(MIN_MAX_HIT, 1 + Math.floor(lvl9 / 10) + hitOf(p, m));
+  const far9 = Math.max(Math.abs(p.x - m.x), Math.abs(p.y - m.y));
+  const maxHit9 = w9.gambit === 'far'
+    ? Math.max(1, Math.floor(ord9 * (8 + Math.max(0, far9 - 1)) / 8))
+    : Math.max(1, Math.round(ord9 * (w9.bite ?? 1)));
+  const acc9 = hitChance256(lvl9, stats?.def ?? 0, w9.acc ?? 0, 0);
+  const whole9 = w9.gambit === 'whole';
+  const accEff9 = whole9 ? Math.max(1, Math.round(acc9 * ((maxHit9 + 1) / 2) / maxHit9)) : acc9;
+  const warded = stats?.warded === true && countItem(p.inventory, 'holy-water') < 1;
+  const unlit = stats?.unlit === true && w9.burns !== true;
+  let total = 0;
+  for (let b9 = 0; b9 < blows; b9++) {
+    if (roll(beacon, pid, 'gambit' + b9) >= accEff9) continue;
+    const dmg = unlit ? 0 : warded ? 1 : whole9 ? maxHit9 : 1 + (roll(beacon, pid, 'specd' + b9) % maxHit9);
+    m.health -= dmg;
+    total += dmg;
+    if (w9.burns === true && dmg > 0) catchFire(m, s.tick, stats);
+  }
+  if (stats?.warded === true && m.health <= 0 && countItem(p.inventory, 'holy-water') >= 1)
+    consumeItem(p.inventory, 'holy-water', 1);
+  burnFuel(p);
+  const dummy = MOB_STATS[m.type]?.dummy === true;
+  const every = cadenceOf(p, w9.every ?? 2);
+  if (drawn9) teachRanged(p, total, dummy);
+  else teachMelee(p, total, s.tick, every, dummy);
+  const rec = Math.max(1, Math.round((w9.rec ?? (2 * every)) *
+    (masterOf(p, 'prowess') ? MASTER_REC_NUM : MASTER_REC_DEN) / MASTER_REC_DEN));
+  p.lastSwing = gambitSpends(s.tick, w9, rec, every);
+  // the yard's straw men are there to read a number off, and the world says it
+  if (dummy) announce(s, callName(p, pid) + ' strikes the ' + m.type + ' for ' + total + '.');
+}
 function teachRanged(p, dmg, dummy) {
   if (dummy && effLevel(p.skills.marksmanship) >= YARD_CAP) return;
   gainXp(p, 'marksmanship', dmg * XP_BLOW_SHARE);   // §5j-ii, as in reach
@@ -9374,7 +9405,7 @@ function validateState(state) {
   const SKILL_SET = SKILLS;                 // shared constitutional tables
   const NODE_TYPE_SET = new Set(NODE_TYPES);
   const PLAYER_REQUIRED = ['x', 'y', 'skills', 'health', 'equipment', 'vaults', 'lastInput', 'gold', 'inventory', 'action', 'name', 'trade'];
-  const PLAYER_OPTIONAL = new Set(['hooded', 'crops', 'attuned', 'brandedUntil', 'cooksTried', 'deadUntil',
+  const PLAYER_OPTIONAL = new Set(['hooded', 'crops', 'attuned', 'cooksTried', 'deadUntil',
     // §6c-ii: the wound the dead leave, and the tally that never falls
     'calling', 'offered', 'wounds', 'deaths', 'lightsTried', 'rootedUntil', 'rootImmuneUntil', 'rootCdUntil', 'stilledUntil', 'stillImmuneUntil', 'stillCdUntil', 'slain', 'lastSwing', 'lastAte', 'look', 'hurtTick', 'hurtFrom', 'heldAt', 'lastTransmute', 'stillAt', 'deed', 'lastMend', 'shotsFired', 'consignment', 'paidUntil', 'brewing', 'buried', 'nocked', 'blows', 'following', 'book', 'rottingUntil', 'rotBy', 'witheredUntil', 'fedLeft', 'fedRate', 'lastTaking', 'lastWaking', 'friends', 'chartered',
     // §63: what a keeper last said to them
@@ -9460,10 +9491,10 @@ function validateState(state) {
       if (keys.join(',') !== 'nodeId,type' || !isId(a.nodeId)) return 'malformed gather action';
       if (!s2.nodes[a.nodeId]) return 'gather action references a missing node';
     } else if (a.type === 'attack') {
-      if (keys.join(',') !== 'mobId,since,style,type' || !['even','aim','force'].includes(a.style) || !isId(a.mobId) || !isInt(a.since, 0, MAX_TIME)) return 'malformed attack action';
+      if (keys.join(',') !== (a.gambit === true ? 'gambit,mobId,since,type' : 'mobId,since,type') || !isId(a.mobId) || !isInt(a.since, 0, MAX_TIME)) return 'malformed attack action';
       if (!s2.mobs[a.mobId]) return 'attack action references a missing mob';
     } else if (a.type === 'attackp') {
-      if (keys.join(',') !== 'since,style,targetId,type' || !['even','aim','force'].includes(a.style) || !HEX64.test(a.targetId ?? '') || !isInt(a.since, 0, MAX_TIME)) return 'malformed attackp action';
+      if (keys.join(',') !== 'since,targetId,type' || !HEX64.test(a.targetId ?? '') || !isInt(a.since, 0, MAX_TIME)) return 'malformed attackp action';
       if (!s2.players[a.targetId]) return 'attackp action references a missing player';
     } else if (a.type === 'walk') {
       // §5i: the remainder of a journey. `remaining` counts intervals still
@@ -9642,7 +9673,7 @@ function validateState(state) {
         if (!isId(w)) return 'malformed attunement';
       }
     }
-    for (const tk of ['brandedUntil', 'deadUntil', 'rootedUntil', 'rootImmuneUntil', 'rootCdUntil', 'stilledUntil', 'stillImmuneUntil', 'stillCdUntil', 'lastSwing', 'lastAte', 'shotsFired', 'burnUntil', 'paidUntil', 'hurtTick', 'hurtFrom', 'heldAt']) if (p[tk] !== undefined && !isInt(p[tk], 0, MAX_TIME)) return `${tk} out of bounds`;
+    for (const tk of ['deadUntil', 'rootedUntil', 'rootImmuneUntil', 'rootCdUntil', 'stilledUntil', 'stillImmuneUntil', 'stillCdUntil', 'lastSwing', 'lastAte', 'shotsFired', 'burnUntil', 'paidUntil', 'hurtTick', 'hurtFrom', 'heldAt']) if (p[tk] !== undefined && !isInt(p[tk], 0, MAX_TIME)) return `${tk} out of bounds`;
     // §6m-vii: the mending debt is health and a rate, not ticks. Bounded by
     // the richest food in the world and by the fastest, so neither can be
     // forged into an unbounded regeneration by a malformed checkpoint.
@@ -11389,7 +11420,6 @@ function validInput(state, input, ctx) {
       // same two rules the anchor does, and to a third of its own: a fight you
       // are in is a fight you are in.
       if ((p.rootedUntil ?? 0) > state.tick) return false;    // §6v: they cannot move, even to flee
-      if ((p.brandedUntil ?? 0) > state.tick) return false;   // a brand is not sailed away from
       if (state.tick - (p.lastSwing ?? -SAIL_AFTER_BLOW) < SAIL_AFTER_BLOW) return false;
       for (const q2 of Object.values(state.players)) {
         if (q2 === p || q2.health <= 0) continue;
@@ -11510,21 +11540,6 @@ function validInput(state, input, ctx) {
           return (p.gold ?? 0) >= mk.ask && canAddItem(p.inventory, input.item);
         }
       }
-      // §2b: A KEEPER WILL NOT DEAL WITH THE BRANDED.
-      //
-      // The Brand was evidence and nothing else -- twenty-five minutes of a mark
-      // that only existed if a window chose to paint one, and for four
-      // foundings not one of them did. A rule that a window may quietly
-      // decline to enforce is not a rule; it is a suggestion the engine makes
-      // about art.
-      //
-      // So it costs exactly the thing a raider wants: an honest keeper in a
-      // safe town knows what you did on the other side of the Brandline, and
-      // will not take your money or your goods until the mark cools. You may
-      // still bank, still walk, still fight. You simply cannot turn what you
-      // took into anything, for twenty-five minutes, in the daylight where
-      // everybody can see you being refused.
-      if ((p.brandedUntil ?? 0) > state.tick) return false;
       // §6l: A STALL SELLS. A STORE DOES NOT.
       //
       // The keeper's own goods were already an empty table (STORE_SELLS), and
@@ -11601,10 +11616,20 @@ function validInput(state, input, ctx) {
       // the yard's mobs are given 64-hex ids for exactly this reason, so
       // `targetId` accepts one without a second field or a second verb. A
       // shape that already fits is worth more than a tidier name.
+      // §6af (v8): A GAMBIT IS FOR A BEAST TOO. Only the yard's straw men
+      // could take one, which made the move a thing for fighting citizens and
+      // nothing else, against the section's own word that it is not confined
+      // to them. Its cost already confines it: against a beast with hundreds
+      // of health it buys nothing over time, and against a wounded one it
+      // ends the fight a swing early.
       const dm = state.mobs[input.targetId];
       if (dm) {
-        if (dm.health <= 0 || !MOB_STATS[dm.type]?.dummy) return false;
-        return inReach(p, dm);
+        if (dm.health <= 0) return false;
+        if ((dm.stilledUntil ?? 0) > state.tick || (p.stilledUntil ?? 0) > state.tick) return false;
+        if (isRanged(p) && w9?.noAmmo !== true
+            && countItem(p.inventory, ammoOf(p)) < Math.max(1, w9.blows ?? 1)) return false;
+        if (inReach(p, dm)) return true;
+        return isRanged(p) && Math.max(Math.abs(p.x - dm.x), Math.abs(p.y - dm.y)) <= reachOf(p);
       }
       const q9 = state.players[input.targetId];
       if (!q9 || q9.health <= 0 || input.targetId === input.playerId) return false;
@@ -11982,7 +12007,6 @@ function validInput(state, input, ctx) {
     case 'deliver': {
       // sells ONE slot of the container, at the last town of the drawn route.
       if (p.health <= 0 || !p.consignment) return false;
-      if ((p.brandedUntil ?? 0) > state.tick) return false;   // §2b: nor for a hauler
       if (!haulAtEnd(p.consignment)) return false;
       const sl = p.consignment.items[input.slot];
       if (!Number.isInteger(input.slot) || !sl || !(sl.item in PRICES)) return false;
@@ -12293,8 +12317,14 @@ function validInput(state, input, ctx) {
       // §6ai: a dragon's bones are bones. The validator named the item
       // directly, so the new ones could be carried and never laid down --
       // the validator/executor pairing, a fifth time.
+      // §5v (v8): AND ONLY IN CONSECRATED GROUND. Bones were laid down
+      // anywhere, in any field, the moment they dropped -- which made them
+      // experience on the spot rather than a thing to carry, and the three
+      // ossuaries a small bonus rather than a place. Now they are carried to
+      // the monastery, the Moorgrave or the Boneyard, and laid to rest there.
       return Number.isInteger(input.slot) && !!sl
-        && (sl.item === 'bones' || sl.item === 'dragon-bones');
+        && (sl.item === 'bones' || sl.item === 'dragon-bones')
+        && hasAdjacentNode(state, ctx, p, 'ossuary');
     }
     case 'deposit': {
       if (!Number.isInteger(input.slot) || !p.inventory[input.slot]) return false;
@@ -12999,18 +13029,19 @@ function countOwnedNodes(state, ctx, type, owner) { // how many of `type` this c
 // compiled, read undefined, and quietly granted the mourner's grace on an isle
 // whose whole point is that there is none.
 function prayerKeeps(p, tick, genesis, state) {
-  // §2b: AND PRAYER DOES NOT COVER THE MARKED.
+  // §2b (v8): NOTHING COMES HOME FROM THE WILDS.
   //
-  // Here was the real fault. A citizen who struck first walked away with the
-  // two dearest things in their pack -- often the very things they had just
-  // taken off the person they struck. The victim lost everything and the
-  // raider was insured, by a skill about making peace with dying.
+  // The Brand answered a real fault: a citizen who struck first walked away
+  // with the dearest things in their pack -- often the very things they had
+  // just taken -- insured by a skill about making peace with dying. It did it
+  // with a timer on the striker, which needed a mark, a countdown, a keeper's
+  // refusal, a closed boat and a licence to hunt, and it judged who struck
+  // first in a country whose whole nature is that anybody may.
   //
-  // The keeper's refusal was an errand and the closed stones were a walk. This
-  // is the danger: for twenty-five minutes you carry what you took with nothing
-  // held back, and anybody may take it from you at no cost to themselves. The
-  // Brand does not punish. It withdraws a protection, and lets the world do
-  // the rest.
+  // The Wilds answer it themselves now. Whoever dies there, raider or raided,
+  // to a citizen or a beast, keeps nothing but the keepsakes. Walking past the
+  // Brandline is consent, and it is the same consent for everyone: nobody is
+  // insured out there, so nobody has to be marked for being insured.
   // §5m: `prayer` BECAME `mourning` AND THIS LINE DID NOT.
   //
   // `p.skills.prayer` is undefined in every world ever founded, so `lv` was
@@ -13028,8 +13059,8 @@ function prayerKeeps(p, tick, genesis, state) {
   // nothing ran it.
   const lv = effLevel(p?.skills?.mourning ?? 0);
   if (!p) return [];
-  // §64: THE KEEPSAKES COME HOME FROM EVERY DEATH, branded, on the Lists, in
-  // the Wilds, at any level. Lying on the ground they would change hands.
+  // §64: THE KEEPSAKES COME HOME FROM EVERY DEATH, on the Lists, in the
+  // Wilds, at any level. Lying on the ground they would change hands.
   const bound = [];
   for (const sl of p.inventory ?? []) if (sl && isKeepsake(sl.item)) bound.push({ item: sl.item, qty: 1 });
   for (const g of EQUIP_SLOTS) { const w = p.equipment?.[g]; if (w && isKeepsake(w.item)) bound.push({ item: w.item, qty: 1 }); }
@@ -13041,28 +13072,10 @@ function prayerKeeps(p, tick, genesis, state) {
   //     the item that grants "keep more" could itself be the thing you lost.
   //  2. IT KEEPS ONE MORE. It adds one to what prayer would hold, and holds
   //     that one even for a citizen who never learned to mourn (below the gate).
-  // BUT THE BRAND STRIPS BOTH. A wearer who struck first in the Wilds keeps
-  // nothing -- not even the shroud -- so death's mantle is lost by those who
-  // DEAL death and kept by those who merely FACE it, and it circulates from the
-  // hand of every raider who dies marked. It is authority over your own dying,
-  // never a predator's insurance.
+  // NOT IN THE WILDS. Nothing comes home from there, the shroud included.
   const wearsShroud = p.equipment?.body?.item === 'king-shroud';
-  const branded = Number.isInteger(tick) && (p.brandedUntil ?? 0) > tick;
-  if (branded) return bound;                                 // marked: lose everything, shroud included
-  // §6cx (v6): WHERE YOU DIE DECIDES WHETHER THE SHROUD IS SPARED. Outside the
-  // Wilds the mantle is kept on its own account (it is not a fragile trinket in
-  // the settled world). But the Wilds is the one country whose whole nature is
-  // that you might not come back -- so there the shroud takes its chances like
-  // everything else you carry: it drops into the value-sorted pool below and
-  // CAN be lost if you were carrying dearer things. Wearing it into the Wilds to
-  // still the dead is itself a wager on the shroud. (Branded is a different
-  // thing entirely, handled above: that is forfeiture, not risk.)
-  const inTheWilds = genesis ? inWilds(genesis, p.x, p.y) : false;
-  const shroudSpared = wearsShroud && !inTheWilds;
-  // outside the Wilds a worn shroud is kept on its own account, so even a
-  // citizen below the mourner's gate carries it through. In the Wilds it earns
-  // no such grace -- it is priced loot like the rest, and a low-prayer citizen
-  // there keeps nothing, exactly as before the shroud existed.
+  if (genesis && inWilds(genesis, p.x, p.y)) return bound;
+  const shroudSpared = wearsShroud;
   // §7cs: AND NOTHING SURVIVES A DEATH ON THE LISTS. Prayer's only effect is
   // that your dearest priced thing comes home; on the isle nothing does, so a
   // fight there is always full risk. That is the point of going: everything on
@@ -13079,8 +13092,7 @@ function prayerKeeps(p, tick, genesis, state) {
   const all = [];
   const consider = (sl) => {
     if (!sl) return;
-    // the shroud is normally kept on its own account (added at the end); but
-    // IN THE WILDS it is an ordinary priced item and must compete for a slot.
+    // a worn shroud is kept on its own account, added at the end
     if (sl.item === 'king-shroud' && shroudSpared) return;
     const v = PRICES[sl.item] ?? 0;
     if (v > 0) all.push({ v, item: sl.item, qty: sl.qty ?? 1 });
@@ -13090,7 +13102,7 @@ function prayerKeeps(p, tick, genesis, state) {
   // dearest first, and ties broken by name so every node keeps the same things
   all.sort((a, b) => b.v - a.v || (a.item < b.item ? -1 : a.item > b.item ? 1 : 0));
   const kept = all.slice(0, want).map(({ item, qty }) => ({ item, qty }));
-  if (shroudSpared) kept.push({ item: 'king-shroud', qty: 1 });  // outside the Wilds, the mantle comes home
+  if (shroudSpared) kept.push({ item: 'king-shroud', qty: 1 });  // the mantle comes home
   return kept.concat(bound);
 }
 function blockingNodeAt(state, ctx, x, y, except) { // movement rule: player-built nodes are walkable
@@ -13266,6 +13278,11 @@ function haulAtEnd(c) { return !!c && c.leg >= c.route.length; }
 function mayStrike(s2, p2, q2) {
   if (!p2 || !q2) return false;
   if (!!p2.consignment && !!q2.consignment) return true;
+  // §49: AND THE LISTS, where anyone may strike anyone. The isle was meant to
+  // be Wilds ground, and on this island it lies seventy tiles east of where
+  // the Wilds end, so not one blow could be struck on it: the one place built
+  // for fighting was the one place a fight could not start.
+  if (inLists(s2, p2.x, p2.y) && inLists(s2, q2.x, q2.y)) return true;
   return inWilds(s2.genesis, p2.x, p2.y) && inWilds(s2.genesis, q2.x, q2.y);
 }
 // §11b: AN EMPTY CONSIGNMENT LIFTS ITSELF. Not tidiness: a citizen bearing an
@@ -14968,7 +14985,7 @@ function nextState(state, inputs, _legacyBeacon) {
           // clears the action, exactly as it does above.
           if (target.health > 0 && target.action?.type !== 'attack'
               && target.action?.type !== 'attackp') {
-            target.action = { type: 'attack', mobId: mid, since: s.tick + 1, style: 'even' };
+            target.action = { type: 'attack', mobId: mid, since: s.tick + 1 };
           }
           if (target.health <= 0) {
             // §6w: THE BOW SURVIVES ITS BEARER.
@@ -15967,10 +15984,9 @@ function nextState(state, inputs, _legacyBeacon) {
         ow.trade = null;
       }
     } else if (inp.type === 'attack') {
-      p.action = (p.action?.type === 'attack' && p.action.mobId === inp.mobId
-                  && p.action.style === (inp.style ?? 'even'))
+      p.action = (p.action?.type === 'attack' && p.action.mobId === inp.mobId && p.action.gambit !== true)
         ? p.action
-        : { type: 'attack', mobId: inp.mobId, since: s.tick, style: inp.style ?? 'even' };
+        : { type: 'attack', mobId: inp.mobId, since: s.tick };
     } else if (inp.type === 'smith') {
       { const an = adjacentNodeOf(s, _ctx, p, 'anvil'); if (an) noteWork(an, pid, s.tick); }
       const r = RECIPES[inp.recipe];
@@ -16083,37 +16099,20 @@ function nextState(state, inputs, _legacyBeacon) {
       // §6af: THE GAMBIT BLOW. Resolved here and now rather than becoming an
       // action, because its whole nature is that it happens off the rhythm.
       const w9 = WEAPONS[p.equipment?.weapon?.item];
-      // §7t: A GAMBIT ON A DUMMY, resolved before the PvP path and never
-      // touching it. No brand, no answering blow, no consequences of any kind
-      // -- a straw man has nothing to answer with. It reports the damage and
-      // teaches nothing past YARD_CAP, exactly as an ordinary blow does.
-      //
-      // (The rule was changed for this and the APPLY PATH was not, so every
-      // gambit validated against a dummy and then quietly did nothing. That
-      // is the second time in this founding: the furnace did it too.)
+      // §6af (v8): A GAMBIT ON A BEAST is the fight it starts, marked. It is
+      // resolved in the action phase of this same interval, where every other
+      // blow on a beast lands, so a beast it kills dies through the one death
+      // there is -- its drops, its tally, its respawn -- and a straw man in a
+      // yard takes the real move rather than an ordinary blow wearing its name.
       const dmm = s.mobs[inp.targetId];
-      if (dmm && dmm.health > 0 && w9?.gambit && MOB_STATS[dmm.type]?.dummy && inReach(p, dmm)) {
-        const lvl9 = effLevel(p.skills.prowess);
-        const hit9 = Math.max(MIN_MAX_HIT,
-          1 + Math.floor(effLevel(p.skills.prowess) / 10) + (w9.hit ?? 0) + callingHit(p) + styleOf(p).hit
-          + (w9.bare === true ? bareBonus(armourOf(p)) : 0));
-        const dmg9 = 1 + (roll(Buffer.from(s.beacon, 'hex'), pid, 'spec|' + inp.targetId) % hit9);
-        dmm.health = Math.max(0, dmm.health - dmg9);
-        teachMelee(p, dmg9, inp.style ?? 'even', s.tick, cadenceOf(p, w9.every ?? 2), true);
-        // the arm is spent the same way an ordinary swing spends it -- there
-        // is no `armUntil` field in this constitution and inventing one put an
-        // unknown field straight into the ledger.
-        p.lastSwing = s.tick;
-        // the YARD HAS TWO TARGETS and this named one of them: a gambit spent
-        // on a pell announced that somebody had struck the butt.
-        announce(s, callName(p, pid) + ' strikes the ' + dmm.type + ' for ' + dmg9 + '.');
+      if (dmm) {
+        if (dmm.health > 0 && w9?.gambit) p.action = { type: 'attack', mobId: inp.targetId, since: s.tick, gambit: true };
         return s;
       }
       let q = s.players[inp.targetId];
       if (q && q.health > 0 && w9?.gambit && mayStrike(s, p, q)) {   // §11d
-        // §2b-iv: the mark and the answer, BEFORE the blow -- so a gambit that
-        // kills outright still brands, and the victim's own answer is set even
-        // if they do not live to swing it. Hitting somebody is hitting somebody
+        // §2b-iv: the answer, BEFORE the blow -- so the victim's own answer is
+        // set even if they do not live to swing it. Hitting somebody is hitting somebody
         // whichever verb carried it.
         strikeConsequences(s, pid, p, q, inp.targetId);
         // §21d-ii: AND `q` HAS TO BE RE-READ, BECAUSE IT IS NO LONGER THE SAME
@@ -16121,7 +16120,7 @@ function nextState(state, inputs, _legacyBeacon) {
         //
         // `ownPlayer` is copy-on-write: the first write to a citizen in a tick
         // REPLACES s.players[pid] with a fresh copy. `strikeConsequences` is
-        // that first write for the victim -- it brands and sets their answer --
+        // that first write for the victim -- it sets their answer --
         // so every line after it held a pointer to a discarded object. Each
         // blow of the gambit was rolled, computed and applied to a ghost: the
         // damage was right, the health went down, and the state that got hashed
@@ -16264,7 +16263,7 @@ function nextState(state, inputs, _legacyBeacon) {
         //
         // It waits for the arm, unlike `now`, so there is no combo to measure
         // -- the ceiling is two whole blows and nothing may land on top of it.
-        const inset9 = styleInset(maxHit9, inp.style ?? 'even');
+        const inset9 = spreadInset(maxHit9);
         const whole9 = w9.gambit === 'whole';
         const wholeHit9 = Math.max(1, maxHit9 - inset9);
         const accEff9 = whole9
@@ -16328,7 +16327,7 @@ function nextState(state, inputs, _legacyBeacon) {
           // a whole blow does not roll; that is the whole of the gambit
           const dmg9 = whole9
             ? Math.max(0, wholeHit9 - soak9)
-            : Math.max(0, styleRoll(roll(beacon, pid, 'specd' + b9), maxHit9, inp.style ?? 'even') - soak9);
+            : Math.max(0, spreadRoll(roll(beacon, pid, 'specd' + b9), maxHit9) - soak9);
           const landed9 = afterShield(q, dmg9, w9);
           // §7ca: A FLURRY IS SIX BLOWS AND SAID SO ONCE.
           //
@@ -16353,7 +16352,7 @@ function nextState(state, inputs, _legacyBeacon) {
           // taught attack alone, so a fighter who favoured it never raised the
           // number their own gambit scores from.
           if (drawn9) gainXp(p, 'marksmanship', dmg9);   // 6br
-          else teachMelee(p, dmg9, inp.style ?? 'even', s.tick, cadenceOf(p, w9.every ?? 2));   // §6as-iii, §6di
+          else teachMelee(p, dmg9, s.tick, cadenceOf(p, w9.every ?? 2));   // §6as-iii, §6di
           if (q.health <= 0) {
             q.health = 0;
             // what a mourner carries through, decided BEFORE the pack spills
@@ -16485,7 +16484,7 @@ function nextState(state, inputs, _legacyBeacon) {
         const _rec9 = Math.max(1, Math.round((w9.rec ?? (2 * _ev9)) *
           (masterOf(p, 'prowess') ? MASTER_REC_NUM : MASTER_REC_DEN) / MASTER_REC_DEN));
         gonneFired(s, beacon, pid, p);   // §6av: both barrels are one report, and no louder
-        p.lastSwing = (s.tick - 1) + (w9.gambit === 'now' ? _rec9 : Math.max(1, _rec9 - _ev9));
+        p.lastSwing = gambitSpends(s.tick, w9, _rec9, _ev9);
         p.action = null;
       }
     } else if (inp.type === 'attackp') {
@@ -16493,26 +16492,9 @@ function nextState(state, inputs, _legacyBeacon) {
       if (q && q.health > 0 && mayStrike(s, p, q)) {   // §11d
         // repeating an order you are already carrying out changes nothing:
         // the rhythm belongs to the fight, not to how often you ask for it
-        p.action = (p.action?.type === 'attackp' && p.action.targetId === inp.targetId
-                    && p.action.style === (inp.style ?? 'even'))
+        p.action = (p.action?.type === 'attackp' && p.action.targetId === inp.targetId)
           ? p.action
-          : { type: 'attackp', targetId: inp.targetId, since: s.tick, style: inp.style ?? 'even' };
-        // the Brand (v0.41): striking one who was not striking you is worn
-        // openly, and the state enforces it -- no keeper deals with you and no
-        // stone carries you while it burns.
-        //
-        // §2b: BUT A MARKED CITIZEN IS ALREADY PROVOCATION.
-        //
-        // This branded you unless the target was ALREADY swinging at you by
-        // name, so chasing a raider marked the posse exactly as it marked the
-        // raider: the law punished justice and crime alike, and the only safe
-        // response to being robbed was to let it go. That is the opposite of
-        // what the mark is for.
-        //
-        // Strike somebody who is wearing it and you wear nothing. For fifteen
-        // minutes a raider may be hunted, in the Wilds, by anybody, at no cost
-        // -- which is the danger the mark never had, and it costs the world
-        // nothing outside the one country where blood is already legal.
+          : { type: 'attackp', targetId: inp.targetId, since: s.tick };
         // §2b-iv: one helper, called from here AND from `gambit`
         strikeConsequences(s, pid, p, s.players[inp.targetId], inp.targetId);
       }
@@ -17159,7 +17141,7 @@ function nextState(state, inputs, _legacyBeacon) {
       if (sl && (sl.item === 'bones' || sl.item === 'dragon-bones')) {
         p.inventory[inp.slot] = null;
         const holy = sl.item === 'dragon-bones' ? XP_BURY_DRAGON : XP_BURY;
-        const consecrated = hasAdjacentNode(s, _ctx, p, 'ossuary');
+        const consecrated = hasAdjacentNode(s, _ctx, p, 'ossuary');   // always, since v8
         // §5q: THROUGH `awardXp`, NOT `gainXp`.
         //
         // This called `gainXp` directly, which is the helper that applies the
@@ -17703,7 +17685,7 @@ function nextState(state, inputs, _legacyBeacon) {
           if (d > 1) return;
           if (s.players[oid] && oid !== inp.targetId && !mayStrike(s, p, o)) return;
           if (oid === pid) return;                       // never yourself
-          const dmg = Math.max(0, styleRoll(roll(beacon, pid, 'wake' + oid), WAKING_HIT, 'even'));
+          const dmg = Math.max(0, spreadRoll(roll(beacon, pid, 'wake' + oid), WAKING_HIT));
           // §6bw-ii: a citizen caught by the waking is held like any other
           if (s.players[oid]) woundCitizen(s, o, dmg); else o.health -= dmg;
           struck++;
@@ -18038,7 +18020,7 @@ function nextState(state, inputs, _legacyBeacon) {
           // citizen too -- 57 where a plain shaft did 79 -- which is not "bad
           // against armour", it is just bad. Doubled soak costs nothing against
           // bare skin and bites hard through plate, which is the whole idea.
-          const dmg = Math.max(0, styleRoll(roll(beacon, pid, 'dmg'), maxHit, p.action.style) - soak);
+          const dmg = Math.max(0, spreadRoll(roll(beacon, pid, 'dmg'), maxHit) - soak);
           // ...and it only catches on somebody it can catch on. Doubling the
           // soak was not enough: the BURN outweighed it, so a fire arrow beat a
           // plain shaft straight through a quick suit -- 65 against 57 -- which
@@ -18066,7 +18048,7 @@ function nextState(state, inputs, _legacyBeacon) {
           // flag to "the teachMelee call sites" caught this one too, and it
           // threw on every PvP blow: a ReferenceError in the middle of the
           // only fight this world takes seriously. A citizen is never a dummy.
-          else teachMelee(p, dmg, p.action.style, s.tick, cadenceOf(p, weaponOf(p)?.every ?? 2), false);
+          else teachMelee(p, dmg, s.tick, cadenceOf(p, weaponOf(p)?.every ?? 2), false);
           if (q.health > 0 && p.equipment.weapon?.item === 'quick-dagger'
               && (p.rootCdUntil ?? 0) <= s.tick && (q.rootedUntil ?? 0) <= s.tick && (q.rootImmuneUntil ?? 0) <= s.tick) {
             p.rootCdUntil = s.tick + ROOT_CD;                    // the dagger sleeps either way
@@ -18078,7 +18060,7 @@ function nextState(state, inputs, _legacyBeacon) {
             }
           }
           if (q.health > 0 && q.action?.type !== 'attackp' && q.action?.type !== 'attack') {
-            q.action = { type: 'attackp', targetId: pid, since: s.tick + 1, style: 'even' }; // struck: strikes back
+            q.action = { type: 'attackp', targetId: pid, since: s.tick + 1 }; // struck: strikes back
           }
           if (q.health <= 0) {
             q.health = 0; // a killing blow that overshoots still leaves a body at nought (v0.53)
@@ -18229,7 +18211,9 @@ function nextState(state, inputs, _legacyBeacon) {
       // the citizen only strikes when their own arm has recovered. This was
       // a `continue` above, which also skipped the beast's turn -- see the
       // note there.
-      if (armReady) {
+      if (p.action.gambit === true && (armReady || weaponOf(p)?.gambit === 'now')) {
+        beastGambit(s, beacon, pid, p, m, stats);
+      } else if (armReady) {
       if (bowDrawn) { // ranged (spec 6j): every draw costs an arrow, hit or miss
         // §6y: THE SIGIL-BOW SPENDS HALF THE ARROWS.
         //
@@ -18386,7 +18370,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // dangerous before they are allowed to become dangerous. Measured: three
         // hundred intervals on a wolf gave attack +2924 and strength +0, and the
         // resulting citizen dealt 0.73 a tick where a trained one deals 1.79.
-        teachMelee(p, dmg, p.action.style, s.tick, cadenceOf(p, weaponOf(p)?.every ?? 2),
+        teachMelee(p, dmg, s.tick, cadenceOf(p, weaponOf(p)?.every ?? 2),
           MOB_STATS[m?.type]?.dummy === true);   // §7t: a dummy stops teaching at YARD_CAP
         if (m.health > 0 && p.equipment.weapon?.item === 'quick-dagger'
             && (p.rootCdUntil ?? 0) <= s.tick && (m.rootedUntil ?? 0) <= s.tick && (m.rootImmuneUntil ?? 0) <= s.tick) {
@@ -19193,7 +19177,7 @@ module.exports = {
   // question anybody asks of that path.
   livingRootOf, livingPathOf, provesLiving, recordDigest: _recordDigest, rootOfLeaves, pathInLeaves, provesDigest, EMPTY_ROOT,
   FERRY_PAIR, LISTS_FERRY, SAIL_AFTER_BLOW,
-  MASTERY, VIGIL_TICKS, SLEEP_AFTER, isAwake, effLevel, standingOf, callingOf, unaidedOf, WEAPONS, SWORN, SWEAR_LEVEL, SWEAR_COUNTRIES, maxHealth, callingHit, guardOf, armourOf, hitOf, accOf, STYLES, WIELD_REQS, countedSuccess, validateState, validateGenesis, validateImports, carriedFrom, validateInputShape, normalizeInput, slotOf, supportsWorldGenerator, minQuorumFor, maxByzantine, byzantineSafe, initCrypto, SKILLS, EQUIP_SLOTS, NODE_TYPES, INV_SLOTS, ITEMS, isValidName, cityRectOf, norwickRectOf, wildsRectOf, inCity, PRICES, inWilds, spawnOf, makeGenesis, newWorld, sameWorld, addPlayer, seatImport, landingVaultId, addNode, addMob, nextState, MOB_STATS, RECIPES, EQUIPPABLE,
+  MASTERY, VIGIL_TICKS, SLEEP_AFTER, isAwake, effLevel, standingOf, callingOf, unaidedOf, WEAPONS, SWORN, SWEAR_LEVEL, SWEAR_COUNTRIES, maxHealth, callingHit, guardOf, armourOf, hitOf, accOf, WIELD_REQS, countedSuccess, validateState, validateGenesis, validateImports, carriedFrom, validateInputShape, normalizeInput, slotOf, supportsWorldGenerator, minQuorumFor, maxByzantine, byzantineSafe, initCrypto, SKILLS, EQUIP_SLOTS, NODE_TYPES, INV_SLOTS, ITEMS, isValidName, cityRectOf, norwickRectOf, wildsRectOf, inCity, PRICES, inWilds, spawnOf, makeGenesis, newWorld, sameWorld, addPlayer, seatImport, landingVaultId, addNode, addMob, nextState, MOB_STATS, RECIPES, EQUIPPABLE,
   // §6m-viii: the larder, so a window can tell food from goods rather than
   // carrying a guess. healOf reads this table; it is not a second copy.
   HEALS, healOf, FEED_RATE,

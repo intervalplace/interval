@@ -162,13 +162,13 @@ const ROADS = [
       const m = s.mobs?.m0
       if (m && m.hp <= 0) { m.hp = E.MOB_STATS.troll.maxHp; m.respawnAt = 0; m.x = p.x + 1; m.y = p.y }
       if (p.action) return null
-      return s.mobs?.m0?.hp > 0 ? { type: 'attack', mobId: 'm0', style: 'even' } : null } },
+      return s.mobs?.m0?.hp > 0 ? { type: 'attack', mobId: 'm0' } : null } },
   { label: 'marksmanship, a bow on the butt', skill: 'marksmanship', calling: 'archer',
     setup: (p, s) => { p.inventory[0] = { item: 'wooden-bow', qty: 1 }
       p.inventory[1] = { item: 'arrows', qty: 5000 }
       p.equipment = { weapon: { item: 'wooden-bow' } }
       E.addMob(s, 'bt', 'butt', SP.x - 2, SP.y) },
-    loop: (p, s) => (!p.action && s.mobs?.bt) ? { type: 'attack', mobId: 'bt', style: 'even' } : null },
+    loop: (p, s) => (!p.action && s.mobs?.bt) ? { type: 'attack', mobId: 'bt' } : null },
   { label: 'hearthcraft, four plots, standing', skill: 'hearthcraft', calling: 'farmer',
     setup: (p) => { p.x = SP.x; p.y = SP.y + 4; p.inventory[0] = { item: 'seeds', qty: 200 } },
     // `plant` sows, `harvest` reaps 720 intervals later, and THE SEED COMES

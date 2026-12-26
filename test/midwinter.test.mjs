@@ -105,7 +105,7 @@ test('it never changes hands: no dropping, no trading, no consigning', () => {
 })
 
 function killAlice(s) {
-  s = E.nextState(s, [sign({ tick: s.tick, type: 'attackp', targetId: alice.playerId, style: 'force' }, bob)])
+  s = E.nextState(s, [sign({ tick: s.tick, type: 'attackp', targetId: alice.playerId }, bob)])
   for (let i = 0; i < 400 && s.players[alice.playerId].deaths === undefined; i++) {
     s.players[alice.playerId].health = Math.min(s.players[alice.playerId].health, 2)
     s = E.nextState(s, [])
@@ -114,11 +114,10 @@ function killAlice(s) {
   return s
 }
 
-test('every death gives it back, worn or carried, even to the marked', () => {
+test('every death gives it back, worn or carried, even in the Wilds', () => {
   let s = take(world())
   s = E.nextState(s, [sign({ tick: s.tick, type: 'wield', slot: 0 })])
   s.players[alice.playerId].inventory[3] = { item: 'logs', qty: 1 }
-  s.players[alice.playerId].brandedUntil = s.tick + 100000
   s = killAlice(s)
   assert.deepEqual(items(s.players[alice.playerId]), ['red-wool-cap'], 'the logs are lost and the cap comes home')
   assert.deepEqual(s.players[alice.playerId].keepsakes, [1], 'and the winter is still written down')
