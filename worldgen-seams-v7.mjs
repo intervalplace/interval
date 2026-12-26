@@ -123,8 +123,16 @@ export const SEAMS = [
   { type: 'tree', x: 254, y: 53 },
   { type: 'tree', x: 256, y: 59 },
   { type: 'tree', x: 259, y: 55 },
-  { type: 'tree', x: 280, y: 140 },
-  { type: 'tree', x: 280, y: 141 },
+  // THE AXE MAN'S OWN STAND. These two stood across the river at 280,140,
+  // which in a straight line is the nearest felling to Anchor and on foot is
+  // the furthest: 343 steps from where a newcomer arrives and 283 from the
+  // stall that sells the hatchet, round the north end of the river. Played
+  // as a stranger, buying a hatchet and walking to a tree was six minutes.
+  // On the east bank below Millbrook they are 51 steps from the fountain and
+  // 24 from the axe man, and the island still has nine felling trees in two
+  // stands: the seven in the north-west are the place a woodcutter goes.
+  { type: 'tree', x: 381, y: 148 },
+  { type: 'tree', x: 382, y: 148 },
 
   // ---- THE MUCK HEAPS ----
   //
