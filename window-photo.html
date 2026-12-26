@@ -9321,7 +9321,10 @@ const EQUIPPABLE = new Set([
   'shell-plate', 'shot', 'sigil-bow', 'spade', 'staff', 'steel',
   'steel-dagger', 'steel-hatchet', 'steel-helm', 'steel-javelin',
   'steel-mell', 'steel-pickaxe', 'steel-plate', 'steel-shield',
-  'steel-spear', 'steel-sword', 'torch', 'wand', 'wolf-mask', 'wooden-bow'
+  'steel-spear', 'steel-sword', 'torch', 'wand', 'wolf-mask', 'wooden-bow',
+  // §64
+  'red-wool-cap', 'holly-crown', 'knitted-jumper', 'midwinter-lantern', 'candle-crown',
+  'winter-cloak', 'straw-goat', 'felt-boots', 'sleigh-bell', 'singers-star'
 ])
 // Copied character for character from engine.js EQUIP_SLOT. Six of these are
 // not named after their slot -- the horn is an OFF-HAND thing and all four
@@ -9336,9 +9339,16 @@ const EQUIP_SLOT = {
   'gold-legs': 'legs',
   'iron-shield': 'offhand', 'steel-shield': 'offhand', 'quick-shield': 'offhand',
   'horn': 'offhand',
+  // §64: the midwinter keepsakes
+  'red-wool-cap': 'head', 'holly-crown': 'head', 'knitted-jumper': 'body', 'midwinter-lantern': 'offhand',
+  'candle-crown': 'head', 'winter-cloak': 'body', 'straw-goat': 'offhand', 'felt-boots': 'legs',
+  'sleigh-bell': 'offhand', 'singers-star': 'offhand',
 }
 // A hood and a fall-stone are made words rather than listed ones: the engine
 // knows them by their shape and puts both on the head.
+// §64: a midwinter keepsake never changes hands, so nothing offers it away
+const KEEPSAKES_P = new Set(['red-wool-cap', 'holly-crown', 'knitted-jumper', 'midwinter-lantern', 'candle-crown',
+  'winter-cloak', 'straw-goat', 'felt-boots', 'sleigh-bell', 'singers-star'])
 const EQUIP_SLOT_OF = (item) =>
   /^(hood|fallstone):[0-9a-f]{64}:[0-9]{1,15}$/.test(item ?? '') ? 'head'
   : (EQUIP_SLOT[item ?? ''] ?? 'weapon')
@@ -9788,21 +9798,21 @@ function openSheet(slot) {
   if (store) {
     if (me.consignment) rows.push({ label: 'discharge what you carried',
       act: () => send({ do: 'deliver', slot }) })
-    else rows.push({ label: 'seal a consignment of it',
+    else if (!KEEPSAKES_P.has(it)) rows.push({ label: 'seal a consignment of it',
       act: () => send({ do: 'consign', slots: [slot] }) })
   }
   // §6al: a citizen's own stall takes stock one slot at a time, and one way
   const myStall = Object.entries(world?.nodes ?? {}).find(([, n]) =>
     n.type === 'market' && n.by === ownKey?.pub
     && Math.abs(n.x - me.x) + Math.abs(n.y - me.y) <= 1)
-  if (myStall) rows.push({ label: 'set it on your stall (it can only leave by selling)',
+  if (myStall && !KEEPSAKES_P.has(it)) rows.push({ label: 'set it on your stall (it can only leave by selling)',
     act: () => send({ do: 'stock_market', slot }) })
   // §5v: the ossuary takes a priced thing and gives nothing back, which is
   // the whole of what it is worth
   const oss2 = nearNodeEnt('ossuary')
   if (oss2 && PRICES[it] > 0) rows.push({ label: 'give it up at the ossuary (' + PRICES[it] + ')',
     act: () => send({ do: 'offer', slot }) })
-  rows.push({ label: 'drop it', act: () => { send({ do: 'drop', slot }); sndX('pickup') } })
+  if (!KEEPSAKES_P.has(it)) rows.push({ label: 'drop it', act: () => { send({ do: 'drop', slot }); sndX('pickup') } })
   openList(say1(it) + (qty > 1 ? ' ×' + qty : ''), rows)
   selSlot = slot; lastInvSig = ''
 }
@@ -9907,6 +9917,7 @@ function tradePut(slot) {
   if (!me?.trade) return
   const have = [...(me.trade.slots ?? [])]
   const at = have.indexOf(slot)
+  if (at === -1 && KEEPSAKES_P.has(me.inventory[slot]?.item)) { feed('a midwinter keepsake never changes hands'); return }
   if (at === -1) have.push(slot); else have.splice(at, 1)
   send({ do: 'trade', with: me.trade.with, slots: have, gold: me.trade.gold ?? 0 })
   feed(at === -1 ? 'you put the ' + say1(me.inventory[slot]?.item ?? 'thing') + ' on the table'

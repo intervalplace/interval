@@ -5694,6 +5694,20 @@ export function buildWorld(genesis) {
     } else console.warn('WORLDGEN: no room for the looking glass at ' + gx + ',' + gy)
   }
 
+  // ================= THE MIDWINTER FIRE =================
+  //
+  // §64. One fire in Anchor's square, across the lane from the fountain, where
+  // everybody arrives. It stands all year; the world only answers at it from
+  // the first of December to the tenth of January.
+  {
+    const a0 = settlementsOf(g).find((t) => t.tag === 'anchor')
+    const fx = a0.x + 3, fy = a0.y + 5
+    if (inB(fx, fy) && !blockedAt(g, fx, fy)) {
+      for (const [id, q] of Object.entries(w.nodes)) if (q.x === fx && q.y === fy) delete w.nodes[id]
+      put('midwinter-fire', 'midwinter-fire', fx, fy, {})
+    } else console.warn('WORLDGEN: no room for the midwinter fire at ' + fx + ',' + fy)
+  }
+
   // ================= THE TOLL, ON THE MILLBROOK BRIDGE =================
   //
   // Which crossing, decided by measurement rather than taste. Shut each of the

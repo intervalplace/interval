@@ -128,11 +128,16 @@ test('table closure: every side the engine accepts leaves a valid state', () => 
   assert.ok(applied({ slots: [], gold: 0 }), 'nothing at all: sitting down, and a gift')
 
   // EVERY constitutional item can go on a table, and every side the engine
-  // takes produces a state the validator accepts
+  // takes produces a state the validator accepts. Except the midwinter
+  // keepsakes (§64), which never go on a table at all.
   for (const it of E.ITEMS) {
     const s0 = base()
     s0.players[a.playerId].inventory[0] = { item: it, qty: 1 }
     const s1 = E.nextState(s0, [side({})])
+    if (E.KEEPSAKES.includes(it)) {
+      assert.equal(s1.players[a.playerId].trade, null, `${it} never goes up`)
+      continue
+    }
     assert.deepEqual(s1.players[a.playerId].trade?.items, [{ item: it, qty: 1 }], `${it} goes up`)
     assert.equal(E.validateState(s1), null, `a table holding ${it} validates`)
   }

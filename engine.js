@@ -869,6 +869,8 @@ const NODE_TYPES = ['landmark', 'keeper', 'fence', 'hedge', 'tree', 'rock', 'qui
   // neither ever hits back, and past a low level neither teaches anything.
   'dummy', 'butt',
   'looking-glass',
+  // §64: the midwinter fire in Anchor's square
+  'midwinter-fire',
   // §7g: THE ALTAR. Three quick-stones become a sigil here and nowhere else.
   'altar'];
 // The constitutional NAME rule (spec §5a) as ONE shared validator (rev5
@@ -2113,6 +2115,49 @@ const PRAYER_KEEP = 70;
 // exactly as losable at ninety-nine as at one.
 const PRAYER_KEEP_TWO = 100;   // §4b: mastery
 const NEWCOMER_KEEP = 30;      // §6c-iii: below this standing, one priced thing survives a death
+// §64: MIDWINTER, AND WHAT THE FIRE GIVES.
+//
+// From the first of December to the tenth of January by the world's own
+// calendar (anchorMs plus a second an interval, read in UTC), a fire in
+// Anchor's square gives each citizen of standing one keepsake, once a winter.
+// The first winter of a world's life gives the first on this list, the second
+// the second, and the eleventh gives nothing: ten winters, ten things, and a
+// citizen who was not there one year never has that year's.
+//
+// They are worn and defend nothing, by the cinder-crown's route: in slotOf
+// and not in ARMOUR. They have no price, so nothing transmutes, offers or
+// delivers one, and they never change hands: no trade, no shelf, no
+// consignment, no dropping, and every death gives them back. A thing that
+// says you were there is worthless the moment it can be bought.
+const KEEPSAKES = ['red-wool-cap', 'holly-crown', 'knitted-jumper', 'midwinter-lantern', 'candle-crown',
+  'winter-cloak', 'straw-goat', 'felt-boots', 'sleigh-bell', 'singers-star'];
+const KEEPSAKE_SET = new Set(KEEPSAKES);
+const isKeepsake = (item) => KEEPSAKE_SET.has(item);
+const KEEPSAKE_STANDING = NAME_STANDING;   // somebody who could take a name, not a key made this morning
+// The civil date of a Unix millisecond, in UTC, in integers (H. Hinnant's
+// days-to-civil), so every node reads the same day without a Date object.
+function civilOf(ms) {
+  const z = Math.floor(ms / 86400000) + 719468;
+  const era = Math.floor(z / 146097);
+  const doe = z - era * 146097;
+  const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+  const mp = Math.floor((5 * doy + 2) / 153);
+  const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
+  const m = mp < 10 ? mp + 3 : mp - 9;
+  return { y: yoe + era * 400 + (m <= 2 ? 1 : 0), m, d };
+}
+// which winter of the world's life this interval is in, 1 to 10, or 0 when it
+// is not midwinter or the ten are done. A winter is named by its December.
+function midwinterOf(g, tick) {
+  const now = civilOf((g.anchorMs ?? 0) + tick * 1000);
+  const y = now.m === 12 ? now.y : (now.m === 1 && now.d <= 10) ? now.y - 1 : null;
+  if (y === null) return 0;
+  const f = civilOf(g.anchorMs ?? 0);
+  const k = y - ((f.m === 1 && f.d <= 10) ? f.y - 1 : f.y) + 1;
+  return k >= 1 && k <= KEEPSAKES.length ? k : 0;
+}
+const besideFire = (p, n) => Math.max(Math.abs(p.x - n.x), Math.abs(p.y - n.y)) <= 1;
 // §1c: KEPT AT FIFTEEN HUNDRED, which is now twenty-five minutes and not
 // fifteen. The Brand is not measured against a human's patience but against a
 // raid: long enough that striking first is a decision, and it should stretch
@@ -5339,7 +5384,8 @@ const EQUIPPABLE = new Set([...Object.keys(RECIPES), ...Object.keys(WEAPONS),
   'staff', 'heartwood-staff', 'wand', 'goo-staff',
   'horn',   // §6bv: worn in the off hand, defends nothing
   'cinder-crown',   // §6da: worn on the head, defends nothing -- pure cosmetic
-  'shell-helm', 'shell-plate', 'great-helm', 'great-plate']);
+  'shell-helm', 'shell-plate', 'great-helm', 'great-plate',
+  ...KEEPSAKES]);   // §64
 // The constitutional ITEM vocabulary (rev5 §4): every item the engine can
 // mint, derived from protocol constants plus the base gather/drop set. A
 // syntactically pretty identifier that is not in this set is contraband:
@@ -5474,6 +5520,8 @@ const ITEMS = new Set([
   // pipeline takes its list from ITEMS and had never heard of one.
   // `test/items.test.mjs` is that comparison, run every time.
   'sapling', 'hollow-bow',
+  // §64: the ten midwinter keepsakes
+  ...KEEPSAKES,
   ...Object.keys(RECIPES),
 ]);
 const EQUIP_SLOT = { 'iron-helm': 'head', 'iron-plate': 'body', 'quick-helm': 'head', 'quick-plate': 'body', 'king-shroud': 'body',
@@ -5485,6 +5533,11 @@ const EQUIP_SLOT = { 'iron-helm': 'head', 'iron-plate': 'body', 'quick-helm': 'h
                      // §6da: the cinder-crown sits on the head and soaks nothing;
                      // it is not in ARMOUR, so armourOf reads it as zero.
                      'cinder-crown': 'head',
+                     // §64: and the midwinter keepsakes, on the same terms
+                     'red-wool-cap': 'head', 'holly-crown': 'head', 'candle-crown': 'head',
+                     'knitted-jumper': 'body', 'winter-cloak': 'body', 'felt-boots': 'legs',
+                     'midwinter-lantern': 'offhand', 'straw-goat': 'offhand',
+                     'sleigh-bell': 'offhand', 'singers-star': 'offhand',
                      // §7dp: and the four barrow masks, on the same terms
                      'hart-mask': 'head', 'wolf-mask': 'head',
                      'raven-mask': 'head', 'hare-mask': 'head',
@@ -5503,6 +5556,8 @@ const EQUIP_SLOT = { 'iron-helm': 'head', 'iron-plate': 'body', 'quick-helm': 'h
                      // so a gold-clad citizen is exactly as killable as anyone
                      // and simply more obviously worth killing.
                      'gold-legs': 'legs' }; // default: weapon  (§6am v6: the mid armour)
+// §64: where each keepsake is worn, read off the table above
+const KEEPSAKE_SLOT = Object.fromEntries(KEEPSAKES.map((k) => [k, EQUIP_SLOT[k]]));
 // §6ax: a hood is worn on the HEAD and defends nothing. That is the cost and
 // it is the whole cost: to be seen wearing one is to walk the country in no
 // helmet. Nothing else in this world asks a citizen to choose between being
@@ -5642,6 +5697,7 @@ const consumeLogs = (inv, n) => {           // spends ordinary logs first, heart
     }
   return left === 0;
 };
+
 const countLogs = (inv) => (inv ?? []).reduce((a, sl) => a + (isLog(sl?.item) ? (sl.qty ?? 0) : 0), 0);
 // §6ap: ARMOUR IS NOT A SUBTRACTION.
 //
@@ -6102,6 +6158,7 @@ const INPUT_SCHEMAS = {
   withering: { targetId: T.id },   // §7ck: and the last thing anybody learns
   befriend: { targetId: T.id },    // §7cm: keep somebody's name
   talk: { nodeId: T.id },          // §63: ask a keeper, a guard or the smith
+  keepsake: { nodeId: T.id },      // §64: this winter's, from the midwinter fire
   unfriend: { targetId: T.id },
   // §5w: AND APPRENTICESHIP, WHICH HAD NO SHAPE AT ALL.
   //
@@ -9322,6 +9379,8 @@ function validateState(state) {
     'calling', 'offered', 'wounds', 'deaths', 'lightsTried', 'rootedUntil', 'rootImmuneUntil', 'rootCdUntil', 'stilledUntil', 'stillImmuneUntil', 'stillCdUntil', 'slain', 'lastSwing', 'lastAte', 'look', 'hurtTick', 'hurtFrom', 'heldAt', 'lastTransmute', 'stillAt', 'deed', 'lastMend', 'shotsFired', 'consignment', 'paidUntil', 'brewing', 'buried', 'nocked', 'blows', 'following', 'book', 'rottingUntil', 'rotBy', 'witheredUntil', 'fedLeft', 'fedRate', 'lastTaking', 'lastWaking', 'friends', 'chartered',
     // §63: what a keeper last said to them
     'heard',
+    // §64: the winters they took a keepsake in
+    'keepsakes',
     // §5r-iv: the countries this citizen has stood in, which is half the door
     // to a calling
     'walked',
@@ -9605,6 +9664,13 @@ function validateState(state) {
       if (typeof h.by !== 'string' || !/^[a-z0-9_-]{1,96}$/i.test(h.by)) return 'malformed heard speaker';
       if (typeof h.said !== 'string' || !h.said.length || h.said.length > TALK_SAID_MAX) return 'malformed heard words';
       if (!Number.isInteger(h.at) || h.at < 0) return 'malformed heard tick';
+    }
+    // §64: the winters, each once, in order
+    if (p.keepsakes !== undefined) {
+      const ks = p.keepsakes;
+      if (!Array.isArray(ks) || !ks.length || ks.length > KEEPSAKES.length) return 'malformed keepsakes';
+      for (let i = 0; i < ks.length; i++)
+        if (!isInt(ks[i], 1, KEEPSAKES.length) || (i && ks[i] <= ks[i - 1])) return 'malformed keepsake winter';
     }
     // §7cm: the names they keep
     if (p.friends !== undefined) {
@@ -10604,6 +10670,7 @@ function sideOf(p, side) {
   for (let i = 0; i < side.slots.length; i++) {
     const held = p.inventory[side.slots[i]];
     if (!held) return null;                                  // the slot is empty
+    if (isKeepsake(held.item)) return null;                  // §64: never changes hands
     const said = side.items[i];
     if (held.item !== said.item || (held.qty ?? 1) !== said.qty) return null;  // §6q
     out.push({ item: held.item, qty: held.qty ?? 1 });
@@ -11121,6 +11188,16 @@ function validInput(state, input, ctx) {
       if (!cs || cs.item !== 'chart') return false;
       return canAddItem(p.inventory, 'charter');
     }
+    case 'keepsake': {
+      // §64: at the fire, in midwinter, once a winter, with a little standing
+      if (p.health <= 0) return false;
+      const n = state.nodes[input.nodeId];
+      if (!n || n.type !== 'midwinter-fire' || !besideFire(p, n)) return false;
+      const k = midwinterOf(state.genesis, state.tick);
+      if (!k || (p.keepsakes ?? []).includes(k)) return false;
+      if (standingOf(p) < KEEPSAKE_STANDING) return false;
+      return firstFreeSlot(p.inventory) !== -1;
+    }
     case 'talk': {
       // §63: somebody who talks, close enough to hear you
       const n = state.nodes[input.nodeId];
@@ -11401,7 +11478,7 @@ function validInput(state, input, ctx) {
       if (!adjacent(p, t)) return false;
       // every named slot must actually hold something. A side that promises
       // an empty slot is not a smaller side, it is a malformed one.
-      for (const sl of input.slots) if (!p.inventory[sl]) return false;
+      for (const sl of input.slots) if (!p.inventory[sl] || isKeepsake(p.inventory[sl].item)) return false;   // §64
       return (p.gold ?? 0) >= input.gold;
     }
     case 'settle': {
@@ -11673,6 +11750,7 @@ function validInput(state, input, ctx) {
       const mk = myMarketBeside(state, ctx, p, input.playerId);
       const sl = p.inventory[input.slot];
       if (!mk || !sl) return false;
+      if (isKeepsake(sl.item)) return false;   // §64
       // §6w: NOT THE BOW, for exactly the reason a bank will not take it.
       // "You cannot opt out of being hunted without giving the bow up" -- and
       // a stall is somewhere safe. It is also somewhere the DRAGON cannot
@@ -11895,7 +11973,7 @@ function validInput(state, input, ctx) {
       // somewhere safe. On the road the choice has already been made.
       if (p.health <= 0 || p.consignment) return false;
       if (!haulTownIdAt(state, ctx, p)) return false;
-      return input.slots.every((i) => !!p.inventory[i]);
+      return input.slots.every((i) => !!p.inventory[i] && !isKeepsake(p.inventory[i].item));   // §64
     }
     case 'release': {
       if (p.health <= 0 || !p.consignment) return false;
@@ -12290,7 +12368,8 @@ function validInput(state, input, ctx) {
       return true;   // `bid` non-null already proved the counter
     }
     case 'drop': {
-      return Number.isInteger(input.slot) && !!p.inventory[input.slot];
+      // §64: a keepsake is not put down where somebody else could pick it up
+      return Number.isInteger(input.slot) && !!p.inventory[input.slot] && !isKeepsake(p.inventory[input.slot].item);
     }
     case 'pickup': {
       const g2 = state.ground[input.groundId];
@@ -12949,6 +13028,11 @@ function prayerKeeps(p, tick, genesis, state) {
   // nothing ran it.
   const lv = effLevel(p?.skills?.mourning ?? 0);
   if (!p) return [];
+  // §64: THE KEEPSAKES COME HOME FROM EVERY DEATH, branded, on the Lists, in
+  // the Wilds, at any level. Lying on the ground they would change hands.
+  const bound = [];
+  for (const sl of p.inventory ?? []) if (sl && isKeepsake(sl.item)) bound.push({ item: sl.item, qty: 1 });
+  for (const g of EQUIP_SLOTS) { const w = p.equipment?.[g]; if (w && isKeepsake(w.item)) bound.push({ item: w.item, qty: 1 }); }
   // §6cx (v6): the king-shroud is death's own mantle. Two ways it carries you:
   //  1. IT KEEPS ITSELF. Worn, the shroud survives your death and returns to
   //     your pack -- SEPARATELY from the priced keeps below, so it never falls
@@ -12964,7 +13048,7 @@ function prayerKeeps(p, tick, genesis, state) {
   // never a predator's insurance.
   const wearsShroud = p.equipment?.body?.item === 'king-shroud';
   const branded = Number.isInteger(tick) && (p.brandedUntil ?? 0) > tick;
-  if (branded) return [];                                    // marked: lose everything, shroud included
+  if (branded) return bound;                                 // marked: lose everything, shroud included
   // §6cx (v6): WHERE YOU DIE DECIDES WHETHER THE SHROUD IS SPARED. Outside the
   // Wilds the mantle is kept on its own account (it is not a fragile trinket in
   // the settled world). But the Wilds is the one country whose whole nature is
@@ -12983,14 +13067,14 @@ function prayerKeeps(p, tick, genesis, state) {
   // that your dearest priced thing comes home; on the isle nothing does, so a
   // fight there is always full risk. That is the point of going: everything on
   // the table, no book, no plate, no mourner's grace.
-  if (state && inLists(state, p.x, p.y)) return [];
+  if (state && inLists(state, p.x, p.y)) return bound;
   // §6c-iii: AND THE NEWLY ARRIVED KEEP ONE THING TOO. A newcomer who spent
   // twenty of their twenty-two gold on a hatchet and died had two gold and no
   // way to earn more alone: no keeper buys, and turning a thing into gold
   // wants a twelve-gold staff. So until a citizen has a little standing, the
   // mourner's grace is theirs already, and the hatchet comes home.
   const isNew = standingOf(p) < NEWCOMER_KEEP;
-  if (lv < PRAYER_KEEP && !shroudSpared && !isNew) return [];
+  if (lv < PRAYER_KEEP && !shroudSpared && !isNew) return bound;
   const want = lv >= PRAYER_KEEP_TWO ? 2 : (lv >= PRAYER_KEEP || isNew) ? 1 : 0;
   const all = [];
   const consider = (sl) => {
@@ -13007,7 +13091,7 @@ function prayerKeeps(p, tick, genesis, state) {
   all.sort((a, b) => b.v - a.v || (a.item < b.item ? -1 : a.item > b.item ? 1 : 0));
   const kept = all.slice(0, want).map(({ item, qty }) => ({ item, qty }));
   if (shroudSpared) kept.push({ item: 'king-shroud', qty: 1 });  // outside the Wilds, the mantle comes home
-  return kept;
+  return kept.concat(bound);
 }
 function blockingNodeAt(state, ctx, x, y, except) { // movement rule: player-built nodes are walkable
   const bars = (t) => !_WALKABLE_BUILT.has(t) && t !== except;
@@ -17524,6 +17608,19 @@ function nextState(state, inputs, _legacyBeacon) {
         p.sworn = (p.sworn ?? 0) + inp.n;   // what was promised, all told, and it only rises
         announce(s, callName(p, pid) + ' swears a stint of ' + inp.n + '.');
       }
+    } else if (inp.type === 'keepsake') {
+      // §64: the year is written down with the thing, so it is once a winter
+      const n = s.nodes[inp.nodeId];
+      const k = midwinterOf(s.genesis, s.tick);
+      const free = firstFreeSlot(p.inventory);
+      if (n && n.type === 'midwinter-fire' && besideFire(p, n) && k && !(p.keepsakes ?? []).includes(k)
+          && standingOf(p) >= KEEPSAKE_STANDING && free !== -1) {
+        const item = KEEPSAKES[k - 1];
+        p.inventory[free] = { item, qty: 1 };
+        p.keepsakes = (p.keepsakes ?? []).concat([k]).sort((a, b) => a - b);
+        announce(s, callName(p, pid) + ' warms their hands at the midwinter fire and goes away with a '
+          + item.replace(/-/g, ' ') + '.');
+      }
     } else if (inp.type === 'talk') {
       // §63: the reply goes into the asker's record, and nowhere else
       const n = s.nodes[inp.nodeId];
@@ -19041,6 +19138,7 @@ module.exports = {
   worldId, SIG_DOMAINS,
   countItem, canAddItem, addItem, removeItem,
   generateIdentity, signInput, verifyInputSig, givenName, callName,
+  KEEPSAKES, KEEPSAKE_SLOT, midwinterOf,   // §64
   SIG_DEFAULT, SIG_SCHEMES, sigSchemeOf,
   // process-local memo seeding for the arrival-time verify pool (non-consensus)
   seedSigVerdict,

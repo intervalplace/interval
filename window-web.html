@@ -4391,6 +4391,79 @@ function itemSprite(item) {
       g.fillStyle = 'rgba(0,0,0,.4)'
       pl([[8,24],[8,16],[11,20],[10,24]], 'rgba(0,0,0,.4)', null)
       break }
+    // §64: THE TEN MIDWINTER KEEPSAKES. Each is the one shape that names it,
+    // in the same reds, whites, greens and golds, so the ten read as a set
+    // across a pack and no two can be mistaken for each other.
+    case 'red-wool-cap': {
+      pl([[7,22],[9,13],[16,8],[23,12],[25,22]], '#b8282a', '#6e1414')
+      pl([[12,10],[20,9],[27,20]], '#b8282a', '#6e1414')
+      g.fillStyle = '#f3efe6'; g.beginPath(); g.arc(27, 21, 3, 0, 7); g.fill()
+      pl([[6,21],[26,21],[26,26],[6,26]], '#f3efe6', '#b9b3a6')
+      g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(9, 15, 12, 1.2); break }
+    case 'holly-crown': case 'candle-crown': {
+      for (let i = 0; i < 9; i++) {
+        const a = i * Math.PI * 2 / 9, lx = 16 + Math.cos(a) * 9, ly = 21 + Math.sin(a) * 4
+        pl([[lx - 3, ly], [lx, ly - 2.4], [lx + 3, ly], [lx, ly + 2.4]], '#2f6b34', '#173a1b')
+      }
+      g.fillStyle = '#c4242a'
+      for (const [bx, by] of [[9, 23], [16, 25.5], [23, 23], [13, 18], [20, 18]]) { g.beginPath(); g.arc(bx, by, 1.4, 0, 7); g.fill() }
+      if (item === 'candle-crown') {
+        for (const [i, kx] of [9, 14, 18, 23].entries()) {
+          g.fillStyle = '#f4efdc'; g.fillRect(kx - 1.2, 9 + (i % 2), 2.4, 10)
+          g.fillStyle = 'rgba(255,190,80,.25)'; g.beginPath(); g.arc(kx, 7 + (i % 2), 3.4, 0, 7); g.fill()
+          g.fillStyle = '#f6c24a'; g.beginPath(); g.ellipse(kx, 7 + (i % 2), 1.2, 2.2, 0, 0, 7); g.fill()
+        }
+      }
+      break }
+    case 'knitted-jumper': {
+      pl([[10,6],[22,6],[29,12],[26,16],[23,13],[23,27],[9,27],[9,13],[6,16],[3,12]], '#a8262b', '#6e1414')
+      g.strokeStyle = '#f3efe6'; g.lineWidth = 1.4
+      g.beginPath(); for (let i = 0; i <= 7; i++) g.lineTo(9 + i * 2, 15 + (i % 2 ? -1.6 : 1)); g.stroke()
+      g.fillStyle = '#f3efe6'; for (let i = 0; i < 6; i++) g.fillRect(10 + i * 2.2, 19, 1.2, 1.2)
+      g.fillStyle = '#7d1a1e'; g.fillRect(9, 24.6, 14, 2.4); break }
+    case 'midwinter-lantern': {
+      g.strokeStyle = '#5a4020'; g.lineWidth = 1.6
+      g.beginPath(); g.arc(16, 8, 4, Math.PI, 0); g.stroke()
+      g.fillStyle = 'rgba(255,196,90,.28)'; g.beginPath(); g.arc(16, 18, 11, 0, 7); g.fill()
+      pl([[10,11],[22,11],[21,25],[11,25]], '#f6d27a', '#5a4020')
+      g.fillStyle = '#2b2118'; g.fillRect(9, 9.6, 14, 2.4); g.fillRect(9.5, 24, 13, 2.4)
+      g.fillStyle = '#fff2c0'; g.beginPath(); g.ellipse(16, 18, 1.8, 3.2, 0, 0, 7); g.fill(); break }
+    case 'winter-cloak': {
+      pl([[11,5],[21,5],[27,27],[5,27]], '#1f5a3a', '#0f3220')
+      pl([[9,4],[23,4],[23,8],[9,8]], '#f1ede4', '#b9b3a6')
+      g.fillStyle = '#f1ede4'; g.fillRect(15, 8, 2.4, 19); g.fillRect(5, 25, 22, 2.6)
+      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(10, 10, 1.4, 15); break }
+    case 'straw-goat': {
+      g.strokeStyle = '#a07c2c'; g.lineWidth = 1.4
+      for (const lx of [9, 12, 19, 22]) { g.beginPath(); g.moveTo(lx, 18); g.lineTo(lx, 27); g.stroke() }
+      g.fillStyle = '#d9b25a'; g.beginPath(); g.ellipse(15.5, 16, 8.5, 4, 0, 0, 7); g.fill(); g.stroke()
+      pl([[21,13],[24,5],[28,7],[25,15]], '#d9b25a', '#a07c2c')
+      g.beginPath(); g.arc(24.5, 4, 2.6, 0.6, 3.8); g.stroke()
+      g.beginPath(); g.moveTo(7.5, 14); g.lineTo(4.5, 11); g.stroke()
+      g.fillStyle = '#c4242a'; g.fillRect(11, 12, 2, 8); g.fillRect(17.5, 12, 2, 8); g.fillRect(23, 9, 3, 1.8); break }
+    case 'felt-boots': {
+      for (const ox of [5, 17]) {
+        g.fillStyle = '#f3efe6'; g.fillRect(ox + 1, 4, 7, 13)
+        g.fillStyle = '#b8282a'; for (let yy = 4; yy < 17; yy += 3) g.fillRect(ox + 1, yy, 7, 1.5)
+        pl([[ox, 16],[ox + 9, 16],[ox + 9, 23],[ox + 12, 25],[ox + 12, 28],[ox, 28]], '#8c8a86', '#55534f')
+      }
+      break }
+    case 'sleigh-bell': {
+      g.strokeStyle = '#c4242a'; g.lineWidth = 2.4
+      g.beginPath(); g.moveTo(9, 4); g.quadraticCurveTo(16, 10, 16, 12); g.quadraticCurveTo(16, 10, 23, 4); g.stroke()
+      g.fillStyle = '#e0b23a'; g.strokeStyle = '#8a6b23'; g.lineWidth = 1
+      g.beginPath(); g.arc(16, 19, 8, 0, 7); g.fill(); g.stroke()
+      g.fillStyle = 'rgba(255,244,190,.6)'; g.beginPath(); g.arc(13, 16, 2.2, 0, 7); g.fill()
+      g.fillStyle = '#5a4210'; g.fillRect(10, 20, 12, 1.8)
+      g.beginPath(); g.arc(16, 23.5, 1.5, 0, 7); g.fill(); break }
+    case 'singers-star': {
+      g.strokeStyle = '#5a4020'; g.lineWidth = 2
+      g.beginPath(); g.moveTo(16, 18); g.lineTo(16, 30); g.stroke()
+      g.fillStyle = 'rgba(255,220,120,.25)'; g.beginPath(); g.arc(16, 11, 11, 0, 7); g.fill()
+      const pts = []
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? 4 : 9.5, a = -Math.PI / 2 + i * Math.PI / 5; pts.push([16 + Math.cos(a) * r, 11 + Math.sin(a) * r]) }
+      pl(pts, '#e6c25a', '#8a6b23')
+      g.fillStyle = '#fff2c0'; g.beginPath(); g.arc(16, 11, 2, 0, 7); g.fill(); break }
     case 'iron-plate': case 'steel-plate': case 'quick-plate': case 'gold-plate': {
       const [lo, hi, sheen] = METAL(item)
       pl([[9,6],[23,6],[26,12],[24,26],[8,26],[6,12]], lo, hi)
@@ -5235,7 +5308,10 @@ const EQUIPPABLE = new Set([
   'shell-plate', 'shot', 'sigil-bow', 'spade', 'staff', 'steel',
   'steel-dagger', 'steel-hatchet', 'steel-helm', 'steel-javelin',
   'steel-mell', 'steel-pickaxe', 'steel-plate', 'steel-shield',
-  'steel-spear', 'steel-sword', 'torch', 'wand', 'wolf-mask', 'wooden-bow'
+  'steel-spear', 'steel-sword', 'torch', 'wand', 'wolf-mask', 'wooden-bow',
+  // §64
+  'red-wool-cap', 'holly-crown', 'knitted-jumper', 'midwinter-lantern', 'candle-crown',
+  'winter-cloak', 'straw-goat', 'felt-boots', 'sleigh-bell', 'singers-star'
 ])
 // >>> CONSTITUTIONAL IDENTITY BLOCK (spec 4b, spec 10) character for
 // character the same in every window and in engine.js. test/identity.test.mjs
@@ -6878,6 +6954,10 @@ const EQUIP_SLOT = {
   'gold-legs': 'legs',
   'iron-shield': 'offhand', 'steel-shield': 'offhand', 'quick-shield': 'offhand',
   'horn': 'offhand',
+  // §64: the midwinter keepsakes
+  'red-wool-cap': 'head', 'holly-crown': 'head', 'knitted-jumper': 'body', 'midwinter-lantern': 'offhand',
+  'candle-crown': 'head', 'winter-cloak': 'body', 'straw-goat': 'offhand', 'felt-boots': 'legs',
+  'sleigh-bell': 'offhand', 'singers-star': 'offhand',
 }
 // A hood and a fall-stone are made words rather than listed ones: the engine
 // knows them by their shape and puts both on the head.
@@ -7258,6 +7338,7 @@ const BRIDGE_TO_INPUT = (a) =>
   a.do === 'withering' ? { type: 'withering', targetId: a.targetId }:
   a.do === 'befriend' ? { type: 'befriend', targetId: a.targetId }:
   a.do === 'talk' ? { type: 'talk', nodeId: a.nodeId }:
+  a.do === 'keepsake' ? { type: 'keepsake', nodeId: a.nodeId }:
   a.do === 'unfriend' ? { type: 'unfriend', targetId: a.targetId }:
   a.do === 'charter' ? { type: 'charter', slot: a.slot }:
   a.do === 'unfollow' ? { type: 'unfollow' }:
@@ -8028,6 +8109,10 @@ const rite = () => { tone(174, 0.9, { type: 'sine', vol: 0.055 })
     tone(261, 0.8, { type: 'sine', vol: 0.03, at: 0.08 })
     noise(0.7, 0.03, { hz: 420, to: 200, q: 0.6, swell: 1, at: 0.1 }) }
 
+// §64: a keepsake from the midwinter fire is a shake of small bells
+const sleighBells = () => { for (let i = 0; i < 5; i++)
+    tone(1960 + (i % 2) * 330, 0.22, { type: 'sine', vol: 0.022, at: i * 0.07 }) }
+
 // THE ENGINE'S OWN VERBS, so a verb wired next session is heard the day it is
 // wired rather than whenever somebody remembers to add a sound for it.
 const ACTION_VOICE = {
@@ -8045,6 +8130,7 @@ const ACTION_VOICE = {
   befriend: soft, unfriend: soft, follow: soft, unfollow: soft,
   name: soft, stint: soft, attend: soft, release: soft,
   charter: pageTurn, survey: pageTurn,
+  keepsake: sleighBells,
   // §7ek: the seven deeds wired in §7ek, each given the voice of the thing it
   // actually is: an oath and a parting are spoken, a chisel is steel on stone,
   // a sapling is a spade, and a buck is willow going into water.
@@ -8284,7 +8370,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b175'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b176'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8388,6 +8474,8 @@ const ACTION_STILL = new Set([
   'move', 'walk', 'stop', 'chat',
   // §63: asking a keeper is words, like chat
   'talk',
+  // §64: holding out your hands to a fire is standing still
+  'keepsake',
   // the engine sets an ONGOING action for these and the window reads it back
   // off the state, which is the honest source: `fight` and `gather` are drawn
   // from `p.action`, not from what was just sent
@@ -13826,6 +13914,33 @@ function inWinter() {
   const m = d.getUTCMonth(), day = d.getUTCDate()
   return m === 11 || (m === 0 && day <= 10)
 }
+// §64: THE TEN KEEPSAKES AND WHICH WINTER IS WHICH. The engine's KEEPSAKES and
+// midwinterOf, copied, and test/window.test.mjs asks both the same dates.
+const KEEPSAKES_W = ['red-wool-cap', 'holly-crown', 'knitted-jumper', 'midwinter-lantern', 'candle-crown',
+  'winter-cloak', 'straw-goat', 'felt-boots', 'sleigh-bell', 'singers-star']
+const KEEPSAKE_STANDING_W = 50
+// a keepsake never changes hands, so nothing here offers to put one down,
+// on a table, on a shelf or in a sealed load
+const isKeepsakeW = (item) => KEEPSAKES_W.includes(item)
+function civilOfW(ms) {
+  const z = Math.floor(ms / 86400000) + 719468
+  const era = Math.floor(z / 146097)
+  const doe = z - era * 146097
+  const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365)
+  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100))
+  const mp = Math.floor((5 * doy + 2) / 153)
+  const d = doy - Math.floor((153 * mp + 2) / 5) + 1
+  const m = mp < 10 ? mp + 3 : mp - 9
+  return { y: yoe + era * 400 + (m <= 2 ? 1 : 0), m, d }
+}
+function midwinterOfW(g, tick) {
+  const now = civilOfW((g.anchorMs ?? 0) + tick * 1000)
+  const y = now.m === 12 ? now.y : (now.m === 1 && now.d <= 10) ? now.y - 1 : null
+  if (y === null) return 0
+  const f = civilOfW(g.anchorMs ?? 0)
+  const k = y - ((f.m === 1 && f.d <= 10) ? f.y - 1 : f.y) + 1
+  return k >= 1 && k <= KEEPSAKES_W.length ? k : 0
+}
 function ensureGroundCache() {
   const M = 2
   const ox = Math.max(0, Math.floor(cam.x) - M), oy = Math.max(0, Math.floor(cam.y) - M)
@@ -14337,19 +14452,21 @@ function drawCitizen(X, Y, o) {
     // floating just as badly as standing does.
     const F3 = o.face ?? 1
     const hipX = X + 18, kneeX = X + 18 + F3 * 6
-    cx.fillStyle = o.legs ? '#e8b93a' : '#2b2016'
+    // §64: felt boots ride in white stockings, gold legs in gold
+    const legC9 = o.legs === 'felt-boots' ? '#f3efe6' : o.legs ? '#e8b93a' : '#2b2016'
+    cx.fillStyle = legC9
     cx.beginPath()
     cx.moveTo(hipX - F3 * 2, Y + 28); cx.lineTo(kneeX, Y + 33)
     cx.lineTo(kneeX, Y + 36); cx.lineTo(hipX - F3 * 2, Y + 32); cx.closePath(); cx.fill()
-    if (o.legs) {
+    if (o.legs && o.legs !== 'felt-boots') {
       cx.fillStyle = 'rgba(255,244,190,.5)'
       cx.beginPath()
       cx.moveTo(hipX - F3 * 2, Y + 28); cx.lineTo(kneeX, Y + 33)
       cx.lineTo(kneeX, Y + 34); cx.lineTo(hipX - F3 * 2, Y + 29); cx.closePath(); cx.fill()
     }
-    cx.fillStyle = o.legs ? '#e8b93a' : '#2b2016'
+    cx.fillStyle = legC9
     cx.fillRect(kneeX - 1.8, Y + 34, 3.6, 5)              // the shin
-    cx.fillStyle = '#2b2016'
+    cx.fillStyle = o.legs === 'felt-boots' ? '#8c8a86' : '#2b2016'
     cx.fillRect(kneeX - 2.3, Y + 38.4, 4.6, 2.2)          // boot, in the stirrup
   } else {
   // breeches with a boot at the foot of each, tucked up under the hem
@@ -14366,7 +14483,16 @@ function drawCitizen(X, Y, o) {
   // the wrong colour. They defend nothing -- the whole of what they do is be
   // seen, so this routine IS the item, and a window that skipped it would have
   // made four hundred hours of the gold seam buy an invisible thing.
-  if (o.legs) {
+  if (o.legs === 'felt-boots') {
+    // §64: red and white stockings to the knee, and grey felt over the feet
+    for (const lx of [X + 15 + step * 1.5, X + 20.9 - step * 1.5]) {
+      const lh = 7 - Math.abs(step)
+      cx.fillStyle = '#f3efe6'; cx.fillRect(lx, Y + 28, 3.6, lh)
+      cx.fillStyle = '#b8282a'
+      for (let yy = 0; yy < lh - 2.6; yy += 1.8) cx.fillRect(lx, Y + 28 + yy, 3.6, 0.9)
+      rbox(lx - 0.4, Y + 28 + lh - 2.8, 4.4, 3.2, 1); inked('#8c8a86', 0.6)
+    }
+  } else if (o.legs) {
     cx.fillStyle = '#e8b93a'
     cx.fillRect(X + 15 + step * 1.5, Y + 28, 3.6, 7 - Math.abs(step))
     cx.fillRect(X + 20.9 - step * 1.5, Y + 28, 3.6, 7 - Math.abs(step))
@@ -14411,6 +14537,26 @@ function drawCitizen(X, Y, o) {
       cx.fillStyle = '#cdbfa6'; cx.fillRect(X + 13, Y + 16.4, 14, 1.3)   // bone at the shoulders
       cx.fillStyle = 'rgba(205,191,166,.22)'; cx.fillRect(X + 19.4, Y + 17, 1.2, 12)
       cx.fillStyle = 'rgba(0,0,0,.25)'; cx.fillRect(X + 22 + CF, Y + 18, 1.6, 10)
+    } else if (o.bodyItem === 'knitted-jumper') {
+      // §64: WOOL, NOT METAL. Red, with a white zigzag knitted across the
+      // chest and a row of stitches under it, down to a ribbed hem.
+      rbox(X + 13.2, Y + 15.8, 13.6, 12.6, 2.2); inked('#a8262b')
+      cx.strokeStyle = '#f3efe6'; cx.lineWidth = 0.9
+      cx.beginPath()
+      for (let i = 0; i <= 6; i++) cx.lineTo(X + 14 + i * 2, Y + 19 + (i % 2 ? -1.1 : 0.6))
+      cx.stroke()
+      cx.fillStyle = '#f3efe6'
+      for (let i = 0; i < 6; i++) cx.fillRect(X + 14.6 + i * 2, Y + 21.4, 0.9, 0.9)
+      cx.fillStyle = '#7d1a1e'; cx.fillRect(X + 13.4, Y + 26.6, 13.2, 1.6)
+    } else if (o.bodyItem === 'winter-cloak') {
+      // §64: a deep green cloak to the knee, white fur at the neck, down the
+      // front and round the hem
+      const CF = o.face ?? 1
+      poly([[X + 12.6, Y + 16], [X + 27.4, Y + 16], [X + 28.4, Y + 30], [X + 11.6, Y + 30]], '#1f5a3a', '#0f3220')
+      rbox(X + 13, Y + 15, 14, 2.6, 1.2); inked('#f1ede4', 0.6)
+      cx.fillStyle = '#f1ede4'
+      cx.fillRect(X + 19.2 + CF * 1.2, Y + 17, 1.6, 12.6)
+      cx.fillRect(X + 11.8, Y + 28.6, 16.4, 1.6)
     } else {
     const shell9 = o.bodyItem === 'shell-plate', great9 = o.bodyItem === 'great-plate'
     // §7f-ii: steel is not iron, on the body either. The whole steel tier was
@@ -14438,7 +14584,7 @@ function drawCitizen(X, Y, o) {
     cx.fillStyle = 'rgba(0,0,0,.18)'; cx.fillRect(X + 19.6, Y + 16.5, 0.9, 6.5)
     }
   }
-  cx.fillStyle = tunicDk; cx.fillRect(X + 13, Y + 22, 14, 1.6) // belt
+  if (o.bodyItem !== 'winter-cloak') { cx.fillStyle = tunicDk; cx.fillRect(X + 13, Y + 22, 14, 1.6) } // belt, under no cloak
   if (o.apron) { // a keeper's trade worn over the tunic, under the arms
     rbox(X + 15.4, Y + 18, 9.2, 10.6, 1.6); inked(o.apron, 0.6)
     cx.fillStyle = 'rgba(0,0,0,.16)'; cx.fillRect(X + 15.4, Y + 21.8, 9.2, 0.9)   // the tie
@@ -14486,6 +14632,52 @@ function drawCitizen(X, Y, o) {
     cx.fillStyle = '#efe6cf'
     cx.beginPath(); cx.ellipse(hx9 + 4.4, hy9 - 4, 1.5, 0.8, -0.5, 0, 7); cx.fill()
     cx.fillStyle = '#6b5433'; cx.fillRect(hx9 - 1, hy9 + 1.6, 1.4, 2)
+  } else if (o.shield === 'midwinter-lantern' || o.shield === 'singers-star') {
+    // §64: A SHORT POLE IN THE OFF HAND, a lantern hanging from its hook or
+    // the star-singers' star on top, held up over the head where it is seen
+    const px9 = X + (F > 0 ? 10.5 : 27.5), py9 = Y + 25 + swing
+    cx.strokeStyle = '#5a4020'; cx.lineWidth = 1.3
+    cx.beginPath(); cx.moveTo(px9, py9); cx.lineTo(px9, Y - 2); cx.stroke()
+    if (o.shield === 'midwinter-lantern') {
+      const lx9 = px9 + (F > 0 ? -3 : 3), ly9 = Y + 0.6
+      cx.beginPath(); cx.moveTo(px9, Y - 2); cx.lineTo(lx9, Y - 2); cx.lineTo(lx9, ly9); cx.stroke()
+      const beat = 0.82 + Math.sin(now / 160 + X) * 0.12
+      cx.fillStyle = 'rgba(255,196,90,' + (0.24 * beat).toFixed(2) + ')'
+      cx.beginPath(); cx.arc(lx9, ly9 + 3, 6.5, 0, 7); cx.fill()
+      rbox(lx9 - 2, ly9 + 0.8, 4, 4.6, 0.8); inked('rgba(255,214,120,' + beat.toFixed(2) + ')', 0.7)
+      cx.fillStyle = '#2b2118'
+      cx.fillRect(lx9 - 2.4, ly9 + 0.2, 4.8, 1); cx.fillRect(lx9 - 2.4, ly9 + 5, 4.8, 1)
+    } else {
+      const sx9 = px9, sy9 = Y - 4.5, spin = Math.sin(now / 700 + X) * 0.15
+      const pts = []
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 ? 1.6 : 4, a = spin - Math.PI / 2 + i * Math.PI / 5
+        pts.push([sx9 + Math.cos(a) * r, sy9 + Math.sin(a) * r])
+      }
+      cx.fillStyle = 'rgba(255,220,120,.22)'; cx.beginPath(); cx.arc(sx9, sy9, 6.5, 0, 7); cx.fill()
+      poly(pts, '#e6c25a', '#8a6b23')
+    }
+  } else if (o.shield === 'straw-goat') {
+    // §64: a straw goat under the arm, bound in red, facing out
+    const gx9 = X + (F > 0 ? 9.5 : 26.5), gy9 = Y + 22 + swing, GF = F > 0 ? -1 : 1
+    cx.strokeStyle = '#a07c2c'; cx.lineWidth = 0.9
+    for (const lx of [-3, -1.4, 1.4, 3]) {
+      cx.beginPath(); cx.moveTo(gx9 + lx, gy9 + 1.4); cx.lineTo(gx9 + lx, gy9 + 4.4); cx.stroke()
+    }
+    cx.fillStyle = '#d9b25a'
+    cx.beginPath(); cx.ellipse(gx9, gy9, 4.4, 2.2, 0, 0, 7); cx.fill(); cx.stroke()
+    poly([[gx9 + GF * 3.4, gy9 - 1], [gx9 + GF * 4.8, gy9 - 4.6], [gx9 + GF * 6.6, gy9 - 3.6], [gx9 + GF * 5, gy9 - 0.4]], '#d9b25a', '#a07c2c')
+    cx.beginPath(); cx.arc(gx9 + GF * 4.4, gy9 - 5.6, 1.4, 0.6, 3.6); cx.stroke()
+    cx.fillStyle = '#c4242a'
+    cx.fillRect(gx9 - 2.2, gy9 - 2.2, 1, 4.4); cx.fillRect(gx9 + 1.4, gy9 - 2.2, 1, 4.4)
+  } else if (o.shield === 'sleigh-bell') {
+    // §64: a bell on a red ribbon at the hip, swinging more as you walk
+    const bx9 = X + (F > 0 ? 11 : 27), by9 = Y + 20 + swing
+    const sw9 = Math.sin(now / 160) * (0.5 + Math.abs(step) * 0.8)
+    cx.strokeStyle = '#c4242a'; cx.lineWidth = 1.1
+    cx.beginPath(); cx.moveTo(bx9, by9 - 3); cx.lineTo(bx9 + sw9, by9 + 0.4); cx.stroke()
+    cx.beginPath(); cx.arc(bx9 + sw9, by9 + 2.2, 2.2, 0, 7); inked('#e0b23a', 0.6)
+    cx.fillStyle = '#5a4210'; cx.fillRect(bx9 + sw9 - 1.4, by9 + 2.4, 2.8, 0.7)
   } else if (o.shield) {
     const sx = X + (F > 0 ? 9.5 : 27.5), sy = Y + 17.5 + swing
     const face = o.shield === 'quick-shield' ? '#5cb8d9':
@@ -15000,6 +15192,40 @@ function drawCitizen(X, Y, o) {
       poly([[X + ex, Y + ey + eh], [X + ex + ew / 2, Y + ey], [X + ex + ew, Y + ey + eh]], M.hide, M.edge)
     }
     if (M.beak) poly(M.beak.map(([mx, my]) => [X + mx, Y + my]), M.beak_c ?? M.edge)
+  } else if (o.headItem === 'red-wool-cap' || o.headItem === 'holly-crown' || o.headItem === 'candle-crown') {
+    // §64: THE MIDWINTER THINGS ON THE HEAD. Hair shows under all three, and
+    // none is a helm: the engine leaves them out of ARMOUR, as it does the
+    // cinder-crown.
+    cx.fillStyle = flash ? '#ffffff' : look.hair
+    cx.fillRect(X + 15, Y + 5.5, 10, 3)
+    const HF = o.face ?? 1
+    if (o.headItem === 'red-wool-cap') {
+      // soft red wool whose tip flops behind, a white brim and a white bobble
+      poly([[X + 14.6, Y + 5.6], [X + 15.4, Y + 2], [X + 20, Y + 0.4], [X + 24.6, Y + 2], [X + 25.4, Y + 5.6]], '#b8282a', '#6e1414')
+      const tx = X + 20 - HF * 7, ty = Y + 6
+      poly([[X + 17, Y + 1.2], [X + 23, Y + 1.2], [tx, ty]], '#b8282a', '#6e1414')
+      cx.fillStyle = '#f3efe6'; cx.beginPath(); cx.arc(tx, ty, 1.9, 0, 7); cx.fill()
+      rbox(X + 14, Y + 4.8, 12, 2.6, 1.2); inked('#f3efe6', 0.6)
+    } else {
+      // a ring of holly round the brow, berries in it; the candle crown is
+      // the same ring with four lights standing in it
+      for (let i = 0; i < 6; i++) {
+        const lx = X + 14.6 + i * 2.1
+        poly([[lx, Y + 5.6], [lx + 1.2, Y + 3.6], [lx + 2.6, Y + 5.6], [lx + 1.2, Y + 7]], '#2f6b34', '#173a1b')
+      }
+      cx.fillStyle = '#c4242a'
+      for (const bx of [16.2, 19.6, 23.4]) { cx.beginPath(); cx.arc(X + bx, Y + 5.9, 0.9, 0, 7); cx.fill() }
+      if (o.headItem === 'candle-crown') {
+        ;[15.6, 18.6, 21.4, 24.4].forEach((kx, i) => {
+          cx.fillStyle = '#f4efdc'; cx.fillRect(X + kx - 0.7, Y + 0.6, 1.4, 4.4)
+          const fl = Math.sin(now / 110 + i * 1.7) * 0.5
+          cx.fillStyle = 'rgba(255,190,80,.18)'
+          cx.beginPath(); cx.arc(X + kx, Y - 0.6, 3.2, 0, 7); cx.fill()
+          cx.fillStyle = 'rgba(255,205,90,.95)'
+          cx.beginPath(); cx.ellipse(X + kx + fl * 0.4, Y - 0.6, 0.8, 1.5, 0, 0, 7); cx.fill()
+        })
+      }
+    }
   } else if (o.helm) { // metal over the brow; the barber weeps
     const shellH = o.headItem === 'shell-helm', greatH = o.headItem === 'great-helm'
     // §7f-ii: steel is not iron. Both drew the same brown band, so the whole
@@ -17316,6 +17542,46 @@ function drawScene(now) {
         } else { // gone cold: ash
           cx.fillStyle = 'rgba(150,150,150,.35)'
           cx.beginPath(); cx.ellipse(X+20, Y+24, 8, 3, 0, 0, 7); cx.fill()
+        }
+      }
+      if (n.type === 'midwinter-fire') {
+        // §64: THE MIDWINTER FIRE. A ring of stones in Anchor's square, cold
+        // all year, and from the first of December to the tenth of January a
+        // fire bigger than any campfire, with a green bough and a red ribbon
+        // on the stones because it is the whole square's.
+        const lit = inWinter()
+        shadow(X, Y, 12)
+        for (let k = 0; k < 8; k++) {
+          const a = k * Math.PI / 4, rx = X + 20 + Math.cos(a) * 11, ry = Y + 28 + Math.sin(a) * 4.4
+          cx.fillStyle = k % 2 ? '#6b6761' : '#837e76'
+          cx.beginPath(); cx.ellipse(rx, ry, 3.2, 2.2, 0, 0, 7); cx.fill()
+          cx.fillStyle = 'rgba(255,255,255,.12)'; cx.fillRect(rx - 1.6, ry - 1.8, 3, 0.9)
+        }
+        poly([[X+11,Y+30],[X+29,Y+25.5],[X+29,Y+27.5],[X+11,Y+32]], lit ? '#4a3319' : '#2a221c')
+        poly([[X+11,Y+25.5],[X+29,Y+30],[X+29,Y+32],[X+11,Y+27.5]], lit ? '#5a3d1e' : '#2f2620')
+        if (lit) {
+          const f1 = Math.sin(now / 90 + n.x) * 2.8, f2 = Math.sin(now / 70 + n.y) * 2.2, f3 = Math.sin(now / 110) * 2
+          poly([[X+20+f1,Y+2],[X+29,Y+28],[X+11,Y+28]], '#e67e22', '#a04000')
+          poly([[X+15+f3,Y+12],[X+20,Y+28],[X+11,Y+28]], '#e67e22')
+          poly([[X+20+f2,Y+10],[X+25,Y+28],[X+15,Y+28]], '#f4d03f')
+          for (let i = 0; i < 5; i++) {
+            const t2 = ((now / (900 + i * 210)) + i * 0.29 + n.x) % 1
+            cx.fillStyle = 'rgba(255,' + (140 + i * 22) + ',40,' + (0.85 * (1 - t2)) + ')'
+            cx.fillRect(X + 18 + Math.sin(t2 * 9 + i) * 6, Y + 20 - t2 * 32, 1.8, 1.8)
+          }
+          // the bough on the near stones, and the ribbon tied to it
+          for (const [bx, dir] of [[X + 9, -1], [X + 31, 1]]) {
+            cx.strokeStyle = '#1f4d2a'; cx.lineWidth = 1.1
+            for (let j = 0; j < 4; j++) {
+              cx.beginPath(); cx.moveTo(bx, Y + 31); cx.lineTo(bx + dir * (2 + j * 1.4), Y + 27.6 + j * 0.9); cx.stroke()
+            }
+          }
+          poly([[X+18,Y+31],[X+16,Y+29.4],[X+16,Y+32.6]], '#c4242a')
+          poly([[X+22,Y+31],[X+24,Y+29.4],[X+24,Y+32.6]], '#c4242a')
+          cx.fillStyle = '#8e1a1e'; cx.fillRect(X + 19.2, Y + 30.2, 1.6, 1.6)
+        } else {
+          cx.fillStyle = 'rgba(150,150,150,.4)'
+          cx.beginPath(); cx.ellipse(X + 20, Y + 28, 7, 2.6, 0, 0, 7); cx.fill()
         }
       }
       if (n.type === 'campfire' || n.type === 'fire') {
@@ -20860,6 +21126,7 @@ function drawScene(now) {
         cam.y + Math.ceil(cv.height / (TILE * ZR)) + 8)) {
       if (n.type === 'watchfire' && n.fuelUntil > s.tick) push(n.x, n.y, 0.62, 0.95 + glNight * 0.6, [1, 0.68, 0.3])
       else if (n.type === 'campfire' || (n.type === 'fire' && n.expiresAt > s.tick)) push(n.x, n.y, 0.26, 0.75 + glNight * 0.5, [1, 0.62, 0.24])
+      else if (n.type === 'midwinter-fire' && inWinter()) push(n.x, n.y, 0.36, 0.9 + glNight * 0.6, [1, 0.62, 0.24])
       else if (famOf(n.type) === 'quick-rock' && n.depletedUntil <= s.tick) push(n.x, n.y, 0.13, 0.4, [0.4, 0.85, 1])
       // A TOWN AT NIGHT IS LIT FROM INSIDE. Only the open fires gave light,
       // so a hundred and fifty-six hearths burned in a hundred and fifty-six
@@ -20910,7 +21177,7 @@ function drawScene(now) {
         cam.x + Math.ceil(cv.width / (TILE * ZR)) + 8,
         cam.y + Math.ceil(cv.height / (TILE * ZR)) + 8)) {
       const isWatch = n.type === 'watchfire' && n.fuelUntil > s.tick
-      const isFire = n.type === 'campfire' || n.type === 'fire' || isWatch
+      const isFire = n.type === 'campfire' || n.type === 'fire' || isWatch || (n.type === 'midwinter-fire' && inWinter())
       const isGlow = famOf(n.type) === 'quick-rock' && n.depletedUntil <= s.tick
       if (!isFire && !isGlow) continue
       const fx = px(n.x - cam.x) + 20, fy = py(n.y - cam.y) + (isFire ? 24 : 20)
@@ -20929,7 +21196,7 @@ function drawScene(now) {
     for (const [, n] of nodesNear(s, cam.x - 8, cam.y - 8,
         cam.x + Math.ceil(cv.width / (TILE * ZR)) + 8,
         cam.y + Math.ceil(cv.height / (TILE * ZR)) + 8)) {
-      const isFire = n.type === 'campfire' || n.type === 'fire'
+      const isFire = n.type === 'campfire' || n.type === 'fire' || (n.type === 'midwinter-fire' && inWinter())
       const isGlow = famOf(n.type) === 'quick-rock' && n.depletedUntil <= s.tick
       if (!isFire && !isGlow) continue
       const fx = px(n.x - cam.x) + 20, fy = py(n.y - cam.y) + (isFire ? 24 : 20)
@@ -21390,7 +21657,7 @@ function panel(s) {
   sellBar.onclick = (e) => {
     // §11b: the counter
     if (e.target?.dataset?.consign !== undefined) {
-      const slots = (me.inventory ?? []).map((sl, k) => sl ? k : -1).filter((k) => k >= 0)
+      const slots = (me.inventory ?? []).map((sl, k) => sl && !isKeepsakeW(sl.item) ? k : -1).filter((k) => k >= 0)
       if (!slots.length) { feed('Nothing in your pack to consign.'); return }
       send({ do: 'consign', slots })
       feed('Sealed. The road is committed, and so are you.')
@@ -21655,6 +21922,10 @@ function tableToggle(i) {
   const slot = Number(i)
   const have = tableSlots(me)
   const at = have.indexOf(slot)
+  if (at === -1 && isKeepsakeW(me.inventory[slot]?.item)) {
+    feed('That stays with you. A midwinter keepsake never changes hands.')
+    return true
+  }
   if (at === -1) have.push(slot); else have.splice(at, 1)
   have.sort((a, b) => a - b)
   send({ do: 'trade', with: me.trade.with, slots: have, gold: _tableGold })
@@ -23095,6 +23366,7 @@ const NODE_LOOK = {
   dummy: 'A pell. It never hits back and it never falls.',
   butt: 'An archery butt. Straw and canvas.',
   'looking-glass': 'A tall glass, clouded at the edges. You can change your look at it.',
+  'midwinter-fire': 'The midwinter fire. It is lit from the first of December to the tenth of January.',
   cart: 'A cart.', dedication: 'A dedication. Somebody paid for this to stand.',
 }
 function lookAtNode(n) {
@@ -23295,6 +23567,10 @@ function lookAtItem(item) {
   const them9 = /[^s]s$/.test(w)
   say.push(item in PRICES ? 'Alchemy can unmake ' + (them9 ? 'them.' : 'it.')
     : (them9 ? 'They have no price, and alchemy cannot unmake them.' : 'It has no price, and alchemy cannot unmake it.'))
+  // §64: and which winter it is from, and the two things a keepsake is
+  if (isKeepsakeW(item)) say.push('From the midwinter fire in the world\'s '
+    + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][KEEPSAKES_W.indexOf(item)]
+    + ' winter. It never changes hands, and it comes home from every death.')
   feed(say.join(' '))
 }
 // §7ek: HOW GOOD YOU ARE AT SOMETHING, and it was not defined anywhere.
@@ -23360,7 +23636,7 @@ function invOptions(i) {
     label: 'turn into gold',
     act: () => { send({ do: 'alch', slot: +i }); pendingAlch = { slot: +i, item: it.item, at: world.tick } },
   }]
-  const tail = [...bankOpt, ...alchOpt, drop]
+  const tail = [...bankOpt, ...alchOpt, ...(isKeepsakeW(it.item) ? [] : [drop])]
 
   // §7cz: rubble is marl, and a citizen holding it should be told what it is for
   if (it.item === 'rubble') return { name, opts: [
@@ -24466,6 +24742,37 @@ function worldPress(e, asLeft) {
       // They are click handlers -- they send inputs, they flashClick, they
       // return to stop the click falling through. They belong here, with the
       // rest of them.
+      if (n.type === 'midwinter-fire') {
+        // §64: THIS WINTER'S KEEPSAKE, once, for a citizen of standing. Every
+        // refusal says which of the world's conditions it is, so a fire that
+        // gives nothing is never a fire that seems broken.
+        const meF = world.players[myId]
+        const k = midwinterOfW(world.genesis, world.tick)
+        const thing = k ? say1(KEEPSAKES_W[k - 1]) : ''
+        const why = !k ? (inWinter() ? 'The midwinter fire is burning. The ten winters are done, and it gives only warmth now.'
+            : 'A ring of blackened stones. It is lit for midwinter, from the first of December to the tenth of January.')
+          : (meF.keepsakes ?? []).includes(k) ? 'You have this winter\'s ' + thing + ' already. The fire is warm.'
+          : standingOf(meF) < KEEPSAKE_STANDING_W ? 'The midwinter fire gives to citizens of standing ' + KEEPSAKE_STANDING_W + '. You have ' + standingOf(meF) + '.'
+          : !meF.inventory.some((x) => !x) ? 'Your pack is full. Make room, and the fire will give you something.'
+          : null
+        const give = () => {
+          const meG = world.players[myId]
+          if (Math.max(Math.abs(meG.x - n.x), Math.abs(meG.y - n.y)) > 1) {
+            intent = { kind: 'use', id }
+            feed('The midwinter fire. You make for it.')
+            nudgeIntent()
+            return
+          }
+          send({ do: 'keepsake', nodeId: id })
+          flashClick(n.x, n.y, false)
+          feed('You hold your hands to the fire.')
+        }
+        // a menu shows only what can be done: the keepsake when it is there
+        if (rightPress) { chooseAction(why ? [] : [{ label: 'take this winter\'s ' + thing, act: give }]); return }
+        if (why) { feed(why); return }
+        give()
+        return
+      }
       if (n.type === 'looking-glass') {
         // §7d: the one place on the island you can change your face. The
         // window used to do this at its own door, which meant a citizen's
@@ -24606,7 +24913,7 @@ function worldPress(e, asLeft) {
           // STOCK IS ONE WAY. There is no button to take it back because
           // there is no verb to take it back, and a menu that implied
           // otherwise would be lying about the rules.
-          const canPut = (me.inventory ?? []).some((sl) => sl && sl.item !== 'dragonbow'
+          const canPut = (me.inventory ?? []).some((sl) => sl && sl.item !== 'dragonbow' && !isKeepsakeW(sl.item)
             && (!good || sl.item === good) && qty < 200)
           const ask = n.ask ?? 0, coin = n.coin ?? 0
           const price = (d) => { const v = Math.max(0, ask + d)
@@ -24615,7 +24922,7 @@ function worldPress(e, asLeft) {
             { head: 'your stall, ' + (good ? qty + ' ' + say1(good) : 'empty')
               + (ask > 0 ? ' at ' + ask + 'g' : ', unpriced') },
             ...(canPut ? [{ label: 'put something on it', act: () => {
-              const slot = (me.inventory ?? []).findIndex((sl) => sl && sl.item !== 'dragonbow'
+              const slot = (me.inventory ?? []).findIndex((sl) => sl && sl.item !== 'dragonbow' && !isKeepsakeW(sl.item)
                 && (!good || sl.item === good))
               if (slot === -1) { feed('Nothing in your pack belongs on that shelf.'); return }
               send({ do: 'stock_market', slot })
@@ -25256,7 +25563,7 @@ function worldPress(e, asLeft) {
           ])
           return
         }
-        const slots = me.inventory.map((sl, i) => ({ sl, i })).filter((e) => e.sl)
+        const slots = me.inventory.map((sl, i) => ({ sl, i })).filter((e) => e.sl && !isKeepsakeW(e.sl.item))
         chooseAction([
           { head: 'the counter, nothing consigned' },
           ...(slots.length ? [{ label: 'seal what you are carrying (' + slots.length + ')',

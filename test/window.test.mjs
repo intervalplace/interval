@@ -2838,6 +2838,30 @@ test('the window gives every citizen the same name the world does', async () => 
   assert.ok(!/^[a-z0-9-]{1,12}$/.test(E.givenName('x')), 'a given name could be claimed')
 })
 
+// §64: WHICH WINTER IT IS, AND WHAT THE FIRE GIVES IN IT. The window decides
+// whether to offer the keepsake from its own copy of the calendar, so the copy
+// is asked the same dates as the engine, across founding days and a century.
+test('the window counts the midwinters the way the world does', async () => {
+  const { default: E } = await import('../engine.js')
+  const a = win.indexOf('const KEEPSAKES_W = ')
+  const b = win.indexOf('function ensureGroundCache')
+  assert.ok(a > 0 && b > a, 'the window has no midwinter block')
+  const W = new Function(win.slice(a, b) + '\nreturn { KEEPSAKES_W, KEEPSAKE_STANDING_W, midwinterOfW }')()
+  assert.deepEqual(W.KEEPSAKES_W, E.KEEPSAKES)
+  assert.equal(W.KEEPSAKE_STANDING_W, 50)
+  for (const anchorMs of [0, Date.UTC(2026, 11, 20), Date.UTC(2027, 0, 5), Date.UTC(2027, 0, 11), Date.UTC(2027, 6, 1)]) {
+    const g = { anchorMs }
+    for (let i = 0; i < 3000; i++) {
+      const tick = (i * 1103515245) % (40 * 366 * 86400)
+      assert.equal(W.midwinterOfW(g, tick), E.midwinterOf(g, tick), anchorMs + ' at ' + tick)
+    }
+  }
+  for (const [it, slot] of Object.entries(E.KEEPSAKE_SLOT)) {
+    assert.ok(win.includes("'" + it + "': '" + slot + "'"), it + ' is not in the window\'s slot table')
+    assert.ok(win.includes("case '" + it + "'"), it + ' has no picture in the pack')
+  }
+})
+
 // A NAME THAT WAITS MUST NOT STOP THE CITIZEN. The "names are earned" notice
 // headed the same if/else chain as walking, and while a name waited for its
 // standing it matched on every state, so a newcomer who typed a name at the

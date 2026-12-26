@@ -726,3 +726,24 @@ interval and nobody stands in snow beside somebody who is not.
 Tracks are picked by whole name now. The picker matched a prefix, which was
 harmless while each region had one theme and would have let a winter
 version through in July.
+
+The midwinter fire in Anchor's square (SPEC §64) is drawn cold, a ring of
+stones round grey ash, outside midwinter, and burning inside it, bigger than
+a campfire, with a green bough and a red ribbon on the stones. It lights the
+night as a fire does.
+
+A click on it gives this winter's keepsake when the world would, and walks
+the citizen beside it first. When it would not, the click says which of the
+world's conditions is missing: not midwinter, the ten winters are done, this
+winter's is already taken, the standing it asks against the citizen's own,
+or a full pack. The right-click menu offers the keepsake only when it can be
+had. Which winter it is comes from the window's copy of `midwinterOf`, held
+to the engine's by a test.
+
+The ten keepsakes each have a pack picture and are drawn on the citizen in
+the slot they are worn in: the cap, the holly crown and the candle crown
+over the hair, with four small flames on the last; the jumper and the cloak
+in place of a plate, the cloak with no belt over it; the lantern and the
+star held up on a pole in the off hand, the straw goat under the arm, the
+bell on its ribbon at the hip, swinging more while walking; the boots as
+striped stockings and grey felt, standing and riding.
