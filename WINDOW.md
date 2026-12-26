@@ -714,8 +714,9 @@ stand in it is right, and only the drawing was wrong.
 
 From the first of December to the tenth of January the island lies under
 snow, snow falls over it (not indoors), and each region's theme plays its
-winter version where one exists: `theme-<name>-winter.m4a` beside
-`theme-<name>.m4a`, and the ordinary theme where there is none.
+winter version where one exists: `xmas-theme-<name>.m4a` beside
+`theme-<name>.m4a`, and the ordinary theme where there is none. All eleven
+themes have one.
 
 It is a window's painting and no rule reads it. The date is the **world's**:
 the founding's own anchor plus one second an interval, read in UTC. Not the
@@ -723,5 +724,5 @@ viewer's clock, so every window on the island turns white on the same
 interval and nobody stands in snow beside somebody who is not.
 
 Tracks are picked by whole name now. The picker matched a prefix, which was
-harmless while each region had one theme and would have played
-`theme-anchor-winter` in July.
+harmless while each region had one theme and would have let a winter
+version through in July.

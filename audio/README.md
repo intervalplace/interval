@@ -1,6 +1,8 @@
 # audio/
 
-`theme-*.m4a` are the music. Everything named `sfx-*.m4a` is a sound effect
+`theme-*.m4a` are the music, and `xmas-theme-*.m4a` their winter versions,
+played from the first of December to the tenth of January (WINDOW.md
+§7ep-vii); both sets are the founder's own. Everything named `sfx-*.m4a` is a sound effect
 the flat window plays; the window keeps them out of the music list by that
 prefix.
 

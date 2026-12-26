@@ -7521,14 +7521,14 @@ function startMusic(preferred) {
   _musicStarting = true
   killMusic()   // nothing half-faded may survive into the next piece
   // BY WHOLE NAME. This matched a prefix, which was harmless while every
-  // track was one theme; with a winter version beside each, "theme-anchor"
-  // would catch "theme-anchor-winter" in July.
+  // track was one theme; with a winter version beside each, a looser match
+  // could let one through in July.
   const base = (n) => n.toLowerCase().replace(/\.[a-z0-9]+$/, '')
   const pick = (stem) => tracks.find(n => base(n) === stem)
   // midwinter plays the winter version of a theme where there is one, and the
   // ordinary one where there is not
-  const season = (stem) => (inWinter() && pick(stem + '-winter')) || pick(stem)
-  const name = season(preferred) ?? season('theme-deep') ?? tracks.find((n) => !base(n).endsWith('-winter'))
+  const season = (stem) => (inWinter() && pick('xmas-' + stem)) || pick(stem)
+  const name = season(preferred) ?? season('theme-deep') ?? tracks.find((n) => !base(n).startsWith('xmas-'))
   if (!name) return
   const a = new Audio('/audio/' + encodeURIComponent(name))
   // Heard ONCE, on arrival, and then the world is quiet. A piece with a shape
@@ -8276,7 +8276,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b170'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b172'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -13725,7 +13725,11 @@ function worldDate() {
   return g ? new Date((g.anchorMs ?? 0) + (world.tick ?? 0) * 1000) : null
 }
 function inWinter() {
-  const d = worldDate(); if (!d) return false
+  // before the world has answered (the door's music starts first) the
+  // viewer's own clock stands in: the world's calendar runs on real seconds,
+  // so the two agree unless the world has stalled, and the world's own date
+  // takes over the moment it arrives
+  const d = worldDate() ?? new Date()
   const m = d.getUTCMonth(), day = d.getUTCDate()
   return m === 11 || (m === 0 && day <= 10)
 }
