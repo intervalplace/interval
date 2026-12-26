@@ -8269,7 +8269,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b164'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b166'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -14307,7 +14307,12 @@ function drawCitizen(X, Y, o) {
   // The same three shapes, a shade narrower and a shade darker, because it is
   // the far one. Nothing here moves the shoulder; it swings with the body as
   // it always did.
-  if (!heavy) {
+  // ...AND NOT WHILE IT IS DRAWING A BOW. The archer's stance brings this same
+  // arm across the chest to the string, so it was drawn twice: once pulling
+  // and once still hanging at the side, and a citizen drew his bow with three
+  // arms. A crossbow's stance draws no pulling arm, so that one keeps this.
+  const drawingBow9 = o.shooting && BOW_LOOK[o.wepItem] && !BOW_LOOK[o.wepItem].stock
+  if (!heavy && !drawingBow9) {
     const rax = X + (F > 0 ? 12 : 25.6)
     const ray = Y + 17, rl = 7 + swing * 2
     rbox(rax, ray - 0.4, 3.4, rl + 0.6, 1.5); inked(tunicDk, 0.7)
@@ -20440,8 +20445,16 @@ function drawScene(now) {
   arrowShots = arrowShots.filter(a2 => now - a2.at < 280)
   for (const a2 of arrowShots) {
     const f2 = (now - a2.at) / 280, f3 = Math.max(0, f2 - 0.22)
-    const ax = px(lerp(a2.x0, a2.x1, f2)) + 8, ay = py(lerp(a2.y0, a2.y1, f2)) + 8
-    const bx = px(lerp(a2.x0, a2.x1, f3)) + 8, by = py(lerp(a2.y0, a2.y1, f3)) + 8
+    // FROM THE BOW, NOT THE HELMET. This ran eight pixels into each tile,
+    // which on a citizen is the head, so the arrow left from behind the
+    // archer's helm while the bow was held out at the chest. It leaves from
+    // the grip now (chest height, on the side the archer faces) and lands on
+    // the middle of what it was loosed at.
+    const dir2 = Math.sign(a2.x1 - a2.x0) || 1
+    const sX = px(a2.x0) + 20 + dir2 * 14, sY = py(a2.y0) + 20
+    const eX = px(a2.x1) + 20, eY = py(a2.y1) + 20
+    const ax = lerp(sX, eX, f2), ay = lerp(sY, eY, f2)
+    const bx = lerp(sX, eX, f3), by = lerp(sY, eY, f3)
     if (a2.fire) {
       // §6dg: A FIRE ARROW IS ON FIRE. Three strokes: a dark smoke trail
       // behind it, the burning shaft, and the head itself, which is the
