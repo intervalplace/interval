@@ -142,6 +142,9 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
           drop-shadow(0 0 .5mm rgba(72,54,30,.30))
           drop-shadow(.4mm .5mm .5mm rgba(70,52,28,.36)); }
 .plateart { text-align: center; margin-top: 7mm; }
+.keepsakes { margin: 4mm auto 3mm; display: grid; width: 80mm;
+             grid-template-columns: repeat(5, 1fr); justify-items: center; row-gap: 1.5mm; }
+.keepsakes img.ico { width: 11mm; height: 11mm; }
 
 /* The vocabulary: a picture, a name and a price, two to a row. */
 .grid { display: flex; flex-wrap: wrap; }
@@ -215,7 +218,15 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
   <div class="half blank"><div class="body"></div><div class="num">55</div></div>
 </div>
 <div class="sheet">
-  <div class="half blank"><div class="body"></div><div class="num">54</div></div>
+  <div class="half last"><div class="body">
+  <h2>The founding</h2>
+  <p>This book describes the world with the following id, and no other.</p>
+  <div class="hash">160dd9334738a6a484521a31f41b9ba0<br>b3e0205527e43547507802d71daef6d7</div>
+  <div class="orn"><span></span><b>&#9670;</b><span></span></div>
+  <p>Take a SHA-256 checksum of the rules yourself and you should get this.
+      If you get something else, you are playing a different world.</p>
+  <div class="plateart"><img class="big" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTggMjRMOCAxNUwxMiA5TDE2IDdMMjAgOUwyNCAxNUwyNCAyNFoiIGZpbGw9IiMyYjI2MjIiIHN0cm9rZT0iIzE1MTIxMCIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48cmVjdCB4PSI4IiB5PSIxOCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjIuNCIgZmlsbD0iIzE1MTIxMCIvPjxyZWN0IHg9IjExIiB5PSIyMCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjIuMiIgZmlsbD0iIzBlMGMwYSIvPjxyZWN0IHg9IjE0LjQiIHk9IjIwLjMiIHdpZHRoPSIzLjIiIGhlaWdodD0iMS42IiBmaWxsPSJyZ2JhKDI1NSwxMjAsMzQsMC42NykiLz48cGF0aCBkPSJNOCAxOEw5LjUgMTFMMTEuNSAxNS41TDEzIDkuNUwxNiAxNEwxOSA5LjVMMjAuNSAxNS41TDIyLjUgMTFMMjQgMThaIiBmaWxsPSIjYjg5MTJmIiBzdHJva2U9IiM3YTVmMWUiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHJlY3QgeD0iOC41IiB5PSIxNSIgd2lkdGg9IjE1IiBoZWlnaHQ9IjMiIGZpbGw9InJnYmEoMTQsMTIsMTAsLjUpIi8+PHJlY3QgeD0iMTUuNCIgeT0iMTAuNSIgd2lkdGg9IjEuMyIgaGVpZ2h0PSIzLjQiIGZpbGw9IiNlNmMyNWEiLz48cGF0aCBkPSJNOCAyNEw4IDE2TDExIDIwTDEwIDI0WiIgZmlsbD0icmdiYSgwLDAsMCwuNCkiLz48L3N2Zz4=" alt=""></div>
+  <div class="foot">interval.place</div></div><div class="num">54</div></div>
   <div class="half "><div class="body">
   <h2>About interval</h2>
   <p class="drop">Interval is an online world run by the computers of the people playing
@@ -258,17 +269,6 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
       window costs nothing at all.</p>
   <p>You are told 10 minutes before it closes.</p>
 </div><div class="num">4</div></div>
-  <div class="half last"><div class="body">
-  <h2>The founding</h2>
-  <p>This book describes the world with the following id, and no other.</p>
-  <div class="hash">160dd9334738a6a484521a31f41b9ba0<br>b3e0205527e43547507802d71daef6d7</div>
-  <div class="orn"><span></span><b>&#9670;</b><span></span></div>
-  <p>Take a SHA-256 checksum of the rules yourself and you should get this.
-      If you get something else, you are playing a different world.</p>
-  <div class="plateart"><img class="big" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTggMjRMOCAxNUwxMiA5TDE2IDdMMjAgOUwyNCAxNUwyNCAyNFoiIGZpbGw9IiMyYjI2MjIiIHN0cm9rZT0iIzE1MTIxMCIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48cmVjdCB4PSI4IiB5PSIxOCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjIuNCIgZmlsbD0iIzE1MTIxMCIvPjxyZWN0IHg9IjExIiB5PSIyMCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjIuMiIgZmlsbD0iIzBlMGMwYSIvPjxyZWN0IHg9IjE0LjQiIHk9IjIwLjMiIHdpZHRoPSIzLjIiIGhlaWdodD0iMS42IiBmaWxsPSJyZ2JhKDI1NSwxMjAsMzQsMC42NykiLz48cGF0aCBkPSJNOCAxOEw5LjUgMTFMMTEuNSAxNS41TDEzIDkuNUwxNiAxNEwxOSA5LjVMMjAuNSAxNS41TDIyLjUgMTFMMjQgMThaIiBmaWxsPSIjYjg5MTJmIiBzdHJva2U9IiM3YTVmMWUiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHJlY3QgeD0iOC41IiB5PSIxNSIgd2lkdGg9IjE1IiBoZWlnaHQ9IjMiIGZpbGw9InJnYmEoMTQsMTIsMTAsLjUpIi8+PHJlY3QgeD0iMTUuNCIgeT0iMTAuNSIgd2lkdGg9IjEuMyIgaGVpZ2h0PSIzLjQiIGZpbGw9IiNlNmMyNWEiLz48cGF0aCBkPSJNOCAyNEw4IDE2TDExIDIwTDEwIDI0WiIgZmlsbD0icmdiYSgwLDAsMCwuNCkiLz48L3N2Zz4=" alt=""></div>
-  <div class="foot">interval.place</div></div><div class="num">53</div></div>
-</div>
-<div class="sheet">
   <div class="half "><div class="body">
   <h2>Coming home</h2>
   <p>You do not have to do any of that by hand. When nothing answers for your
@@ -285,7 +285,31 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
       you left on the ground. You wake where newcomers wake.</p>
   <div class="orn"><span></span><b>&#9670;</b><span></span></div>
   <p><i>So a world can stop and the line of it cannot. There is nothing to
-      shut down that would take your citizen with it.</i></p></div><div class="num">52</div></div>
+      shut down that would take your citizen with it.</i></p></div><div class="num">53</div></div>
+</div>
+<div class="sheet">
+  <div class="half "><div class="body">
+  <h2>If this world stops</h2>
+  <p class="drop">A world keeps its interval because its witnesses sign each one. If they
+      all stop, the clock stops with them. Nothing about this can be worked out
+      by playing, so it is written here.</p>
+  <p>Your citizen is not held by anybody else. A file is kept for you beside
+      your key, every ten minutes, and it holds your whole record: your levels,
+      your money, your pack, your name, what you swore, the countries you have
+      walked and the people you know. In the browser it is kept in the browser,
+      and there is a button to save a copy off it. The file cannot be edited.
+      Add a level to it and it stops matching the mark the world signed, and
+      then it is worth nothing.</p>
+  <div class="orn"><span></span><b>&#9670;</b><span></span></div>
+  <p>Anybody may found a world that continues this one. It must use the same
+      rules, the same seed and the same island, and it names one mark: the one
+      this world ended on. It does not name you, or anybody. That is what lets
+      it be founded by somebody who holds nothing of yours.</p>
+  <p>You come back by bringing your file. Ask any node for your way in, which
+      is a few hundred bytes it will give to anyone, and then say that you are
+      coming home. The way in goes stale as soon as somebody else comes home,
+      so ask for it when you need it rather than keeping it.</p>
+  <p><i>Your file is the part worth keeping.</i></p></div><div class="num">52</div></div>
   <div class="half "><div class="body">
   <h2>Closing time</h2>
   <p class="drop">When it is spent you are not thrown out and nothing is taken from you.
@@ -339,27 +363,24 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
           <td class="t">cartographer, runner</td></tr>
   </table></div><div class="num">6</div></div>
   <div class="half "><div class="body">
-  <h2>If this world stops</h2>
-  <p class="drop">A world keeps its interval because its witnesses sign each one. If they
-      all stop, the clock stops with them. Nothing about this can be worked out
-      by playing, so it is written here.</p>
-  <p>Your citizen is not held by anybody else. A file is kept for you beside
-      your key, every ten minutes, and it holds your whole record: your levels,
-      your money, your pack, your name, what you swore, the countries you have
-      walked and the people you know. In the browser it is kept in the browser,
-      and there is a button to save a copy off it. The file cannot be edited.
-      Add a level to it and it stops matching the mark the world signed, and
-      then it is worth nothing.</p>
-  <div class="orn"><span></span><b>&#9670;</b><span></span></div>
-  <p>Anybody may found a world that continues this one. It must use the same
-      rules, the same seed and the same island, and it names one mark: the one
-      this world ended on. It does not name you, or anybody. That is what lets
-      it be founded by somebody who holds nothing of yours.</p>
-  <p>You come back by bringing your file. Ask any node for your way in, which
-      is a few hundred bytes it will give to anyone, and then say that you are
-      coming home. The way in goes stale as soon as somebody else comes home,
-      so ask for it when you need it rather than keeping it.</p>
-  <p><i>Your file is the part worth keeping.</i></p></div><div class="num">51</div></div>
+  <h2>The midwinter fire</h2>
+  <p class="drop">A ring of stones stands in Anchor's square. From the first of December
+      to the tenth of January, by the world's own clock, it is lit, and it gives
+      each citizen one keepsake for that winter.</p>
+  <p>It gives only to a citizen of standing 50, which is
+      the levels of all nine crafts added together. A key made that morning is
+      warmed and nothing more. You must stand beside the fire and have a free
+      slot in your pack.</p>
+  <p>Each winter has its own keepsake, and there are ten.
+      The first winter is the first December the world sees, whenever it was
+      founded. After the last the fire only warms. A winter you missed is gone:
+      nobody can give you its keepsake, because nobody can give one at all.</p>
+  <div class="plateart keepsakes"><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTcgMjJMOSAxM0wxNiA4TDIzIDEyTDI1IDIyWiIgZmlsbD0iI2I4MjgyYSIgc3Ryb2tlPSIjNmUxNDE0IiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik0xMiAxMEwyMCA5TDI3IDIwWiIgZmlsbD0iI2I4MjgyYSIgc3Ryb2tlPSIjNmUxNDE0IiBzdHJva2Utd2lkdGg9IjEuNCIvPjxjaXJjbGUgY3g9IjI3IiBjeT0iMjEiIHI9IjMiIGZpbGw9IiNmM2VmZTYiLz48cGF0aCBkPSJNNiAyMUwyNiAyMUwyNiAyNkw2IDI2WiIgZmlsbD0iI2YzZWZlNiIgc3Ryb2tlPSIjYjliM2E2IiBzdHJva2Utd2lkdGg9IjEuNCIvPjxyZWN0IHg9IjkiIHk9IjE1IiB3aWR0aD0iMTIiIGhlaWdodD0iMS4yIiBmaWxsPSJyZ2JhKDAsMCwwLC4xNCkiLz48L3N2Zz4=" alt=""><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTIyIDIxTDI1IDE4LjZMMjggMjFMMjUgMjMuNFoiIGZpbGw9IiMyZjZiMzQiIHN0cm9rZT0iIzE3M2ExYiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48cGF0aCBkPSJNMTkuODkgMjMuNTdMMjIuODkgMjEuMTdMMjUuODkgMjMuNTdMMjIuODkgMjUuOTdaIiBmaWxsPSIjMmY2YjM0IiBzdHJva2U9IiMxNzNhMWIiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHBhdGggZD0iTTE0LjU2IDI0Ljk0TDE3LjU2IDIyLjU0TDIwLjU2IDI0Ljk0TDE3LjU2IDI3LjM0WiIgZmlsbD0iIzJmNmIzNCIgc3Ryb2tlPSIjMTczYTFiIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik04LjUgMjQuNDZMMTEuNSAyMi4wNkwxNC41IDI0LjQ2TDExLjUgMjYuODZaIiBmaWxsPSIjMmY2YjM0IiBzdHJva2U9IiMxNzNhMWIiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHBhdGggZD0iTTQuNTQgMjIuMzdMNy41NCAxOS45N0wxMC41NCAyMi4zN0w3LjU0IDI0Ljc3WiIgZmlsbD0iIzJmNmIzNCIgc3Ryb2tlPSIjMTczYTFiIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik00LjU0IDE5LjYzTDcuNTQgMTcuMjNMMTAuNTQgMTkuNjNMNy41NCAyMi4wM1oiIGZpbGw9IiMyZjZiMzQiIHN0cm9rZT0iIzE3M2ExYiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48cGF0aCBkPSJNOC41IDE3LjU0TDExLjUgMTUuMTRMMTQuNSAxNy41NEwxMS41IDE5Ljk0WiIgZmlsbD0iIzJmNmIzNCIgc3Ryb2tlPSIjMTczYTFiIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik0xNC41NiAxNy4wNkwxNy41NiAxNC42NkwyMC41NiAxNy4wNkwxNy41NiAxOS40NloiIGZpbGw9IiMyZjZiMzQiIHN0cm9rZT0iIzE3M2ExYiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48cGF0aCBkPSJNMTkuODkgMTguNDNMMjIuODkgMTYuMDNMMjUuODkgMTguNDNMMjIuODkgMjAuODNaIiBmaWxsPSIjMmY2YjM0IiBzdHJva2U9IiMxNzNhMWIiIHN0cm9rZS13aWR0aD0iMS40Ii8+PGNpcmNsZSBjeD0iOSIgY3k9IjIzIiByPSIxLjQiIGZpbGw9IiNjNDI0MmEiLz48Y2lyY2xlIGN4PSIxNiIgY3k9IjI1LjUiIHI9IjEuNCIgZmlsbD0iI2M0MjQyYSIvPjxjaXJjbGUgY3g9IjIzIiBjeT0iMjMiIHI9IjEuNCIgZmlsbD0iI2M0MjQyYSIvPjxjaXJjbGUgY3g9IjEzIiBjeT0iMTgiIHI9IjEuNCIgZmlsbD0iI2M0MjQyYSIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMTgiIHI9IjEuNCIgZmlsbD0iI2M0MjQyYSIvPjwvc3ZnPg==" alt=""><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTEwIDZMMjIgNkwyOSAxMkwyNiAxNkwyMyAxM0wyMyAyN0w5IDI3TDkgMTNMNiAxNkwzIDEyWiIgZmlsbD0iI2E4MjYyYiIgc3Ryb2tlPSIjNmUxNDE0IiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik05IDE2TDExIDEzLjRMMTMgMTZMMTUgMTMuNEwxNyAxNkwxOSAxMy40TDIxIDE2TDIzIDEzLjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2YzZWZlNiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48cmVjdCB4PSIxMCIgeT0iMTkiIHdpZHRoPSIxLjIiIGhlaWdodD0iMS4yIiBmaWxsPSIjZjNlZmU2Ii8+PHJlY3QgeD0iMTIuMiIgeT0iMTkiIHdpZHRoPSIxLjIiIGhlaWdodD0iMS4yIiBmaWxsPSIjZjNlZmU2Ii8+PHJlY3QgeD0iMTQuNCIgeT0iMTkiIHdpZHRoPSIxLjIiIGhlaWdodD0iMS4yIiBmaWxsPSIjZjNlZmU2Ii8+PHJlY3QgeD0iMTYuNiIgeT0iMTkiIHdpZHRoPSIxLjIiIGhlaWdodD0iMS4yIiBmaWxsPSIjZjNlZmU2Ii8+PHJlY3QgeD0iMTguOCIgeT0iMTkiIHdpZHRoPSIxLjIiIGhlaWdodD0iMS4yIiBmaWxsPSIjZjNlZmU2Ii8+PHJlY3QgeD0iMjEiIHk9IjE5IiB3aWR0aD0iMS4yIiBoZWlnaHQ9IjEuMiIgZmlsbD0iI2YzZWZlNiIvPjxyZWN0IHg9IjkiIHk9IjI0LjYiIHdpZHRoPSIxNCIgaGVpZ2h0PSIyLjQiIGZpbGw9IiM3ZDFhMWUiLz48L3N2Zz4=" alt=""><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTEyIDhBNCA0IDAgMCAxIDE2IDRBNCA0IDAgMCAxIDIwIDgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVhNDAyMCIgc3Ryb2tlLXdpZHRoPSIxLjYiLz48Y2lyY2xlIGN4PSIxNiIgY3k9IjE4IiByPSIxMSIgZmlsbD0icmdiYSgyNTUsMTk2LDkwLC4yOCkiLz48cGF0aCBkPSJNMTAgMTFMMjIgMTFMMjEgMjVMMTEgMjVaIiBmaWxsPSIjZjZkMjdhIiBzdHJva2U9IiM1YTQwMjAiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHJlY3QgeD0iOSIgeT0iOS42IiB3aWR0aD0iMTQiIGhlaWdodD0iMi40IiBmaWxsPSIjMmIyMTE4Ii8+PHJlY3QgeD0iOS41IiB5PSIyNCIgd2lkdGg9IjEzIiBoZWlnaHQ9IjIuNCIgZmlsbD0iIzJiMjExOCIvPjxlbGxpcHNlIGN4PSIxNiIgY3k9IjE4IiByeD0iMS44IiByeT0iMy4yIiBmaWxsPSIjZmZmMmMwIi8+PC9zdmc+" alt=""><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTIyIDIxTDI1IDE4LjZMMjggMjFMMjUgMjMuNFoiIGZpbGw9IiMyZjZiMzQiIHN0cm9rZT0iIzE3M2ExYiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48cGF0aCBkPSJNMTkuODkgMjMuNTdMMjIuODkgMjEuMTdMMjUuODkgMjMuNTdMMjIuODkgMjUuOTdaIiBmaWxsPSIjMmY2YjM0IiBzdHJva2U9IiMxNzNhMWIiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHBhdGggZD0iTTE0LjU2IDI0Ljk0TDE3LjU2IDIyLjU0TDIwLjU2IDI0Ljk0TDE3LjU2IDI3LjM0WiIgZmlsbD0iIzJmNmIzNCIgc3Ryb2tlPSIjMTczYTFiIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik04LjUgMjQuNDZMMTEuNSAyMi4wNkwxNC41IDI0LjQ2TDExLjUgMjYuODZaIiBmaWxsPSIjMmY2YjM0IiBzdHJva2U9IiMxNzNhMWIiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHBhdGggZD0iTTQuNTQgMjIuMzdMNy41NCAxOS45N0wxMC41NCAyMi4zN0w3LjU0IDI0Ljc3WiIgZmlsbD0iIzJmNmIzNCIgc3Ryb2tlPSIjMTczYTFiIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik00LjU0IDE5LjYzTDcuNTQgMTcuMjNMMTAuNTQgMTkuNjNMNy41NCAyMi4wM1oiIGZpbGw9IiMyZjZiMzQiIHN0cm9rZT0iIzE3M2ExYiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48cGF0aCBkPSJNOC41IDE3LjU0TDExLjUgMTUuMTRMMTQuNSAxNy41NEwxMS41IDE5Ljk0WiIgZmlsbD0iIzJmNmIzNCIgc3Ryb2tlPSIjMTczYTFiIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik0xNC41NiAxNy4wNkwxNy41NiAxNC42NkwyMC41NiAxNy4wNkwxNy41NiAxOS40NloiIGZpbGw9IiMyZjZiMzQiIHN0cm9rZT0iIzE3M2ExYiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48cGF0aCBkPSJNMTkuODkgMTguNDNMMjIuODkgMTYuMDNMMjUuODkgMTguNDNMMjIuODkgMjAuODNaIiBmaWxsPSIjMmY2YjM0IiBzdHJva2U9IiMxNzNhMWIiIHN0cm9rZS13aWR0aD0iMS40Ii8+PGNpcmNsZSBjeD0iOSIgY3k9IjIzIiByPSIxLjQiIGZpbGw9IiNjNDI0MmEiLz48Y2lyY2xlIGN4PSIxNiIgY3k9IjI1LjUiIHI9IjEuNCIgZmlsbD0iI2M0MjQyYSIvPjxjaXJjbGUgY3g9IjIzIiBjeT0iMjMiIHI9IjEuNCIgZmlsbD0iI2M0MjQyYSIvPjxjaXJjbGUgY3g9IjEzIiBjeT0iMTgiIHI9IjEuNCIgZmlsbD0iI2M0MjQyYSIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMTgiIHI9IjEuNCIgZmlsbD0iI2M0MjQyYSIvPjxyZWN0IHg9IjcuOCIgeT0iOSIgd2lkdGg9IjIuNCIgaGVpZ2h0PSIxMCIgZmlsbD0iI2Y0ZWZkYyIvPjxjaXJjbGUgY3g9IjkiIGN5PSI3IiByPSIzLjQiIGZpbGw9InJnYmEoMjU1LDE5MCw4MCwuMjUpIi8+PGVsbGlwc2UgY3g9IjkiIGN5PSI3IiByeD0iMS4yIiByeT0iMi4yIiBmaWxsPSIjZjZjMjRhIi8+PHJlY3QgeD0iMTIuOCIgeT0iMTAiIHdpZHRoPSIyLjQiIGhlaWdodD0iMTAiIGZpbGw9IiNmNGVmZGMiLz48Y2lyY2xlIGN4PSIxNCIgY3k9IjgiIHI9IjMuNCIgZmlsbD0icmdiYSgyNTUsMTkwLDgwLC4yNSkiLz48ZWxsaXBzZSBjeD0iMTQiIGN5PSI4IiByeD0iMS4yIiByeT0iMi4yIiBmaWxsPSIjZjZjMjRhIi8+PHJlY3QgeD0iMTYuOCIgeT0iOSIgd2lkdGg9IjIuNCIgaGVpZ2h0PSIxMCIgZmlsbD0iI2Y0ZWZkYyIvPjxjaXJjbGUgY3g9IjE4IiBjeT0iNyIgcj0iMy40IiBmaWxsPSJyZ2JhKDI1NSwxOTAsODAsLjI1KSIvPjxlbGxpcHNlIGN4PSIxOCIgY3k9IjciIHJ4PSIxLjIiIHJ5PSIyLjIiIGZpbGw9IiNmNmMyNGEiLz48cmVjdCB4PSIyMS44IiB5PSIxMCIgd2lkdGg9IjIuNCIgaGVpZ2h0PSIxMCIgZmlsbD0iI2Y0ZWZkYyIvPjxjaXJjbGUgY3g9IjIzIiBjeT0iOCIgcj0iMy40IiBmaWxsPSJyZ2JhKDI1NSwxOTAsODAsLjI1KSIvPjxlbGxpcHNlIGN4PSIyMyIgY3k9IjgiIHJ4PSIxLjIiIHJ5PSIyLjIiIGZpbGw9IiNmNmMyNGEiLz48L3N2Zz4=" alt=""><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTExIDVMMjEgNUwyNyAyN0w1IDI3WiIgZmlsbD0iIzFmNWEzYSIgc3Ryb2tlPSIjMGYzMjIwIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik05IDRMMjMgNEwyMyA4TDkgOFoiIGZpbGw9IiNmMWVkZTQiIHN0cm9rZT0iI2I5YjNhNiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48cmVjdCB4PSIxNSIgeT0iOCIgd2lkdGg9IjIuNCIgaGVpZ2h0PSIxOSIgZmlsbD0iI2YxZWRlNCIvPjxyZWN0IHg9IjUiIHk9IjI1IiB3aWR0aD0iMjIiIGhlaWdodD0iMi42IiBmaWxsPSIjZjFlZGU0Ii8+PHJlY3QgeD0iMTAiIHk9IjEwIiB3aWR0aD0iMS40IiBoZWlnaHQ9IjE1IiBmaWxsPSJyZ2JhKDAsMCwwLC4xOCkiLz48L3N2Zz4=" alt=""><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTkgMThMOSAyNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTA3YzJjIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik0xMiAxOEwxMiAyNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTA3YzJjIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik0xOSAxOEwxOSAyNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTA3YzJjIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik0yMiAxOEwyMiAyNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTA3YzJjIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxlbGxpcHNlIGN4PSIxNS41IiBjeT0iMTYiIHJ4PSI4LjUiIHJ5PSI0IiBmaWxsPSIjZDliMjVhIiBzdHJva2U9IiNhMDdjMmMiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHBhdGggZD0iTTIxIDEzTDI0IDVMMjggN0wyNSAxNVoiIGZpbGw9IiNkOWIyNWEiIHN0cm9rZT0iI2EwN2MyYyIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48cGF0aCBkPSJNMjYuNjUgNS40N0EyLjYgMi42IDAgMCAxIDI0LjI1IDYuNTlBMi42IDIuNiAwIDAgMSAyMi4xMSA1LjAzQTIuNiAyLjYgMCAwIDEgMjIuNDQgMi40MSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTA3YzJjIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik03LjUgMTRMNC41IDExIiBmaWxsPSJub25lIiBzdHJva2U9IiNhMDdjMmMiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHJlY3QgeD0iMTEiIHk9IjEyIiB3aWR0aD0iMiIgaGVpZ2h0PSI4IiBmaWxsPSIjYzQyNDJhIi8+PHJlY3QgeD0iMTcuNSIgeT0iMTIiIHdpZHRoPSIyIiBoZWlnaHQ9IjgiIGZpbGw9IiNjNDI0MmEiLz48cmVjdCB4PSIyMyIgeT0iOSIgd2lkdGg9IjMiIGhlaWdodD0iMS44IiBmaWxsPSIjYzQyNDJhIi8+PC9zdmc+" alt=""><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3QgeD0iNiIgeT0iNCIgd2lkdGg9IjciIGhlaWdodD0iMTMiIGZpbGw9IiNmM2VmZTYiLz48cmVjdCB4PSI2IiB5PSI0IiB3aWR0aD0iNyIgaGVpZ2h0PSIxLjUiIGZpbGw9IiNiODI4MmEiLz48cmVjdCB4PSI2IiB5PSI3IiB3aWR0aD0iNyIgaGVpZ2h0PSIxLjUiIGZpbGw9IiNiODI4MmEiLz48cmVjdCB4PSI2IiB5PSIxMCIgd2lkdGg9IjciIGhlaWdodD0iMS41IiBmaWxsPSIjYjgyODJhIi8+PHJlY3QgeD0iNiIgeT0iMTMiIHdpZHRoPSI3IiBoZWlnaHQ9IjEuNSIgZmlsbD0iI2I4MjgyYSIvPjxyZWN0IHg9IjYiIHk9IjE2IiB3aWR0aD0iNyIgaGVpZ2h0PSIxLjUiIGZpbGw9IiNiODI4MmEiLz48cGF0aCBkPSJNNSAxNkwxNCAxNkwxNCAyM0wxNyAyNUwxNyAyOEw1IDI4WiIgZmlsbD0iIzhjOGE4NiIgc3Ryb2tlPSIjNTU1MzRmIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxyZWN0IHg9IjE4IiB5PSI0IiB3aWR0aD0iNyIgaGVpZ2h0PSIxMyIgZmlsbD0iI2YzZWZlNiIvPjxyZWN0IHg9IjE4IiB5PSI0IiB3aWR0aD0iNyIgaGVpZ2h0PSIxLjUiIGZpbGw9IiNiODI4MmEiLz48cmVjdCB4PSIxOCIgeT0iNyIgd2lkdGg9IjciIGhlaWdodD0iMS41IiBmaWxsPSIjYjgyODJhIi8+PHJlY3QgeD0iMTgiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxLjUiIGZpbGw9IiNiODI4MmEiLz48cmVjdCB4PSIxOCIgeT0iMTMiIHdpZHRoPSI3IiBoZWlnaHQ9IjEuNSIgZmlsbD0iI2I4MjgyYSIvPjxyZWN0IHg9IjE4IiB5PSIxNiIgd2lkdGg9IjciIGhlaWdodD0iMS41IiBmaWxsPSIjYjgyODJhIi8+PHBhdGggZD0iTTE3IDE2TDI2IDE2TDI2IDIzTDI5IDI1TDI5IDI4TDE3IDI4WiIgZmlsbD0iIzhjOGE4NiIgc3Ryb2tlPSIjNTU1MzRmIiBzdHJva2Utd2lkdGg9IjEuNCIvPjwvc3ZnPg==" alt=""><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTkgNFExNiAxMCAxNiAxMlExNiAxMCAyMyA0IiBmaWxsPSJub25lIiBzdHJva2U9IiNjNDI0MmEiIHN0cm9rZS13aWR0aD0iMi40Ii8+PGNpcmNsZSBjeD0iMTYiIGN5PSIxOSIgcj0iOCIgZmlsbD0iI2UwYjIzYSIgc3Ryb2tlPSIjOGE2YjIzIiBzdHJva2Utd2lkdGg9IjEiLz48Y2lyY2xlIGN4PSIxMyIgY3k9IjE2IiByPSIyLjIiIGZpbGw9InJnYmEoMjU1LDI0NCwxOTAsLjYpIi8+PHJlY3QgeD0iMTAiIHk9IjIwIiB3aWR0aD0iMTIiIGhlaWdodD0iMS44IiBmaWxsPSIjNWE0MjEwIi8+PGNpcmNsZSBjeD0iMTYiIGN5PSIyMy41IiByPSIxLjUiIGZpbGw9IiM1YTQyMTAiLz48L3N2Zz4=" alt=""><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTE2IDE4TDE2IDMwIiBmaWxsPSJub25lIiBzdHJva2U9IiM1YTQwMjAiIHN0cm9rZS13aWR0aD0iMiIvPjxjaXJjbGUgY3g9IjE2IiBjeT0iMTEiIHI9IjExIiBmaWxsPSJyZ2JhKDI1NSwyMjAsMTIwLC4yNSkiLz48cGF0aCBkPSJNMTYgMS41TDE4LjM1IDcuNzZMMjUuMDQgOC4wNkwxOS44IDEyLjI0TDIxLjU4IDE4LjY5TDE2IDE1TDEwLjQyIDE4LjY5TDEyLjIgMTIuMjRMNi45NiA4LjA2TDEzLjY1IDcuNzZaIiBmaWxsPSIjZTZjMjVhIiBzdHJva2U9IiM4YTZiMjMiIHN0cm9rZS13aWR0aD0iMS40Ii8+PGNpcmNsZSBjeD0iMTYiIGN5PSIxMSIgcj0iMiIgZmlsbD0iI2ZmZjJjMCIvPjwvc3ZnPg==" alt=""></div>
+  <p>In order: the red wool cap, the holly crown, the knitted jumper, the midwinter lantern, the candle crown, the winter cloak, the straw goat, the felt boots, the sleigh bell, the singers star.</p>
+  <p>A keepsake is worn and defends nothing. It has no price, so it cannot be
+      turned into coin. It cannot be traded, sold, sealed into a load or
+      dropped. It may be put in your vault, and it comes home with you from
+      every death, branded or on the Lists.</p></div><div class="num">51</div></div>
 </div>
 <div class="sheet">
   <div class="half "><div class="body">

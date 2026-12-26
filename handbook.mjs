@@ -1879,6 +1879,28 @@ page('', `
         <td>${why}</td></tr>`).join('')}
   </table>`)
 
+// §64. Nothing about the fire can be found by playing until December comes,
+// and by then a reader who did not know has already missed most of a winter.
+page('', `
+  ${h('The midwinter fire')}
+  ${pd(`A ring of stones stands in Anchor's square. From the first of December
+      to the tenth of January, by the world's own clock, it is lit, and it gives
+      each citizen one keepsake for that winter.`)}
+  ${p(`It gives only to a citizen of standing ${CONST('NAME_STANDING')}, which is
+      the levels of all nine crafts added together. A key made that morning is
+      warmed and nothing more. You must stand beside the fire and have a free
+      slot in your pack.`)}
+  ${p(`Each winter has its own keepsake, and there are ${word(E.KEEPSAKES.length)}.
+      The first winter is the first December the world sees, whenever it was
+      founded. After the last the fire only warms. A winter you missed is gone:
+      nobody can give you its keepsake, because nobody can give one at all.`)}
+  <div class="plateart keepsakes">${E.KEEPSAKES.map((k) => pic(k)).join('')}</div>
+  ${p(`In order: ${E.KEEPSAKES.map((k) => 'the ' + esc(say(k))).join(', ')}.`)}
+  ${p(`A keepsake is worn and defends nothing. It has no price, so it cannot be
+      turned into coin. It cannot be traded, sold, sealed into a load or
+      dropped. It may be put in your vault, and it comes home with you from
+      every death, branded or on the Lists.`)}`)
+
 page('', `
   ${h('If this world stops')}
   ${pd(`A world keeps its interval because its witnesses sign each one. If they
@@ -2098,6 +2120,9 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
           drop-shadow(0 0 .5mm rgba(72,54,30,.30))
           drop-shadow(.4mm .5mm .5mm rgba(70,52,28,.36)); }
 .plateart { text-align: center; margin-top: 7mm; }
+.keepsakes { margin: 4mm auto 3mm; display: grid; width: 80mm;
+             grid-template-columns: repeat(5, 1fr); justify-items: center; row-gap: 1.5mm; }
+.keepsakes img.ico { width: 11mm; height: 11mm; }
 
 /* The vocabulary: a picture, a name and a price, two to a row. */
 .grid { display: flex; flex-wrap: wrap; }
