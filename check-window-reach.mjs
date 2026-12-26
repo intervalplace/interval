@@ -1170,7 +1170,10 @@ console.log('\n--- 8e. somebody with a name is called by it ---')
     const opts = takeMenu() ?? []
     const head = opts.find((o) => o && o.head)?.head
     const labels = opts.filter((o) => o && o.label).map((o) => o.label)
-    if (head !== nm) named.push(type + ' is headed "' + head + '" and not "' + nm + '"')
+    // a keeper's heading carries their trade after the name ("Sim
+    // Crossingman, the bridge-keeper"), so a stranger can find the fletcher
+    if (head !== nm && !(type === 'keeper' && String(head).startsWith(nm + ', ')))
+      named.push(type + ' is headed "' + head + '" and not "' + nm + '"')
     // and a name takes no article
     const art = labels.find((l) => l.includes('the ' + nm))
     if (art) named.push(type + ': "' + art + '"')

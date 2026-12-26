@@ -88,8 +88,8 @@ export const SEAMS = [
   // here in the meadow below the axe man's trees, the first rung a short walk
   // from the tool, the way the trees are. Two rocks hold one miner at a time;
   // the seam, the coal and the furnace are still at Cragfoot.
-  { type: 'iron-rock', x: 388, y: 152 },
-  { type: 'iron-rock', x: 389, y: 152 },
+  { type: 'iron-rock', x: 387, y: 153 },   // apart, the way stone breaks the turf
+  { type: 'iron-rock', x: 390, y: 151 },
   { type: 'ironbark-tree', x: 427, y: 42 },
   { type: 'ironbark-tree', x: 428, y: 42 },
   { type: 'ironbark-tree', x: 435, y: 41 },
@@ -136,8 +136,9 @@ export const SEAMS = [
   // On the east bank below Millbrook they are 51 steps from the fountain and
   // 24 from the axe man, and the island still has nine felling trees in two
   // stands: the seven in the north-west are the place a woodcutter goes.
-  { type: 'tree', x: 381, y: 148 },
-  { type: 'tree', x: 382, y: 148 },
+  // Set a few paces apart, as two trees grow, not side by side like posts.
+  { type: 'tree', x: 380, y: 149 },
+  { type: 'tree', x: 383, y: 147 },
 
   // ---- THE MUCK HEAPS ----
   //

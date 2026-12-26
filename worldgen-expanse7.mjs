@@ -6153,18 +6153,36 @@ export function buildWorld(genesis) {
       // ...and whoever lives there. Seated on the place's own open ground where
       // there is any, on the country just outside where there is not, so that
       // the Sentinel keeps its emptiness and the kennels get their dogs.
-      const spots = []
+      // OPEN GROUND, NOT A LANE. A beast seated in a gap one tile wide between
+      // two hedges can only be struck from its two open ends, and a second
+      // beast in the same lane closes one of those: the two goblins of
+      // Thornvale, the ones the fletcher sends every newcomer to, stood side by
+      // side in such a lane and could not be reached with a staff at all. So a
+      // tile with open ground on all four sides is taken first, and a lane only
+      // where a place has nothing better.
+      // Asked of the ground as it stands, not of the drawing: the hedges of a
+      // field are laid after the plan and the plan does not show them.
+      const spots = [], lanes = []
+      const stood = new Set()
+      for (const n of Object.values(w.nodes))
+        if (n.x >= P.x0 - 4 && n.x <= P.x0 + P.w + 4 && n.y >= P.y0 - 4 && n.y <= P.y0 + P.h + 4) stood.add(n.x + ',' + n.y)
+      const freeAt = (x, y) => inB(x, y) && !isWater(g, x, y) && !blockedAt(g, x, y) && !stood.has(x + ',' + y)
       for (let ry = 0; ry < P.h; ry++) for (let rx = 0; rx < P.w; rx++) {
         const ch = P.rows[ry][rx]
         if (ch !== '.' && ch !== ',') continue
-        spots.push([P.x0 + rx, P.y0 + ry])
+        const x = P.x0 + rx, y = P.y0 + ry
+        if (!freeAt(x, y)) continue
+        const roomy = freeAt(x + 1, y) && freeAt(x - 1, y) && freeAt(x, y + 1) && freeAt(x, y - 1)
+        ;(roomy ? spots : lanes).push([x, y])
       }
       for (let r = 1; r <= 3 && spots.length < 12; r++)
         for (let rx = -r; rx < P.w + r; rx++) for (let ry = -r; ry < P.h + r; ry++) {
           if (rx > -r && rx < P.w + r - 1 && ry > -r && ry < P.h + r - 1) continue
           const x = P.x0 + rx, y = P.y0 + ry
-          if (inB(x, y) && !isWater(g, x, y) && !blockedAt(g, x, y) && !onRoad(g, x, y)) spots.push([x, y])
+          if (freeAt(x, y) && !onRoad(g, x, y)
+              && freeAt(x + 1, y) && freeAt(x - 1, y) && freeAt(x, y + 1) && freeAt(x, y - 1)) spots.push([x, y])
         }
+      if (!spots.length) spots.push(...lanes)   // a lane only where there is nothing else at all
       let mi = 0
       for (const [kind, n] of (PLACE_MOBS[P.tag] ?? [])) {
         for (let k = 0; k < n; k++) {

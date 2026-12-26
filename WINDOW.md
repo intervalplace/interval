@@ -774,3 +774,24 @@ so "take all" sends them one interval at a time and the list empties as
 they come up. Another citizen's goods are asked about once, with the same
 warning as before, and then taken with the deliberate yes the engine asks
 for. A thing lifted off the ground is not announced as if it had been made.
+
+## 7ep-ix. What a stranger's first hour found (v8)
+
+- **A keeper is headed with their trade.** The right-click heading over a
+  keeper reads "Aldric Edgewright, the fletcher", not the name alone, so a
+  stranger looking for a stall in a town fifty tiles wide can find it without
+  talking to every face in it.
+- **The crossing button does not move between its two presses.** At the
+  fountain the board keeps the room the warning will take from the first
+  press, so arming the crossing does not slide the button out from under the
+  pointer.
+- **A world that was replaced says so.** When no node serves the world this
+  browser remembers and nothing continues it, but a node answers with a
+  different world, the door says the old world is gone and offers "enter the
+  new world". It never moves anybody without that press.
+- **The midwinter fire is half again a campfire's size**, ringed in a berried
+  garland with a red bow at the front, so it reads as itself under its own
+  glow.
+- **Saving a copy explains the given name** when the name asked for at the
+  door has not been earned yet.
+- **An eel buck is offered only beside water.**

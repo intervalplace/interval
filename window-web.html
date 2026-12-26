@@ -7188,6 +7188,22 @@ async function pickNode (expectWorldId) {
   return null
 }
 
+// Whatever world the candidates are serving, asked without remembering it:
+// used only to tell a citizen that the world they knew has been replaced.
+async function anyWorldAnswering () {
+  for (const cand of nodeCandidates()) {
+    const c = new AbortController()
+    const t = setTimeout(() => c.abort(), 5000)
+    try {
+      const r = await fetch(cand + '/api/world', { signal: c.signal, cache: 'no-store' })
+      if (!r.ok) continue
+      const j = await r.json()
+      if (j.worldId) return { node: cand, worldId: j.worldId }
+    } catch {} finally { clearTimeout(t) }
+  }
+  return null
+}
+
 // The socket is opened by `connect()` once a node has been chosen and checked,
 // not at parse time. `ws` starts as a stub so the send helpers scattered below
 // can keep calling `ws.readyState` and `ws.send` without every one of them
@@ -8325,7 +8341,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b179'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b180'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9547,7 +9563,31 @@ async function connect (reason) {
       setTimeout(() => { if (gen === wsGen) connect('successor') }, 1200)
       return
     }
-    feed('No node is answering for this world. Retrying\u2026')
+    // A WORLD THAT WAS REFOUNDED IS NOT A WORLD THAT IS DOWN. This browser
+    // remembers the world it played, the node now serves a different one, and
+    // nothing continues the old: so every candidate was skipped as "a
+    // different world" and the door said "waking the world..." for ever, with
+    // a live node one fetch away. Say what happened and let the citizen choose
+    // to go; moving somebody to another world quietly is the one thing this
+    // client must never do.
+    const other = await anyWorldAnswering()
+    if (gen !== wsGen) return
+    if (other && known && other.worldId !== known && !document.getElementById('gonew')) {
+      const g0 = document.getElementById('gateinfo')
+      if (g0) {
+        g0.innerHTML = 'the world this browser played is not here any more.<br>'
+          + '<span style="font-size:11px;opacity:.8">' + other.node.replace(/^https?:\/\//, '')
+          + ' is running a different world now. What you had belongs to the old one; '
+          + 'in this one you arrive as a newcomer.</span><br>'
+          + '<button id="gonew" style="margin-top:8px">enter the new world</button>'
+        document.getElementById('gonew').onclick = () => {
+          try { localStorage.setItem('interval-world', other.worldId) } catch {}
+          g0.textContent = 'waking the world\u2026'
+          connect('newworld')
+        }
+      }
+    }
+    if (!(other && known && other.worldId !== known)) feed('No node is answering for this world. Retrying\u2026')
     setTimeout(() => { if (gen === wsGen) connect('retry') }, 5000)
     return
   }
@@ -10846,10 +10886,21 @@ function updateGate(s, worldId) {
   }
   const nl = noughtLine(s)
   const det = document.getElementById('gatedetail')
-  if (det) det.innerHTML = crossArmed && crossingOpen
-    ? '<b>Everything you hold and everything you learned in Nought ends here.</b><br>'
+  const armedHtml = '<b>Everything you hold and everything you learned in Nought ends here.</b><br>'
       + 'You can never come back to the practice world, in this world, ever.<br>'
-      + 'Only you cross. Nothing you carry comes with you.':
+      + 'Only you cross. Nothing you carry comes with you.'
+  // THE BUTTON MUST NOT MOVE BETWEEN ITS TWO PRESSES. Arming the crossing
+  // put three lines of warning above it, the centred board grew, and the
+  // button slid down out from under the pointer: the second press landed on
+  // the warning instead. So at the fountain the board keeps the warning's
+  // room from the first press.
+  if (det && crossingOpen) {
+    det.innerHTML = armedHtml
+    const hA = det.offsetHeight
+    if (hA > 0) det.style.minHeight = hA + 'px'
+  } else if (det) det.style.minHeight = ''
+  if (det) det.innerHTML = crossArmed && crossingOpen
+    ? armedHtml:
     crossingOpen ? (nl ?? ''):
     (me && !inNought) ? '':
     'First you arrive in a practice copy of the island, where nothing is kept and nothing can hurt you. '
@@ -10859,7 +10910,7 @@ function updateGate(s, worldId) {
   if (keyEl) keyEl.textContent = (ownKey
     ? 'You live in this browser. Save a copy of yourself, or losing the browser loses you.':
     myId ? 'This world is keeping you for now. Save a copy of yourself to keep yourself.' : '')
-    + (gateWorld ? ', world ' + gateWorld.slice(0, 12) + '\u2026' : '')
+    + (gateWorld ? ' World ' + gateWorld.slice(0, 12) + '\u2026' : '')
   // the crossing will not go until the key is out, so then the key is shown
   if (/^Save a copy of yourself/.test(btn.textContent)) showKeyParts(true)
   validateGateName(s)
@@ -17699,7 +17750,19 @@ function drawScene(now) {
         // fire bigger than any campfire, with a green bough and a red ribbon
         // on the stones because it is the whole square's.
         const lit = inWinter()
+        // HALF AGAIN AS BIG AS A CAMPFIRE, and ringed in green. At the size of
+        // a campfire, under its own glow, the stones and the bough were a few
+        // pixels and a stranger standing beside it took it for one.
+        cx.save(); cx.translate(X + 20, Y + 30); cx.scale(1.5, 1.5); cx.translate(-X - 20, -Y - 30)
         shadow(X, Y, 12)
+        if (lit) {   // the garland laid round the ring, with berries in it
+          for (let k = 0; k < 18; k++) {
+            const a = k * Math.PI * 2 / 18, gx = X + 20 + Math.cos(a) * 15, gy = Y + 28.5 + Math.sin(a) * 6.4
+            cx.fillStyle = k % 2 ? '#1f4d2a' : '#2c6436'
+            cx.beginPath(); cx.ellipse(gx, gy, 3.4, 2.2, a, 0, 7); cx.fill()
+            if (k % 3 === 1) { cx.fillStyle = '#c4242a'; cx.beginPath(); cx.arc(gx + 0.8, gy - 0.6, 1.1, 0, 7); cx.fill() }
+          }
+        }
         for (let k = 0; k < 8; k++) {
           const a = k * Math.PI / 4, rx = X + 20 + Math.cos(a) * 11, ry = Y + 28 + Math.sin(a) * 4.4
           cx.fillStyle = k % 2 ? '#6b6761' : '#837e76'
@@ -17718,20 +17781,17 @@ function drawScene(now) {
             cx.fillStyle = 'rgba(255,' + (140 + i * 22) + ',40,' + (0.85 * (1 - t2)) + ')'
             cx.fillRect(X + 18 + Math.sin(t2 * 9 + i) * 6, Y + 20 - t2 * 32, 1.8, 1.8)
           }
-          // the bough on the near stones, and the ribbon tied to it
-          for (const [bx, dir] of [[X + 9, -1], [X + 31, 1]]) {
-            cx.strokeStyle = '#1f4d2a'; cx.lineWidth = 1.1
-            for (let j = 0; j < 4; j++) {
-              cx.beginPath(); cx.moveTo(bx, Y + 31); cx.lineTo(bx + dir * (2 + j * 1.4), Y + 27.6 + j * 0.9); cx.stroke()
-            }
-          }
-          poly([[X+18,Y+31],[X+16,Y+29.4],[X+16,Y+32.6]], '#c4242a')
-          poly([[X+22,Y+31],[X+24,Y+29.4],[X+24,Y+32.6]], '#c4242a')
-          cx.fillStyle = '#8e1a1e'; cx.fillRect(X + 19.2, Y + 30.2, 1.6, 1.6)
+          // and the red bow tied at the front of the garland, with its tails
+          poly([[X+20,Y+35],[X+16,Y+33],[X+16,Y+37]], '#c4242a', '#7a1418')
+          poly([[X+20,Y+35],[X+24,Y+33],[X+24,Y+37]], '#c4242a', '#7a1418')
+          poly([[X+19.4,Y+35.6],[X+17.6,Y+39.4],[X+18.8,Y+39]], '#9a1a22')
+          poly([[X+20.6,Y+35.6],[X+22.4,Y+39.4],[X+21.2,Y+39]], '#9a1a22')
+          cx.fillStyle = '#e0343c'; cx.beginPath(); cx.arc(X + 20, Y + 35, 1.3, 0, 7); cx.fill()
         } else {
           cx.fillStyle = 'rgba(150,150,150,.4)'
           cx.beginPath(); cx.ellipse(X + 20, Y + 28, 7, 2.6, 0, 0, 7); cx.fill()
         }
+        cx.restore()
       }
       if (n.type === 'campfire' || n.type === 'fire') {
         const dying = n.type === 'fire' && n.expiresAt - s.tick < 20
@@ -24032,7 +24092,9 @@ function invOptions(i) {
       const onNode = Object.values(world?.nodes ?? {})
         .some((nn) => nn.x === meNow.x && nn.y === meNow.y)
       const ok9 = allowed >= 1 && out < allowed && wet && !onNode
-      opts.push(ok9
+      // and only beside water, where a run is: in a field it was a line
+      // offering to set a buck in grass
+      if (wet) opts.push(ok9
         ? { label: 'set an eel buck here (' + (out + 1) + ' of ' + allowed + ')', act: () => {
             send({ do: 'setbuck' })
             feed('You weave the log into a buck and set it in the run. '
@@ -24881,6 +24943,12 @@ function worldPress(e, asLeft) {
       // the same word. The kind is on the node and always has been.
       _pressName = n.name ?? (n.type === 'landmark' && n.kind ? say1(n.kind) : null)
         ?? NODE_NAME[n.type] ?? say1(n.type)
+      // AND A KEEPER IS HEADED WITH THEIR TRADE. Looking for the fletcher in a
+      // town fifty tiles wide meant right-clicking every face in it to read
+      // "Aldric Edgewright" and "Ffion Ale-wife" and guess; the trade is on the
+      // node, so the heading says it.
+      if (n.type === 'keeper' && n.kind && CALLING_NAMES[n.kind] && n.name && CALLING_NAMES[n.kind] !== n.name)
+        _pressName = n.name + ', ' + CALLING_NAMES[n.kind]
       // §7ek: A PERSON IS TALKED TO, and the talk IS the look. "talk" and
       // "look" on a keeper were two rows saying nearly the same sentence:
       // one gave the name, the trade and a line, the other gave the name and
@@ -26292,8 +26360,13 @@ async function exportOwnKey() {
     a.download = nm + ' (interval).txt'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    // a stranger who typed "wren" at the door and is handed a file called
+    // "Winric of Ashton" has no way to know that Winric is them
+    const want9 = (loginName || '').trim()
     alert('Saved as "' + nm + ' (interval).txt". That file is you: whoever has it can be you, '
-      + 'so keep it somewhere safe and to yourself.')
+      + 'so keep it somewhere safe and to yourself.'
+      + (want9 && want9.toLowerCase() !== String(nm).toLowerCase()
+        ? ' ' + nm + ' is the name the world gives you until "' + want9 + '" is earned.' : ''))
   } catch {
     // no downloads here: the words themselves, to keep however you can
     try { await navigator.clipboard.writeText(str); alert('Copied. That is you: whoever has it can be you, so keep it to yourself.') }
