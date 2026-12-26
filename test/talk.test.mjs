@@ -35,12 +35,28 @@ test('a keeper answers, and the answer is in the asker\'s record', () => {
   assert.equal(h.at, t.tick, 'stamped with the interval it was said in')
 })
 
-test('a newcomer is told what coin buys, and where', () => {
+test('a newcomer is told the staff comes first, and where', () => {
   const [id] = nodeOf((n) => n.type === 'keeper' && n.kind === 'banker')
   const { s, who } = beside(id)
   const said = ask(s, who, id).players[who.playerId].heard.said
-  assert.match(said, /^You carry \d+ gold\. The axe man sells an iron hatchet for 20 gold, (north|south|east|west)/)
-  assert.match(said, / An axe is how most begin\.$/)
+  assert.match(said, /^You carry \d+ gold\. The fletcher sells a staff for 12 gold, (north|south|east|west)/)
+  assert.match(said, /, in any town but Anchor and in the wilds\. Even a goblin's bones have a price\.$/)
+})
+
+test('a newcomer who spent their coin is told a staff is still the way', () => {
+  const [id] = nodeOf((n) => n.type === 'keeper' && n.kind === 'banker')
+  const { s, who } = beside(id)
+  s.players[who.playerId].gold = 2
+  const said = ask(s, who, id).players[who.playerId].heard.said
+  assert.ok(said.startsWith('You carry 2 gold. Until you hold a staff, what you gather is worth what another citizen will give for it. The fletcher sells a staff for 12 gold, '), said)
+})
+
+test('a newcomer who carries a staff is told where it works', () => {
+  const [id] = nodeOf((n) => n.type === 'keeper' && n.kind === 'banker')
+  const { s, who } = beside(id)
+  s.players[who.playerId].inventory[0] = { item: 'staff', qty: 1 }
+  const said = ask(s, who, id).players[who.playerId].heard.said
+  assert.match(said, /^You carry \d+ gold\. With a staff in hand, anything with a price can be turned into coin, in any town but Anchor and in the wilds\.$/)
 })
 
 test('a stall keeper names the shelf straight off the stall\'s own table', () => {

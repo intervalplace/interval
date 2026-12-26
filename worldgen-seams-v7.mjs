@@ -81,10 +81,15 @@ export const SEAMS = [
   { type: 'iron-rock', x: 525, y: 166 },
   { type: 'iron-rock', x: 521, y: 168 },
   { type: 'iron-rock', x: 524, y: 170 },
-  { type: 'iron-rock', x: 528, y: 167 },
   { type: 'iron-rock', x: 521, y: 167 },
-  { type: 'iron-rock', x: 525, y: 172 },
   { type: 'iron-rock', x: 523, y: 168 },
+  // THE DELVER'S OWN OUTCROP. The pickaxe is sold at Millbrook and the nearest
+  // iron was Cragfoot's, 161 steps from the stall. Two of Cragfoot's ten stand
+  // here in the meadow below the axe man's trees, the first rung a short walk
+  // from the tool, the way the trees are. Two rocks hold one miner at a time;
+  // the seam, the coal and the furnace are still at Cragfoot.
+  { type: 'iron-rock', x: 388, y: 152 },
+  { type: 'iron-rock', x: 389, y: 152 },
   { type: 'ironbark-tree', x: 427, y: 42 },
   { type: 'ironbark-tree', x: 428, y: 42 },
   { type: 'ironbark-tree', x: 435, y: 41 },

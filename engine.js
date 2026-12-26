@@ -1493,14 +1493,16 @@ function talkNearest(list, from, pred) {
   }
   return best;
 }
+// what the transmute rule takes for an instrument (§6ao)
+const TALK_STAVES = new Set(['staff', 'wand', 'heartwood-staff', 'goo-staff']);
 const talkItem = (item) => item.replace(/-/g, ' ');
 const talkA = (item) => item === 'seeds' ? 'seeds' : (/^[aeiou]/.test(item) ? 'an ' : 'a ') + talkItem(item);
 // "an iron hatchet for 20 gold", straight off the stall's own shelf
 const talkShelf = (kind) => Object.entries(STALL_SELLS[kind])
   .map(([item, price]) => talkA(item) + ' for ' + price + ' gold').join(', ');
-function talkTool(s, from, kind) {
+function talkTool(s, from, kind, item = Object.keys(STALL_SELLS[kind])[0]) {
   const st = talkNearest(Object.entries(s.nodes), from, (n) => n.type === 'stall' && n.kind === kind);
-  const [item, price] = Object.entries(STALL_SELLS[kind])[0];
+  const price = STALL_SELLS[kind][item];
   return CALLING_NAMES[kind].replace(/^t/, 'T') + ' sells ' + talkA(item) + ' for ' + price + ' gold'
     + (st ? ', ' + talkWhere(s.genesis, from, st) : '') + '.';
 }
@@ -1525,8 +1527,27 @@ function talkPoint(s, p, from, what, own = false) {
   }
   if (what === 'coin') {
     const gold = p.gold ?? 0;
-    return (gold > 0 ? 'You carry ' + gold + ' gold. ' : 'You carry no coin. ')
-      + talkTool(s, from, 'lumber') + ' An axe is how most begin.';
+    const carry = gold > 0 ? 'You carry ' + gold + ' gold. ' : 'You carry no coin. ';
+    // A world that transmutes anywhere, staffless, has no staff to point at.
+    if (!g.transmuteWhere) return carry + talkTool(s, from, 'lumber') + ' An axe is how most begin.';
+    // THE STAFF FIRST. Played as a stranger, the axe was a dead end alone: it
+    // left two coins, no keeper buys logs, and the staff that turns them into
+    // coin was out of reach. A staff bought first leaves ten, and bones from a
+    // goblin fought bare-handed are priced.
+    const c = cityRectOf(g);
+    const home = TERRAINS[g.worldGenerator]?.place?.(g, (c.x0 + c.x1) >> 1, (c.y0 + c.y1) >> 1);
+    const where = ', in any town but ' + (home && !home.country ? home.name : 'the one you woke in')
+      + ' and in the wilds.';
+    const has = TALK_STAVES.has(p.equipment?.weapon?.item)
+      || (p.inventory ?? []).some((q) => q && TALK_STAVES.has(q.item));
+    if (has) return carry + 'With a staff in hand, anything with a price can be turned into coin' + where;
+    const staff = STALL_SELLS.bows?.staff;
+    if (staff == null) return carry + talkTool(s, from, 'lumber') + ' An axe is how most begin.';
+    if (gold >= staff) return carry + talkTool(s, from, 'bows', 'staff')
+      + ' With it in hand, anything with a price can be turned into coin' + where
+      + ' Even a goblin\'s bones have a price.';
+    return carry + 'Until you hold a staff, what you gather is worth what another citizen will give for it. '
+      + talkTool(s, from, 'bows', 'staff');
   }
   return null;
 }

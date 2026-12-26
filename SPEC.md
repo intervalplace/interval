@@ -12502,7 +12502,26 @@ there is one, and `.`:
 - goblins, from the nearest living goblin G: `Goblins, <where G>. They will
   fight you with whatever you have, and that is how you learn.`
 - coin: `You carry N gold. ` (or `You carry no coin. ` when N is 0), then
-  `<tool lumber>`, then ` An axe is how most begin.`
+  one of the following. `<tool bows staff>` is `<tool bows>` naming the staff
+  and its price rather than the first item on the shelf. `<towns>` is `, in any
+  town but `, the generator's name for the place at the centre of the spawn
+  city's rectangle (or `the one you woke in` when it names none, or names a
+  country), then ` and in the wilds.`
+  - when the founding has no `transmuteWhere`: `<tool lumber>`, then ` An axe
+    is how most begin.`
+  - when the citizen holds or carries a `staff`, `wand`, `heartwood-staff` or
+    `goo-staff`: `With a staff in hand, anything with a price can be turned
+    into coin<towns>`
+  - when N is at least the staff's price: `<tool bows staff>`, then ` With it
+    in hand, anything with a price can be turned into coin<towns>`, then
+    ` Even a goblin's bones have a price.`
+  - otherwise: `Until you hold a staff, what you gather is worth what another
+    citizen will give for it. ` then `<tool bows staff>`.
+
+  The staff comes first because the axe alone is a dead end: no keeper buys,
+  so a newcomer who spends twenty of their twenty-two on a hatchet holds logs
+  nobody alone can turn into coin. A staff leaves ten, and the bones of a
+  goblin fought bare-handed are priced.
 
 "Nearest" is by Chebyshev distance from the node spoken to; ties go to the
 lower id by string comparison.
