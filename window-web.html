@@ -8269,7 +8269,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b166'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b167'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -20455,25 +20455,47 @@ function drawScene(now) {
     const eX = px(a2.x1) + 20, eY = py(a2.y1) + 20
     const ax = lerp(sX, eX, f2), ay = lerp(sY, eY, f2)
     const bx = lerp(sX, eX, f3), by = lerp(sY, eY, f3)
+    // AN ARROW, NOT A LINE. "The arrow is just a line": it was one pale
+    // stroke, the same for every arrow. It is drawn as the thing it is now,
+    // pointed down its own path: a wooden shaft, an iron head, feathers at the
+    // tail, and a faint streak behind it for the speed.
+    const ang2 = Math.atan2(eY - sY, eX - sX)
+    // a fire arrow leaves smoke where it has been, under everything else
     if (a2.fire) {
-      // §6dg: A FIRE ARROW IS ON FIRE. Three strokes: a dark smoke trail
-      // behind it, the burning shaft, and the head itself, which is the
-      // brightest thing in the picture for a quarter of a second.
-      cx.strokeStyle = 'rgba(60,40,30,' + (0.35 * (1 - f2)) + ')'
-      cx.lineWidth = 3.4
+      cx.strokeStyle = 'rgba(60,45,35,' + (0.32 * (1 - f2)).toFixed(2) + ')'
+      cx.lineWidth = 3.6; cx.lineCap = 'round'
       cx.beginPath(); cx.moveTo(bx, by); cx.lineTo(ax, ay); cx.stroke()
-      cx.strokeStyle = 'rgba(240,140,40,' + (1 - f2 * 0.5) + ')'
-      cx.lineWidth = 2
-      cx.beginPath(); cx.moveTo(bx, by); cx.lineTo(ax, ay); cx.stroke()
-      cx.fillStyle = 'rgba(255,232,150,' + (1 - f2 * 0.4) + ')'
-      cx.beginPath(); cx.arc(ax, ay, 2.2, 0, 7); cx.fill()
-      cx.fillStyle = 'rgba(255,170,60,.18)'
-      cx.beginPath(); cx.arc(ax, ay, 7, 0, 7); cx.fill()
+      cx.lineCap = 'butt'
     } else {
-      cx.strokeStyle = 'rgba(232,228,208,' + (1 - f2 * 0.6) + ')'
-      cx.lineWidth = 1.4
+      cx.strokeStyle = 'rgba(232,228,208,' + (0.28 * (1 - f2)).toFixed(2) + ')'
+      cx.lineWidth = 1
       cx.beginPath(); cx.moveTo(bx, by); cx.lineTo(ax, ay); cx.stroke()
     }
+    cx.save(); cx.translate(ax, ay); cx.rotate(ang2)
+    // the feathers, two little vanes at the tail
+    cx.fillStyle = a2.fire ? '#8a6a52' : '#e8e2d2'
+    cx.beginPath(); cx.moveTo(-15, 0); cx.lineTo(-11, 0); cx.lineTo(-13.5, -2.4); cx.lineTo(-16.5, -2.4); cx.closePath(); cx.fill()
+    cx.beginPath(); cx.moveTo(-15, 0); cx.lineTo(-11, 0); cx.lineTo(-13.5, 2.4); cx.lineTo(-16.5, 2.4); cx.closePath(); cx.fill()
+    // the shaft, scorched dark on a fire arrow
+    cx.strokeStyle = a2.fire ? '#3a2818' : '#8a6438'; cx.lineWidth = 1.6
+    cx.beginPath(); cx.moveTo(-15, 0); cx.lineTo(0, 0); cx.stroke()
+    if (a2.fire) {
+      // §6dg: A FIRE ARROW IS ON FIRE, and the head is where the fire is:
+      // the brightest thing in the picture for a quarter of a second
+      const fl = 0.75 + Math.sin(now / 45) * 0.25
+      cx.fillStyle = 'rgba(255,150,50,' + (0.22 * fl).toFixed(2) + ')'
+      cx.beginPath(); cx.arc(1, 0, 8, 0, 7); cx.fill()
+      cx.fillStyle = 'rgba(240,120,30,.95)'
+      cx.beginPath(); cx.moveTo(-5, 0); cx.quadraticCurveTo(-1, -3.6 * fl, 4, 0); cx.quadraticCurveTo(-1, 3.6 * fl, -5, 0); cx.fill()
+      cx.fillStyle = 'rgba(255,232,150,.95)'
+      cx.beginPath(); cx.ellipse(1.5, 0, 2.4, 1.4, 0, 0, 7); cx.fill()
+    } else {
+      // the iron head
+      cx.fillStyle = '#c4c7cb'; cx.strokeStyle = '#3a3a3a'; cx.lineWidth = 0.6
+      cx.beginPath(); cx.moveTo(4.5, 0); cx.lineTo(-0.5, -2.3); cx.lineTo(0.5, 0); cx.lineTo(-0.5, 2.3); cx.closePath()
+      cx.fill(); cx.stroke()
+    }
+    cx.restore()
   }
   // the stilling's ring: everything else adds motion; this removes it
   // §7db: THE NAMES OF THINGS NEAR YOU.
