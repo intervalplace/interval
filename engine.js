@@ -110,6 +110,43 @@ const INV_SLOTS = 12;
 // nobody can ever have them back. Standing is the toll, because standing is
 // time and time is the one thing an attacker cannot parallelize away.
 const NAME_STANDING = 50;
+// §5a-ii: A GIVEN NAME, UNTIL ONE IS CHOSEN.
+//
+// A citizen without a name was shown by the first characters of their key,
+// "41209f", which reads to a newcomer as a fault, and to everyone else as a
+// machine. Everybody has a name from the first interval now: worked out from
+// the key, so it needs nothing stored and every node and every window says the
+// same one. It is built the way the island's own old names were, a first part
+// and a second (Ead and gyth, Eadgyth), and a place the same way, with endings
+// no town here uses so nobody seems to come from somewhere real.
+//
+// It can never be mistaken for a chosen name: those are lowercase, without
+// spaces (§5a), and a given name has capitals and "of". So nobody can claim
+// one, and nobody can wear another citizen's.
+const GIVEN_FIRST_A = ['Ead', 'Wulf', 'Os', 'God', 'Al', 'Sige', 'Leof', 'Cyne', 'Here', 'Beorn',
+  'Wil', 'Ethel', 'Elf', 'Dun', 'Ecg', 'Frith', 'Gar', 'Hild', 'Mild', 'Sae', 'Tid', 'Wig',
+  'Ord', 'Brih', 'Cuth', 'Deor', 'Eald', 'Gold', 'Ward', 'Win', 'Rad', 'Swith'];
+const GIVEN_FIRST_B = ['ric', 'wine', 'stan', 'gyth', 'mund', 'red', 'helm', 'ward', 'win', 'ith',
+  'flaed', 'burh', 'wulf', 'frith', 'run', 'hild', 'bald', 'gar', 'mer', 'noth', 'lac',
+  'wald', 'heard', 'laf', 'sige', 'thryth', 'wen', 'ny', 'ulf', 'grim', 'bert', 'dith'];
+const GIVEN_PLACE_A = ['Ash', 'Cold', 'Hawk', 'Rush', 'Stone', 'Elm', 'Wolf', 'Bram',
+  'Fern', 'Oak', 'Kirk', 'Lang', 'Mar', 'Wyn', 'Hal', 'Brad'];
+const GIVEN_PLACE_B = ['by', 'ham', 'ton', 'ley', 'stead', 'worth', 'thorpe', 'cote',
+  'den', 'well', 'wold', 'hurst', 'combe', 'stow', 'field', 'hythe'];
+// the first four bytes of sha256(playerId): ten bits a first name, eight a place
+function givenName(id) {
+  const h = sha256(Buffer.from(String(id), 'utf8'));
+  const f = ((h[0] << 2) | (h[1] >> 6)) & 1023, pl = h[2];
+  // a first part never takes its own word again: Wulf, then wulf or ulf,
+  // takes the next second part in the list instead (no Wulfwulf, no Hildhild)
+  const a = GIVEN_FIRST_A[f >> 5];
+  let b = f & 31;
+  if (a.toLowerCase().endsWith(GIVEN_FIRST_B[b])) b = (b + 1) & 31;
+  return a + GIVEN_FIRST_B[b] + ' of '
+    + GIVEN_PLACE_A[pl >> 4] + GIVEN_PLACE_B[pl & 15];
+}
+// what a citizen is called: their chosen name, or the one they were given
+const callName = (p, id) => p?.name ?? givenName(id);
 // The most inputs one tick may apply. A protocol limit, not a node's memory
 // setting: it decides which deeds happen, so it decides state, so it belongs
 // to the constitution.
@@ -7133,7 +7170,7 @@ function grantHoods(s) {
     // long way into every trade and the end of none. The tick is carried here
     // as well as in the id, so the number enters the record at the moment it
     // is minted, where a reader years later would go looking for it.
-    announce(s, (p.name ?? pid.slice(0, 6))
+    announce(s, callName(p, pid)
       + ' has walked every trade, and wears a wayfarer\u2019s hood (' + s.tick + ').');
   }
 }
@@ -13507,7 +13544,7 @@ function recordBand(s, p, pid, sk) {
   while (row.length > RECORD_KEEP) row.pop();
   s.records[board] = row;
   if (row[0].by === pid && row[0].took === took)
-    announce(s, (p.name ?? pid.slice(0, 6)) + ' has the fastest ' + sk
+    announce(s, callName(p, pid) + ' has the fastest ' + sk
       + ' on record' + (p.aided ? '' : ', unaided') + ': ' + took + ' intervals from fifty.');
 }
 function claimFirst(s, key, pid) { // true the first time `key` is ever achieved; records it forever
@@ -13675,7 +13712,7 @@ function stepEvents(s, beacon, _ctx) {
         // the name (a woodwraith, an ancient... "a haunt", "a gargoyle").
         const _nm = face.replace('-', ' ');
         const _art = /^[aeiou]/i.test(_nm) ? 'An ' : 'A ';
-        announce(s, _art + _nm + ' has come for ' + (t.name ?? tid.slice(0, 6)) + '.');
+        announce(s, _art + _nm + ' has come for ' + callName(t, tid) + '.');
       }
     }
   }
@@ -13958,9 +13995,9 @@ function nextState(state, inputs, _legacyBeacon) {
           const left = Math.max(0, _ce.allow - ceilStood(own, s.genesis, s.tick));
           const was = left + _cs;
           if (left <= 0 && was > 0) {
-            announce(s, (q.name ?? id.slice(0, 6)) + ' stands down.');
+            announce(s, callName(q, id) + ' stands down.');
           } else if (left > 0 && left <= _ce.warn && was > _ce.warn) {
-            announce(s, (q.name ?? id.slice(0, 6)) + ': closing time in ' + Math.round(left / 60) + ' minutes.');
+            announce(s, callName(q, id) + ': closing time in ' + Math.round(left / 60) + ' minutes.');
           }
         }
       }
@@ -14027,7 +14064,7 @@ function nextState(state, inputs, _legacyBeacon) {
         own.stints = [rec, ...(own.stints ?? [])].slice(0, _sn.remembers);
         delete own.stint;
         if (met.length > 0) {
-          announce(s, (q.name ?? id.slice(0, 6)) + ' stood a stint of ' + (st.to - st.from)
+          announce(s, callName(q, id) + ' stood a stint of ' + (st.to - st.from)
             + ', and was not alone for it.');
         }
       }
@@ -15379,7 +15416,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // should hear about.
         if (gr.item === 'dragonbow' && s.bowOut) {
           s.bowOut = false;
-          announce(s, (p.name ?? pid.slice(0, 6))
+          announce(s, callName(p, pid)
             + ' unmade the DRAGONBOW where it lay. It has gone back to the Wilds.');
         }
         // and no announcement for anything else: a spell cast on every spilled
@@ -15465,7 +15502,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // has claimed since v4 that this barrow already was.
         if (Object.keys(hd.shelf).length === 0) delete hd.shelf;
         if (claimFirst(s, 'barrowgoods', pid))
-          announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to carry something out of a barrow.');
+          announce(s, callName(p, pid) + ' is the FIRST to carry something out of a barrow.');
       }
     } else if (inp.type === 'unload') {
       const ct = s.nodes?.[inp.nodeId];
@@ -15499,9 +15536,9 @@ function nextState(state, inputs, _legacyBeacon) {
         const tt = TERRAINS[s.genesis.worldGenerator];
         const where = (tt && tt.country ? tt.country(s.genesis, p.x, p.y) : null) ?? 'the country';
         announce(s, 'A horn sounds in ' + String(where).replace(/-/g, ' ')
-          + ', at ' + p.x + ',' + p.y + '. ' + (p.name ?? pid.slice(0, 6)) + ' is calling.');
+          + ', at ' + p.x + ',' + p.y + '. ' + callName(p, pid) + ' is calling.');
         if (claimFirst(s, 'horn', pid))
-          announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to sound the horn.');
+          announce(s, callName(p, pid) + ' is the FIRST to sound the horn.');
       }
     } else if (inp.type === 'grave') {
       const st = s.nodes?.[inp.nodeId];
@@ -15517,7 +15554,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // for a gift: the stone is about who received it.
         announce(s, q.name + "'s name is cut into the "
           + (st.kind ?? 'stone').replace(/-/g, ' ') + ', by '
-          + (p.name ?? pid.slice(0, 6)) + '. It will not be cut again.');
+          + callName(p, pid) + '. It will not be cut again.');
         // §6br: AND THE GIVER GOES ON THE ROLL, ONCE.
         //
         // The stone carries the receiver and nothing else -- a gift is about
@@ -15532,7 +15569,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // honours roll is the right home for it: permanent, winnable exactly
         // once, and it rewards the ACT without making the act self-serving.
         if (claimFirst(s, 'graver', pid))
-          announce(s, (p.name ?? pid.slice(0, 6))
+          announce(s, callName(p, pid)
             + ' is the FIRST to give a name away. It cost them a graver and bought them nothing.');
         // §6br: AND THE ISLAND IS TOLD WHEN THERE IS NOTHING LEFT TO CUT.
         //
@@ -15593,8 +15630,8 @@ function nextState(state, inputs, _legacyBeacon) {
           dead: 0,                    // the toll in dead, on this tile
           hands: [pid],               // the last few who carried to it, newest first
         });
-        if (claimFirst(s, 'spanwork', pid)) announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to found a wild span.');
-        announce(s, (p.name ?? pid.slice(0, 6)) + ' has laid the first plank of ' + site.name + '.');
+        if (claimFirst(s, 'spanwork', pid)) announce(s, callName(p, pid) + ' is the FIRST to found a wild span.');
+        announce(s, callName(p, pid) + ' has laid the first plank of ' + site.name + '.');
       }
     } else if (inp.type === 'lay') {
       // §14d: ADD TO THE POOL, and it only rises. The lesser of what the citizen
@@ -15635,8 +15672,8 @@ function nextState(state, inputs, _legacyBeacon) {
             // the tile index carried the node under its old type; re-home it so
             // byType('span') finds it and byType('spanwork') no longer does.
             reindexNodeType(s, _ctx, inp.nodeId, 'spanwork', 'span');
-            if (claimFirst(s, 'span', pid)) announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to open a wild span.');
-            announce(s, (p.name ?? pid.slice(0, 6)) + ' has laid the last plank of ' + sw.name
+            if (claimFirst(s, 'span', pid)) announce(s, callName(p, pid) + ' is the FIRST to open a wild span.');
+            announce(s, callName(p, pid) + ' has laid the last plank of ' + sw.name
               + '. It stood after ' + sw.tookTicks + ' intervals and ' + (sw.dead ?? 0) + ' dead.');
           }
         }
@@ -15705,7 +15742,7 @@ function nextState(state, inputs, _legacyBeacon) {
         p.inventory[si] = null;
         t.health = Math.min(maxHealth(t), t.health + 20);
         gainXp(p, 'sorcery', XP_SPEND_SIGIL);
-        if (claimFirst(s, 'mendp', pid)) announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to mend somebody who was not themselves.');
+        if (claimFirst(s, 'mendp', pid)) announce(s, callName(p, pid) + ' is the FIRST to mend somebody who was not themselves.');
       }
     } else if (inp.type === 'recall') {
       // spec 2k: step out of the world beside one waystone and in beside another
@@ -15957,7 +15994,7 @@ function nextState(state, inputs, _legacyBeacon) {
         p.lastSwing = s.tick;
         // the YARD HAS TWO TARGETS and this named one of them: a gambit spent
         // on a pell announced that somebody had struck the butt.
-        announce(s, (p.name ?? pid.slice(0, 6)) + ' strikes the ' + dmm.type + ' for ' + dmg9 + '.');
+        announce(s, callName(p, pid) + ' strikes the ' + dmm.type + ' for ' + dmg9 + '.');
         return s;
       }
       let q = s.players[inp.targetId];
@@ -16562,7 +16599,7 @@ function nextState(state, inputs, _legacyBeacon) {
           p.inventory[_fs] = { item: 'sigil', qty: 1 };
         }
         gainXp(p, 'sorcery', XP_ALCH * 3);   // 6bo: three stones pressed, three lessons
-        if (claimFirst(s, 'sigil', pid)) announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to press three stones into a sigil.');
+        if (claimFirst(s, 'sigil', pid)) announce(s, callName(p, pid) + ' is the FIRST to press three stones into a sigil.');
       }
     } else if (inp.type === 'still') {
       // consume three sigils; the truce binds all parties, its speaker first
@@ -16596,7 +16633,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // Three sigils spent, three lessons: the same twenty a mend pays for the
       // one it spends. The nine stones were already taught at the press.
       gainXp(p, 'sorcery', STILL_XP);
-      if (claimFirst(s, 'still', pid)) announce(s, (p.name ?? pid.slice(0, 6)) + ' speaks the FIRST stilling. The fight simply stops.');
+      if (claimFirst(s, 'still', pid)) announce(s, callName(p, pid) + ' speaks the FIRST stilling. The fight simply stops.');
     } else if (inp.type === 'cast') {
       const si = p.inventory.findIndex(sl => sl?.item === 'sigil');
       if (inp.spell === 'mend' && si !== -1 && s.tick - (p.lastMend ?? -MEND_EVERY) >= MEND_EVERY) {
@@ -16650,7 +16687,7 @@ function nextState(state, inputs, _legacyBeacon) {
           const free2 = p.inventory.findIndex(x => x === null);
           if (free2 !== -1) p.inventory[free2] = { item: find, qty: 1 }; // a full pack forfeits; the claim stands
         }
-        if (claimFirst(s, 'surveyor', pid)) announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to survey the frontier.');
+        if (claimFirst(s, 'surveyor', pid)) announce(s, callName(p, pid) + ' is the FIRST to survey the frontier.');
         s.markers[mi] = surveyMarker(s, _ctx, mi, 'claim:' + pid); // the point relocates
       }
     } else if (inp.type === 'read_chart') {
@@ -16754,7 +16791,7 @@ function nextState(state, inputs, _legacyBeacon) {
         awardXp(p, 'shorecraft', XP_SMOKE, 'cook');
         delete bp.by; delete bp.brewKind; delete bp.readyAt; bp.lastUsed = s.tick;
         if (claimFirst(s, 'smoker', pid))
-          announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to take a smoked eel off the racks.');
+          announce(s, callName(p, pid) + ' is the FIRST to take a smoked eel off the racks.');
         return s;
       }
       if (bp && bp.type === 'brewpot' && bp.by === undefined && atOrBeside(p, bp)
@@ -16769,7 +16806,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // thing the best one, and by a margin small enough that choosing the
         // other is still sane.
         awardXp(p, 'hearthcraft', Math.round(s.genesis.brew.xpPerBatch * HOUSE_POT_XP), 'brewer');
-        if (claimFirst(s, 'brewer', pid)) announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to draw a finished brew.');
+        if (claimFirst(s, 'brewer', pid)) announce(s, callName(p, pid) + ' is the FIRST to draw a finished brew.');
         delete p.brewing; bp.lastUsed = s.tick;
       } else if (bp && bp.type === 'brewpot' && bp.by === pid && atOrBeside(p, bp) && bp.readyAt !== undefined && s.tick >= bp.readyAt && canAddItem(p.inventory, bp.brewKind)) {
         // §6an: the deep broth is never doubled -- one fish, one draught
@@ -16778,7 +16815,7 @@ function nextState(state, inputs, _legacyBeacon) {
           ? DRAUGHTS_MASTER : DRAUGHTS_PER_POT;
         addItem(p.inventory, bp.brewKind, draughts);
         awardXp(p, 'hearthcraft', s.genesis.brew.xpPerBatch, 'brewer'); // XP lands on the completed batch
-        if (claimFirst(s, 'brewer', pid)) announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to draw a finished brew.');
+        if (claimFirst(s, 'brewer', pid)) announce(s, callName(p, pid) + ' is the FIRST to draw a finished brew.');
         delete bp.readyAt; delete bp.brewKind; bp.lastUsed = s.tick;
       }
     } else if (inp.type === 'dismantle') {
@@ -16801,7 +16838,7 @@ function nextState(state, inputs, _legacyBeacon) {
         awardXp(p, 'woodcraft', wt.xpPerLog * wt.kindleLogs, 'firekeeper'); // every log pays, here as at the hearth
         addIndexedNode(s, _ctx, 'wf' + s.tick + '-' + pid,
           { type: 'watchfire', x: p.x, y: p.y, by: pid, fuelUntil: s.tick + wt.perLog * wt.kindleLogs });
-        if (claimFirst(s, 'watchfire', pid)) announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to raise a watchfire.');
+        if (claimFirst(s, 'watchfire', pid)) announce(s, callName(p, pid) + ' is the FIRST to raise a watchfire.');
       }
     } else if (inp.type === 'stoke') {
       const wf = s.nodes[inp.nodeId], sl = p.inventory[inp.slot], wt = s.genesis.watch;
@@ -17039,7 +17076,7 @@ function nextState(state, inputs, _legacyBeacon) {
             p.buried -= BURIALS_PER_FLASK;
             addItem(p.inventory, 'holy-water', 1);
             if (claimFirst(s, 'holywater', pid))
-              announce(s, (p.name ?? pid.slice(0, 6)) + ' drew the first flask of holy water.');
+              announce(s, callName(p, pid) + ' drew the first flask of holy water.');
           }
         }
       }
@@ -17200,7 +17237,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // else who walked over and took it, and anyone who took it off a body
         // in the Wilds, changed the world's most important object in silence.
         if (g2.item === 'dragonbow')
-          announce(s, (p.name ?? pid.slice(0, 6)) + ' has taken up the DRAGONBOW. There is only one.');
+          announce(s, callName(p, pid) + ' has taken up the DRAGONBOW. There is only one.');
       }
     } else if (inp.type === 'eat') {
       const slot = p.inventory[inp.slot];
@@ -17433,7 +17470,7 @@ function nextState(state, inputs, _legacyBeacon) {
         addItem(p.inventory, 'charter', 1);
         awardXp(p, 'wayfaring', XP_SPEND_SIGIL, 'cartographer');
         if (claimFirst(s, 'charter', pid))
-          announce(s, (p.name ?? pid.slice(0, 6))
+          announce(s, callName(p, pid)
             + ' draws up the FIRST charter. Somebody may sail who could not.');
       }
     } else if (inp.type === 'sapling') {
@@ -17457,7 +17494,7 @@ function nextState(state, inputs, _legacyBeacon) {
       if (sn && p.health > 0 && isInt(inp.n, 1, sn.cap) && !stintOpen(p, s.tick)) {
         p.stint = { from: s.tick, to: s.tick + inp.n, kept: 0, met: {} };
         p.sworn = (p.sworn ?? 0) + inp.n;   // what was promised, all told, and it only rises
-        announce(s, (p.name ?? pid.slice(0, 6)) + ' swears a stint of ' + inp.n + '.');
+        announce(s, callName(p, pid) + ' swears a stint of ' + inp.n + '.');
       }
     } else if (inp.type === 'talk') {
       // §63: the reply goes into the asker's record, and nowhere else
@@ -17466,8 +17503,8 @@ function nextState(state, inputs, _legacyBeacon) {
         p.heard = { by: inp.nodeId, said: talkLine(s, p, n), at: s.tick };
     } else if (inp.type === 'befriend') {
       const fl = p.friends ?? [];
-      announce(s, (p.name ?? pid.slice(0, 6)) + ' will remember '
-        + (s.players[inp.targetId]?.name ?? inp.targetId.slice(0, 6)) + '.');
+      announce(s, callName(p, pid) + ' will remember '
+        + callName(s.players[inp.targetId], inp.targetId) + '.');
       if (!fl.includes(inp.targetId) && fl.length < FRIEND_CAP) {
         p.friends = fl.concat([inp.targetId]);
       }
@@ -17479,12 +17516,12 @@ function nextState(state, inputs, _legacyBeacon) {
       // §7cf: and the announcement names what was GIVEN UP, both ways, because
       // that is the whole of the choice and a citizen should not discover it by
       // finding a spell missing in a fight.
-      announce(s, (p.name ?? pid.slice(0, 6)) + (p.book === 'barrow'
+      announce(s, callName(p, pid) + (p.book === 'barrow'
         ? ' turns to the barrow-work. The ossuary is very quiet. '
           + 'The stilling, the sealing, the charring and the transmuting are closed to them now.'
         : ' closes the barrow-work and speaks plainly again. The waking is closed to them.'));
       if (claimFirst(s, 'barrow-book', pid))
-        announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to read what the dead kept.');
+        announce(s, callName(p, pid) + ' is the FIRST to read what the dead kept.');
     } else if (inp.type === 'withering') {
       const wt = s.players[inp.targetId] ?? s.mobs[inp.targetId];
       if (wt && wt.health > 0 && (wt.witheredUntil ?? 0) <= s.tick) {
@@ -17492,10 +17529,10 @@ function nextState(state, inputs, _legacyBeacon) {
         wt.witheredUntil = s.tick + WITHER_TICKS;
         gainXp(p, 'sorcery', WITHER_SIGILS * XP_SPEND_SIGIL);
         p.action = null;
-        announce(s, (p.name ?? pid.slice(0, 6)) + ' speaks the WITHERING. '
+        announce(s, callName(p, pid) + ' speaks the WITHERING. '
           + 'Nothing will close those wounds for a while.');
         if (claimFirst(s, 'withering', pid))
-          announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to shut the door on somebody.');
+          announce(s, callName(p, pid) + ' is the FIRST to shut the door on somebody.');
       }
     } else if (inp.type === 'taking') {
       const kt = s.players[inp.targetId] ?? s.mobs[inp.targetId];
@@ -17513,7 +17550,7 @@ function nextState(state, inputs, _legacyBeacon) {
         gainXp(p, 'sorcery', moved * 2);
         p.lastTaking = s.tick;   // §7cl
         p.action = null;
-        announce(s, (p.name ?? pid.slice(0, 6)) + ' speaks the TAKING, and is ' + moved
+        announce(s, callName(p, pid) + ' speaks the TAKING, and is ' + moved
           + ' the better for somebody else being ' + moved + ' the worse.');
       }
     } else if (inp.type === 'rot') {
@@ -17523,7 +17560,7 @@ function nextState(state, inputs, _legacyBeacon) {
         rt.rottingUntil = s.tick + ROT_TICKS;
         rt.rotBy = pid;
         p.action = null;
-        announce(s, (p.name ?? pid.slice(0, 6)) + ' speaks the ROT. Nothing happens yet.');
+        announce(s, callName(p, pid) + ' speaks the ROT. Nothing happens yet.');
       }
     } else if (inp.type === 'waking') {
       // §7ce: THE WAKING. It strikes your mark and everything standing round
@@ -17551,7 +17588,7 @@ function nextState(state, inputs, _legacyBeacon) {
         for (const [oid, o] of Object.entries(s.mobs)) hitOne(o, oid);
         p.lastWaking = s.tick;   // §7cl
         p.action = null;                                 // a cast is not a swing
-        announce(s, (p.name ?? pid.slice(0, 6)) + ' speaks the WAKING. '
+        announce(s, callName(p, pid) + ' speaks the WAKING. '
           + struck + (struck === 1 ? ' thing is' : ' things are') + ' struck at once.');
       }
     } else if (inp.type === 'follow') {
@@ -17567,7 +17604,7 @@ function nextState(state, inputs, _legacyBeacon) {
         if (otherId === LISTS_FERRY && p.chartered !== true) {
           consumeItem(p.inventory, 'charter', 1);
           p.chartered = true;
-          announce(s, (p.name ?? pid.slice(0, 6)) + ' is chartered for the Lists.');
+          announce(s, callName(p, pid) + ' is chartered for the Lists.');
         }
         // land beside the far quay, never on it
         for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
@@ -17620,7 +17657,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // the seed. This one cannot be walked out of.
       if (hasAdjacentNode(s, _ctx, p, 'landmark', (n) => n.kind === 'wellspring') && (p.wounds ?? 0) > 0) {
         delete p.wounds;
-        announce(s, (p.name ?? pid.slice(0, 6)) + ' has come back whole.');
+        announce(s, callName(p, pid) + ' has come back whole.');
       }
       p.health = maxHealth(p);
       // §6dd: AND THE WELL RUNS DRY BEHIND YOU.
@@ -18215,7 +18252,7 @@ function nextState(state, inputs, _legacyBeacon) {
             && roll16(beacon, pid, 'snap') < SNAP_CHANCE) {
           const broke9 = p.equipment.weapon.item;
           p.equipment.weapon = null;
-          announce(s, (p.name ?? pid.slice(0, 6)) + ' swings once more and the '
+          announce(s, callName(p, pid) + ' swings once more and the '
             + broke9 + ' SNAPS. There is nothing left of it.');
         }
         // §6as-ii: split as a citizen's blow is split. Beasts taught ATTACK
@@ -18265,7 +18302,7 @@ function nextState(state, inputs, _legacyBeacon) {
               + (left === 1 ? ' life left.' : ' lives left.'));
         }
         if (m.type === 'skeleton-knight' && claimFirst(s, 'knightslayer', pid))
-          announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to fell a skeleton-knight.');
+          announce(s, callName(p, pid) + ' is the FIRST to fell a skeleton-knight.');
         // §6ac: THE STRAND KEEPS SCORE QUIETLY.
         //
         // She gives nothing. A creature that does not want to fight, farmed
@@ -18280,7 +18317,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // announcement was for.
         if (m.type === 'siren') {
           if (claimFirst(s, 'strandwalker', pid))
-            announce(s, (p.name ?? pid.slice(0, 6)) + ' is the FIRST to walk away from the strand.');
+            announce(s, callName(p, pid) + ' is the FIRST to walk away from the strand.');
           if (!p.slain) p.slain = {};
           p.slain.siren = (p.slain.siren ?? 0) + 1;
           delete m.bound; delete m.quiver;
@@ -18313,7 +18350,7 @@ function nextState(state, inputs, _legacyBeacon) {
           const bid = 'g' + s.tick + '-dragonbow';
           s.ground[bid] = { item: 'dragonbow', x: m.x, y: m.y, expiresAt: s.tick + 100 };
           s.bowOut = true;
-          announce(s, (p.name ?? pid.slice(0, 6)) + ' has felled the DRAGON. Its bow lies loose.');
+          announce(s, callName(p, pid) + ' has felled the DRAGON. Its bow lies loose.');
         }
         m.respawnAt = s.tick + stats.respawn;
         p.action = null;
@@ -18356,7 +18393,7 @@ function nextState(state, inputs, _legacyBeacon) {
         consumeItem(p.inventory, 'iron-ore', MARKET_ORE);   // §7da
         addIndexedNode(s, _ctx, 'market-' + pid + '-' + s.tick,
           { type: 'market', x: p.x, y: p.y, by: pid, lastUsed: s.tick, ask: 1 });
-        announce(s, (p.name ?? pid.slice(0, 6)) + ' has raised a stall.');
+        announce(s, callName(p, pid) + ' has raised a stall.');
       }
       p.action = null;
       continue;
@@ -18603,9 +18640,9 @@ function nextState(state, inputs, _legacyBeacon) {
             addItem(_wp.inventory, fallStoneFor(_won, s.tick), 1);
           deleteIndexedNode(s, _ctx, _rid);
           p.action = null;
-          announce(s, (p.name ?? pid.slice(0, 6)) + ' broke the last of that boulder'
+          announce(s, callName(p, pid) + ' broke the last of that boulder'
             + (_wp ? ', and a stone of the fall went to '
-                + (_wp.name ?? _won.slice(0, 6)) : '') + '.');
+                + callName(_wp, _won) : '') + '.');
         }
         else n.depletedUntil = s.tick + ROCKFALL_DARK;
         continue;
@@ -18735,7 +18772,7 @@ function nextState(state, inputs, _legacyBeacon) {
     const _t = _snap.get(_pid);
     const _pre = _t ? _t.done : new Set();
     const _pfl = _t ? _t.above : new Set();
-    const _nm = _p.name ?? _pid.slice(0, 6);
+    const _nm = callName(_p, _pid);
     let _newMastery = false;
     for (const _sk of SKILLS) {
       // §7dk: THE CLOCK STARTS AT FIFTY, silently.
@@ -18975,7 +19012,7 @@ module.exports = {
   canonical, stateHash, sha256, beaconValue, roll,
   worldId, SIG_DOMAINS,
   countItem, canAddItem, addItem, removeItem,
-  generateIdentity, signInput, verifyInputSig,
+  generateIdentity, signInput, verifyInputSig, givenName, callName,
   SIG_DEFAULT, SIG_SCHEMES, sigSchemeOf,
   // process-local memo seeding for the arrival-time verify pool (non-consensus)
   seedSigVerdict,

@@ -519,15 +519,19 @@ body:not(.at-door) #feed { flex: 1 1 auto; min-height: 110px; }
     <div id="gatefoot">
       <button id="musicbtn" type="button">music: on</button>
       <button id="daybtn" type="button">day: cycle</button>
-      <button id="keyopen" type="button" aria-expanded="false">your key</button>
+      <button id="keyopen" type="button" aria-expanded="false">a copy of yourself</button>
     </div>
+    <!-- ONE COPY, IN PLAIN WORDS. This said "export key", "import key" and
+         "save citizen", which were two different files to keep and three
+         words a newcomer has no reason to know. A copy of yourself is one
+         file holding both, and it is literally true: whoever has it is you. -->
     <div id="keyparts" hidden>
       <div id="gatekey"></div>
       <div class="keyrow">
-        <button type="button" class="keybtn" data-ik="export">export key</button>
-        <button type="button" class="keybtn" data-ik="import">import key</button>
-        <button type="button" class="keybtn" data-ik="proof">save citizen</button>
+        <button type="button" class="keybtn" data-ik="export">save a copy</button>
+        <button type="button" class="keybtn" data-ik="import">come back from a copy</button>
       </div>
+      <input id="copyfile" type="file" hidden>
     </div>
   </div>
 </div>
@@ -8240,7 +8244,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b159'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b160'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8476,7 +8480,7 @@ const dropperName = (by) => {
   if (typeof by !== 'string') return null
   const q = s.players?.[by]
   if (!q) return 'a citizen who is no longer here'
-  return q.name ?? by.slice(0, 6)
+  return callName(q, by)
 }
 function askTake(g2, alreadyAided, onYes) {
   if (_askBox) return                                   // one question at a time
@@ -9136,7 +9140,7 @@ function onMessage (ev) {
     // standing on.
     if (inNought && realId) realId = m.playerId
     else myId = m.playerId
-    document.getElementById('gatekey').textContent = 'your key: ' + myId.slice(0, 12) + '\u2026'
+    document.getElementById('gatekey').textContent = 'You are ' + callName(world?.players?.[myId], myId) + '.'
   }
   // §7dq-iii: WHETHER THIS CITIZEN CARRIES LIGHT, from the node.
   //
@@ -9434,6 +9438,71 @@ const CALLING_NAMES = {
   toll: 'the bridge-keeper',
   beekeeper: 'the beekeeper',
 }
+// §5a-ii: A GIVEN NAME, UNTIL ONE IS CHOSEN. A citizen without a chosen name
+// was shown here as the first six characters of their key, "41209f", which
+// read as a fault. The constitution gives everybody a name from the key, and
+// this is its rule, held to engine.js `givenName` id for id by
+// test/window.test.mjs. The hash has to be synchronous, because a name is
+// drawn every frame and the browser's own is a promise.
+const _K256 = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,
+  0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,
+  0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,
+  0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,
+  0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2])
+function sha256Sync(str) {
+  const msg = new TextEncoder().encode(str), len = msg.length
+  const n = ((len + 9 + 63) >> 6) << 6, b = new Uint8Array(n)
+  b.set(msg); b[len] = 0x80
+  const bits = len * 8
+  for (let i = 0; i < 4; i++) b[n - 1 - i] = (bits >>> (8 * i)) & 255
+  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19])
+  const w = new Uint32Array(64), r = (x, k) => (x >>> k) | (x << (32 - k))
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = (b[o + 4 * i] << 24) | (b[o + 4 * i + 1] << 16) | (b[o + 4 * i + 2] << 8) | b[o + 4 * i + 3]
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10)
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0
+    }
+    let [a, bb, c, d, e, f, g, h] = H
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + _K256[i] + w[i]) >>> 0
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c))) >>> 0
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = bb; bb = a; a = (t1 + t2) >>> 0
+    }
+    H[0] += a; H[1] += bb; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h
+  }
+  const out = new Uint8Array(32)
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) out[4 * i + j] = (H[i] >>> (24 - 8 * j)) & 255
+  return out
+}
+const GIVEN_FIRST_A = ['Ead', 'Wulf', 'Os', 'God', 'Al', 'Sige', 'Leof', 'Cyne', 'Here', 'Beorn',
+  'Wil', 'Ethel', 'Elf', 'Dun', 'Ecg', 'Frith', 'Gar', 'Hild', 'Mild', 'Sae', 'Tid', 'Wig',
+  'Ord', 'Brih', 'Cuth', 'Deor', 'Eald', 'Gold', 'Ward', 'Win', 'Rad', 'Swith']
+const GIVEN_FIRST_B = ['ric', 'wine', 'stan', 'gyth', 'mund', 'red', 'helm', 'ward', 'win', 'ith',
+  'flaed', 'burh', 'wulf', 'frith', 'run', 'hild', 'bald', 'gar', 'mer', 'noth', 'lac',
+  'wald', 'heard', 'laf', 'sige', 'thryth', 'wen', 'ny', 'ulf', 'grim', 'bert', 'dith']
+const GIVEN_PLACE_A = ['Ash', 'Cold', 'Hawk', 'Rush', 'Stone', 'Elm', 'Wolf', 'Bram',
+  'Fern', 'Oak', 'Kirk', 'Lang', 'Mar', 'Wyn', 'Hal', 'Brad']
+const GIVEN_PLACE_B = ['by', 'ham', 'ton', 'ley', 'stead', 'worth', 'thorpe', 'cote',
+  'den', 'well', 'wold', 'hurst', 'combe', 'stow', 'field', 'hythe']
+const _given = new Map()
+function givenName(id) {
+  let v = _given.get(id)
+  if (v) return v
+  const h = sha256Sync(String(id))
+  const f = ((h[0] << 2) | (h[1] >> 6)) & 1023, pl = h[2]
+  const a = GIVEN_FIRST_A[f >> 5]
+  let b = f & 31
+  if (a.toLowerCase().endsWith(GIVEN_FIRST_B[b])) b = (b + 1) & 31
+  v = a + GIVEN_FIRST_B[b] + ' of ' + GIVEN_PLACE_A[pl >> 4] + GIVEN_PLACE_B[pl & 15]
+  _given.set(id, v)
+  return v
+}
+// what a citizen is called: their chosen name, or the one they were given
+const callName = (p, id) => p?.name ?? givenName(id)
+const givenNameOrName = (id) => callName(world?.players?.[id], id)
 const CALLING_LINE_W = {
   banker: 'She keeps the ledger, and the vault behind it.',
   merchant: 'He buys what you carry in and sells it on.',
@@ -10358,7 +10427,7 @@ const wordFor = (ticks) => {
 // What the gate says while a soul is still in Nought.
 function noughtLine(s) {
   const who = worldId_me()
-  if (!who) return 'minting a key\u2026'
+  if (!who) return 'making you\u2026'
   if (s.players[who]) return null                      // already a citizen: not our business
   const w = myWait(s)
   if (!w) return 'The world has not seen you yet. Knocking\u2026'
@@ -10409,7 +10478,7 @@ function updateGate(s, worldId) {
       crossArmed = false
     } else if (!exported) {
       btn.disabled = true
-      btn.textContent = 'Export your key before you cross'
+      btn.textContent = 'Save a copy of yourself before you cross'
     } else if (!crossArmed) {
       btn.disabled = false
       btn.textContent = 'Draw from the fountain'
@@ -10420,7 +10489,7 @@ function updateGate(s, worldId) {
   } else if (me && !inNought) {
     // an existing citizen: this gate is a door, not a birth
     btn.disabled = !myId
-    btn.textContent = me.name ? 'Enter as ' + me.name : 'Return to the world'
+    btn.textContent = 'Enter as ' + callName(me, myId)
     crossArmed = false
   } else if (true) {
     // §0e: A WINDOW OPENS IN NOUGHT. Walking in is not crossing and asks
@@ -10434,7 +10503,7 @@ function updateGate(s, worldId) {
     // in a browser is a soul with a countdown on it, and this is the last
     // moment anyone can say so.
     btn.disabled = true
-    btn.textContent = 'Export your key before you cross'
+    btn.textContent = 'Save a copy of yourself before you cross'
   } else if (!crossArmed) {
     btn.disabled = false
     btn.textContent = 'Draw from the fountain'
@@ -10455,11 +10524,11 @@ function updateGate(s, worldId) {
   document.getElementById('gatename').style.display = (me?.name) ? 'none' : 'block'
   const keyEl = document.getElementById('gatekey')
   if (keyEl) keyEl.textContent = (ownKey
-    ? 'your key lives in this browser and never leaves it (' + ownKey.pub.slice(0, 8) + '\u2026)':
-    myId ? 'identity held by the pillar for you (key ' + myId.slice(0, 8) + '\u2026)' : '')
+    ? 'You live in this browser. Save a copy of yourself, or losing the browser loses you.':
+    myId ? 'This world is keeping you for now. Save a copy of yourself to keep yourself.' : '')
     + (gateWorld ? ', world ' + gateWorld.slice(0, 12) + '\u2026' : '')
   // the crossing will not go until the key is out, so then the key is shown
-  if (/^Export your key/.test(btn.textContent)) showKeyParts(true)
+  if (/^Save a copy of yourself/.test(btn.textContent)) showKeyParts(true)
   validateGateName(s)
 }
 
@@ -11817,13 +11886,16 @@ function _onState(s, worldId, local) {
     const want = loginName || pendingName
     if (_nameToldFor !== want) {
       _nameToldFor = want
-      feed('Names are earned here. "' + want + '" is held for you, and it is yours once you have a little '
-        + 'standing in the world: ' + (NAME_STANDING_W - standingOf(me)) + ' more levels of anything.')
+      // honest about it: the world holds nothing for anybody, and a name
+      // somebody takes first is theirs
+      feed('Names are earned here. Until then you are ' + callName(me, myId) + '. After '
+        + (NAME_STANDING_W - standingOf(me)) + ' more levels of anything, "' + want
+        + '" is yours, if nobody has taken it first.')
     }
   }
   else if (!inNought && me && !me.name && loginName) {
     if (s.names?.[loginName]) {
-      feed('"' + loginName + '" was claimed while you stood at the gate. You remain nameless; another name awaits your choosing.')
+      feed('Somebody took "' + loginName + '" first. You are still ' + callName(me, myId) + ' until you choose another.')
       loginName = ''
     } else { send({ do: 'name', name: loginName }); pendingName = loginName; loginName = '' }
   }
@@ -19764,7 +19836,7 @@ function drawScene(now) {
         // So nothing in the picture labels itself now. Hover for who they
         // are; speak to be known.
         name: (hoverT && hoverT.x === Math.round(ix) && hoverT.y === Math.round(iy))
-          ? ((p.name ?? pid.slice(0, 6)) + ', ' + callingOf(p) + ' (' + standingOf(p) + ')')
+          ? (callName(p, pid) + ', ' + callingOf(p) + ' (' + standingOf(p) + ')')
           : '',
       hp: p.hp, maxHp: maxHpOf(p),   // §5j
         hitAt: hitFlash[pid], branded: (p.brandedUntil ?? 0) > s.tick,
@@ -20675,7 +20747,7 @@ function panel(s) {
     Object.values(s.players).filter(p => p.trade?.with === myId).map(p => [p.trade, p.name, p.x, p.y])])
   if (sig === panelSig) return
   panelSig = sig
-  document.getElementById('whoami').textContent = me.name ?? '(unnamed)'
+  document.getElementById('whoami').textContent = callName(me, myId)
   const maxHp = maxHpOf(me)   // §5j
   document.getElementById('hpfill').style.width = (100 * me.hp / maxHp) + '%'
   document.getElementById('hptext').textContent = 'HP ' + me.hp + ' / ' + maxHp
@@ -20745,7 +20817,7 @@ function panel(s) {
     fh.style.display = mine.length ? 'block' : 'none'
     fp.innerHTML = !mine.length ? '' : mine.map((fid) => {
       const them = world.players[fid]
-      const nm = them?.name ?? fid.slice(0, 6)
+      const nm = callName(them, fid)
       const here = them && Math.max(Math.abs(me.x - them.x), Math.abs(me.y - them.y)) <= FRIEND_RANGE
       // §7dv: WHAT THIS MAY SAY, and it is deliberately not a status light.
       //
@@ -21231,7 +21303,7 @@ function openSkillGuide(skill) {
     box.remove()
     chooseAction([
       { head: 'swear ' + say1(c) + ', once and for ever' },
-      ...(master ? [{ label: 'swear it, and name ' + (master[1].name ?? 'your master')
+      ...(master ? [{ label: 'swear it, and name ' + callName(master[1], master[0])
           + ' as the one who taught you',
         act: () => { send({ do: 'swear', calling: c, attester: master[0] })
           feed('You swear ' + say1(c) + ', attested. The mark is in the record for good.') } }] : []),
@@ -21254,7 +21326,7 @@ function openTrade(pid) {
   const me = world?.players[myId], them = world?.players[pid]
   if (!me || !them) return
   send({ do: 'trade', with: pid, slots: [], gold: 0 })
-  feed('You sit down with ' + (them.name ?? pid.slice(0, 6))
+  feed('You sit down with ' + callName(them, pid)
     + '. Tap anything in your pack to put it on the table.')
 }
 
@@ -21319,7 +21391,7 @@ function tableSide(p, side, who, mine) {
 
 function drawTable(s, me) {
   const box = document.getElementById('trade')
-  const nameOf = (pid) => s.players[pid]?.name ?? pid.slice(0, 6)
+  const nameOf = (pid) => callName(s.players[pid], pid)
 
   // nobody at a table of mine: the only thing to draw is somebody asking
   if (!me.trade) {
@@ -21383,7 +21455,7 @@ function validateGateName(s) {
     btn.disabled = !myId
     const me2 = world?.players[myId]
     btn.textContent = me2
-      ? (me2.name ? 'Enter as ' + me2.name : 'Return to the world'):
+      ? 'Enter as ' + callName(me2, myId):
       'Enter the world'
   }
 }
@@ -21439,7 +21511,7 @@ function enterWorld() {
     const w0 = myWait(live)
     if (!w0) { feed('The world has not been asked to expect you yet.'); return }
     if (!w0.ripe) { feed('The wait is not ripe yet.'); return }
-    if (!keyExported()) { feed('Export your key before you cross.'); return }
+    if (!keyExported()) { feed('Save a copy of yourself before you cross: it is at the door, under "a copy of yourself".'); return }
     // §0l: repaint from `live`, NOT `world`. `world` is the practice island in
     // Nought, and updateGate against it clears `crossArmed` -- which turned the
     // first press into a no-op forever. See liveWorld() above.
@@ -22235,7 +22307,7 @@ document.addEventListener('keydown', (e) => {
 // rule silently refuses is indistinguishable from a broken button.
 const FRIEND_RANGE = 12
 function socialOpts(pid, p, me) {
-  const nm = p.name ?? pid.slice(0, 6)
+  const nm = callName(p, pid)
   const mine = me.friends ?? []
   const d = Math.max(Math.abs(me.x - p.x), Math.abs(me.y - p.y))
   const out = []
@@ -22497,7 +22569,7 @@ function speakAt(sp, targetId, t, me) {
   if (sp.v === 'still') stillRings.push({ x: t.x, y: t.y, at: performance.now() })
   else if (MARK[sp.v]) spellMarks.push({ kind: MARK[sp.v], x: t.x, y: t.y,
     tx: me.x, ty: me.y, at: performance.now() })
-  feed('You cast ' + sp.name + ' at ' + (t?.name ?? 'them') + '.')
+  feed('You cast ' + sp.name + ' at ' + (world.players?.[targetId] ? callName(t, targetId) : (t?.name ?? 'them')) + '.')
 }
 // §7ek: THE BOOK IS WHERE A SPELL IS CHOSEN, AND THE ONLY PLACE.
 //
@@ -22630,7 +22702,7 @@ function graveOpts(n, id) {
     act: () => feed('A name is cut for somebody, and they have to be standing here. '
       + 'Bring them to the stone.') }]
   return near.slice(0, 6).map(([pid2, q]) => ({
-    label: 'cut ' + (q.name ?? pid2.slice(0, 6)) + '\u2019s name into it',
+    label: 'cut ' + callName(q, pid2) + '\u2019s name into it',
     act: () => { send({ do: 'grave', nodeId: id, target: pid2 })
       feed('You cut it in. It is on the island for as long as the island is.') } }))
 }
@@ -22734,7 +22806,7 @@ function lookAtNode(n) {
 // nothing a citizen would have to go and find out for themselves.
 function lookAtCitizen(pid, p) {
   if (!p) return
-  const nm = p.name ?? 'a stranger'
+  const nm = callName(p, pid)
   const bits = []
   bits.push(p.calling ? 'sworn ' + say1(p.calling) : 'unsworn')
   if (p.consignment) bits.push('carrying a consignment')
@@ -22788,7 +22860,7 @@ function swearIt(c) {
     && Object.prototype.hasOwnProperty.call(q.apprentices ?? {}, myId))
   chooseAction([
     { head: 'swear ' + say1(c) + ', once and for ever' },
-    ...(master ? [{ label: 'swear it, and name ' + (master[1].name ?? 'your master')
+    ...(master ? [{ label: 'swear it, and name ' + callName(master[1], master[0])
         + ' as the one who taught you',
       act: () => { send({ do: 'swear', calling: c, attester: master[0] })
         feed('You swear ' + say1(c) + ', attested. The mark is in the record for good.') } }] : []),
@@ -22875,7 +22947,7 @@ function whoWorksHere(n) {
     return d < 60 ? 'just now' : d < 600 ? Math.round(d / 60) + ' minutes ago':
       Math.round(d / 600) / 10 + ' hours ago'
   }
-  const names = w.map((e) => (world.players[e.who]?.name ?? e.who.slice(0, 6)) + ' (' + ago(e.at) + ')')
+  const names = w.map((e) => callName(world.players[e.who], e.who) + ' (' + ago(e.at) + ')')
   feed('Hands that have been here: ' + names.join(', ') + '.')
 }
 // §7ek: WHAT A THING IS, ASKED OF THE THING.
@@ -23657,7 +23729,7 @@ function worldPress(e, asLeft) {
   }
   if (best?.kind === 'self') {
     const meSelf = world.players[myId]
-    _pressName = meSelf.name ?? 'you'
+    _pressName = callName(meSelf, myId)
     _pressLook = () => lookAtCitizen(myId, meSelf)
     _pressLookAs = 'look at yourself'
     // §7ei: AND YOU ARE STANDING ON IT. The same fault as a beast standing
@@ -23690,7 +23762,7 @@ function worldPress(e, asLeft) {
       // them first -- and they are walking away from you, which is why you
       // are following them.
       ...(meSelf.following ? [{ label: 'stop following '
-        + (world.players?.[meSelf.following]?.name ?? 'them'),
+        + callName(world.players?.[meSelf.following], meSelf.following),
         act: () => { send({ do: 'unfollow' }); feed('You stop following them.') } }] : []),
       ...oathOpts(meSelf),
     ])
@@ -23760,9 +23832,9 @@ function worldPress(e, asLeft) {
   }
   if (best?.kind === 'citizen') {
     const { id: pid, p } = best
-    _pressName = p.name ?? 'a stranger'
+    _pressName = callName(p, pid)
     _pressLook = () => lookAtCitizen(pid, p)
-    _pressLookAs = 'look at ' + (p.name ?? 'them')
+    _pressLookAs = 'look at ' + callName(p, pid)
     if (gambitArmed && GAMBIT_OF[me.equipment?.weapon?.item]) {
       spendGambit(pid, p)
       return
@@ -23777,14 +23849,14 @@ function worldPress(e, asLeft) {
       const sig = (me.inventory ?? []).some(sl => sl?.item === 'sigil')
       const near = Math.max(Math.abs(me.x - p.x), Math.abs(me.y - p.y)) <= 4
       if (!wand || !sig || !near) return []
-      const nm2 = p.name ?? pid.slice(0, 6)
+      const nm2 = callName(p, pid)
       return [{ label: 'mend ' + nm2, act: () => {
         send({ do: 'mendp', target: pid })
         feed('You send a mending to ' + nm2 + '. The sigil goes with it.')
       } }]
     })()
     if (mayStrikeC(me, p)) {
-      const nm = p.name ?? pid.slice(0, 6)
+      const nm = callName(p, pid)
       const why = (me.consignment && p.consignment) ? 'You are both carrying.' : 'The Wilds allow it.'
       const social = socialOpts(pid, p, me)
       chooseAction([
@@ -23802,7 +23874,7 @@ function worldPress(e, asLeft) {
     // §7cq: an armed spell lands on whoever you tapped, whatever else the tap
     // would have offered -- the same way an armed gambit does.
     if (mendOpt.length) {
-      const nm3 = p.name ?? pid.slice(0, 6)
+      const nm3 = callName(p, pid)
       chooseAction([
         ...mendOpt,
         { label: 'trade with ' + nm3, act: () => {
@@ -23815,9 +23887,9 @@ function worldPress(e, asLeft) {
     // somebody and falling in behind them are not combat and not trade, and
     // before this there was no way to do either from a tap.
     chooseAction([
-      { label: 'trade with ' + (p.name ?? 'the stranger'), act: () => {
+      { label: 'trade with ' + callName(p, pid), act: () => {
         if (Math.abs(me.x - p.x) + Math.abs(me.y - p.y) === 1) openTrade(pid)
-        else { intent = { kind: 'meet', id: pid }; feed('You approach ' + (p.name ?? 'the stranger') + '.') } } },
+        else { intent = { kind: 'meet', id: pid }; feed('You approach ' + callName(p, pid) + '.') } } },
       ...socialOpts(pid, p, me),
     ])
     return
@@ -25259,7 +25331,7 @@ function worldPress(e, asLeft) {
   // the ground is somebody saying they want to go somewhere themselves.
   if (me.following) {
     send({ do: 'unfollow' })
-    feed('You stop following ' + (world.players?.[me.following]?.name ?? 'them') + '.')
+    feed('You stop following ' + callName(world.players?.[me.following], me.following) + '.')
   }
   flashClick(x, y, false)
   intent = { kind: 'walk', x, y }
@@ -25394,16 +25466,51 @@ async function IK_verify(pk8, pub) {
 }
 async function exportOwnKey() {
   const saved = localStorage.getItem('interval-ownkey')
-  if (!saved) { alert('no key in this browser yet: enter the world once first'); return }
+  if (!saved) { alert('There is nobody to copy yet. Enter the world once first.'); return }
   const { pk8, pub } = JSON.parse(saved)
   const str = 'interval-key-v1.' + pk8 + '.' + pub
-  try { await navigator.clipboard.writeText(str); alert('key copied. It IS your citizen: paste it only into your own devices.') }
-  catch { prompt('copy your key (it IS your citizen):', str) }
+  // the key and the record of the life together, so there is one thing to keep
+  let proof = null
+  try { proof = JSON.parse(localStorage.getItem('interval-proof') ?? 'null') } catch {}
+  const nm = callName(world?.players?.[pub], pub)
+  const body = JSON.stringify({ copy: 'interval-copy-v1', name: nm, key: str, ...(proof ? { proof } : {}) }, null, 1)
+  try {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([body], { type: 'text/plain' }))
+    a.download = nm + ' (interval).txt'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    alert('Saved as "' + nm + ' (interval).txt". That file is you: whoever has it can be you, '
+      + 'so keep it somewhere safe and to yourself.')
+  } catch {
+    // no downloads here: the words themselves, to keep however you can
+    try { await navigator.clipboard.writeText(str); alert('Copied. That is you: whoever has it can be you, so keep it to yourself.') }
+    catch { prompt('This is you. Keep it somewhere safe:', str) }
+  }
   markKeyExported()
 }
-async function importOwnKey() {
-  const str = (prompt('paste a key (interval-key-v1.\u2026 or an executor identity JSON):') ?? '').trim()
+// come back from a copy: the file a copy was saved as, or its words pasted
+function importOwnKey() {
+  const pick = document.getElementById('copyfile')
+  pick.value = ''
+  pick.onchange = async () => {
+    const f = pick.files?.[0]
+    if (f) await takeCopy((await f.text()).trim())
+  }
+  pick.click()
+}
+async function takeCopy(str) {
   if (!str) return
+  // a saved copy carries the key and the record; take both
+  if (str.startsWith('{')) {
+    try {
+      const c9 = JSON.parse(str)
+      if (c9.copy === 'interval-copy-v1' && typeof c9.key === 'string') {
+        if (c9.proof) localStorage.setItem('interval-proof', JSON.stringify(c9.proof))
+        str = c9.key.trim()
+      }
+    } catch {}
+  }
   let m9 = /^interval-key-v1\.([0-9a-f]+)\.([0-9a-f]+)$/.exec(str)
   if (!m9 && str.startsWith('{')) {
     // the executor's own tongue (v0.78): identities/*.json speaks
@@ -25412,19 +25519,19 @@ async function importOwnKey() {
     // prefix, so the two formats are one key in two coats.
     try {
       const j9 = JSON.parse(str)
-      if (j9.alg !== undefined && j9.alg !== 'ed25519') { alert('that is a ' + j9.alg + ' key, and this window signs only with ed25519'); return }
+      if (j9.alg !== undefined && j9.alg !== 'ed25519') { alert('That copy was made by something this window cannot read.'); return }
       if (/^[0-9a-f]{64}$/.test(j9.privateKey ?? '') && /^[0-9a-f]{64}$/.test(j9.playerId ?? ''))
         m9 = [null, '302e020100300506032b657004220420' + j9.privateKey, j9.playerId]
     } catch {}
   }
-  if (!m9) { alert('that is not an interval key (paste interval-key-v1.\u2026 or the executor JSON)'); return }
-  if (!(await IK_verify(m9[1], m9[2]))) { alert('this key does not prove itself: the pair does not match'); return }
+  if (!m9) { alert('That is not a copy of anybody.'); return }
+  if (!(await IK_verify(m9[1], m9[2]))) { alert('That copy is damaged: it does not hold together.'); return }
   const cur = localStorage.getItem('interval-ownkey')
   if (cur) {
     const curPub = JSON.parse(cur).pub ?? ''
     if (curPub && curPub !== m9[2]
-      && !confirm('this browser already holds citizen ' + curPub.slice(0, 8) + '\u2026 replace with '
-        + m9[2].slice(0, 8) + '\u2026? Export the current key first if it has a life worth keeping.')) return
+      && !confirm('This browser already holds ' + givenNameOrName(curPub) + '. Become '
+        + givenNameOrName(m9[2]) + ' instead? Save a copy of the one here first if their life is worth keeping.')) return
   }
   localStorage.setItem('interval-ownkey', JSON.stringify({ alg: 'ed25519', pk8: m9[1], pub: m9[2] }))
   location.reload()
@@ -25567,11 +25674,11 @@ async function keepProofWeb () {
     // across, so if nobody tells them the proof exists they will never know
     // there was anything to save.
     if (first && typeof feed === 'function') feed(sealed
-      ? 'Your citizen is kept, and sealed by the witnesses of this founding. '
-        + 'Use "save citizen" to keep a copy off this browser: it will seat you '
-        + 'in whatever world continues this one.'
-      : 'Your citizen is kept in this browser. No witness has sealed it yet, so '
-        + 'for now it stands on this node alone.')
+      ? 'You are kept, and sealed by the witnesses of this founding. '
+        + 'Save a copy of yourself at the door: it keeps you if this browser is lost, '
+        + 'and it carries you into whatever world continues this one.'
+      : 'You are kept in this browser. Save a copy of yourself at the door, '
+        + 'so losing the browser does not lose you.')
   } catch { /* best effort, every ten minutes */ }
 }
 // ---------- §9b-iii: WHERE DID THE WORLD GO? ----------
@@ -25760,21 +25867,6 @@ async function comeHomeWeb (gen) {
      + 'and your own record is what lets you back in.')
 }
 
-function saveProofWeb () {
-  const raw = localStorage.getItem('interval-proof')
-  if (!raw) { alert('no proof kept yet. Enter the world and give it a few minutes.'); return }
-  try {
-    const who = (JSON.parse(raw).playerId ?? 'citizen').slice(0, 8)
-    if (!JSON.parse(raw).seal) alert('Saving an UNSEALED citizen: it folds to this '
-      + 'world\u2019s root, but no witness has signed that root, so it stands on '
-      + 'this node alone. Come back in a few minutes for a sealed one.')
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }))
-    a.download = 'interval-citizen-' + who + '.json'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-  } catch (e) { alert('could not save: ' + (e.message ?? e)) }
-}
 // §1c: ten minutes, the same cadence the desktop bridge keeps, and one soon
 // after arriving so a new citizen is not unarchived for ten minutes.
 setTimeout(keepProofWeb, 20000)
@@ -25784,7 +25876,6 @@ for (const b9 of document.querySelectorAll('[data-ik]'))
   b9.addEventListener('click', (e9) => {
     e9.stopPropagation()
     if (b9.dataset.ik === 'export') return exportOwnKey()
-    if (b9.dataset.ik === 'proof') return saveProofWeb()
     return importOwnKey()
   })
 </script>

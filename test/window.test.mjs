@@ -2812,3 +2812,22 @@ test('the window waits for the standing a name costs, and it is the engine\u2019
   assert.equal(+w[1], +e[1], 'the window holds a name for a different standing than the engine asks')
   assert.ok(/standingOf\(me\) < NAME_STANDING_W/.test(win), 'the window no longer waits before claiming')
 })
+
+// §5a-ii: THE GIVEN NAME IS THE CONSTITUTION'S, AND THIS WINDOW CARRIES A COPY.
+// It has to: a name is drawn every frame and the browser's own hash is a
+// promise, so the window hashes for itself. A copy drifts, so it is held to
+// engine.js `givenName` id for id, over enough keys to reach every table.
+test('the window gives every citizen the same name the world does', async () => {
+  const { default: E } = await import('../engine.js')
+  const win = fs.readFileSync(path.join(root, 'window-web.html'), 'utf8')
+  const a = win.indexOf('const _K256 = ')
+  const b = win.indexOf('const givenNameOrName')
+  assert.ok(a > 0 && b > a, 'the window has no given-name block')
+  const givenW = new Function('TextEncoder', win.slice(a, b) + '\nreturn givenName')(TextEncoder)
+  for (let i = 0; i < 400; i++) {
+    const id = E.generateIdentity().playerId
+    assert.equal(givenW(id), E.givenName(id), 'the window names ' + id + ' differently')
+  }
+  // and a given name can never be a chosen one (§5a: lowercase, no spaces)
+  assert.ok(!/^[a-z0-9-]{1,12}$/.test(E.givenName('x')), 'a given name could be claimed')
+})
