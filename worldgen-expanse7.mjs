@@ -632,6 +632,19 @@ export function localeAt(g, x, y) {
   return COUNTRY_NAMES[b] ?? b
 }
 export function localesOf(g) { return LOCALES.map(L => ({ ...L, ...localeCentre(g, L) })) }
+// §63: the name a keeper gives a place, and whether it is a country (said
+// "in the Greenwood") or a place (said "at Hollybarrow"): localeAt's own
+// answer, told apart
+export function placeOf(g, x, y) {
+  // a town first: Eastmere stands inside the Sheepfolds' reach, and a
+  // keeper sending you to the fish quay says Eastmere
+  for (const t of settlementsOf(g)) {
+    const r = rectOf(t)
+    if (x >= r.x0 - 3 && x <= r.x1 + 3 && y >= r.y0 - 3 && y <= r.y1 + 3) return { name: t.name, country: false }
+  }
+  const b = biomeAt(g, x, y), name = localeAt(g, x, y)
+  return { name, country: name === (COUNTRY_NAMES[b] ?? b) }
+}
 
 // ---------- the Ridge and the Barrow ----------
 // The Ridge still walls off the crags, crossed at two passes. The BARROW is
@@ -3229,6 +3242,7 @@ E.registerTerrain(GENERATOR_ID, {
   blocked: (g, x, y) => blockedAt(g, x, y),
   spawn: (g) => spawnDry(g),
   country: (g, x, y) => biomeAt(g, x, y),
+  place: (g, x, y) => placeOf(g, x, y),   // §63: what a keeper calls it
   road: (g, x, y) => onRoad(g, x, y),   // §6ao (v6): so the engine can require citizen stalls to line the roads
   // §7dz: ...and so the engine can require a willow trap to be set in WATER.
   // A blocked tile may be a wall or a river and the engine cannot tell them

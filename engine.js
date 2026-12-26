@@ -1392,6 +1392,126 @@ const STALL_SELLS = {
 // 6cf: the two lists must name the same trades, or a shop exists on paper only.
 for (const k of STALL_KINDS) if (!STALL_SELLS[k]) throw new Error('stall kind with nothing to sell: ' + k);
 for (const k of Object.keys(STALL_SELLS)) if (!STALL_KINDS.includes(k)) throw new Error('stall shelf nobody stands behind: ' + k);
+
+// ---------------------------------------------------------------------------
+// §63: TALK. THE TOWNSFOLK SAY SOMETHING, AND THE WORLD SAYS IT.
+// ---------------------------------------------------------------------------
+// Played as a stranger, the first hour had no thread in it: a few coins nobody
+// mentioned, no tool, and keepers who said "fine day for it". So a keeper tells
+// somebody new the one thing their trade knows, worked out from the world as it
+// stands and from the citizen who asked: which way to go, where that is by
+// place or country, what tool it wants and who sells it. Never how far and
+// never how many, which is found by walking.
+//
+// It lived in one window, which meant a citizen in any other client heard
+// nothing at all. Now the reply is written into the asker's own record, where
+// every client reads it, and the words are the constitution's, so every node
+// writes the same ones.
+const TALK_REACH = 2;          // across a counter: Chebyshev, not adjacency
+const TALK_HOLD = 30;          // intervals a reply stays in the record
+const TALK_NEWCOMER = 30;      // below this standing, a keeper points the way
+const TALK_SAID_MAX = 400;
+const TALKERS = new Set(['keeper', 'guard', 'smith']);
+// what each calling knows the way to
+const TALK_POINTS = {
+  drover: 'trees', shepherd: 'trees', sawyer: 'trees', beekeeper: 'trees',
+  quarrier: 'iron', collier: 'iron', delver: 'iron',
+  innkeeper: 'fish', brewer: 'fish', miller: 'fish',
+  banker: 'coin', merchant: 'coin',
+  watchman: 'goblins', mourner: 'goblins',
+  // a trade's own keeper away from any stall (the Woodward, a delver at the
+  // High Delving) knows the same way the stall does, and sells nothing
+  lumber: 'trees', delve: 'iron', fisher: 'fish',
+  arms: 'goblins', armour: 'goblins', bows: 'goblins',
+};
+const TALK_STALL_REACH = 3;    // a keeper this close to a stall of their kind keeps it
+// and what a stall keeper adds, for somebody new, about where the thing is used
+const TALK_STALL_POINTS = { lumber: 'trees', delve: 'iron', fisher: 'fish',
+  arms: 'goblins', armour: 'goblins', bows: 'goblins' };
+const TALK_IDLE = ['Fine day for it.', 'Mind the step.',
+  'Been here since the founding, and I will be here after you.'];
+// The eight winds, without trigonometry: two nodes must agree to the letter,
+// and tan(22.5 degrees) is 0.4142..., so the cut is |minor| * 1000 < |major| * 414.
+function talkWind(dx, dy) {
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  const ns = dy < 0 ? 'north' : 'south', ew = dx < 0 ? 'west' : 'east';
+  if (ay * 1000 < ax * 414) return ew;
+  if (ax * 1000 < ay * 414) return ns;
+  return ns + '-' + ew;
+}
+// "north-west of here, at Hollybarrow" -- the generator names the place
+function talkWhere(g, from, to) {
+  if (from.x === to.x && from.y === to.y) return 'here';
+  const at = TERRAINS[g.worldGenerator]?.place?.(g, to.x, to.y);
+  return talkWind(to.x - from.x, to.y - from.y) + ' of here'
+    + (at ? (at.country ? ', in ' : ', at ') + at.name : '');
+}
+// the nearest thing of a kind, ties broken by id so every node picks the same
+function talkNearest(list, from, pred) {
+  let best = null, bd = Infinity, bid = '';
+  for (const [id, n] of list) {
+    if (!pred(n)) continue;
+    const d = Math.max(Math.abs(n.x - from.x), Math.abs(n.y - from.y));
+    if (d < bd || (d === bd && id < bid)) { bd = d; best = n; bid = id; }
+  }
+  return best;
+}
+const talkItem = (item) => item.replace(/-/g, ' ');
+const talkA = (item) => item === 'seeds' ? 'seeds' : (/^[aeiou]/.test(item) ? 'an ' : 'a ') + talkItem(item);
+// "an iron hatchet for 20 gold", straight off the stall's own shelf
+const talkShelf = (kind) => Object.entries(STALL_SELLS[kind])
+  .map(([item, price]) => talkA(item) + ' for ' + price + ' gold').join(', ');
+function talkTool(s, from, kind) {
+  const st = talkNearest(Object.entries(s.nodes), from, (n) => n.type === 'stall' && n.kind === kind);
+  const [item, price] = Object.entries(STALL_SELLS[kind])[0];
+  return CALLING_NAMES[kind].replace(/^t/, 'T') + ' sells ' + talkA(item) + ' for ' + price + ' gold'
+    + (st ? ', ' + talkWhere(s.genesis, from, st) : '') + '.';
+}
+// `own`: said by the keeper of that very stall, who has just named the price
+function talkPoint(s, p, from, what, own = false) {
+  const g = s.genesis, N = Object.entries(s.nodes);
+  if (what === 'trees') {
+    const t = talkNearest(N, from, (n) => n.type === 'tree');
+    return t ? 'Trees an axe will take: ' + talkWhere(g, from, t) + '.' + (own ? '' : ' ' + talkTool(s, from, 'lumber')) : null;
+  }
+  if (what === 'iron') {
+    const t = talkNearest(N, from, (n) => n.type === 'iron-rock');
+    return t ? 'There is iron ' + talkWhere(g, from, t) + '.' + (own ? '' : ' It wants a pickaxe. ' + talkTool(s, from, 'delve')) : null;
+  }
+  if (what === 'fish') {
+    const t = talkNearest(N, from, (n) => n.type === 'fishing-spot');
+    return t ? 'The fish rise ' + talkWhere(g, from, t) + '.' + (own ? '' : ' It wants a rod. ' + talkTool(s, from, 'fisher')) : null;
+  }
+  if (what === 'goblins') {
+    const t = talkNearest(Object.entries(s.mobs), from, (m) => m.type === 'goblin' && m.health > 0);
+    return t ? 'Goblins, ' + talkWhere(g, from, t) + '. They will fight you with whatever you have, and that is how you learn.' : null;
+  }
+  if (what === 'coin') {
+    const gold = p.gold ?? 0;
+    return (gold > 0 ? 'You carry ' + gold + ' gold. ' : 'You carry no coin. ')
+      + talkTool(s, from, 'lumber') + ' An axe is how most begin.';
+  }
+  return null;
+}
+// THE ONE RULE FOR WHAT IS SAID. Pure in (state, asker, the one spoken to).
+function talkLine(s, p, n) {
+  const newcomer = standingOf(p) < TALK_NEWCOMER;
+  if (n.type === 'guard')
+    return (newcomer && talkPoint(s, p, n, 'goblins')) || 'The road is watched, citizen.';
+  if (n.type === 'smith') return 'Iron and logs. The rest is rhythm.';
+  const atStall = STALL_SELLS[n.kind] && talkNearest(Object.entries(s.nodes), n, (q) => q.type === 'stall'
+    && q.kind === n.kind && Math.max(Math.abs(q.x - n.x), Math.abs(q.y - n.y)) <= TALK_STALL_REACH);
+  if (atStall) {
+    const shelf = talkShelf(n.kind);
+    const more = newcomer && TALK_STALL_POINTS[n.kind] ? talkPoint(s, p, n, TALK_STALL_POINTS[n.kind], true) : null;
+    return shelf.charAt(0).toUpperCase() + shelf.slice(1) + '.' + (more ? ' ' + more : '');
+  }
+  if (newcomer && TALK_POINTS[n.kind]) {
+    const said = talkPoint(s, p, n, TALK_POINTS[n.kind]);
+    if (said) return said;
+  }
+  return TALK_IDLE[(s.tick + n.x + n.y) % TALK_IDLE.length];
+}
  // the keeper's OWN goods, made from nothing
 // v0.74: the keeper's shelf. What a citizen sells is no longer annihilated: it
 // sits in that store until somebody buys it. Two stores keep two shelves, so
@@ -5922,6 +6042,7 @@ const INPUT_SCHEMAS = {
   taking: { targetId: T.id },   // §7ci: and the one that moves life across
   withering: { targetId: T.id },   // §7ck: and the last thing anybody learns
   befriend: { targetId: T.id },    // §7cm: keep somebody's name
+  talk: { nodeId: T.id },          // §63: ask a keeper, a guard or the smith
   unfriend: { targetId: T.id },
   // §5w: AND APPRENTICESHIP, WHICH HAD NO SHAPE AT ALL.
   //
@@ -9140,6 +9261,8 @@ function validateState(state) {
   const PLAYER_OPTIONAL = new Set(['hooded', 'crops', 'attuned', 'brandedUntil', 'cooksTried', 'deadUntil',
     // §6c-ii: the wound the dead leave, and the tally that never falls
     'calling', 'offered', 'wounds', 'deaths', 'lightsTried', 'rootedUntil', 'rootImmuneUntil', 'rootCdUntil', 'stilledUntil', 'stillImmuneUntil', 'stillCdUntil', 'slain', 'lastSwing', 'lastAte', 'look', 'hurtTick', 'hurtFrom', 'heldAt', 'lastTransmute', 'stillAt', 'deed', 'lastMend', 'shotsFired', 'consignment', 'paidUntil', 'brewing', 'buried', 'nocked', 'blows', 'following', 'book', 'rottingUntil', 'rotBy', 'witheredUntil', 'fedLeft', 'fedRate', 'lastTaking', 'lastWaking', 'friends', 'chartered',
+    // §63: what a keeper last said to them
+    'heard',
     // §5r-iv: the countries this citizen has stood in, which is half the door
     // to a calling
     'walked',
@@ -9416,6 +9539,14 @@ function validateState(state) {
       return 'malformed nocked arrow';
     // §7cw: whether the boat to the Lists knows them
     if (p.chartered !== undefined && p.chartered !== true) return 'malformed charter mark';
+    // §63: the last reply, from somebody who talks, not yet faded
+    if (p.heard !== undefined) {
+      const h = p.heard;
+      if (!h || typeof h !== 'object' || Object.keys(h).length !== 3) return 'malformed heard';
+      if (typeof h.by !== 'string' || !/^[a-z0-9_-]{1,96}$/i.test(h.by)) return 'malformed heard speaker';
+      if (typeof h.said !== 'string' || !h.said.length || h.said.length > TALK_SAID_MAX) return 'malformed heard words';
+      if (!Number.isInteger(h.at) || h.at < 0) return 'malformed heard tick';
+    }
     // §7cm: the names they keep
     if (p.friends !== undefined) {
       if (!Array.isArray(p.friends) || p.friends.length > FRIEND_CAP) return 'malformed friends';
@@ -10930,6 +11061,12 @@ function validInput(state, input, ctx) {
       const cs = p.inventory[input.slot];
       if (!cs || cs.item !== 'chart') return false;
       return canAddItem(p.inventory, 'charter');
+    }
+    case 'talk': {
+      // §63: somebody who talks, close enough to hear you
+      const n = state.nodes[input.nodeId];
+      if (!n || !TALKERS.has(n.type)) return false;
+      return Math.max(Math.abs(p.x - n.x), Math.abs(p.y - n.y)) <= TALK_REACH;
     }
     case 'befriend': {
       // §7cm: A NAME YOU KEEP.
@@ -13585,6 +13722,11 @@ function nextState(state, inputs, _legacyBeacon) {
   // list only ever holds what happened THIS tick and cannot accumulate into
   // state that grows without bound.
   for (const _p of Object.values(s.players)) if (_p.blows !== undefined) delete _p.blows;
+  // §63: a reply is heard and then it is gone, counted from the interval this
+  // step produces (s.tick is still the old one here). Written through
+  // ownPlayer, because the record may still be shared with the state before.
+  for (const [_pid, _p] of Object.entries(s.players))
+    if (_p.heard !== undefined && s.tick + 1 - _p.heard.at >= TALK_HOLD) delete ownPlayer(s, _pid).heard;
   _p2mark('index_build');
   // derived, process-local, per-transition (Phase 2C): one context over the
   // pre-state (validInput reads state, which this tick never mutates) and
@@ -17317,6 +17459,11 @@ function nextState(state, inputs, _legacyBeacon) {
         p.sworn = (p.sworn ?? 0) + inp.n;   // what was promised, all told, and it only rises
         announce(s, (p.name ?? pid.slice(0, 6)) + ' swears a stint of ' + inp.n + '.');
       }
+    } else if (inp.type === 'talk') {
+      // §63: the reply goes into the asker's record, and nowhere else
+      const n = s.nodes[inp.nodeId];
+      if (n && TALKERS.has(n.type) && Math.max(Math.abs(p.x - n.x), Math.abs(p.y - n.y)) <= TALK_REACH)
+        p.heard = { by: inp.nodeId, said: talkLine(s, p, n), at: s.tick };
     } else if (inp.type === 'befriend') {
       const fl = p.friends ?? [];
       announce(s, (p.name ?? pid.slice(0, 6)) + ' will remember '

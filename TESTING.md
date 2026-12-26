@@ -1,7 +1,7 @@
 # Interval. Testing & Freeze Evidence
 
 Release 1.0.6, protocol spec v1.05, consensus spec v1.10, rules hash
-`28c646b16c937613…`.
+`82aaa0bb488dbd7a…`.
 
 This document states exactly what is tested, with what inputs, for how
 long. Coverage is **finite and enumerated**, the claims below are about
@@ -10,7 +10,12 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 712 tests across:
+`node --test test/*.test.mjs`, 722 tests across:
+
+- `talk.test.mjs`, §63: a keeper's reply is the world's, written into the
+  asker's record: the coin line, a stall's shelf off its own table, never a
+  number that is not a price, out of reach refused, the fade at thirty
+  intervals without touching the state before, and two engines agreeing.
 
 - `leak.test.mjs`, §21c: no write reaches the caller's state. Exercises the
   paths where one citizen touches another (striking, being hunted, trading,
