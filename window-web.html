@@ -364,16 +364,24 @@
   #gatebox { position: relative; background-color: rgba(41, 31, 18, .82);
     backdrop-filter: blur(3px) saturate(.85);
     box-shadow: 0 0 60px rgba(0,0,0,.55), 0 0 24px rgba(230,126,34,.06); }
-  .torch {
-    position: absolute; top: -26px; width: 12px; height: 26px; z-index: 2;
-    background: radial-gradient(ellipse at 50% 85%, #f4d03f 0%, #e67e22 45%, transparent 72%);
-    filter: drop-shadow(0 0 8px rgba(230,126,34,.6));
+  /* A TORCH ON A SHORT IRON POST either side of the board. It stood on a
+     bracket at the board's own edge, and at midwinter the snow and the
+     garland lay over it and left a flicker showing; now it stands clear of
+     both, and the garland hangs from the posts. The flame moves and the
+     iron does not. */
+  .torch { position: absolute; top: -52px; width: 16px; height: 52px; z-index: 4; pointer-events: none; }
+  .torch.l { left: 16px; } .torch.r { right: 16px; }
+  .torch::before { /* the flame */
+    content: ''; position: absolute; left: 0; top: 0; width: 16px; height: 24px;
+    background: radial-gradient(ellipse at 50% 85%, #fff1b8 0%, #f4d03f 22%, #e67e22 52%, transparent 74%);
+    filter: drop-shadow(0 0 9px rgba(230,126,34,.7)); transform-origin: 50% 100%;
     animation: flick .6s infinite alternate ease-in-out;
   }
-  .torch.l { left: 18px; } .torch.r { right: 18px; animation-delay: .27s; }
-  .torch::after { /* the sconce: a little iron bracket on the doorframe */
-    content: ''; position: absolute; left: 3px; top: 24px; width: 6px; height: 8px;
-    background: #2e2820; border: 1px solid #55483a; animation: none;
+  .torch.r::before { animation-delay: .27s; }
+  .torch::after { /* the cup and the post under it */
+    content: ''; position: absolute; left: 6px; top: 22px; width: 4px; height: 30px;
+    background: linear-gradient(90deg, #2e2820, #6a5a48 50%, #2e2820);
+    border-top: 5px solid #3d3329; border-radius: 1px;
   }
   /* the garland's little lights breathe, each on its own beat */
   #doorwinter .dwl { animation: dwl 2.2s infinite alternate ease-in-out; filter: drop-shadow(0 0 3px rgba(255,190,90,.9)); }
@@ -8370,7 +8378,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b176'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b177'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8772,6 +8780,31 @@ function nextStep(s, me, goals) {
     }
   }
   return null
+}
+
+// The tile you can walk to that lies nearest (gx, gy): a breadth-first walk
+// out from the citizen over open ground, kept to a box a little larger than
+// the distance asked, so a tap on the far side of a lake does not search the
+// island. It may be the tile the citizen already stands on.
+function nearestReachable(s, me, gx, gy) {
+  const key = (x, y) => x + ',' + y
+  const R = Math.max(Math.abs(gx - me.x), Math.abs(gy - me.y)) + 10
+  const seen = new Set([key(me.x, me.y)])
+  const q = [[me.x, me.y]]
+  let best = null, bestD = Infinity
+  for (let i = 0; i < q.length; i++) {
+    const [x, y] = q[i]
+    const d = (x - gx) * (x - gx) + (y - gy) * (y - gy)
+    if (d < bestD) { bestD = d; best = { x, y } }
+    if (d === 0) break
+    for (const [mx, my] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const nx = x + mx, ny = y + my, k = key(nx, ny)
+      if (nx < 0 || nx >= W || ny < 0 || ny >= H || seen.has(k)) continue
+      if (Math.abs(nx - me.x) > R || Math.abs(ny - me.y) > R || blockedAt(s, nx, ny)) continue
+      seen.add(k); q.push([nx, ny])
+    }
+  }
+  return best
 }
 
 // §5i: WHILE A JOURNEY IS RUNNING, SAY NOTHING.
@@ -9643,7 +9676,14 @@ function givenName(id) {
   return v
 }
 // what a citizen is called: their chosen name, or the one they were given
-const callName = (p, id) => p?.name ?? givenName(id)
+// IN NOUGHT YOUR BODY IS THE WORLD'S PRACTICE BODY, and the engine names every
+// one of them 'nought', so the header, the label over your head and every menu
+// greeted a stranger who had just typed "bramble" at the door as nought. Your
+// own body is called what you will be called: the citizen's own name if they
+// have one, else the one asked for at the door, else the one the key gives.
+const callName = (p, id) => (inNought && id === myId)
+  ? (liveWorld()?.players?.[worldId_me()]?.name || loginName || givenName(worldId_me()))
+  : (p?.name ?? givenName(id))
 const givenNameOrName = (id) => callName(world?.players?.[id], id)
 const CALLING_LINE_W = {
   banker: 'She keeps the ledger, and the vault behind it.',
@@ -10641,7 +10681,7 @@ function dressDoor() {
     out += '<ellipse cx="' + x.toFixed(1) + '" cy="6.5" rx="' + (4 + h(i, 4) * 5).toFixed(1) + '" ry="2.6" fill="#eef3f7"/>'
   }
   // the garland: two swags from torch to wreath to torch
-  const ends = [[22, -2], [W / 2, -2], [W - 22, -2]]
+  const ends = [[24, -14], [W / 2, -2], [W - 24, -14]]   // from the torch posts
   const sag = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + Math.sin(Math.PI * t) * 22]
   const along = []
   for (let k = 0; k < 2; k++) for (let i = 0; i <= 24; i++) along.push(sag(ends[k], ends[k + 1], i / 24))
@@ -13638,6 +13678,14 @@ function blobCrown(blobs, base, mid, lit) {
   for (const [bx, by, r] of blobs) { cx.beginPath(); cx.arc(bx - r * 0.16, by - r * 0.2, r * 0.74, 0, 7); cx.fill() }
   cx.fillStyle = lit
   for (const [bx, by, r] of blobs) if (by < blobs[0][1] + 4) { cx.beginPath(); cx.arc(bx - r * 0.34, by - r * 0.42, r * 0.34, 0, 7); cx.fill() }
+  // AT MIDWINTER the snow lies on the top of every clump of the crown,
+  // cut to the clump's own outline so it never hangs off into the air
+  if (inWinter()) for (const [bx, by, r] of blobs) {
+    cx.save(); cx.beginPath(); cx.arc(bx, by, r, 0, 7); cx.clip()
+    cx.fillStyle = '#e9eff4'; cx.beginPath(); cx.ellipse(bx - r * 0.1, by - r * 0.92, r * 0.98, r * 0.6, 0, 0, 7); cx.fill()
+    cx.fillStyle = '#ffffff'; cx.beginPath(); cx.ellipse(bx - r * 0.3, by - r * 1.0, r * 0.55, r * 0.42, 0, 0, 7); cx.fill()
+    cx.restore()
+  }
 }
 function drawTreeLM(X, Y, K, n, now) {
   const sw = Math.sin(now / 1500 + n.x * 1.3 + n.y * 0.7) * 0.9
@@ -13799,6 +13847,19 @@ function drawChopTree(X, Y, n, now, dep, shape) {
       cx.lineTo(X + 20 - w * s9 * 0.92, Y + yb * s9 - 0.6); cx.lineTo(X + 20 - w * s9 * 0.18, Y + yb * s9 - 0.6)
       cx.closePath(); cx.fillStyle = lit; cx.fill()
     })
+    // AT MIDWINTER: snow on the tip of every tier, and lying along each bough
+    if (inWinter()) list.forEach(([w, yb], k) => {
+      const ax = X + 20 + sw * (k + 1) * 0.4, ay = Y + (yb - 16) * s9
+      const lx = X + 20 - w * s9, rx = X + 20 + w * s9, by = Y + yb * s9, f = 0.4
+      cx.fillStyle = '#eef3f7'
+      cx.beginPath(); cx.moveTo(ax, ay)
+      cx.lineTo(ax + (lx - ax) * f, ay + (by - ay) * f)
+      cx.quadraticCurveTo(ax, ay + (by - ay) * f * 1.35, ax + (rx - ax) * f, ay + (by - ay) * f)
+      cx.closePath(); cx.fill()
+      cx.beginPath(); cx.moveTo(lx + 1, by - 0.4); cx.lineTo(rx - 1, by - 0.4)
+      cx.lineTo(rx - w * s9 * 0.22, by - 2.6); cx.quadraticCurveTo(X + 20, by - 1.2, lx + w * s9 * 0.22, by - 2.6)
+      cx.closePath(); cx.fill()
+    })
     cx.globalAlpha = 1; cx.lineJoin = 'miter'
   }
   const crown = (cxp, cyp, list, cols) => {
@@ -13905,14 +13966,20 @@ function worldDate() {
   const g = world?.genesis
   return g ? new Date((g.anchorMs ?? 0) + (world.tick ?? 0) * 1000) : null
 }
+let _winterAt = null, _winterTick = -1, _winterWas = false
 function inWinter() {
+  // asked for every tree on every frame now, so it is worked out once an
+  // interval and remembered
+  if (world && _winterAt === world && _winterTick === world.tick) return _winterWas
   // before the world has answered (the door's music starts first) the
   // viewer's own clock stands in: the world's calendar runs on real seconds,
   // so the two agree unless the world has stalled, and the world's own date
   // takes over the moment it arrives
   const d = worldDate() ?? new Date()
   const m = d.getUTCMonth(), day = d.getUTCDate()
-  return m === 11 || (m === 0 && day <= 10)
+  const was = m === 11 || (m === 0 && day <= 10)
+  if (world) { _winterAt = world; _winterTick = world.tick; _winterWas = was }
+  return was
 }
 // §64: THE TEN KEEPSAKES AND WHICH WINTER IS WHICH. The engine's KEEPSAKES and
 // midwinterOf, copied, and test/window.test.mjs asks both the same dates.
@@ -16267,6 +16334,20 @@ function drawScene(now) {
             blob(bx, Y + 10 + (k % 7), 4 + (k >> 3) % 4, 3.5 + (k >> 5) % 3, k & 1 ? TOP : BODY)
           }
         }
+        // AT MIDWINTER snow lies in drifts along the top, in from the edges,
+        // with the green showing through between them
+        if (inWinter()) for (let q = 0; q < 6; q++) {
+          if (hasV) {
+            const by = y0 + ((tileHash(n.x, 0, 51 + q) + q * 11) % Math.max(1, (y1 - y0)))
+            const k = tileHash(n.x, Math.floor(by), 57 + q)
+            blob(X + 15 + (k % 5), by, 3 + (k >> 3) % 3, 2.6 + (k >> 5) % 2, q % 2 ? '#e4ebf1' : '#f4f7fa')
+          }
+          if (hasH || !hasV) {
+            const bx = x0 + 2 + ((tileHash(0, n.y, 51 + q) + q * 11) % Math.max(1, (x1 - x0 - 4)))
+            const k = tileHash(Math.floor(bx), n.y, 57 + q)
+            blob(bx, Y + 11 + (k % 4), 3.4 + (k >> 3) % 3, 2.4 + (k >> 5) % 2, q % 2 ? '#e4ebf1' : '#f4f7fa')
+          }
+        }
         cx.fillStyle = UNDER
         if (hasV) cx.fillRect(X + 22, y0, 5, y1 - y0)
         if (hasH || !hasV) cx.fillRect(x0, Y + 20, x1 - x0, 4.5)
@@ -17900,6 +17981,25 @@ function drawScene(now) {
         const x1 = wr ? X + 40 : (vert ? X + (40 + thick) / 2 : X + 40 - cap)
         const y0 = wu ? Y : (vert ? Y + cap : Y + 40 - drop - thick)
         const y1 = wd ? Y + 40 : Y + 40 - drop
+        // AT MIDWINTER the snow lies along the top of the wall, in from both
+        // edges so the timber still shows either side of it, a little uneven
+        const snowOn = !inWinter() ? null : (rx, ry, rw, rh, across) => {
+          const inset = Math.min(3, (across ? rh : rw) * 0.2)
+          const [sx, sy, sw2, sh] = across ? [rx, ry + inset, rw, rh - inset * 2] : [rx + inset, ry, rw - inset * 2, rh]
+          if (sw2 <= 0 || sh <= 0) return
+          // one unbroken line along a run: square where the wall goes on,
+          // rounded off only where it stops
+          const goA = across ? (rx <= X + 0.5 && wl) : (ry <= Y + 0.5 && wu)
+          const goB = across ? (rx + rw >= X + 39.5 && wr) : (ry + rh >= Y + 39.5 && wd)
+          const r0 = Math.min(sw2, sh) * 0.45
+          cx.fillStyle = '#e4ebf1'
+          cx.beginPath(); cx.roundRect(sx, sy, sw2, sh, across
+            ? [goA ? 0 : r0, goB ? 0 : r0, goB ? 0 : r0, goA ? 0 : r0]
+            : [goA ? 0 : r0, goA ? 0 : r0, goB ? 0 : r0, goB ? 0 : r0]); cx.fill()
+          cx.fillStyle = 'rgba(255,255,255,.85)'
+          if (across) cx.fillRect(sx + (goA ? 0 : 2), sy + 1, sw2 - (goA ? 0 : 2) - (goB ? 0 : 2), Math.max(1, sh * 0.32))
+          else cx.fillRect(sx + 1, sy + (goA ? 0 : 2), Math.max(1, sw2 * 0.32), sh - (goA ? 0 : 2) - (goB ? 0 : 2))
+        }
         const v = tileHash(n.x, n.y, 5) % 3
         const face = ramp ? ['#6b5436', '#755c3b', '#634d32'][v] : ['#5c4a30', '#614f34', '#57462c'][v]
         // A CORNER IS TWO RUNS MEETING AT A POST, NOT A SLAB. A tile with a
@@ -17946,6 +18046,7 @@ function drawScene(now) {
             if (r.across) { cx.moveTo(rx, ry); cx.lineTo(rx + rw, ry); cx.moveTo(rx, ry + rh); cx.lineTo(rx + rw, ry + rh) }
             else { cx.moveTo(rx, ry); cx.lineTo(rx, ry + rh); cx.moveTo(rx + rw, ry); cx.lineTo(rx + rw, ry + rh) }
             cx.stroke()
+            snowOn?.(rx, ry, rw, rh, r.across)
           }
           // the shadow along the foot of the run across, as a straight run has
           cx.fillStyle = 'rgba(0,0,0,.22)'; cx.fillRect(L ? X : cL, hy1 - 2.5, (R ? X + 40 : cR) - (L ? X : cL), 2.5)
@@ -17959,6 +18060,9 @@ function drawScene(now) {
           if (ramp) {                                     // the end grain of a driven post
             cx.strokeStyle = 'rgba(0,0,0,.22)'; cx.lineWidth = 1
             cx.beginPath(); cx.arc(px0 + pw / 2, py0 + ph / 2, pw * 0.22, 0, 7); cx.stroke()
+          }
+          if (snowOn) {                                   // and a cap of snow on the post
+            cx.fillStyle = '#eef3f7'; rbox(px0 + 2.5, py0 + 2, pw - 5, ph - 6, ramp ? 4 : 2); cx.fill()
           }
           return
         }
@@ -18003,6 +18107,7 @@ function drawScene(now) {
             for (let yy = y0 + 6 + off; yy < y1 - 3; yy += 13) cx.fillRect(x0, yy, x1 - x0, 1.5)
           }
         }
+        snowOn?.(x0, y0, x1 - x0, y1 - y0, along)
         // outline and highlight only where the wall really ends
         cx.strokeStyle = '#2c2216'
         cx.lineWidth = 1.4
@@ -22234,9 +22339,15 @@ sunCv.addEventListener('pointerup', (e2) => {
   const gx = Math.round(me.x + (mx - CX) / scale)
   const gy = Math.round(me.y + (my2 - CY) / scale)
   if (gx < 0 || gy < 0 || gx >= W || gy >= H) return
-  intent = { kind: 'walk', x: gx, y: gy }
+  // A TAP ON THE LITTLE MAP IS A DIRECTION, not a tile. At that scale one
+  // pixel is a tile and a half, so a tap by a lake landed in it, and a stranger
+  // was told "You can't reach that" seven times in their first hour. So the
+  // walk goes to the reachable tile nearest where the finger came down.
+  const near = nearestReachable(curState, me, gx, gy)
+  if (near.x === me.x && near.y === me.y) return   // already as near as the ground allows
+  intent = { kind: 'walk', x: near.x, y: near.y }
   nudgeIntent()
-  travelMark = { x: gx, y: gy }
+  travelMark = { x: near.x, y: near.y }
   const where = (IS_EXPANSE4() && typeof localeAt4 === 'function')
     ? (localeAt4(gx, gy) ?? '') : ''
   const mins = Math.hypot(gx - me.x, gy - me.y) * 0.6 / 60

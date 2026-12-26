@@ -723,6 +723,12 @@ the founding's own anchor plus one second an interval, read in UTC. Not the
 viewer's clock, so every window on the island turns white on the same
 interval and nobody stands in snow beside somebody who is not.
 
+Snow lies on what stands up as well as on the ground: on the tip of every
+tier of a pointed tree and along each bough, on the top of every clump of a
+round crown, in drifts along a hedge, and in one unbroken line along the top
+of a wall or palisade with a cap on each corner post. Buildings are drawn
+open from above, so the wall tops are the roofs' share of it.
+
 Tracks are picked by whole name now. The picker matched a prefix, which was
 harmless while each region had one theme and would have let a winter
 version through in July.
