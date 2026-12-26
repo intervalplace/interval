@@ -247,6 +247,11 @@ vm.runInContext(body + `
   hush: () => { feedLines.length = 0; lastFeed = { text: '', at: -1e9 } },
   // the question asked before taking somebody else's things, answered yes
   askYes: () => { askTake = (g, aided, onYes) => { globalThis.__askYes = onYes } },
+  // §7ep-viii: the bundle, read off the window. NO BACKTICKS IN THIS BLOCK.
+  loot: () => ({ at: lootAt, queue: lootQueue.length }),
+  lootAll: () => takeAllLoot(),
+  lootTick: () => lootTick(world, world.players[myId]),
+  lootClose: () => closeLoot(),
   anims: () => ({ doing: DOING_ANIM, silent: [...ACTION_SILENT], voice: Object.keys(ACTION_VOICE),
     still: [...ACTION_STILL] }),
   sound: (verb) => actionSound(verb),
@@ -1779,27 +1784,33 @@ console.log('\n--- 8p. what you are standing on can be picked up ---')
   ctx.__h.msg({ type: 'state', state: st, worldId: WID })
   await new Promise((r) => setImmediate(r))
   ctx.__h.set(st, ID)
-  // the left button takes the next thing up, because that is plainly what a
-  // citizen standing on a heap of loot means by clicking it. These are
-  // somebody else's, so the window asks first and the take carries the
-  // confirmation the engine requires; without it the engine refuses, which
-  // is how a killer stood on a dead citizen's arrows and could not lift them.
+  // §7ep-viii: TWO PILES ARE ONE BUNDLE, and the left button opens it. Every
+  // pile in it must still be reachable: "take all" takes each, one an
+  // interval, and these are somebody else's, so the window asks once and
+  // every take carries the confirmation the engine requires.
   ctx.__h.hush(); sent.length = 0
-  ctx.__h.askYes(); ctx.__askYes = null
   ctx.__h.press(me9.x, me9.y, false)
+  ok(!!ctx.__h.loot().at && !sent.length, ctx.__h.loot().at
+    ? 'standing on a bundle, a left press opens it and takes nothing by itself'
+    : 'standing on a bundle, a left press did not open it (sent ' + JSON.stringify(sent.map((a) => a && a.do)) + ')')
+  ctx.__h.askYes(); ctx.__askYes = null
+  ctx.__h.lootAll()
   if (typeof ctx.__askYes === 'function') ctx.__askYes()
+  ctx.__h.lootTick()
   const took = sent.filter((a) => a && a.do === 'pickup' && a.confirm === true)
-  ok(took.length === 1, took.length === 1
-    ? 'standing on a pile, a left press takes it: ' + ctx.__h.said()[0]
-    : 'standing on a pile, a left press sent ' + JSON.stringify(sent.map((a) => a && a.do)))
-  // and the right button says everything that is here, yours included
+  const ids = new Set(took.map((a) => a.groundId))
+  ok(ids.size === 2, ids.size === 2
+    ? 'and take all lifts both piles, each with the confirmation: ' + [...ids].join(', ')
+    : 'take all lifted ' + ids.size + ' of the 2 piles (sent ' + JSON.stringify(sent) + ')')
+  ctx.__h.lootClose()
+  // and the right button opens it too, in one line rather than one per pile
   const grab = ctx.__h.spy()
   ctx.__h.press(me9.x, me9.y, true)
   const opts = (grab() ?? []).map((o) => o && (o.label ?? o.head)).filter(Boolean)
-  const takes = opts.filter((l) => /^take the /.test(l))
-  ok(takes.length === 2, takes.length === 2
-    ? 'and the right press lists both of them: ' + takes.join(', ')
-    : 'the right press listed ' + takes.length + ' of the 2 piles (' + opts.join(' | ') + ')')
+  ok(opts.includes('search the pack') && !opts.some((l) => /^take the /.test(l)),
+    opts.includes('search the pack')
+      ? 'and the right press offers the bundle in one line: search the pack'
+      : 'the right press did not offer the bundle (' + opts.join(' | ') + ')')
   // with the bare ground, pressing yourself is still looking at yourself
   const bare = fresh()
   ctx.__h.msg({ type: 'state', state: bare, worldId: WID })

@@ -18,7 +18,7 @@ test('the site builds as files that ask a named node for the world', () => {
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'site-')), 'site')
   execFileSync(process.execPath, [path.join(root, 'build-site.mjs'), '--out=' + out,
     '--nodes=https://a.example,https://b.example'], { stdio: 'pipe' })
-  for (const f of ['index.html', 'hiscores.html', 'board.html', 'map.html', 'manual.html',
+  for (const f of ['index.html', 'standings.html', 'board.html', 'map.html', 'manual.html',
                    'play/flat.html', 'play/peers.json', '_redirects', 'site/nav.js'])
     assert.ok(fs.existsSync(path.join(out, f)), f + ' is in the build')
   assert.match(fs.readFileSync(path.join(out, 'site/nav.js'), 'utf8'),

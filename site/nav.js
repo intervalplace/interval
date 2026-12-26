@@ -29,7 +29,7 @@ document.body.insertAdjacentHTML('afterbegin', `
     <a href="/">Interval</a>
     <a href="/play">Play</a>
     <a href="/manual">Handbook</a>
-    <a href="/hiscores">Hiscores</a>
+    <a href="/standings">Standings</a>
     <a href="/board">Board</a>
     <a href="/map">Map</a>
   </nav>

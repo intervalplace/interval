@@ -147,7 +147,7 @@ test('saw asks for room for its whole yield', () => {
 // and it will disagree quietly -- an empty board reads as "nobody has sworn
 // this yet", which is also what a typo looks like.
 test('the hiscores page knows exactly the callings the engine does', () => {
-  const page = fs.readFileSync(path.join(root, 'site', 'hiscores.html'), 'utf8')
+  const page = fs.readFileSync(path.join(root, 'site', 'standings.html'), 'utf8')
   const table = page.match(/const CALLINGS_OF = \{([\s\S]*?)\n\}/)
   assert.ok(table, 'hiscores.html declares CALLINGS_OF')
   const onPage = new Set([...table[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]))
@@ -161,13 +161,13 @@ test('the hiscores page knows exactly the callings the engine does', () => {
   const pageCallings = new Set([...onPage].filter((x) => !trades.has(x)))
 
   assert.deepEqual([...pageCallings].sort(), [...inEngine].sort(),
-    'site/hiscores.html and engine SWORN disagree about the callings')
+    'site/standings.html and engine SWORN disagree about the callings')
 })
 
 // Every trade must appear in the page's table, or a whole trade silently loses
 // its second axis.
 test('every trade has its callings listed', () => {
-  const page = fs.readFileSync(path.join(root, 'site', 'hiscores.html'), 'utf8')
+  const page = fs.readFileSync(path.join(root, 'site', 'standings.html'), 'utf8')
   const table = page.match(/const CALLINGS_OF = \{([\s\S]*?)\n\}/)[1]
   const trades = [...src.match(/const SKILLS = \[([\s\S]*?)\];/)[1]
     .matchAll(/'([a-z]+)'/g)].map((m) => m[1])

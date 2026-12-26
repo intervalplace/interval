@@ -753,3 +753,24 @@ in place of a plate, the cloak with no belt over it; the lantern and the
 star held up on a pole in the off hand, the straw goat under the arm, the
 bell on its ribbon at the hip, swinging more while walking; the boots as
 striped stockings and grey felt, standing and riding.
+
+## 7ep-viii. What lies on one tile is one bundle
+
+Two or more piles on one tile are drawn as one thing: a tied sack where a
+beast fell, a leather pack with its strap loose where a citizen did, and the
+same pack for what a citizen put down themselves. No labels are written on
+the grass under it. A single pile is still drawn as itself.
+
+A left click walks the citizen onto the bundle and opens a short list over
+the world, dearest first, a line for each thing with its picture, and "take
+all". A line takes that one thing. The right-click menu has one line,
+"search the sack" (or the pack, or your things), rather than a line for
+every thing inside, with the staff's seal and unmake beside it when they
+apply. The list closes when the bundle is empty or the citizen walks away.
+
+The world is unchanged underneath. Every pile is still its own, takeable by
+anyone, rotting on its own clock, and a pickup is still one pile per input,
+so "take all" sends them one interval at a time and the list empties as
+they come up. Another citizen's goods are asked about once, with the same
+warning as before, and then taken with the deliberate yes the engine asks
+for. A thing lifted off the ground is not announced as if it had been made.

@@ -361,7 +361,7 @@ function itemSprite(item) {
       g.fillStyle = '#c9862a'; g.fillRect(13, 21, 3, 3); g.fillRect(20, 15, 2.4, 2.4); break
     case 'raw-fish': fishBody('#7da5c9', '#3a6b96'); break
     case 'cooked-fish': fishBody('#d9a05e', '#96622a'); break
-    case 'burnt-fish': fishBody('#4a4440', '#2a2624'); break
+    case 'charred-fish': fishBody('#4a4440', '#2a2624'); break
     case 'ale':
       g.fillStyle = '#6b5a3a'; g.fillRect(11, 12, 12, 15) // tankard
       g.fillStyle = '#caa23e'; g.fillRect(12, 14, 10, 12)  // ale
@@ -918,7 +918,7 @@ const SFX = {
   ore:    () => { thud(0.06, 0.13, 0, true); tone(900, 0.06, { type: 'square', vol: 0.035, glide: 500 }) },
   'raw-fish': () => { tone(300, 0.16, { type: 'sine', vol: 0.07, glide: 90 }); thud(0.12, 0.05, 0.02, true) },
   'cooked-fish': () => { tone(520, 0.1, { vol: 0.05 }); tone(660, 0.12, { vol: 0.05, at: 0.09 }) },
-  'burnt-fish': () => { thud(0.3, 0.06, 0, true); tone(140, 0.25, { type: 'sawtooth', vol: 0.02, glide: 60 }) },
+  'charred-fish': () => { thud(0.3, 0.06, 0, true); tone(140, 0.25, { type: 'sawtooth', vol: 0.02, glide: 60 }) },
   bones:  () => { tone(240, 0.05, { type: 'square', vol: 0.05 }); tone(180, 0.05, { type: 'square', vol: 0.05, at: 0.07 }) },
   eat:    () => tone(160, 0.14, { type: 'sine', vol: 0.08, glide: 70 }),
   hit:    () => { thud(0.1, 0.18); tone(110, 0.12, { type: 'sawtooth', vol: 0.04, glide: 55 }) },
@@ -1617,7 +1617,7 @@ function onState(s, worldId) {
   'bronze-helm': 'You hammer out a bronze helm.',
   'bronze-plate': 'You hammer out a bronze platebody.', 'logs': 'You get some logs.', 'ore': 'You manage to mine some ore.',
                    'raw-fish': 'You catch a fish!', 'cooked-fish': 'Nicely cooked.',
-                   'burnt-fish': 'You accidentally burn the fish.' }
+                   'charred-fish': 'You accidentally burn the fish.' }
     const cnt = inv => inv.reduce((m, sl) => (sl && (m[sl.item] = (m[sl.item] || 0) + 1), m), {})
     const a = cnt(old.inventory), b = cnt(me.inventory)
 
@@ -3680,7 +3680,7 @@ function drawScene(now) {
         cx.fillStyle = '#c9862a'; cx.fillRect(X + 5, Y + 30, 11, 3)
         cx.fillStyle = '#8a5c1a'; cx.fillRect(X + 5, Y + 33, 11, 1.4)
       } else {
-        cx.fillStyle = g2.item === 'burnt-fish' ? '#3a3a3a' : g2.item === 'cooked-fish' ? '#b06a2a' : '#7aa8c9'
+        cx.fillStyle = g2.item === 'charred-fish' ? '#3a3a3a' : g2.item === 'cooked-fish' ? '#b06a2a' : '#7aa8c9'
         cx.beginPath(); cx.ellipse(X + 10, Y + 32, 7, 3.4, 0.2, 0, 7); cx.fill()
       }
       if ((now + g2.x * 337) % 1600 < 260) {

@@ -377,7 +377,7 @@ test('a master carried in without their race leaves the first unclaimed', () => 
   const body = src.slice(i, src.indexOf('\n    if (path ===', i + 10))
   assert.ok(/carried: true/.test(body),
     'the board does not tell a race nobody ran from a race nobody has won')
-  const page = fs.readFileSync(path.join(root, 'site/hiscores.html'), 'utf8')
+  const page = fs.readFileSync(path.join(root, 'site/standings.html'), 'utf8')
   assert.ok(/x\.carried/.test(page), 'and the page does not show it')
 })
 

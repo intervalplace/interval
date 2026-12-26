@@ -996,7 +996,7 @@ function hiscores() {
 // it that nobody could discover by playing, the wound and the wellspring, moved
 // into the book before the page went.
 const PAGES = { '/': 'index.html',
-                '/manual': 'manual.html', '/hiscores': 'hiscores.html',
+                '/manual': 'manual.html', '/standings': 'standings.html',
                 '/board': 'board.html',
                 '/windows': 'windows.html', '/shop': 'shop.html',
                 '/map': 'map.html', '/marks': 'marks.html' }
@@ -1877,6 +1877,11 @@ const server = http.createServer((req, res) => {
     // than to a page about a client nobody should fetch.
     if (path === '/download' || path.startsWith('/download/')) {
       res.writeHead(302, { Location: '/play/flat' })
+      return res.end()
+    }
+    // the standings were called the hiscores once, and old links say so
+    if (path === '/hiscores') {
+      res.writeHead(301, { Location: '/standings' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '') })
       return res.end()
     }
     if (PAGES[path]) return sendFile('./site/' + PAGES[path], 'text/html')

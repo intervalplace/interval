@@ -137,6 +137,8 @@ const retired = [...serve.matchAll(/path === '(\/play\/[a-z]+)'/g)].map((m) => m
 const lines = [
   '# old links to the Unreal download land in the browser window',
   '/download /play/flat 302',
+  '# the standings were called the hiscores once',
+  '/hiscores /standings 301',
   '/download/* /play/flat 302',
   '# retired windows read the world from the machine that serves them, so a node serves them',
   ...[...new Set(retired)].map((r) => `${r} ${first}${r} 302`),

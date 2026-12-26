@@ -87,7 +87,7 @@ async function load() {
   $('posts').innerHTML = j.posts.map(p => '<article class="post' + (MINE?.pub === p.key ? ' mine' : '') + '">'
     + (p.subject ? '<div class="psubject">' + esc(p.subject) + '</div>' : '') // legacy posts keep their headline; new posts are pure message
     + '<div class="pmeta">'
-      + '<a href="/hiscores?citizen=' + esc(p.key) + '" title="see this citizen on the hiscores as they are now">'
+      + '<a href="/standings?citizen=' + esc(p.key) + '" title="see this citizen in the standings as they are now">'
         + esc(p.name ?? 'unnamed') + '</a>'
       + (p.calling ? '<span class="pcall">' + esc(p.calling) + '</span>' : '')
       + '<span class="pstand" title="their standing when this was written; the name links to what it is now">standing '

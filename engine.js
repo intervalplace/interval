@@ -4974,17 +4974,17 @@ const PRICES = {
   // At fifteen the bow is 120 against 45 of timber, which is a fletcher's
   // margin rather than a fletcher's windfall, and the woodcutter who spent
   // five hundred thousand logs getting there is paid for it.
-  'heartwood': 15, 'deep-fish': 11, 'cooked-deep-fish': 22, 'burnt-deep-fish': 1,
+  'heartwood': 15, 'deep-fish': 11, 'cooked-deep-fish': 22, 'charred-deep-fish': 1,
   // §6am (v6): the mid goods, priced between the baseline and the mastery --
   // a mid seam's hour worth more than a doorstep's, less than a master's.
   'fire-siphon': 1450, 'hollow-bow': 45, 'great-mell': 5200,
-  'bread': 9, 'burnt-bread': 1, 'flour': 6, 'saltpetre': 14, 'gunpowder': 60,
+  'bread': 9, 'charred-bread': 1, 'flour': 6, 'saltpetre': 14, 'gunpowder': 60,
   'planks': 5, 'iron-ore': 4, 'holy-water': 90, 'grave-silver': 700, 'spade': 260,
   'fire-arrows': 12, 'salt-fish': 11, 'salt-deep-fish': 30, 'gold-chain': 3900, 'bone-staff': 880, 'charter': 240,
   'bare-blade': 55,
   'oak-logs': 6, 'coal': 12, 'charcoal': 12, 'brimstone': 46,
   // §6dg: a javelin is spent like an arrow and forged like a spear
-  'iron-javelin': 3, 'steel-javelin': 6, 'quick-javelin': 12, 'eel': 7, 'cooked-eel': 13, 'smoked-eel': 30, 'burnt-eel': 1, 'iron': 5,
+  'iron-javelin': 3, 'steel-javelin': 6, 'quick-javelin': 12, 'eel': 7, 'cooked-eel': 13, 'smoked-eel': 30, 'charred-eel': 1, 'iron': 5,
   'steel-sword': 60, 'steel-helm': 45, 'steel-plate': 110, 'steel-dagger': 40, 'steel-spear': 48,
   'steel-hatchet': 44, 'steel-pickaxe': 44, 'oak-rod': 40,
   'deep-broth': 24,   // dearer than a cooked deep fish: it keeps, and it stacks
@@ -5394,9 +5394,9 @@ const EQUIPPABLE = new Set([...Object.keys(RECIPES), ...Object.keys(WEAPONS),
 const ITEMS = new Set([
   // §5t: the quickmetal chain's two new rungs
   'quick-grit', 'quick-alloy',
-  'seeds', 'grain', 'logs', 'ore', 'raw-fish', 'cooked-fish', 'burnt-fish',
+  'seeds', 'grain', 'logs', 'ore', 'raw-fish', 'cooked-fish', 'charred-fish',
   // §7i: THE LOAF, THE NITRE AND THE POWDER.
-  'bread', 'burnt-bread', 'flour', 'saltpetre', 'gunpowder', 'planks', 'iron-ore',
+  'bread', 'charred-bread', 'flour', 'saltpetre', 'gunpowder', 'planks', 'iron-ore',
   'fire-arrows',
   'holy-water', 'grave-silver', 'spade', 'salt-fish', 'salt-deep-fish', 'charter',
   // §12c: RUBBLE. What the South Pass gives up, one piece at a time. It smelts
@@ -5441,7 +5441,7 @@ const ITEMS = new Set([
   'iron-javelin', 'steel-javelin', 'quick-javelin',   // §6dg
   // §6am (v6): the mid-tier raw goods, gathered from the mid seams. Like logs
   // and ore they are not made, so they are named here rather than by a recipe.
-  'oak-logs', 'coal', 'eel', 'cooked-eel', 'burnt-eel', 'iron', 'steel',
+  'oak-logs', 'coal', 'eel', 'cooked-eel', 'charred-eel', 'iron', 'steel',
   // 6bb: dug one strike in 16,384, smelted five to a bar, worn where it shows
   'gold-ore',
   // 6bc: the third wood. Burns long; hafts the last axe.
@@ -5452,8 +5452,8 @@ const ITEMS = new Set([
   // 6ci: what a master surveyor brings home. Worth money; opens nothing.
   'chart',
   // §6ad: what a master brings back from the same tree and the same water
-  'heartwood', 'deep-fish', 'cooked-deep-fish', 'burnt-deep-fish', 'deep-broth', 'heartwood-bow',
-  'bread', 'burnt-bread', 'flour', 'saltpetre', 'gunpowder',
+  'heartwood', 'deep-fish', 'cooked-deep-fish', 'charred-deep-fish', 'deep-broth', 'heartwood-bow',
+  'bread', 'charred-bread', 'flour', 'saltpetre', 'gunpowder',
   'bare-blade',
   'bones', 'dragon-bones', 'arrows', 'shot', 'handgonne', 'wooden-bow', 'horn-bow', 'quick-stone', 'sigil', 'old-chain', 'ale', 'broth',
   // §2g: the tool of the one working skill that had none
@@ -12037,7 +12037,7 @@ function validInput(state, input, ctx) {
       // A PRICED GOOD, NOT A PAYING ONE.
       //
       // This asked `transmuteValue(...)` and took nought for no -- so the two goods
-      // that pay nothing, an arrow and a burnt fish, could not be transmuted at
+      // that pay nothing, an arrow and a charred fish, could not be transmuted at
       // all. The constitution says the opposite in as many words: an arrow "is
       // unmade for the practice, which is the honest worth of unmaking an
       // arrow". Whether a thing has a price is the question; what that price
@@ -17484,7 +17484,7 @@ function nextState(state, inputs, _legacyBeacon) {
           awardXp(p, 'hearthcraft', XP_COOK, 'farmer');   // §7j-ii
         } else {
           removeItem(p.inventory, inp.slot, take);
-          addItem(p.inventory, 'burnt-bread', 1);
+          addItem(p.inventory, 'charred-bread', 1);
         }
       } else if (slot && isRawFood(slot.item) && nearFire) {
         // §6ad: a deep fish asks for a cook to match the fisher who caught it.
@@ -17549,7 +17549,7 @@ function nextState(state, inputs, _legacyBeacon) {
           if (_own) awardXp(_own, 'woodcraft', COOK_FIRE_FEE, 'firekeeper');   // §5n: the fire is woodcraft now
         }
         const cooked = deep ? 'cooked-deep-fish' : mid ? 'cooked-eel' : 'cooked-fish';
-        const burnt  = deep ? 'burnt-deep-fish'  : mid ? 'burnt-eel'  : 'burnt-fish';
+        const burnt  = deep ? 'charred-deep-fish'  : mid ? 'charred-eel'  : 'charred-fish';
         if (able && countedSuccess(p.cooksTried[slot.item], Math.min(COOK_BASE + lvl + (atHearth ? COOK_HEARTH_BONUS : 0), COOK_CAP))) {
           p.inventory[inp.slot] = { item: cooked, qty: 1 };
           awardXp(p, 'shorecraft', deep ? XP_COOK_DEEP : XP_COOK, 'cook');

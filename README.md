@@ -2,7 +2,7 @@
 
 *A world with a constitution instead of an owner.*
 
-*Release 1.0.6 · protocol spec v1.05 · consensus spec v1.10 · rules hash `b062f5663217a093`…
+*Release 1.0.6 · protocol spec v1.05 · consensus spec v1.10 · rules hash `90eb2be6fc000eb4`…
 These four move together; a change to any one of them is a new release, and a
 change to the constitution is a new world.*
 
@@ -33,7 +33,7 @@ calling when you know what you are; you will not be able to take it back.
 | **/deluxe** | the 3D window |
 | **/photo** | the painterly window. Same world, golden hour |
 | **/map** | the living chart, computed in your browser from the seed. If the chart and the world ever disagreed, one of them would be in breach of the constitution |
-| **/hiscores** | ranked by trade, and by calling within it. Every rank is arithmetic anyone can redo |
+| **/standings** | ranked by trade, and by calling within it. Every rank is arithmetic anyone can redo |
 | **/board** | arrangements with people who are not standing next to you, signed with the same key that swings your axe |
 | **/manual** | how everything works, in the world's own terms |
 
@@ -199,7 +199,7 @@ Some things on the island are not in this file on purpose.
 | `worldgen-expanse7.mjs` | Tallyholm: the island as pure functions of the seed |
 | `worldgen-any.mjs` | which landscape a founding record describes |
 | `window-web.html` · `window-3d.html` · `window-photo.html` | three windows, one world |
-| `site/` | the map, hiscores, board, manual, served by the pillar |
+| `site/` | the map, standings, board, manual, served by the pillar |
 | `sdk.mjs` · `session.mjs` | build your own window or executor |
 | `advsim.mjs` | the adversarial network simulator |
 

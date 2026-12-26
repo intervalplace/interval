@@ -5804,13 +5804,13 @@ const PRICES = {
   'gold-bar': 320, 'gold-helm': 2800, 'gold-plate': 4200, ironbark: 9,
   'great-hatchet': 520, 'great-pickaxe': 520, rod: 10, 'ironbark-rod': 120,
   'heartwood-rod': 300, heartwood: 15, 'deep-fish': 11, 'cooked-deep-fish': 22,
-  'burnt-deep-fish': 1, 'fire-siphon': 1450, 'hollow-bow': 45, 'great-mell': 5200,
-  bread: 9, 'burnt-bread': 1, flour: 6, saltpetre: 14, gunpowder: 60, planks: 5,
+  'charred-deep-fish': 1, 'fire-siphon': 1450, 'hollow-bow': 45, 'great-mell': 5200,
+  bread: 9, 'charred-bread': 1, flour: 6, saltpetre: 14, gunpowder: 60, planks: 5,
   'iron-ore': 4, 'holy-water': 90, 'grave-silver': 700, spade: 260, 'fire-arrows': 12,
   'salt-fish': 11, 'salt-deep-fish': 30, 'gold-chain': 3900, 'bone-staff': 880,
   charter: 240, 'bare-blade': 55, 'oak-logs': 6, coal: 12, charcoal: 12, brimstone: 46,
   'iron-javelin': 3, 'steel-javelin': 6, 'quick-javelin': 12, eel: 7, 'cooked-eel': 13,
-  'smoked-eel': 30, 'burnt-eel': 1, iron: 5, 'steel-sword': 60, 'steel-helm': 45,
+  'smoked-eel': 30, 'charred-eel': 1, iron: 5, 'steel-sword': 60, 'steel-helm': 45,
   'steel-plate': 110, 'steel-dagger': 40, 'steel-spear': 48, 'steel-hatchet': 44,
   'steel-pickaxe': 44, 'oak-rod': 40, 'deep-broth': 24, 'heartwood-bow': 540,
   'quick-stone': 20, 'iron-sword': 15, 'iron-hatchet': 10, 'iron-pickaxe': 10,
@@ -5951,7 +5951,7 @@ function itemSprite(item) {
       glint(12.6, 20.4); break }
     case 'raw-fish': fish('#a8cce4', '#4a7ba3', '#6f9dc2'); break
     case 'cooked-fish': fish('#f0c284', '#b0763a', '#d49a5e'); break
-    case 'burnt-fish': fish('#57504a', '#2e2926', '#453e3a'); break
+    case 'charred-fish': fish('#57504a', '#2e2926', '#453e3a'); break
     case 'bones': {
       shade()
       const bone = (x0, y0, x1, y1) => {

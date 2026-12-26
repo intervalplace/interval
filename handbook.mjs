@@ -819,7 +819,7 @@ page('', `
 // it ever needed to be.
 const TIER_ORDER = ['bare', 'iron', 'steel', 'quick', 'quick', 'great', 'gold',
   'shell', 'bone', 'horn', 'hollow', 'sigil', 'dragon', 'heartwood', 'ironbark',
-  'oak', 'old', 'king', 'crab', 'raw', 'cooked', 'smoked', 'salt', 'burnt',
+  'oak', 'old', 'king', 'crab', 'raw', 'cooked', 'smoked', 'salt', 'charred',
   'deep', 'fire', 'holy', 'grave']
 const TIER_RANK = Object.fromEntries(TIER_ORDER.map((t, i) => [t, i]))
 const parts = (id) => {
@@ -1871,7 +1871,7 @@ page('', `
          defends nothing, and it does nothing at all. It is the only object in
          this world whose entire purpose is that somebody can see you have
          one.`],
-       ['burnt fish', `What cooking gives you when it fails, which at first is
+       ['charred fish', `What cooking gives you when it fails, which at first is
          most of the time. It feeds nobody and sells for nothing. The rate
          falls as shorecraft rises, so the failures are the lesson.`],
       ].map(([k, why]) => `<tr>

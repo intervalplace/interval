@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 // Suites live beside engine.js in the repo. In this archive they are in
 // test/, so root walks up one. Delete this line when you drop them in.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const page = fs.readFileSync(path.join(root, 'site', 'hiscores.html'), 'utf8')
+const page = fs.readFileSync(path.join(root, 'site', 'standings.html'), 'utf8')
 
 // Pull the real source out of the page rather than restating it here: a copy
 // would pass forever after the page changed.

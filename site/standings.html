@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hiscores: Interval</title>
+<title>Standings: Interval</title>
 <link rel="stylesheet" href="/site/site.css"><link rel="stylesheet" href="/site/paper.css"></head><body>
 <svg id="skillsprite" xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><!-- §5m: ONE SYMBOL PER TRADE. The merge from eighteen skills to nine
      mapped several old icons onto each new id, and SVG uses only the first
@@ -15,7 +15,7 @@
      --><symbol id="sk-woodcraft" viewBox="0 0 32 32"><g stroke="#1a120a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M9 28 L21 8" stroke="#5a3d22" stroke-width="3.6"/><path d="M9 28 L21 8" stroke="#8a6f45" stroke-width="2" /><path d="M17 5 Q27 3 28 14 L21 14 L19 10 Z" fill="#b9c0c8"/><path d="M21 6.5 Q25 6 26 11" fill="none" stroke="#eef1f4" stroke-width="1"/></g></symbol><symbol id="sk-earthcraft" viewBox="0 0 32 32"><g stroke="#1a120a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 27 Q6 19 13 18 Q21 16 27 21 Q30 25 28 28 Z" fill="#7f8790"/><path d="M9 22 Q14 20 18 21" fill="none" stroke="#a9b0b8" stroke-width="1"/><path d="M11 24 L21 6" stroke="#5a3d22" stroke-width="3.4"/><path d="M11 24 L21 6" stroke="#8a6f45" stroke-width="1.8"/><path d="M9 6 Q20 1 30 10 Q20 6 10 9 Z" fill="#b9c0c8"/></g></symbol><symbol id="sk-shorecraft" viewBox="0 0 32 32"><g stroke="#1a120a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M5 12 Q12 4 21 10 L27 6 L26 16 L21 13 Q12 19 5 12 Z" fill="#4a6fa5"/><circle cx="10" cy="10.5" r="1.2" fill="#1a120a" stroke="none"/><path d="M8 13 Q14 15 19 12" fill="none" stroke="#8fb0dc" stroke-width="1"/><path d="M16 29 Q9 27 11 21 Q13 24 15 22 Q15 18 18 17 Q18 21 21 22 Q24 25 16 29 Z" fill="#e2b63e"/><path d="M16 27 Q13 25 15 23 Q17 24 16 27 Z" fill="#c06a2a" stroke="none"/></g></symbol><symbol id="sk-hearthcraft" viewBox="0 0 32 32"><g stroke="#1a120a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M7 20 L25 20 L23 29 L9 29 Z" fill="#8a6f45"/><path d="M6 18 L26 18 L26 21 L6 21 Z" fill="#6a5434"/><path d="M16 18 L16 9" stroke="#3e6a22" stroke-width="2"/><path d="M16 12 Q9 11 8 5 Q14 5 16 11 Z" fill="#5f9a48"/><path d="M16 10 Q22 7 25 3 Q24 10 16 12 Z" fill="#7fb85a"/></g></symbol><symbol id="sk-prowess" viewBox="0 0 32 32"><g stroke="#1a120a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M6 5 L26 5 L26 15 Q26 24 16 29 Q6 24 6 15 Z" fill="#7f8790"/><path d="M8.5 7.5 L23.5 7.5 L23.5 15 Q23.5 21 16 26 Q8.5 21 8.5 15 Z" fill="#9aa2ab" stroke="none"/><path d="M16 2 L16 22" stroke="#5a3d22" stroke-width="0" /><path d="M14.6 3 L17.4 3 L17.4 18 L14.6 18 Z" fill="#ded6be"/><path d="M11 17 L21 17 L21 19.4 L11 19.4 Z" fill="#c9a24a"/><path d="M14.8 19.4 L17.2 19.4 L17.2 24 L14.8 24 Z" fill="#8a6f45"/></g></symbol><symbol id="sk-mourning" viewBox="0 0 32 32"><g stroke="#1a120a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(40 16 16)"><path d="M14.2 6 L17.8 6 L17.8 26 L14.2 26 Z" fill="#ded6be"/><circle cx="13.6" cy="5.4" r="2.6" fill="#ded6be"/><circle cx="18.4" cy="5.4" r="2.6" fill="#ded6be"/><circle cx="13.6" cy="26.6" r="2.6" fill="#ded6be"/><circle cx="18.4" cy="26.6" r="2.6" fill="#ded6be"/></g><g transform="rotate(-40 16 16)"><path d="M14.2 6 L17.8 6 L17.8 26 L14.2 26 Z" fill="#cfc6ac"/><circle cx="13.6" cy="5.4" r="2.6" fill="#cfc6ac"/><circle cx="18.4" cy="5.4" r="2.6" fill="#cfc6ac"/><circle cx="13.6" cy="26.6" r="2.6" fill="#cfc6ac"/><circle cx="18.4" cy="26.6" r="2.6" fill="#cfc6ac"/></g></g></symbol><symbol id="sk-marksmanship" viewBox="0 0 32 32"><g stroke="#1a120a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M10 3 Q26 16 10 29" fill="none" stroke="#5a3d22" stroke-width="3.4"/><path d="M10 3 Q26 16 10 29" fill="none" stroke="#a4814f" stroke-width="1.8"/><path d="M10 3 L10 29" fill="none" stroke="#e8e2d0" stroke-width="0.9"/><path d="M4 16 L27 16" stroke="#8a6f45" stroke-width="1.6"/><path d="M27 16 L22.5 13 L22.5 19 Z" fill="#b9c0c8"/><path d="M4 16 L2 13 M4 16 L2 19 M6.5 16 L4.5 13 M6.5 16 L4.5 19" fill="none" stroke="#c0392b" stroke-width="1.2"/></g></symbol><symbol id="sk-sorcery" viewBox="0 0 32 32"><g stroke="#1a120a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M16 2 L19 12.6 L30 16 L19 19.4 L16 30 L13 19.4 L2 16 L13 12.6 Z" fill="#e2b63e"/><path d="M16 7 L17.6 14.4 L25 16 L17.6 17.6 L16 25 L14.4 17.6 L7 16 L14.4 14.4 Z" fill="#fff0b0" stroke="none"/><circle cx="16" cy="16" r="2" fill="#fffbe6" stroke="none"/></g></symbol><symbol id="sk-wayfaring" viewBox="0 0 32 32"><g stroke="#1a120a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M9 4 L9 29" stroke="#5a3d22" stroke-width="3.2"/><path d="M9 4 L9 29" stroke="#8a6f45" stroke-width="1.6"/><path d="M10 5 L26 6 L22 10.5 L26 15 L10 14 Z" fill="#e2b63e"/><path d="M11 7 L22 7.6" fill="none" stroke="#fff0b0" stroke-width="1"/><path d="M5 29 L15 29" stroke="#5a3d22" stroke-width="2.4"/></g></symbol></svg>
 <script src="/site/nav.js"></script>
 <div class="page"><main class="stone">
-  <h1>Hiscores</h1>
+  <h1>Standings</h1>
   <p class="tagline">Every rank on this page is cryptographically provable. No exceptions,
   no appeals: and nobody to appeal to. A rank here is arithmetic anybody can redo from
   signed inputs and certified history, so it is yours rather than this server's, and it
@@ -154,7 +154,7 @@ const CALLINGS_OF = {
 let CALLING = null   // null = every citizen at this trade, sworn or not
 
 // Two controls for one choice. A wall of seventeen buttons pushed the actual
-// rankings off the bottom of a phone: someone opening a hiscores page wants to
+// rankings off the bottom of a phone: someone opening the standings wants to
 // see ranks, not a menu. So narrow screens get a single line that collapses
 // into the native picker, and wide ones keep the families laid out where there
 // is room for them. Both write to VIEW; whichever is visible is the one in use.
@@ -757,7 +757,7 @@ async function loadRaces() {
   } catch (e) { el.textContent = e.message }
 }
 
-// A link can name a citizen: /hiscores?citizen=<key>. The board uses this, so
+// A link can name a citizen: /standings?citizen=<key>. The board uses this, so
 // a reader can check a post's claim against the world as it is NOW rather than
 // as it was when the post was written.
 try {

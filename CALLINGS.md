@@ -308,7 +308,7 @@ citizen did for somebody else, it is minted only by an apprentice finishing, and
 every entry is backed by signatures anybody may replay.
 
 **Callings do not need a board of their own**: they already have one, as a
-filter under the trade, and the reasoning in `site/hiscores.html` still holds:
+filter under the trade, and the reasoning in `site/standings.html` still holds:
 seventeen equal buttons is a wall, and a berserker and a warden take opposite
 bargains that one column measures neither of. What changed is that the filter
 now partitions the deep end of every trade board cleanly, because above fifty

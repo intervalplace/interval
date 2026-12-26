@@ -614,7 +614,7 @@ pillar therefore serves the practice founding already marked, so that a window
 which does nothing at all still shows a resident where they are.
 
 **And a citizen need not believe any window.** A soul in Nought has no citizen
-in the world: their key is in no `players`, on no hiscore, in no other window.
+in the world: their key is in no `players`, in no standings, in no other window.
 That is checkable from anywhere, by anyone, without trusting the page they are
 looking at, and a window SHOULD say so plainly rather than ask to be believed.
 It is the only assurance here that survives a window being wrong on purpose.
@@ -784,7 +784,7 @@ pretends to. §0g is convention, and convention is sufficient for what it is for
   at all, and an unfurnished Nought is a practice ground where almost nothing
   can be practised. It costs nobody anything: none of it crosses.
 - A window SHOULD tell a resident how to check without it: their key holds no
-  citizen in the world, on any hiscore, in any other window. An assurance that
+  citizen in the world, in any standings, in any other window. An assurance that
   depends on the window making it is worth nothing against a window that lies.
 - A window SHOULD show the resident THE OTHER WORLD while they stand in this
   one: Tallyholm's live tick and how many citizens are in it. A newcomer cannot
@@ -3877,7 +3877,7 @@ tick:
 1. `r = roll(beacon, playerId, "cook")`, uniform in [0, 255].
 2. `T = 64 + 2 * level(cooking)`, capped at 240. Success iff `r < T`.
 3. Success: the slot becomes `cooked-fish`; award 30 cooking XP.
-4. Failure: the slot becomes `burnt-fish`; no XP.
+4. Failure: the slot becomes `charred-fish`; no XP.
 
 Either way the raw fish is consumed: cooking destroys supply. Burn
 rate falls as the skill grows, exactly like the classic curve.
@@ -4532,7 +4532,7 @@ a fixed number, a slower way of saying what the trade board says. It is kept
 because the waystones and the hood are tuned against it, not because it ranks
 anything the nine do not.
 
-**The hiscores gain a `raised` board.** It is the only number in this world that
+**The standings gain a `raised` board.** It is the only number in this world that
 measures a thing a citizen did for somebody else, it is minted only by an
 apprentice finishing (§5w), and every entry on it is backed by signatures anybody
 may replay. No other world can offer that ranking.
@@ -4638,7 +4638,7 @@ migrate and no citizen can be handed it.
 A citizen's own trade has no ceiling and `XP_TABLE` runs to 210, so
 there is **no completion state**: you finish becoming who you are in
 about a month, and then you compete for ever against everyone else who
-chose the same trade. The hiscores already hold that.
+chose the same trade. The standings already hold that.
 
 The levels themselves did nothing but count. Measured from the gather
 formula, **105 is a month past mastery, 110 is three, 120 is sixteen**,
@@ -6425,7 +6425,7 @@ asking, and the bow costs blood.
 strongroom.
 
 This world is against hidden power: names are public, standing is public,
-the hiscores are public. A unique weapon locked in a vault would be the one
+the standings are public. A unique weapon locked in a vault would be the one
 thing in it nobody could see and nobody could reach, and its holder would
 carry the status with none of the risk. So the bow lives in a pack or it
 lies on the ground. Whoever has it carries it everywhere, into every fight
