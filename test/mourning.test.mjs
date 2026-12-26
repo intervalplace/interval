@@ -66,3 +66,14 @@ test('at mastery the two dearest do', () => {
   assert.equal(kept.length, 2, 'mastery holds two')
   assert.ok(kept.includes('quick-sword') && kept.includes('logs'))
 })
+
+// §6c-iii: AND THE NEWLY ARRIVED KEEP ONE THING. A newcomer spends twenty of
+// twenty-two gold on a hatchet; if one death took it they had no way to earn
+// another alone. Under standing thirty the dearest priced thing comes home.
+test('a newcomer keeps their dearest priced thing, and only that', () => {
+  const w = worldWith(null)
+  const b = w.players[bob.playerId]
+  b.inventory[0] = { item: 'iron-hatchet', qty: 1 }
+  b.inventory[1] = { item: 'logs', qty: 1 }
+  assert.deepEqual(killBob(w), ['iron-hatchet'], 'the hatchet comes home and the logs do not')
+})

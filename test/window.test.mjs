@@ -2765,7 +2765,9 @@ test('a right-click reaches what is under a creature, and the glass opens a list
   const glass = handler.indexOf("if (n.type === 'looking-glass') {")
   assert.ok(glass > 0, 'the looking-glass branch has moved')
   const gb = handler.slice(glass, glass + 2600)
-  assert.match(gb, /intent = \{ kind: 'walk'/,
+  // `use` walks there and then opens it, which is the walk this asked for and
+  // the second click it left you to make
+  assert.match(gb, /intent = \{ kind: '(walk|use)'/,
     'the glass tells you to stand at it and does not walk you there')
   assert.match(gb, /chooseAction\(\[/, 'the glass still changes your face with no choice')
   assert.match(gb, /the face you were born with/,

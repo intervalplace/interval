@@ -614,7 +614,7 @@ body:not(.at-door) #feed { flex: 1 1 auto; min-height: 110px; }
          gave no way to swear one. -->
     <div id="mystint" style="font-size:11px;color:var(--dim);cursor:pointer;
       padding:3px 0;border-bottom:1px solid var(--edge);margin-bottom:3px"></div>
-    <h2 id="friendsh" style="display:none">Names you keep</h2><div id="friends" style="font-size:12px"></div>
+    <h2 id="friendsh" style="display:none">People you know</h2><div id="friends" style="font-size:12px"></div>
     <h2 id="wornh">Worn</h2><div id="worn"></div>
     <!-- §5t-iii: and how you swing sits under the hand it applies to, rather
          than four lines above in a header that no longer exists. -->
@@ -8244,7 +8244,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b160'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b163'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8470,17 +8470,31 @@ function _noteFrameErr(what, err) {
 // object. The whole reason the engine asks is that taking another citizen's
 // goods should be the first kind of decision.
 //
-// A citizen who has not claimed a name is their first six characters, which is
-// what every other panel in this window calls them. A dropper the state no
-// longer holds -- gone, or archived -- is "a citizen who is no longer here",
-// because that is true and "somebody" is not: somebody, specifically, left
-// these.
+// A citizen who has not claimed a name is called by their given name (§5a-ii),
+// and so is a dropper the state no longer holds -- gone, or archived -- since
+// the given name needs nothing but the key. Somebody, specifically, left these.
+// (This read `s`, which exists only inside the tick handler, so asking from
+// anywhere else threw.)
 let _askBox = null
-const dropperName = (by) => {
-  if (typeof by !== 'string') return null
-  const q = s.players?.[by]
-  if (!q) return 'a citizen who is no longer here'
-  return callName(q, by)
+const dropperName = (by) => (typeof by === 'string' ? callName(world?.players?.[by], by) : null)
+// TAKING SOMETHING OFF THE GROUND, however it was pressed. Three paths sent
+// the pickup with confirm false whatever lay there, and the engine refuses
+// somebody else's things without it, so a killer standing on the arrows of the
+// citizen they had just killed clicked and clicked and nothing came up while
+// the feed said "You pick up the arrows". The walk-to-it path asked first and
+// confirmed; now every path does.
+function takeGround(gid, g3) {
+  if (g3.sealedBy && g3.by !== myId) { feed('That is sealed for whoever lost it.'); return }
+  const theirs = typeof g3.by === 'string' && g3.by !== myId
+  if (!theirs) {
+    send({ do: 'pickup', groundId: gid, confirm: false })
+    feed('You pick up the ' + say1(g3.item) + '.')
+    return
+  }
+  askTake(g3, world?.players?.[myId]?.aided === true, () => {
+    send({ do: 'pickup', groundId: gid, confirm: true })
+    feed('You take the ' + say1(g3.item) + '. They were ' + (dropperName(g3.by) ?? 'not yours') + '\u2019s.')
+  })
 }
 function askTake(g2, alreadyAided, onYes) {
   if (_askBox) return                                   // one question at a time
@@ -9505,7 +9519,8 @@ const callName = (p, id) => p?.name ?? givenName(id)
 const givenNameOrName = (id) => callName(world?.players?.[id], id)
 const CALLING_LINE_W = {
   banker: 'She keeps the ledger, and the vault behind it.',
-  merchant: 'He buys what you carry in and sells it on.',
+  // keepers buy nothing in this world (§6l); this said he did
+  merchant: 'He knows what everything here is worth, and buys none of it.',
   miller: 'The stones turn whether or not there is anything to grind.',
   shepherd: 'She counts them twice, and is right the second time.',
   mourner: 'He has laid down more of us than he can name.',
@@ -9993,6 +10008,19 @@ let _pressLook = null
 let _pressLookAs = null
 // §7ek: the node a menu option named, while that option re-runs the press.
 let _onlyNode = null
+// ONE CLICK, NOT TWO. A counter, a bank booth or a stall walked you up to it
+// and stopped, and a second click did the thing. `use` walks there and then
+// presses the thing exactly as a click beside it would have.
+let _pressTileAt = null
+function pressNodeNow(id) {
+  const n = world?.nodes?.[id]
+  if (!n) return
+  _pressTileAt = { x: n.x, y: n.y }; _onlyNode = id
+  try { worldPress({ type: 'mousedown', button: 0, clientX: -99999, clientY: -99999,
+    preventDefault() {}, stopPropagation() {} }, true) }
+  finally { _pressTileAt = null; _onlyNode = null; settleFlash(); _pressTile = null
+    _pressName = null; _pressLook = null; _pressLookAs = null }
+}
 // `closest` is an ELEMENT method and a pointer event does not always carry
 // one: a synthetic event, or one that lands on the document or the window
 // itself, has a target with no such function and the handler throws. Both
@@ -10750,7 +10778,21 @@ async function ensureNought(live) {
       fetch(api('/nought/world.json'), { cache: 'no-cache' }),
     ])
     if (!tRes.ok || !mRes.ok || !res.ok) throw new Error('the founding was not served')
-    mod.registerTerrainTable(E2, mod.parseTerrainTable(await tRes.arrayBuffer(), await mRes.json()))
+    const tMeta = await mRes.json()
+    mod.registerTerrainTable(E2, mod.parseTerrainTable(await tRes.arrayBuffer(), tMeta))
+    // §63: AND WHAT THE PLACES ARE CALLED, so a keeper here says "at Millbrook"
+    // as one in Tallyholm does. The table carries the ground and not the names;
+    // this window was told the towns, the locales and the countries already,
+    // and answers in the generator's order (placeOf): a town, then a locale,
+    // then the country.
+    if (E2.TERRAINS?.[tMeta.generator]) E2.TERRAINS[tMeta.generator].place = (g, x, y) => {
+      for (const t of ssE()) if (t.name && Math.abs(x - t.x) <= (t.w >> 1) + 3 && Math.abs(y - t.y) <= (t.h >> 1) + 3)
+        return { name: t.name, country: false }
+      const L = localeToldAt(x, y)
+      if (L) return { name: L, country: false }
+      const r = regionNameAt(x, y)
+      return r ? { name: r, country: true } : null
+    }
     const st = await res.json()
     // §0: CHECK WHAT WE WERE HANDED. A practice world is a different world by
     // id, and a pillar that served the REAL founding here would have this
@@ -11993,7 +12035,7 @@ function _onState(s, worldId, local) {
     else if ((intent.kind === 'prowess' || intent.kind === 'pvpattack') && dryWeapon(me)) {
       feed(dryLine(dryWeapon(me))); intent = null
     }
-    else if ((intent.kind === 'gather' || intent.kind === 'prowess' || intent.kind === 'gatherfire' || intent.kind === 'anvilgo' || intent.kind === 'meet' || intent.kind === 'plant' || intent.kind === 'harvest' || intent.kind === 'pvpattack')
+    else if ((intent.kind === 'gather' || intent.kind === 'prowess' || intent.kind === 'gatherfire' || intent.kind === 'anvilgo' || intent.kind === 'meet' || intent.kind === 'plant' || intent.kind === 'harvest' || intent.kind === 'pvpattack' || intent.kind === 'use')
              && ((intent.kind === 'prowess' || intent.kind === 'pvpattack')
                ? meleeReaches(me, goal)
                : Math.abs(me.x - goal.x) + Math.abs(me.y - goal.y) === 1)) {
@@ -12010,6 +12052,7 @@ function _onState(s, worldId, local) {
       }
       else if (intent.kind === 'anvilgo') { smithBest(me); intent = null }
       else if (intent.kind === 'meet') { openTrade(intent.id); intent = null }
+      else if (intent.kind === 'use') { const u = intent.id; intent = null; pressNodeNow(u) }
       else { // at the fire: start cooking if there's anything raw
         const i = me.inventory.findIndex(sl => sl && isRawFoodW(sl.item))
         if (i !== -1) { intent = { kind: 'cookall' }; feed('You start cooking your catch\u2026') }
@@ -12020,19 +12063,9 @@ function _onState(s, worldId, local) {
       const g2 = s.ground[intent.id]
       if (!g2) intent = null
       else if (me.x === g2.x && me.y === g2.y) {
-        const theirs = typeof g2.by === 'string' && g2.by !== myId
         const gid = intent.id
         intent = null
-        if (theirs) {
-          askTake(g2, me.aided === true, () => {
-            send({ do: 'pickup', groundId: gid, confirm: true })
-            feed('You take the ' + g2.item.replace(/-/g, ' ') + '. They were '
-              + (dropperName(g2.by) ?? 'not yours') + '\u2019s.')
-          })
-        } else {
-          send({ do: 'pickup', groundId: gid, confirm: false })
-          feed('You pick up the ' + g2.item.replace(/-/g, ' ') + '.')
-        }
+        takeGround(gid, g2)
       } else stepToward(s, me, g2, false)
     } else {
       stepToward(s, me, goal, intent.kind !== 'walk')
@@ -12052,8 +12085,17 @@ function _onState(s, worldId, local) {
     const justFell = (me.deadUntil ?? 0) > (old.deadUntil ?? 0)
     const justWoke = old.deadUntil !== undefined && me.deadUntil === undefined
     const died = justFell || justWoke
+    // WHAT IS GONE AND WHAT IS NOT, said once, on waking: a newcomer who
+    // loses their only hatchet has to know whether they still have it, and
+    // that their gold and vaults are untouched.
+    if (justWoke) {
+      const kept = (me.inventory ?? []).filter(Boolean).map((it) => say1(it.item))
+      feed('You wake in Anchor. What you carried is gone'
+        + (kept.length ? ', except ' + kept.join(' and ') : '')
+        + '. Your gold, your vaults and everything you have learned are as you left them.')
+    }
     if (justFell) {
-      feed('Oh dear, you are dead. You awaken at the crossroads; your bank remembers what your hands forgot.')
+      feed('You have died.')
       if (!sample('death', 0.45)) {
         tone(160, 0.5, { type: 'sawtooth', vol: 0.05, glide: 60 })
         tone(110, 0.7, { type: 'sine', vol: 0.06, glide: 50, at: 0.2 })
@@ -20791,20 +20833,28 @@ function panel(s) {
     const open = st && world.tick >= st.from && world.tick < st.to
     if (!cap) { ms.style.display = 'none' } else {
       ms.style.display = 'block'
+      // IN PLAIN WORDS. "Swear a length of presence" and "you are sworn" were
+      // the constitution's words for a simple thing: saying you will be around
+      // for a while, so the people who know you can come and find you.
+      //
+      // AND IN REAL MINUTES. An interval is one second, and this counted a
+      // hundred to the minute, so "fifteen minutes" promised twenty-five.
       if (open) {
         const left = st.to - world.tick
-        ms.textContent = 'you are sworn for about ' + (Math.max(5, Math.round(left / 300) * 5)) + ' more minutes'
-        ms.onclick = () => feed('The promise you are keeping is the promise you made. '
-          + 'There is no verb for quietly extending it while it runs.')
+        ms.textContent = 'you said you\u2019d be around for about ' + (Math.max(5, Math.round(left / 300) * 5)) + ' more minutes'
+        ms.onclick = () => feed('You said you\u2019d be around, and that stands until the time is up. '
+          + 'Then you can say it again.')
       } else {
-        ms.textContent = 'swear a length of presence'
+        ms.textContent = 'say you\u2019ll be around'
         ms.onclick = () => {
           // the three lengths anybody means, each bounded by the founding
-          const mins = [15, 30, 60].map((m) => Math.min(cap, m * 100)).filter((n, i, a) => a.indexOf(n) === i)
+          const mins = [15, 30, 60].map((m) => Math.min(cap, m * 60)).filter((n, i, a) => a.indexOf(n) === i)
+          const say = (n) => n >= 3600 ? 'an hour' : n >= 1800 ? 'half an hour' : Math.round(n / 60) + ' minutes'
           chooseAction([
-            ...mins.map((n) => ({ label: 'swear ' + Math.round(n / 100) + ' minutes',
+            { head: 'say you\u2019ll be around' },
+            ...mins.map((n) => ({ label: 'for ' + say(n),
               act: () => { send({ do: 'stint', n })
-                feed('You swear ' + Math.round(n / 100) + ' minutes. Anybody who keeps your name can see it.') } })),
+                feed('You say you\u2019ll be around for ' + say(n) + '. Everyone who knows you can see it.') } })),
             { label: 'not now', act: () => {} },
           ])
         }
@@ -20835,9 +20885,9 @@ function panel(s) {
         const st = them.stint
         if (st && t >= st.from && t < st.to) {
           const left = st.to - t
-          mark = left < 300 ? 'sworn, ending' : 'sworn ~' + (Math.round(left / 300) * 5) + 'm'
+          mark = left < 300 ? 'around a little longer' : 'around ~' + (Math.round(left / 300) * 5) + ' more min'
         } else if (g?.ceiling && ceilLeftOf(them, g, t) <= 0) {
-          mark = 'stood down'
+          mark = 'done for today'
         }
       }
       return '<div style="display:flex;justify-content:space-between;padding:1px 0">'
@@ -22313,16 +22363,15 @@ function socialOpts(pid, p, me) {
   const out = []
   if (mine.includes(pid)) {
     out.push({ label: 'forget ' + nm, act: () => {
-      send({ do: 'unfriend', targetId: pid }); feed('You will not keep ' + nm + '\u2019s name.') } })
+      send({ do: 'unfriend', targetId: pid }); feed('You let ' + nm + ' go from the people you know.') } })
   } else {
     out.push({ label: 'remember ' + nm, act: () => {
       if (d > FRIEND_RANGE) {
-        feed('You have not been anywhere with ' + nm + '. To keep somebody\u2019s name '
-          + 'you must have stood where they were standing.')
+        feed('You have to be near ' + nm + ' to remember them.')
         return
       }
-      if (mine.length >= 64) { feed('You keep sixty-four names already. Forget one first.'); return }
-      send({ do: 'befriend', targetId: pid }); feed('You will remember ' + nm + '.')
+      if (mine.length >= 64) { feed('You know sixty-four people already. Forget one first.'); return }
+      send({ do: 'befriend', targetId: pid }); feed('You will remember ' + nm + '. They are in the people you know, under More.')
     } })
   }
   if (me.following === pid) {
@@ -23049,7 +23098,7 @@ function invOptions(i) {
   // "a keeper would have paid more", from when keepers bought things. None do.
   const alchSp = (SPELLBOOK[bookOf(meNow)] ?? []).find((sp) => sp.v === 'transmute')
   const alchOpt = !(it.item in PRICES) || !alchSp || castable(alchSp, meNow, world) ? [] : [{
-    label: 'transmute',
+    label: 'turn into gold',
     act: () => { send({ do: 'alch', slot: +i }); pendingAlch = { slot: +i, item: it.item, at: world.tick } },
   }]
   const tail = [...bankOpt, ...alchOpt, drop]
@@ -23582,6 +23631,10 @@ const ONE_ACTION = {
   // archery twin, and the three that are only ever READ were invisible to a
   // search for branches that act.
   bell: 'ring', butt: 'shoot', crier: 'listen',
+  // the counter, the bank and the stalls: a right click did the left click
+  // instead of offering it, so there was no way to walk up without opening
+  // the ledger. Each still opens its own full menu once you are there.
+  vault: 'use the bank', stall: 'see what is for sale', store: 'use the counter', market: 'go to the stall',
   signpost: 'read', palisade: 'look', wall: 'look',
   // §7ek: AND THE TWENTY-ONE THINGS A CITIZEN SPENDS MOST OF THEIR LIFE ON.
   //
@@ -23641,7 +23694,10 @@ function worldPress(e, asLeft) {
   // citizen sets off, with the mark to steer by. This has to be tested
   // BEFORE the world hit-test or a tap on the chart would swing an axe at
   // whatever happened to be under it in the viewport.
-  const sx = px / ZR, sy = py / ZR
+  // a press aimed at a TILE (see pressNodeNow): the camera has moved since the
+  // click, so the pixel no longer means the thing that was clicked
+  const sx = _pressTileAt ? (_pressTileAt.x + 0.5 - cam.x) * TILE : px / ZR
+  const sy = _pressTileAt ? (_pressTileAt.y + 0.5 - cam.y) * TILE : py / ZR
   const x = Math.floor(sx / TILE + cam.x), y = Math.floor(sy / TILE + cam.y)
   if (x < 0 || x >= W || y < 0 || y >= H) return
   const me = world.players[myId]; if (!me) return
@@ -23748,8 +23804,7 @@ function worldPress(e, asLeft) {
     // a spell that lands on nobody but you is cast from the book, where it is
     // chosen: there is nothing to aim, so there is nothing to click
     flashClick(meSelf.x, meSelf.y, mine9.length > 0)
-    const takeIt = ([gid, g3]) => { send({ do: 'pickup', groundId: gid, confirm: false })
-      feed('You pick up the ' + say1(g3.item) + '.') }
+    const takeIt = ([gid, g3]) => takeGround(gid, g3)
     if (!rightPress) {
       if (mine9.length) { takeIt(mine9[0]); return }
       lookAtCitizen(myId, meSelf); return
@@ -23821,8 +23876,7 @@ function worldPress(e, asLeft) {
         ...(mayGambit ? [{ label: 'spend your gambit on it', act: gamb9 }] : []),
         { label: 'attack', act: () => goForMob(id) },
         ...pile.slice(0, 5).map(([gid, g3]) => ({ label: 'take the ' + say1(g3.item),
-          act: () => { send({ do: 'pickup', groundId: gid, confirm: false })
-            feed('You pick up the ' + say1(g3.item) + '.') } })),
+          act: () => takeGround(gid, g3) })),
         { label: 'look at the ' + say1(m.type), act: () => lookAtMob(m) },
       ])
       return
@@ -24119,9 +24173,7 @@ function worldPress(e, asLeft) {
         // said "look into it", so a newcomer told to click the fountain and
         // reaching for the right button saw no way out at all
         chooseAction([{ label: (n.type === 'fountain' && inNought) ? 'go through to Tallyholm' : ONE_ACTION[n.type],
-          act: () => { _onlyNode = id
-            try { worldPress(e, true) }
-            finally { _onlyNode = null; settleFlash(); _pressTile = null; _pressName = null; _pressLook = null; _pressLookAs = null } } },
+          act: () => pressNodeNow(id) },
           // §7ek: AND A STONE THAT WILL TAKE A NAME SAYS SO HERE.
           //
           // This gate answers the right button INSTEAD of the type's own
@@ -24167,7 +24219,7 @@ function worldPress(e, asLeft) {
         // not beside it, so clicking the glass from two tiles away looked
         // like a thing that does not work at all.
         if (!adjG) {
-          intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+          intent = { kind: 'use', id }
           feed('A tall glass, clouded at the edges. You make for it.')
           nudgeIntent()
           return
@@ -24250,6 +24302,9 @@ function worldPress(e, asLeft) {
         smithBest(me); return
       }
       // 6ch: the standing stone, and the recall it offered, are gone.
+      // §63: talk carries two tiles; further than that, walk up first
+      const farTalk = (q) => Math.max(Math.abs(me.x - q.x), Math.abs(me.y - q.y)) > 2
+      if ((n.type === 'guard' || n.type === 'smith' || n.type === 'keeper') && farTalk(n)) { intent = { kind: 'use', id }; return }
       if (n.type === 'guard') { feed('The guard nods.'); send({ do: 'talk', nodeId: id }); return }
       if (n.type === 'smith') { feed('The smith gestures at the anvil.'); send({ do: 'talk', nodeId: id }); return }
       if (n.type === 'well') {
@@ -24342,7 +24397,7 @@ function worldPress(e, asLeft) {
                   act: () => {
                     if (brandM) { feed('No keeper will take your money while the mark is on you.'); return }
                     if (purseM < n.ask) { feed('It is ' + n.ask + ' gold and you have ' + purseM + '.'); return }
-                    if (!adj) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+                    if (!adj) { intent = { kind: 'use', id }
                       feed('You make for the stall.'); return }
                     send({ do: 'buy', item: good })
                     feed('You buy the ' + say1(good) + ' for ' + n.ask + ' gold.') } }]
@@ -24374,7 +24429,7 @@ function worldPress(e, asLeft) {
         // other work in the world does it this way.)
         const meO = world.players[myId]
         if (!adj(n)) {
-          intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+          intent = { kind: 'use', id }
           feed('The ossuary. Bones laid here are worth more than bones laid in a field.')
           return
         }
@@ -24424,7 +24479,7 @@ function worldPress(e, asLeft) {
         // §5u: five quick-stone under the weighted beam, one quick-grit out.
         // Six floors in the crags and no verb could reach them.
         if (!adj(n)) {
-          intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+          intent = { kind: 'use', id }
           feed('A crushing floor: a weighted beam under a roof. Magic-stone does not melt, it shatters.')
           return
         }
@@ -24441,7 +24496,7 @@ function worldPress(e, asLeft) {
       }
       if (n.type === 'bellwork' || n.type === 'bell') {
         if (!adj(n)) {
-          intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+          intent = { kind: 'use', id }
           feed(n.type === 'bell' ? 'The bell.' : 'The bellwork. It wants hands on the rope.')
           return
         }
@@ -24456,7 +24511,7 @@ function worldPress(e, asLeft) {
         // §7dp: once in a life, and never again. A menu rather than a tap,
         // because `barrowed` is permanent and a mis-tap must not spend it.
         if (!adj(n)) {
-          intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+          intent = { kind: 'use', id }
           feed('A barrow hoard. Whatever is in it, you may take from it once in your life.')
           return
         }
@@ -24481,7 +24536,7 @@ function worldPress(e, asLeft) {
         return
       }
       if (n.type === 'ferry') {
-        if (!adj(n)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }; feed('A quay, and a boat at it.'); return }
+        if (!adj(n)) { intent = { kind: 'use', id }; feed('A quay, and a boat at it.'); return }
         // §7ep-iii: AND IT SAYS WHY IT WILL NOT GO.
         //
         // "I click sail and it says in the log that I step aboard and it takes
@@ -24533,7 +24588,7 @@ function worldPress(e, asLeft) {
         // §14d: the pool only rises. `perLay` is the rate, and the window
         // offers the whole of it or one, because those are the two things
         // anybody means.
-        if (!adj(n)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+        if (!adj(n)) { intent = { kind: 'use', id }
           feed('The span, unbuilt: a pool of planks standing in the water.'); return }
         const planks = me.inventory.filter((sl) => sl?.item === 'planks').length
         const rate = Math.min(planks, PER_LAY)
@@ -24599,7 +24654,7 @@ function worldPress(e, asLeft) {
       // inventory handler; this note is here so the two are read together)
       if (n.type === 'furnace') {
         const meF = world.players[myId]
-        if (!adj(n)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+        if (!adj(n)) { intent = { kind: 'use', id }
           feed('The bloomery. Ore and coal go in; iron comes out.'); return }
         const lit = (n.fuelUntil ?? 0) > (world?.tick ?? 0)
         const ci = (meF.inventory || []).findIndex(sl => sl?.item === 'coal' || sl?.item === 'charcoal')
@@ -24728,7 +24783,7 @@ function worldPress(e, asLeft) {
       }
       if (n.type === 'sawpit') {
         const meS = world.players[myId]
-        if (!adj(n)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+        if (!adj(n)) { intent = { kind: 'use', id }
           feed('A sawpit, and a trestle over it.'); return }
         whoWorksHere(n)
         // §7co: and the sawpit says what it is FOR when you have nothing to saw.
@@ -24746,7 +24801,7 @@ function worldPress(e, asLeft) {
       if (n.type === 'landmark' && n.kind === 'mill') {
         const meM = world.players[myId]
         if (!adj(n) && !(meM.x === n.x && meM.y === n.y)) {
-          intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+          intent = { kind: 'use', id }
           feed('The sails turn. Somewhere below them a stone is grinding.'); return }
         const gi2 = (meM.inventory || []).findIndex(sl => sl?.item === 'grain')
         if (gi2 === -1) { feed('The miller looks at your empty hands. Bring grain.'); return }
@@ -24756,7 +24811,7 @@ function worldPress(e, asLeft) {
       }
       if (n.type === 'altar') {
         const meA = world.players[myId]
-        if (!adj(n)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+        if (!adj(n)) { intent = { kind: 'use', id }
           feed('A low stone altar, worn smooth.'); return }
         const stones = (meA.inventory || []).reduce((a, sl) => a + (sl?.item === 'quick-stone' ? (sl.qty ?? 1) : 0), 0)
         if (stones < 3) { feed('The altar wants three magic-stones. You have ' + stones + '.'); return }
@@ -24764,7 +24819,7 @@ function worldPress(e, asLeft) {
         flashClick(n.x, n.y, false); return
       }
       if (n.type === 'rockfall') {
-        if (!adj(n)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+        if (!adj(n)) { intent = { kind: 'use', id }
           feed('Boulders, shoulder-high, filling the throat of the pass.'); return }
         if ((n.depletedUntil ?? 0) > (world?.tick ?? 0)) { feed('This stone is spent for now. Another, or come back.'); return }
         send({ do: 'gather', nodeId: id }); feed('You set the pick to the fall.')
@@ -24780,7 +24835,7 @@ function worldPress(e, asLeft) {
         // remember. The stall two streets away opens a list of its wares with
         // prices and reasons; the bank is the same kind of place and gets the
         // same kind of list.
-        if (!adj(n)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }; feed('You head to the bank.'); return }
+        if (!adj(n)) { intent = { kind: 'use', id }; feed('You head to the bank.'); return }
         const held = Object.entries(world.players[myId]?.vaults?.[id] ?? {})
           .filter(([, q]) => q > 0)
           .sort((a, b) => worthRank(b[0]) - worthRank(a[0]) || (a[0] < b[0] ? -1 : 1))
@@ -24834,7 +24889,7 @@ function worldPress(e, asLeft) {
         flashClick(n.x, n.y, false)
         if (!wares.length) { feed(cap1(who) + ' has nothing out.'); return }
         if (!adj(n)) {
-          intent = { kind: 'walk', x: n.x, y: n.y + 1 }
+          intent = { kind: 'use', id }
           feed('You make for ' + who + '.')
           return
         }
@@ -24871,7 +24926,7 @@ function worldPress(e, asLeft) {
       // fire, one way of cooking at it.
       if (n.type === 'hearth') {
         flashClick(n.x, n.y, false)
-        if (!adj(n)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }; feed('You make for the hearth.'); return }
+        if (!adj(n)) { intent = { kind: 'use', id }; feed('You make for the hearth.'); return }
         const rawH = me.inventory.findIndex(sl => sl && isRawFoodW(sl.item))
         const optsH = []
         if (rawH !== -1) optsH.push({ label: 'cook your catch',
@@ -24923,7 +24978,7 @@ function worldPress(e, asLeft) {
         // that says what this is, the goods, and the acts that are actually
         // available, with the ones that are not dimmed and saying why.
         flashClick(n.x, n.y, false)
-        if (!adj(n)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }; feed('You make for the counter.'); return }
+        if (!adj(n)) { intent = { kind: 'use', id }; feed('You make for the counter.'); return }
         const con = me.consignment
         if (con) {
           const carried = (con.items ?? []).map((sl, i) => ({ sl, i })).filter((e) => e.sl)
@@ -24962,7 +25017,7 @@ function worldPress(e, asLeft) {
         // (restored to its rightful scope, v0.79b: a merge had stranded
         // this block inside the DRAW loop, where adj does not exist ,
         // blanking the whole viewport the moment a watchfire drew)
-        if (!adj(n) && !(me.x === n.x && me.y === n.y)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }; return }
+        if (!adj(n) && !(me.x === n.x && me.y === n.y)) { intent = { kind: 'use', id }; return }
         const li = me.inventory.findIndex(sl => sl?.item === 'logs')
         const lit = n.fuelUntil > (world?.tick ?? 0)
         const mins = Math.max(0, Math.round((n.fuelUntil - (world?.tick ?? 0)) * 0.6 / 60))
@@ -24998,7 +25053,7 @@ function worldPress(e, asLeft) {
         // §6bq: a caravan came apart here. One slot an interval, dearest
         // first, to whoever is standing at it -- so the menu says what is on
         // it and what comes off next, and nothing about who was faster.
-        if (!adj(n) && !(me.x === n.x && me.y === n.y)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }; return }
+        if (!adj(n) && !(me.x === n.x && me.y === n.y)) { intent = { kind: 'use', id }; return }
         const load = Object.entries(n.shelf ?? {})
           .sort((A, B) => worthRank(B[0]) - worthRank(A[0]) || (A[0] < B[0] ? -1 : 1))
         const opts = []
@@ -25016,7 +25071,7 @@ function worldPress(e, asLeft) {
       }
       if (n.type === 'dedication') {
         // §6bp: what it says, what the next name costs, and who it bore.
-        if (!adj(n) && !(me.x === n.x && me.y === n.y)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }; return }
+        if (!adj(n) && !(me.x === n.x && me.y === n.y)) { intent = { kind: 'use', id }; return }
         const dg = world?.genesis?.dedication
         const price9 = dg ? Math.floor(dg.floor + (dg.floor * (n.count ?? 0)) / dg.stepDen) : null
         const opts = []
@@ -25059,7 +25114,7 @@ function worldPress(e, asLeft) {
         // unusable from the window most citizens play in.
         const housePot = n.by === undefined
         if (!housePot && n.by !== myId) { feed('This brewpot belongs to another brewer.'); return }
-        if (!adj(n) && !(me.x === n.x && me.y === n.y)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }; return }
+        if (!adj(n) && !(me.x === n.x && me.y === n.y)) { intent = { kind: 'use', id }; return }
         const mine = housePot ? me.brewing:
           (n.readyAt !== undefined ? { kind: n.brewKind, readyAt: n.readyAt } : undefined)
         if (mine && (world?.tick ?? 0) >= mine.readyAt) {
@@ -25074,7 +25129,7 @@ function worldPress(e, asLeft) {
         opts.push({ label: 'never mind', act: () => {} }); chooseAction(opts); return
       }
       if (n.type === 'house') {
-        if (!adj(n)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }; feed('You approach the house.'); return }
+        if (!adj(n)) { intent = { kind: 'use', id }; feed('You approach the house.'); return }
         const bc = world?.genesis?.brew
         const owned = Object.values(world.nodes).filter(nn => nn.type === 'brewpot' && nn.by === myId).length
         // §7ek: PLANKS, IRON-ORE, AND A HEARTH, which is what the engine asks.
@@ -25154,7 +25209,7 @@ function worldPress(e, asLeft) {
           feed('Somebody is standing in Nought right now, looking at this same water, in an Anchor with nothing in it.')
           return
         }
-        if (!adj(n)) { intent = { kind: 'walk', x: n.x, y: n.y + 1 }; feed('You make for the fountain.'); return }
+        if (!adj(n)) { intent = { kind: 'use', id }; feed('You make for the fountain.'); return }
         if (!nought) { feed('Nought is still being built here.'); return }
         openCrossing()
         return

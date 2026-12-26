@@ -245,6 +245,8 @@ vm.runInContext(body + `
   gatherTools: () => GATHER_TOOLS,
   nodeSkill: () => NODE_SKILL,
   hush: () => { feedLines.length = 0; lastFeed = { text: '', at: -1e9 } },
+  // the question asked before taking somebody else's things, answered yes
+  askYes: () => { askTake = (g, aided, onYes) => { globalThis.__askYes = onYes } },
   anims: () => ({ doing: DOING_ANIM, silent: [...ACTION_SILENT], voice: Object.keys(ACTION_VOICE),
     still: [...ACTION_STILL] }),
   sound: (verb) => actionSound(verb),
@@ -1778,10 +1780,15 @@ console.log('\n--- 8p. what you are standing on can be picked up ---')
   await new Promise((r) => setImmediate(r))
   ctx.__h.set(st, ID)
   // the left button takes the next thing up, because that is plainly what a
-  // citizen standing on a heap of loot means by clicking it
+  // citizen standing on a heap of loot means by clicking it. These are
+  // somebody else's, so the window asks first and the take carries the
+  // confirmation the engine requires; without it the engine refuses, which
+  // is how a killer stood on a dead citizen's arrows and could not lift them.
   ctx.__h.hush(); sent.length = 0
+  ctx.__h.askYes(); ctx.__askYes = null
   ctx.__h.press(me9.x, me9.y, false)
-  const took = sent.filter((a) => a && a.do === 'pickup')
+  if (typeof ctx.__askYes === 'function') ctx.__askYes()
+  const took = sent.filter((a) => a && a.do === 'pickup' && a.confirm === true)
   ok(took.length === 1, took.length === 1
     ? 'standing on a pile, a left press takes it: ' + ctx.__h.said()[0]
     : 'standing on a pile, a left press sent ' + JSON.stringify(sent.map((a) => a && a.do)))

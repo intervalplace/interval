@@ -2091,6 +2091,7 @@ const PRAYER_KEEP = 70;
 // only PRICED things, so the old chain, a dragonbow, a sigil and a chart are
 // exactly as losable at ninety-nine as at one.
 const PRAYER_KEEP_TWO = 100;   // §4b: mastery
+const NEWCOMER_KEEP = 30;      // §6c-iii: below this standing, one priced thing survives a death
 // §1c: KEPT AT FIFTEEN HUNDRED, which is now twenty-five minutes and not
 // fifteen. The Brand is not measured against a human's patience but against a
 // raid: long enough that striking first is a decision, and it should stretch
@@ -12962,8 +12963,14 @@ function prayerKeeps(p, tick, genesis, state) {
   // fight there is always full risk. That is the point of going: everything on
   // the table, no book, no plate, no mourner's grace.
   if (state && inLists(state, p.x, p.y)) return [];
-  if (lv < PRAYER_KEEP && !shroudSpared) return [];
-  const want = lv >= PRAYER_KEEP_TWO ? 2 : lv >= PRAYER_KEEP ? 1 : 0;
+  // §6c-iii: AND THE NEWLY ARRIVED KEEP ONE THING TOO. A newcomer who spent
+  // twenty of their twenty-two gold on a hatchet and died had two gold and no
+  // way to earn more alone: no keeper buys, and turning a thing into gold
+  // wants a twelve-gold staff. So until a citizen has a little standing, the
+  // mourner's grace is theirs already, and the hatchet comes home.
+  const isNew = standingOf(p) < NEWCOMER_KEEP;
+  if (lv < PRAYER_KEEP && !shroudSpared && !isNew) return [];
+  const want = lv >= PRAYER_KEEP_TWO ? 2 : (lv >= PRAYER_KEEP || isNew) ? 1 : 0;
   const all = [];
   const consider = (sl) => {
     if (!sl) return;
