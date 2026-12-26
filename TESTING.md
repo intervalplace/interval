@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 724 tests across:
+`node --test test/*.test.mjs`, 726 tests across:
 
 - `talk.test.mjs`, §63: a keeper's reply is the world's, written into the
   asker's record: the coin line, a stall's shelf off its own table, never a

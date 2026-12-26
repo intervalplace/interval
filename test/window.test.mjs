@@ -2837,3 +2837,27 @@ test('the window gives every citizen the same name the world does', async () => 
   // and a given name can never be a chosen one (§5a: lowercase, no spaces)
   assert.ok(!/^[a-z0-9-]{1,12}$/.test(E.givenName('x')), 'a given name could be claimed')
 })
+
+// A NAME THAT WAITS MUST NOT STOP THE CITIZEN. The "names are earned" notice
+// headed the same if/else chain as walking, and while a name waited for its
+// standing it matched on every state, so a newcomer who typed a name at the
+// door crossed into Tallyholm unable to take a step. Found by playing the
+// first hour as a stranger.
+test('a name waiting for its standing does not freeze the citizen', () => {
+  const win = fs.readFileSync(path.join(root, 'window-web.html'), 'utf8')
+  const at = win.indexOf('  if (nameWaits) {')
+  assert.ok(at > 0, 'the name notice has moved')
+  const end = win.indexOf('\n  }\n', at) + 4
+  const next = win.slice(end).split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('//'))
+  assert.ok(!/^else\b/.test(next), 'the name notice heads the deeds chain again: "' + next + '"')
+  assert.match(next, /^if \(!nameWaits && /, 'the claim below the notice does not wait for the standing')
+})
+
+// AND A KEY MINTED HERE IS NOT YET SAVED ANYWHERE, so the door asks for a copy
+// of yourself before crossing. It used to mark a fresh key as already copied.
+test('a citizen made in this browser is asked to save a copy before crossing', () => {
+  const win = fs.readFileSync(path.join(root, 'window-web.html'), 'utf8')
+  const at = win.indexOf('async function ownIdentity() {')
+  const body = win.slice(at, win.indexOf('\n}\n', at))
+  assert.ok(!/interval-keyout:/.test(body), 'a key minted in this browser is marked as saved the moment it is made')
+})

@@ -375,6 +375,9 @@
     content: ''; position: absolute; left: 3px; top: 24px; width: 6px; height: 8px;
     background: #2e2820; border: 1px solid #55483a; animation: none;
   }
+  /* the garland's little lights breathe, each on its own beat */
+  #doorwinter .dwl { animation: dwl 2.2s infinite alternate ease-in-out; filter: drop-shadow(0 0 3px rgba(255,190,90,.9)); }
+  @keyframes dwl { from { opacity: .55 } to { opacity: 1 } }
   @keyframes flick {
     from { transform: scaleY(1) skewX(-3deg); opacity: .85; }
     to { transform: scaleY(1.22) skewX(4deg); opacity: 1; }
@@ -7142,7 +7145,12 @@ async function ownIdentity() {
     const pub = toHex(await crypto.subtle.exportKey('raw', kp.publicKey))
     const pk8 = toHex(await crypto.subtle.exportKey('pkcs8', kp.privateKey))
     localStorage.setItem('interval-ownkey', JSON.stringify({ alg: 'ed25519', pk8, pub }))
-    try { localStorage.setItem('interval-keyout:' + pub, 'yes') } catch {}   // §0e: it came from somewhere, so it is somewhere
+    // NOT marked as saved. This marked a key minted a moment ago in this very
+    // browser as already copied somewhere ("it came from somewhere, so it is
+    // somewhere", which is true of a key brought in and false of one just
+    // made), so the door never asked a new citizen to save a copy of
+    // themselves before crossing, and a cleared browser would have lost them.
+    // Found playing the first hour as a stranger.
     return { priv: kp.privateKey, pub }
   } catch { return null } // no Ed25519 here: the pillar will hold a key instead
 }
@@ -8276,7 +8284,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b172'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b175'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -10516,7 +10524,74 @@ document.getElementById('keyopen')?.addEventListener('click', (e) => {
   e.stopPropagation()
   showKeyParts(document.getElementById('keyparts').hidden)
 })
+// THE DOOR AT MIDWINTER. Snow on the top of the board, a pine garland swagged
+// between the two torches with berries and small warm lights in it, a wreath
+// hung at the top, and icicles along the bottom. One picture laid over the
+// board, drawn to its width, put up when the season turns and taken down
+// when it ends. Something to remember the winter by.
+function dressDoor() {
+  const box = document.getElementById('gatebox'); if (!box) return
+  const want = inWinter(), have = document.getElementById('doorwinter')
+  if (!want) { if (have) have.remove(); return }
+  const W = box.offsetWidth, Hh = box.offsetHeight
+  if (have && have.dataset.w === String(W) && have.dataset.h === String(Hh)) return
+  if (have) have.remove()
+  const ns = 'http://www.w3.org/2000/svg', sv = document.createElementNS(ns, 'svg')
+  sv.id = 'doorwinter'; sv.dataset.w = String(W); sv.dataset.h = String(Hh)
+  sv.setAttribute('width', W + 40); sv.setAttribute('height', Hh + 60)
+  sv.setAttribute('viewBox', '-20 -34 ' + (W + 40) + ' ' + (Hh + 60))
+  sv.style.cssText = 'position:absolute;left:-20px;top:-34px;pointer-events:none;z-index:3;overflow:visible'
+  const h = (i, k) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1   // fixed scatter, same every time
+  let out = ''
+  // the snow lying along the top edge, with a lip over the front
+  let d = 'M -3 2'
+  for (let x = 0; x <= W + 3; x += 14) d += ' Q ' + (x + 7) + ' ' + (-5 - h(x, 1) * 5) + ' ' + (x + 14) + ' ' + (-1 - h(x, 2) * 2)
+  d += ' L ' + (W + 3) + ' 5 L -3 5 Z'
+  out += '<path d="' + d + '" fill="#eef3f7"/><path d="M -3 5 L ' + (W + 3) + ' 5" stroke="#c9d6e2" stroke-width="1.5"/>'
+  for (let i = 0; i < 6; i++) {                       // a few soft drips of snow down the face
+    const x = 30 + h(i, 3) * (W - 60)
+    out += '<ellipse cx="' + x.toFixed(1) + '" cy="6.5" rx="' + (4 + h(i, 4) * 5).toFixed(1) + '" ry="2.6" fill="#eef3f7"/>'
+  }
+  // the garland: two swags from torch to wreath to torch
+  const ends = [[22, -2], [W / 2, -2], [W - 22, -2]]
+  const sag = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + Math.sin(Math.PI * t) * 22]
+  const along = []
+  for (let k = 0; k < 2; k++) for (let i = 0; i <= 24; i++) along.push(sag(ends[k], ends[k + 1], i / 24))
+  for (const [i, [x, y]] of along.entries()) {         // needles, in two greens
+    for (let n = 0; n < 5; n++) {
+      const a = h(i, n + 10) * Math.PI * 2, r = 3 + h(i, n + 20) * 4
+      out += '<line x1="' + x.toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + (x + Math.cos(a) * r).toFixed(1) + '" y2="' + (y + Math.sin(a) * r).toFixed(1)
+        + '" stroke="' + (n % 2 ? '#2f5a2c' : '#1f4220') + '" stroke-width="1.8" stroke-linecap="round"/>'
+    }
+  }
+  for (const [i, [x, y]] of along.entries()) {
+    if (i % 4 === 2) out += '<circle cx="' + (x + 2).toFixed(1) + '" cy="' + (y + 2).toFixed(1) + '" r="1.9" fill="#b3202a"/><circle cx="' + (x - 1).toFixed(1) + '" cy="' + (y + 3).toFixed(1) + '" r="1.6" fill="#c8303a"/>'
+    if (i % 4 === 0 && i % 24 !== 0) out += '<circle class="dwl" cx="' + x.toFixed(1) + '" cy="' + (y + 4).toFixed(1) + '" r="2.1" fill="#ffd27a" style="animation-delay:' + (h(i, 30) * 2).toFixed(2) + 's"/>'
+  }
+  // the wreath, hung where the swags meet
+  const cx = W / 2, cy = -4
+  for (let i = 0; i < 28; i++) {
+    const a = i / 28 * Math.PI * 2, r = 15 + (h(i, 40) - 0.5) * 3
+    out += '<circle cx="' + (cx + Math.cos(a) * r).toFixed(1) + '" cy="' + (cy + Math.sin(a) * r).toFixed(1) + '" r="' + (4.6 + h(i, 41) * 1.4).toFixed(1) + '" fill="' + (i % 3 ? '#24502a' : '#2f6534') + '"/>'
+  }
+  for (let i = 0; i < 9; i++) {
+    const a = h(i, 50) * Math.PI * 2, r = 14 + h(i, 51) * 4
+    out += '<circle cx="' + (cx + Math.cos(a) * r).toFixed(1) + '" cy="' + (cy + Math.sin(a) * r).toFixed(1) + '" r="1.9" fill="#c62f36"/>'
+  }
+  // and the bow at its foot, with two tails
+  out += '<path d="M ' + cx + ' ' + (cy + 15) + ' l -9 -5 l 1 10 z" fill="#b3202a"/><path d="M ' + cx + ' ' + (cy + 15) + ' l 9 -5 l -1 10 z" fill="#b3202a"/>'
+    + '<path d="M ' + (cx - 2) + ' ' + (cy + 16) + ' l -5 13 l 4 -1 z" fill="#9a1a22"/><path d="M ' + (cx + 2) + ' ' + (cy + 16) + ' l 5 13 l -4 -1 z" fill="#9a1a22"/>'
+    + '<circle cx="' + cx + '" cy="' + (cy + 15) + '" r="2.6" fill="#d23a42"/>'
+  // icicles along the bottom edge
+  for (let i = 0; i < 14; i++) {
+    const x = 10 + h(i, 60) * (W - 20), len = 5 + h(i, 61) * 11, wd = 2 + h(i, 62) * 2
+    out += '<path d="M ' + (x - wd).toFixed(1) + ' ' + Hh + ' L ' + x.toFixed(1) + ' ' + (Hh + len).toFixed(1) + ' L ' + (x + wd).toFixed(1) + ' ' + Hh + ' Z" fill="rgba(225,238,248,.85)"/>'
+  }
+  sv.innerHTML = out
+  box.appendChild(sv)
+}
 function updateGate(s, worldId) {
+  try { dressDoor() } catch { /* the door works undressed */ }
   // §0: the LIVE state, so the LIVE identity -- `myId` is the practice body
   // while a resident is in Nought.
   const me = s.players[worldId_me()]
@@ -11975,14 +12050,20 @@ function _onState(s, worldId, local) {
         + '" is yours, if nobody has taken it first.')
     }
   }
-  else if (!inNought && me && !me.name && loginName) {
+  // NOT IN THE CHAIN. The notice above used to head the same if/else chain as
+  // walking, and while a name waits for its standing it matches on every
+  // state, so nothing below it ever ran: a newcomer who typed a name at the
+  // door crossed into Tallyholm and could not take a single step. Found by
+  // playing the first hour as a stranger. The claims below still share the
+  // chain with the deeds, so a claim and a step never go out together.
+  if (!nameWaits && !inNought && me && !me.name && loginName) {
     if (s.names?.[loginName]) {
       feed('Somebody took "' + loginName + '" first. You are still ' + callName(me, myId) + ' until you choose another.')
       loginName = ''
     } else { send({ do: 'name', name: loginName }); pendingName = loginName; loginName = '' }
   }
   else if (!inNought && me && !me.name && pendingName && s.names?.[pendingName] && s.names[pendingName] !== myId) {
-    feed('"' + pendingName + '" is taken. You remain nameless.')
+    feed('Somebody took "' + pendingName + '" first. You are still ' + callName(me, myId) + ' until you choose another.')
     pendingName = ''
   }
   else if (!inNought && me && !me.name && pendingName && !s.names?.[pendingName] && s.tick % 4 === 0) {
@@ -12359,7 +12440,19 @@ function _onState(s, worldId, local) {
       if (GAIN[item]) feed(GAIN[item])
       SFX[item]?.()
     }
-    if (me.skills.woodcraft > old.skills.woodcraft) feed('The fire catches.')
+    // BADLY HURT, said once each time it happens. Walking to a tree a newcomer
+    // was pecked from sixty-four to one by a crow that followed them, and the
+    // log said nothing until it was nearly too late to know.
+    { const mx = maxHpOf(me), q = Math.ceil(mx / 4)
+      if ((me.health ?? mx) <= q && (old.health ?? mx) > q && (me.health ?? 0) > 0) {
+        feed('You are badly hurt. Eat something, or get away from whatever is hitting you.')
+        tone(220, 0.25, { type: 'sine', vol: 0.06 }); tone(196, 0.3, { type: 'sine', vol: 0.06, at: 0.28 })
+      } }
+    // ONLY WHEN A LOG WENT INTO A FIRE. Woodcraft is felling as well as fire,
+    // so this said "The fire catches" every time a tree gave a log, with no
+    // fire anywhere. Found playing the first hour as a stranger.
+    { const logsOf = (p) => (p.inventory ?? []).reduce((n, sl) => n + (sl?.item === 'logs' ? (sl.qty ?? 1) : 0), 0)
+      if (me.skills.woodcraft > old.skills.woodcraft && logsOf(me) < logsOf(old)) feed('The fire catches.') }
     // your foe fell → its loot is lying there
     if (onACreature(old.action)) {
       const mob = s.mobs[old.action.mobId], mobOld = prev.mobs[old.action.mobId]
@@ -25755,6 +25848,8 @@ async function takeCopy(str) {
         + givenNameOrName(m9[2]) + ' instead? Save a copy of the one here first if their life is worth keeping.')) return
   }
   localStorage.setItem('interval-ownkey', JSON.stringify({ alg: 'ed25519', pk8: m9[1], pub: m9[2] }))
+  // a citizen who came back from a copy has one
+  try { localStorage.setItem('interval-keyout:' + m9[2], 'yes') } catch {}
   location.reload()
 }
 // ---- §5g-ii: THE CITIZEN'S OWN PROOF, IN A BROWSER ----
