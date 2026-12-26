@@ -6310,6 +6310,31 @@ const BOW_LOOK = {
   crossbow:         { limb: '#8a8078', string: '#c9c1b6', span: 5.5, thick: 2.2, stock: 9 },
   'great-crossbow': { limb: '#6e675c', string: '#c9c1b6', span: 7,   thick: 3,   stock: 12 },
 }
+// a bow at rest in the fist, drawn in the hand's frame: the grip at the origin.
+// Held at the side it is seen nearly edge-on from the front, so it is a long
+// shallow curve -- a stave beside the leg with the string close along it --
+// and not a full arc, which read as a bow held across the belly.
+function heldBow(cx, B, F) {
+  const R = B.span * 3.2, A = 0.42, c = -F * R
+  if (B.stock) {   // a crossbow hangs by its stock, the prod across the top
+    cx.fillStyle = '#5c4023'; cx.fillRect(-1.2, 0, 2.4, B.stock)
+    cx.strokeStyle = B.limb; cx.lineWidth = B.thick
+    cx.beginPath(); cx.moveTo(-B.span, -1); cx.quadraticCurveTo(0, -3, B.span, -1); cx.stroke()
+    return
+  }
+  const a0 = F > 0 ? -A : Math.PI - A, a1 = F > 0 ? A : Math.PI + A
+  cx.strokeStyle = B.limb; cx.lineWidth = B.thick
+  cx.beginPath(); cx.arc(c, 0, R, a0, a1); cx.stroke()
+  // a slack string seen edge-on is a hairline, not the brightest thing there
+  cx.save(); cx.globalAlpha *= 0.55
+  cx.strokeStyle = B.string; cx.lineWidth = 0.7
+  cx.beginPath(); cx.moveTo(c + Math.cos(a0) * R, Math.sin(a0) * R)
+  cx.lineTo(c + Math.cos(a1) * R, Math.sin(a1) * R); cx.stroke()
+  cx.restore()
+  if (B.glow) { cx.fillStyle = 'rgba(255,150,50,.38)'; cx.beginPath(); cx.arc(0, 0, B.span * 0.7, 0, 7); cx.fill() }
+  if (B.sigils) { cx.fillStyle = 'rgba(150,190,240,.55)'
+    for (const sy9 of [-5, 0, 5]) { cx.beginPath(); cx.arc(F * 0.5, sy9, 1.1, 0, 7); cx.fill() } }
+}
 // §6dg: what a weapon draws FROM. A bow wants arrows, a gonne wants shot, and a
 // javelin wants more javelins -- the engine's `ammoOf`, which answers with the
 // weapon's own name when it is `selfAmmo`.
@@ -8244,7 +8269,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b163'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b164'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -14131,32 +14156,11 @@ function drawCitizen(X, Y, o) {
   //
   // The drawing is unchanged and now happens below, after the body and
   // before the head.
-  if (o.shooting) { /* drawn after the body: see aimed, below */
-  } else if (BOW_LOOK[o.wepItem]) {
-    // §7eq: THE BOW RIDES THE BACK, AND IT IS THE BOW THEY ARE CARRYING.
-    //
-    // This was one brown arc for all eight, drawn for everything in
-    // RANGED_ITEMS: a javelin thrower walked about with a bow slung on his
-    // back and so did a man carrying a hand cannon. It reads BOW_LOOK now and
-    // only for the things that are actually bows.
-    const B = BOW_LOOK[o.wepItem]
-    const BF = o.face ?? 1
-    const bx = X + 20 - BF * 7, by = Y + 19
-    if (B.stock) {   // a crossbow is slung flat: the stock is most of what it is
-      cx.fillStyle = '#5c4023'
-      cx.fillRect(bx - B.stock / 2, by - 1.2, B.stock, 2.6)
-    }
-    cx.strokeStyle = B.limb; cx.lineWidth = B.thick
-    cx.beginPath(); cx.arc(bx, by, B.span, -1.2, 1.2); cx.stroke()
-    cx.strokeStyle = B.string; cx.lineWidth = 0.9
-    cx.beginPath(); cx.moveTo(bx + Math.cos(-1.2) * B.span, by + Math.sin(-1.2) * B.span)
-    cx.lineTo(bx + Math.cos(1.2) * B.span, by + Math.sin(1.2) * B.span); cx.stroke()
-    // and the two that say what they are from across a field
-    if (B.glow) { cx.fillStyle = 'rgba(255,150,50,.38)'
-      cx.beginPath(); cx.arc(bx, by, B.span * 0.8, 0, 7); cx.fill() }
-    if (B.sigils) { cx.fillStyle = 'rgba(150,190,240,.55)'
-      for (const sy9 of [-4, 0, 4]) { cx.beginPath(); cx.arc(bx + 1, by + sy9, 1.1, 0, 7); cx.fill() } }
-  }
+  // §7eq-ii: A WIELDED BOW IS IN THE HAND, not on the back. It was slung
+  // behind the shoulders and drawn before the body, so from the front the
+  // torso covered it and a citizen holding a bow looked empty-handed; it is
+  // drawn in the bow hand now, upright at the side (see heldBow below), and
+  // the stance takes it from the same hand when the shooting starts.
   if (o.cape) {
     const sway = Math.sin(o.now / 420 + X) * 1.6 + (o.anim === 'walk' ? Math.sin(o.now / 130) * 2.2 : 0)
     const capeC = o.cape.radiant
@@ -14505,6 +14509,13 @@ function drawCitizen(X, Y, o) {
       heldWeapon(cx, o.wepItem, F, o.now)
       if (o.wepItem === 'fire-siphon' && o.exchange && strikeT > 0.08) siphonGout(cx, strikeT, o.now)
       cx.restore()
+    } else if (BOW_LOOK[o.wepItem] && !o.shooting) {
+      // upright at the side, the grip in the fist and the limbs above and
+      // below it, held level against the arm's sway the way a keeper's pole is
+      cx.save(); cx.translate(0, 7.4); cx.rotate(-F * 0.15)
+      heldBow(cx, BOW_LOOK[o.wepItem], F)
+      cx.restore()
+      cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
     }
   }
 
@@ -14548,9 +14559,21 @@ function drawCitizen(X, Y, o) {
     // fault is three pixels, so subtracting one frame from another cannot
     // find it. `sweep.mjs --wear iron-sword,horn` shows it in one picture.
     // A check that cannot fail is worse than no check (§7ek).
-    cx.save(); cx.translate(X + (F > 0 ? 27 : 13), Y + 24); cx.rotate(F * 0.7)
-    heldWeapon(cx, o.wepItem, F, now)
-    cx.restore()
+    if (BOW_LOOK[o.wepItem]) {
+      // §7eq-ii: a bow at rest is held, upright, in the resting bow hand: the
+      // arm's shoulder and its idle lean, so the grip is where the fist is
+      const hx = X + (F > 0 ? 25.4 : 14.6), hy = Y + 25.3
+      // and just outside the fist, so it hangs beside the leg rather than
+      // standing over the edge of the tunic
+      cx.save(); cx.translate(hx + F * 2.4, hy)
+      heldBow(cx, BOW_LOOK[o.wepItem], F)
+      cx.restore()
+      cx.beginPath(); cx.arc(hx, hy, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
+    } else {
+      cx.save(); cx.translate(X + (F > 0 ? 27 : 13), Y + 24); cx.rotate(F * 0.7)
+      heldWeapon(cx, o.wepItem, F, now)
+      cx.restore()
+    }
   }
   // ---- the weapon being AIMED, in front of the body that holds it ----
   if (o.shooting && SHOT_WEAPONS.has(o.wepItem)) {
@@ -14665,20 +14688,32 @@ function drawCitizen(X, Y, o) {
     // are drawn flying by
     // §7er: the one clock, set above with the body's own stance.
     const shotT = aT, loosed = aLoosed, pull = aPull
+    // THE GRIP IS IN THE HAND. "The citizen holds a bow weirdly": the bow was
+    // centred nine pixels in front of the body and the bow hand reaches
+    // fourteen, so facing right the hand stood past the bow and facing left
+    // the bow sat inside the arm, and it was half a head tall. It is placed
+    // by the hand now -- the arm's own shoulder, length and lean, the same
+    // numbers the arm is drawn with -- and drawn a third again as large, so
+    // the limbs reach from the brow to the knee.
+    const aRot8 = 1.30 - aPull * 0.06
+    const gx8 = X + (BF > 0 ? 26.5 : 13.5) + BF * 7.4 * Math.sin(aRot8)
+    const gy8 = Y + 18 + 7.4 * Math.cos(aRot8)
+    const R8 = span8 * 1.3, c8 = gx8 - BF * R8        // the arc's apex is the grip
     cx.strokeStyle = limb8; cx.lineWidth = thick8
-    cx.beginPath(); cx.arc(X + 20 + BF * 9, Y + 18, span8,
+    cx.beginPath(); cx.arc(c8, gy8, R8,
       BF > 0 ? -1.35 : 1.79, BF > 0 ? 1.35 : 4.49); cx.stroke()
     if (xbow8) {   // a crossbow has a stock, and that is most of what it is
       cx.fillStyle = '#5c4023'
-      cx.fillRect(X + 20 + (BF > 0 ? 2 : -2 - B8.stock), Y + 17, B8.stock, 2.4)
+      cx.fillRect(gx8 - (BF > 0 ? B8.stock : 0), gy8 - 1.2, B8.stock, 2.4)
     }
     cx.strokeStyle = B8.string; cx.lineWidth = 0.9
-    const sx1 = X + 20 + BF * 9 + Math.cos(BF > 0 ? -1.35 : 1.79) * span8
-    const sy1 = Y + 18 + Math.sin(-1.35) * span8
-    const sx2 = X + 20 + BF * 9 + Math.cos(BF > 0 ? 1.35 : 4.49) * span8
-    const sy2 = Y + 18 + Math.sin(1.35) * span8
-    const nockX = X + 20 + BF * (9 - 5 * pull)
-    cx.beginPath(); cx.moveTo(sx1, sy1); cx.lineTo(nockX, Y + 18); cx.lineTo(sx2, sy2); cx.stroke()
+    const sx1 = c8 + Math.cos(BF > 0 ? -1.35 : 1.79) * R8
+    const sy1 = gy8 + Math.sin(-1.35) * R8
+    const sx2 = c8 + Math.cos(BF > 0 ? 1.35 : 4.49) * R8
+    const sy2 = gy8 + Math.sin(1.35) * R8
+    // drawn back toward the face, as far as the arm across the chest reaches
+    const nockX = sx1 - BF * pull * R8 * 0.75
+    cx.beginPath(); cx.moveTo(sx1, sy1); cx.lineTo(nockX, gy8); cx.lineTo(sx2, sy2); cx.stroke()
     // §7er: AND THE HAND THAT IS PULLING IT.
     //
     // The string came back on its own. The draw arm is the rear one, so it
@@ -14689,26 +14724,26 @@ function drawCitizen(X, Y, o) {
     if (!xbow8) {
       const shX = X + 20 - BF * 4, shY = Y + 17.5
       cx.strokeStyle = tunicDk; cx.lineWidth = 3.4
-      cx.beginPath(); cx.moveTo(shX, shY); cx.lineTo(nockX - BF * 1.2, Y + 18); cx.stroke()
+      cx.beginPath(); cx.moveTo(shX, shY); cx.lineTo(nockX - BF * 1.2, gy8); cx.stroke()
       cx.strokeStyle = tunic; cx.lineWidth = 1.1
-      cx.beginPath(); cx.moveTo(shX, shY - 1); cx.lineTo(nockX - BF * 1.2, Y + 17); cx.stroke()
+      cx.beginPath(); cx.moveTo(shX, shY - 1); cx.lineTo(nockX - BF * 1.2, gy8 - 1); cx.stroke()
       cx.fillStyle = skin
-      cx.beginPath(); cx.arc(nockX - BF * 0.4, Y + 18, 2.2, 0, 7); cx.fill()
+      cx.beginPath(); cx.arc(nockX - BF * 0.4, gy8, 2.2, 0, 7); cx.fill()
     }
     // and what is on the string: an arrow, until it is loosed and gone
     if (!loosed) {
       cx.strokeStyle = dbow8 ? '#e8c08a' : '#8a5a2a'; cx.lineWidth = 1.6
-      cx.beginPath(); cx.moveTo(nockX, Y + 18); cx.lineTo(X + 20 + BF * 12, Y + 18); cx.stroke()
+      cx.beginPath(); cx.moveTo(nockX, gy8); cx.lineTo(gx8 + BF * 4, gy8); cx.stroke()
       // §6dg: AND IF IT IS A FIRE ARROW, IT IS ALREADY BURNING ON THE STRING.
       // The head is where the fire is, so it sits at the far end of the shaft
       // rather than along it: a drawn bow with a lit head is the whole reason
       // anybody carries these.
       if (o.fireNocked) {
-        const tipX = X + 20 + BF * 12, fg = 0.6 + Math.sin(o.now / 110) * 0.4
+        const tipX = gx8 + BF * 4, fg = 0.6 + Math.sin(o.now / 110) * 0.4
         cx.fillStyle = 'rgba(255,' + Math.round(150 + 70 * fg) + ',50,' + (0.7 + 0.25 * fg).toFixed(2) + ')'
-        cx.beginPath(); cx.ellipse(tipX, Y + 18, 2.2 + fg * 0.8, 1.8 + fg * 0.6, 0, 0, 7); cx.fill()
+        cx.beginPath(); cx.ellipse(tipX, gy8, 2.2 + fg * 0.8, 1.8 + fg * 0.6, 0, 0, 7); cx.fill()
         cx.fillStyle = 'rgba(255,200,90,.22)'
-        cx.beginPath(); cx.arc(tipX, Y + 18, 5.5 + fg, 0, 7); cx.fill()
+        cx.beginPath(); cx.arc(tipX, gy8, 5.5 + fg, 0, 7); cx.fill()
       }
     } else {
       // the string still ringing, a moment after
@@ -14717,16 +14752,16 @@ function drawCitizen(X, Y, o) {
       cx.lineWidth = 1.4
       const wob = Math.sin(ring * 22) * 2 * (1 - ring)
       cx.beginPath(); cx.moveTo(sx1, sy1)
-      cx.lineTo(X + 20 + BF * (9 + wob), Y + 18); cx.lineTo(sx2, sy2); cx.stroke()
+      cx.lineTo(sx1 + BF * wob, gy8); cx.lineTo(sx2, sy2); cx.stroke()
     }
     if (B8.glow) {   // the dragonbow burns at the nock
       cx.fillStyle = 'rgba(255,150,50,.5)'
-      cx.beginPath(); cx.arc(X + 20 + BF * 9, Y + 18, 4.4, 0, 7); cx.fill()
+      cx.beginPath(); cx.arc(gx8, gy8, 4.4, 0, 7); cx.fill()
     }
     if (B8.sigils) {   // and the sigil-bow is lit along its limbs
       cx.fillStyle = 'rgba(150,190,240,.55)'
       for (const sy9 of [-4, 0, 4]) {
-        cx.beginPath(); cx.arc(X + 20 + BF * 10, Y + 18 + sy9, 1.1, 0, 7); cx.fill()
+        cx.beginPath(); cx.arc(gx8 - BF * 0.5, gy8 + sy9 * 1.5, 1.1, 0, 7); cx.fill()
       }
     }
   }

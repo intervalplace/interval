@@ -871,15 +871,19 @@ test('the bow a citizen draws is the bow they are holding', () => {
   assert.ok(/BOW_LOOK\[/.test(stance),
     'the stance does not look at which bow it is, so every bow is the same bow')
 
-  // AND THE SLUNG ONE READS THE SAME TABLE. Two drawings with two tables is
-  // how they came to disagree in the first place.
-  const sl = win.indexOf('} else if (BOW_LOOK[o.wepItem]) {\n    //')
-  assert.ok(sl > 0, 'the slung bow no longer reads the one table')
-  const slung = win.slice(sl, sl + 2200)
+  // AND THE ONE AT REST READS THE SAME TABLE. Two drawings with two tables is
+  // how they came to disagree in the first place. (It was slung on the back,
+  // behind the body, where the torso hid it; it is held in the hand now, by
+  // heldBow, and the body hands it BOW_LOOK's row.)
+  const sl = win.indexOf('function heldBow(cx, B, F) {')
+  assert.ok(sl > 0, 'the bow at rest no longer reads the one table')
+  const slung = win.slice(sl, win.indexOf('\n}', sl))
   for (const field of ['limb', 'string', 'span', 'thick']) {
     assert.ok(new RegExp('B\\.' + field).test(slung),
-      'the slung bow ignores its ' + field + ', so every bow is slung alike')
+      'the bow at rest ignores its ' + field + ', so every bow is held alike')
   }
+  assert.ok(/heldBow\(cx, BOW_LOOK\[o\.wepItem\], F\)/.test(win),
+    'the body does not hand the bow at rest its own row of the table')
   // and the table itself must tell them apart: eight rows, no two the same
   const bl = win.indexOf('const BOW_LOOK = {')
   const table = win.slice(bl, win.indexOf('\n}', bl))
