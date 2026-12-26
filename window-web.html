@@ -7520,8 +7520,15 @@ function startMusic(preferred) {
   musicTried = true
   _musicStarting = true
   killMusic()   // nothing half-faded may survive into the next piece
-  const pick = (stem) => tracks.find(n => n.toLowerCase().startsWith(stem))
-  const name = pick(preferred) ?? pick('theme-deep') ?? tracks[0]
+  // BY WHOLE NAME. This matched a prefix, which was harmless while every
+  // track was one theme; with a winter version beside each, "theme-anchor"
+  // would catch "theme-anchor-winter" in July.
+  const base = (n) => n.toLowerCase().replace(/\.[a-z0-9]+$/, '')
+  const pick = (stem) => tracks.find(n => base(n) === stem)
+  // midwinter plays the winter version of a theme where there is one, and the
+  // ordinary one where there is not
+  const season = (stem) => (inWinter() && pick(stem + '-winter')) || pick(stem)
+  const name = season(preferred) ?? season('theme-deep') ?? tracks.find((n) => !base(n).endsWith('-winter'))
   if (!name) return
   const a = new Audio('/audio/' + encodeURIComponent(name))
   // Heard ONCE, on arrival, and then the world is quiet. A piece with a shape
@@ -8269,7 +8276,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b168'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b170'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -13203,6 +13210,26 @@ function paintGroundTile(g, x, y) {
       }
     }
     // the hedgerow: the world ends in wild green, not in nothing
+    // the snow, on everything that is out of doors and not water: deep on open
+    // ground, thinner where feet keep a road open, and not on a floor
+    if (inWinter()) {
+      const t9 = terrainOf(x, y)
+      if (!WET_KINDS.has(t9) && t9 !== 'floor' && !isWetAt(x, y)) {
+        const trod = t9 === 'trail' || t9 === 'cobble' || t9 === 'plaza' || t9 === 'gravel' || t9 === 'bridge' || t9 === 'causey'
+        g.fillStyle = 'rgba(238,242,246,' + (trod ? 0.38 : 0.8 + h2(x, y, 91) * 0.08).toFixed(2) + ')'
+        g.fillRect(px(x), py(y), TILE, TILE)
+        // drifts and hollows, so it is snow lying on ground and not paint
+        // (sparse, wide and faint: a mark on every tile read as polka dots)
+        if (!trod && h2(x, y, 104) < 0.45) {
+          const dx9 = px(x) + 4 + h2(x, y, 92) * 32, dy9 = py(y) + 6 + h2(x, y, 95) * 28
+          const rw = 6 + h2(x, y, 98) * 9
+          g.fillStyle = 'rgba(190,204,222,.16)'
+          g.beginPath(); g.ellipse(dx9, dy9 + 1.2, rw, 1.8, 0, 0, 7); g.fill()     // the drift's shadow side
+          g.fillStyle = 'rgba(255,255,255,.22)'
+          g.beginPath(); g.ellipse(dx9, dy9, rw * 0.8, 1.3, 0, 0, 7); g.fill()     // and its lit crest
+        }
+      }
+    }
     if (isEdge(x, y)) {
       g.fillStyle = '#2c451a'; g.fillRect(px(x), py(y), TILE, TILE)
       for (let b = 0; b < 4; b++) {
@@ -13218,7 +13245,7 @@ function paintGroundTile(g, x, y) {
       if (x === W - 1 && y > 0 && y < H - 1) { g.fillRect(px(x) + 3, py(y), 2.4, TILE); if (y % 2 === 0) g.fillRect(px(x) + 2, py(y) + 18, 9, 4) }
       return
     }
-    if (HD) { // the ground up close: blades, stones, pebbles
+    if (HD && !inWinter()) { // the ground up close: blades, stones, pebbles (none of it shows through snow)
       const t3 = terrainOf(x, y)
       groundDetail(g, x, y, t3)
       if (t3 === 'meadow') {
@@ -13687,11 +13714,26 @@ function paintSeam(g, ax, ay, bx, by, horiz) {
   trace(0)
   g.strokeStyle = 'rgba(0,0,0,.10)'; g.lineWidth = 1.4; g.stroke()
 }
+// MIDWINTER. From the first of December to the tenth of January the island
+// is under snow and the music is the winter versions. It is a window's
+// painting and nothing more (WINDOW.md): no rule reads it. The date is the
+// WORLD's -- the founding's own anchor plus one second an interval -- and not
+// this computer's clock, so every window on the island turns white on the
+// same interval and nobody stands in snow beside somebody who is not.
+function worldDate() {
+  const g = world?.genesis
+  return g ? new Date((g.anchorMs ?? 0) + (world.tick ?? 0) * 1000) : null
+}
+function inWinter() {
+  const d = worldDate(); if (!d) return false
+  const m = d.getUTCMonth(), day = d.getUTCDate()
+  return m === 11 || (m === 0 && day <= 10)
+}
 function ensureGroundCache() {
   const M = 2
   const ox = Math.max(0, Math.floor(cam.x) - M), oy = Math.max(0, Math.floor(cam.y) - M)
   const cw = Math.ceil(VIEW_W) + M * 2 + 2, ch = Math.ceil(VIEW_H) + M * 2 + 2
-  const key = ox + ':' + oy + ':' + cw + ':' + ch
+  const key = ox + ':' + oy + ':' + cw + ':' + ch + (inWinter() ? ':snow' : '')
   if (key !== gCacheKey) {
     gCacheKey = key
     // both sides: on a phone the view changes height and keeps its width
@@ -20524,6 +20566,28 @@ function drawScene(now) {
       cx.fill(); cx.stroke()
     }
     cx.restore()
+  }
+  // MIDWINTER: snow falling over the world, under the interface. Flakes are
+  // placed from the clock, not kept, so there is nothing to store and nothing
+  // to grow: three depths, the near ones larger and faster, each drifting on
+  // its own slow sway. Not indoors, where the air is still.
+  if (inWinter()) {
+    const meS = world?.players?.[myId]
+    if (!(meS && terrainOf(meS.x, meS.y) === 'floor')) {
+      cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0)
+      const cw9 = cv.width, ch9 = cv.height, t9 = now / 1000
+      const N9 = innerWidth < 700 ? 55 : 90
+      for (let i = 0; i < N9; i++) {
+        const hA = (tileHash(i, 7, 11) % 1000) / 1000, hB = (tileHash(i, 13, 17) % 1000) / 1000
+        const depth = i % 3                       // 0 far, 2 near
+        const fall = 14 + depth * 16 + hB * 10, r = 0.9 + depth * 0.65 + hA * 0.5
+        const x9 = ((hA * cw9 + t9 * (6 + depth * 4) + Math.sin(t9 * (0.6 + hB) + i) * (6 + depth * 3)) % cw9 + cw9) % cw9
+        const y9 = ((hB * ch9 + t9 * fall * (cv.height / 500)) % ch9 + ch9) % ch9
+        cx.fillStyle = 'rgba(255,255,255,' + (0.45 + depth * 0.18).toFixed(2) + ')'
+        cx.beginPath(); cx.arc(x9, y9, r * (cv.width / 970), 0, 7); cx.fill()
+      }
+      cx.restore()
+    }
   }
   // the stilling's ring: everything else adds motion; this removes it
   // §7db: THE NAMES OF THINGS NEAR YOU.
