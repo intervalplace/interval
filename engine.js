@@ -56,7 +56,7 @@ const hex = (u8) => Buffer.from(u8).toString('hex');
 const SPEC_VERSION = '1.05';
 // §1c: THE INTERVAL IS A SECOND, AND IT IS THE ONE NUMBER THAT WAS INHERITED.
 //
-// Six hundred milliseconds was RuneScape's tick and it arrived here with no
+// Six hundred milliseconds was another game's tick and it arrived here with no
 // argument attached -- every other number in this file has one. A second is
 // chosen rather than copied, and it buys two things.
 //
@@ -92,7 +92,7 @@ const SPEC_VERSION = '1.05';
 // them are marked below -- some were rescaled to keep the claim, and some kept
 // their count because the thing they measure should stretch with the world.
 const TICK_MS = 1000;
-// §5t: TWELVE. Twenty-eight was RuneScape's number and it made deciding cheap:
+// §5t: TWELVE. Twenty-eight was a borrowed number and it made deciding cheap:
 // a citizen could carry a gathering run, a combat kit and a spare set at once,
 // so leaving town was never a choice about anything. Twelve is tight enough
 // that an errand has to be picked before the gate.
@@ -583,7 +583,7 @@ const VIGIL_TICKS = 300;              // five minutes at a second an interval
 // The wait is a FLOOR, not a duration: nobody is made to leave when it opens.
 // So the only thing the number decides is whether the door opens before or
 // after a newcomer is ready, and opening late is much worse than opening
-// early -- Tutorial Island gated on TASKS, so you left the moment you were
+// early -- a gate on TASKS lets you leave the moment you are
 // done, where a clock can leave you standing at a door with nothing left to
 // do. A floor that lifts while somebody is still curious beats one that lifts
 // after they have started checking it.
@@ -848,7 +848,7 @@ const NODE_TYPES = ['landmark', 'keeper', 'fence', 'hedge', 'tree', 'rock', 'qui
   // the flight rule with them. A boat does the opposite. It runs between TWO
   // NAMED POINTS and nowhere else, you must walk to the quay to take it, and
   // what it reaches cannot be reached any other way. That is geography, not a
-  // shortcut -- it is the reason Karamja feels far rather than near.
+  // shortcut -- it is the reason an island feels far rather than near.
   'ferry',
   // §7bw: A SALTERN. Shallow pans cut in the rock where the sea is let in and
   // the wind takes the water. There is one on Whiting Isle and nowhere else.
@@ -1927,8 +1927,8 @@ const GOLD_DEPLETE_TICKS = 0;   // a seam that yields this seldom never sleeps
 // Gold in this world is a number on a citizen, not an object in a pack: it
 // cannot be forgotten, cannot be left in the bank by accident, cannot have
 // been spent an hour ago on the wrong thing. A gold toll would therefore be
-// an arithmetic inconvenience and nothing else. What made the gate on the
-// Al Kharid road memorable was never the ten coins -- it was arriving without
+// an arithmetic inconvenience and nothing else. What makes a gate on a
+// road memorable is never the ten coins -- it is arriving without
 // them.
 //
 // So the toll is a LOG. It occupies a slot, it comes from the Greenwood, and
@@ -4124,9 +4124,9 @@ const MOB_STATS = {
   // §12d: THE SCREE-IMP. Something small lives in the rockfall at the South
   // Pass and objects to being dug out of it. It hits for one, it cannot
   // follow you past the stones, and at any level above the first week it is
-  // simply a noise -- which is the point. What made the dark wizards on the
-  // Varrock road memorable was not that they were dangerous; it was that they
-  // were THERE, on a road everybody walked, being inexplicable. A thing that
+  // simply a noise -- which is the point. What makes a few odd wizards on a
+  // road memorable is not that they are dangerous; it is that they
+  // are THERE, on a road everybody walked, being inexplicable. A thing that
   // kills nobody and is standing where you were going anyway is texture. A
   // thing that kills you is content, and content is a different budget.
   //
@@ -4440,7 +4440,7 @@ const MOB_STATS = {
             // 43,200 intervals is twelve hours at §1c's second, which is the
             // figure the prayer note below argues from and was written at.
             // It stood at 72,000 for a while, which was the same twelve hours
-            // measured at RuneScape's 600ms and never rescaled -- §1c warned
+            // measured at the old 600ms and never rescaled -- §1c warned
             // that comments arguing a TUNING were left alone because both
             // sides of the comparison moved together, and here they did not:
             // the respawn is in intervals and scaled with the clock, the road
@@ -7217,7 +7217,7 @@ function levelForXp(xp) {
 // mechanics read capped mastery (spec 4b)
 // §4b: MASTERY IS ONE HUNDRED.
 //
-// It was ninety-nine, which is RuneScape's number and reads as a threshold --
+// It was ninety-nine, which is another game's number and reads as a threshold --
 // the last rung before something, rather than the thing itself. A hundred is
 // the completion. Every mechanic still reads min(level, MASTERY): mastery is
 // the ceiling of power and levels past it are honour, proof of intervals spent.

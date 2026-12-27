@@ -121,14 +121,14 @@ pass = pass && !cheatHidden;
 
 // 6. Names (spec §5a): conflict resolution, one-name rule, validity
 const nw = buildWorld();
-const claimA = E.signInput({ worldId: WID, tick: 0, playerId: alice.playerId, type: 'claim_name', name: 'zezima' }, alice.privateKey);
-const claimB = E.signInput({ worldId: WID, tick: 0, playerId: bob.playerId, type: 'claim_name', name: 'zezima' }, bob.privateKey);
+const claimA = E.signInput({ worldId: WID, tick: 0, playerId: alice.playerId, type: 'claim_name', name: 'wulfric' }, alice.privateKey);
+const claimB = E.signInput({ worldId: WID, tick: 0, playerId: bob.playerId, type: 'claim_name', name: 'wulfric' }, bob.privateKey);
 const ns = E.nextState(nw, [claimA, claimB], E.beaconValue(SEED, 0));
-const oneOwner = Object.values(ns.names).length === 1 && 'zezima' in ns.names;
+const oneOwner = Object.values(ns.names).length === 1 && 'wulfric' in ns.names;
 console.log(`Simultaneous name claims resolve to one owner: ${oneOwner ? '✓' : '✗ (bad!)'}`);
 pass = pass && oneOwner;
 
-const owner = ns.names['zezima'];
+const owner = ns.names['wulfric'];
 const ownerKey = owner === alice.playerId ? alice.privateKey : bob.privateKey;
 const second = E.nextState(ns, [E.signInput({ worldId: WID, tick: 1, playerId: owner, type: 'claim_name', name: 'other' }, ownerKey)], E.beaconValue(SEED, 1));
 const oneNameRule = !('other' in second.names);

@@ -5,7 +5,7 @@
 // divergence detection judges its hashes like anyone else's.
 //
 //   usage: node join.mjs <world> [name] [--chop]
-//   e.g.   node join.mjs interval.place zezima --chop
+//   e.g.   node join.mjs interval.place wulfric --chop
 //
 // By default your citizen simply exists: a full peer, verifying every
 // tick. Add --chop for the example executor (trains woodcutting and
@@ -39,10 +39,10 @@ const usage = () => {
   console.log('  With no world named, you join interval.place. Name one to go')
   console.log('  anywhere else: this tool has no home world, only a default.')
   console.log('')
-  console.log('    node join.mjs zezima                          interval.place')
-  console.log('    node join.mjs zezima --chop                   an example executor')
-  console.log('    node join.mjs localhost:8787 zezima           a world on this machine')
-  console.log('    node join.mjs some.other.place zezima         somebody else\'s world')
+  console.log('    node join.mjs wulfric                          interval.place')
+  console.log('    node join.mjs wulfric --chop                   an example executor')
+  console.log('    node join.mjs localhost:8787 wulfric           a world on this machine')
+  console.log('    node join.mjs some.other.place wulfric         somebody else\'s world')
   console.log('')
   console.log('  INTERVAL_WORLD=host changes the default.')
   console.log('')
