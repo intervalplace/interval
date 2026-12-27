@@ -67,7 +67,8 @@ const pieces = [
   line('const isFallStoneId ='),
   line('const iconAliasOf ='),
   line('const iconTintOf'),
-  slice('function itemSprite(', '\nconst ICONS = new Proxy'),
+  table('GEAR_METAL'),
+  slice('function gearShape(', '\nconst ICONS = new Proxy'),
 ]
 let code = pieces.join('\n')
 // ONE CHANGE, AND IT IS THE POINT OF THE EXERCISE: the canvas is made at the

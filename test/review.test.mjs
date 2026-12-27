@@ -68,8 +68,11 @@ test('nothing comes home from the Wilds, even from a beast', () => {
   t = E.nextState(t, [sign(a, { tick: t.tick, type: 'attack', mobId: 'troll-1' })])
   for (let i = 0; i < 400 && t.players[a.playerId].deaths === undefined; i++) {
     t.players[a.playerId].health = Math.min(t.players[a.playerId].health, 1)
-    t.mobs['troll-1'].health = whole   // or once in a while the citizen wins first
-    t = E.nextState(t, [])
+    // once in a while the citizen wins first, and the troll comes back with
+    // nobody fighting it: so the fight is picked again until it is lost
+    const m = t.mobs['troll-1']
+    if (!(m.respawnAt > 0)) { m.health = whole; m.x = 7; m.y = 5 }
+    t = E.nextState(t, i % 5 ? [] : [sign(a, { tick: t.tick, type: 'attack', mobId: 'troll-1' })])
   }
   assert.equal(t.players[a.playerId].deaths, 1, 'the troll killed them')
   assert.deepEqual(t.players[a.playerId].inventory.filter(Boolean), [], 'a master mourner kept nothing')

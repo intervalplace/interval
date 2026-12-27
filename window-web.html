@@ -3900,6 +3900,171 @@ function stripSet(parts) {
 }
 // items drawn by the same hand as the world: no emoji speaks this dialect
 const ICON_CV = {}
+// THE METAL OF THE ARMOUR. [body, lit, dark, trim]. Iron is grey, as the iron
+// weapons are: it was orange, and a citizen in iron with an iron sword was
+// wearing one metal and holding another. Darker and warmer than steel, which
+// is pale and cold, so the two tiers are told apart across a field.
+const GEAR_METAL = {
+  iron:  ['#8d867a', '#bdb6a7', '#5a5449', '#6a6256'],
+  steel: ['#b7c3d0', '#eef4fa', '#76879a', '#8797a8'],
+  quick: ['#5cb8d9', '#c8f1ff', '#2a7d9e', '#3a8fb0'],
+  gold:  ['#eabd3c', '#fff0b4', '#a8781a', '#c08c22'],
+  shell: ['#b05a32', '#e0a078', '#6b3018', '#4a3728'],
+  great: ['#403932', '#776a5b', '#1b1713', '#8a6b23'],
+}
+// ONE DRAWING OF EACH PIECE, FOR THE PACK AND FOR THE BODY.
+//
+// The two were drawn apart and had drifted: a helm was a triangle in the pack
+// and a bowler hat on the head, and a plate was a cuirass in the pack and a
+// bib on the chest. So the piece is drawn here once, in the citizen's own
+// frame, and the pack picture is the same drawing larger.
+//
+// The frame: x is measured FORWARD from the middle of the body, so the caller
+// mirrors it to face left, and y is down from the top of the citizen's tile.
+// A shield, a pauldron and a cuff are drawn about their own middle instead,
+// because they go where an arm is.
+//
+// It stands directly before itemSprite because sprite-svg.mjs lifts the pair
+// of them for the handbook, and it reads nothing outside itself for the same
+// reason.
+function gearShape(c, item, now = 0) {
+  const [fam, kind] = item.split('-')
+  const [body, lit, dark, trim] = GEAR_METAL[fam] ?? GEAR_METAL.iron
+  const INK = 'rgba(18,12,7,.82)'
+  // a list of points: two numbers is a line to it, four is a curve
+  const shape = (pts, fill, w = 0.7, edge = INK) => {
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1])
+    for (const p of pts.slice(1)) p.length === 4 ? c.quadraticCurveTo(p[0], p[1], p[2], p[3]) : c.lineTo(p[0], p[1])
+    c.closePath(); c.fillStyle = fill; c.fill()
+    if (w) { c.strokeStyle = edge; c.lineWidth = w; c.stroke() }
+  }
+  const stroke = (pts, col, w) => {
+    c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(pts[0][0], pts[0][1])
+    for (const p of pts.slice(1)) p.length === 4 ? c.quadraticCurveTo(p[0], p[1], p[2], p[3]) : c.lineTo(p[0], p[1])
+    c.stroke()
+  }
+  const dot = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill() }
+  // §6bw: the great pair are brimstone-worked, and the heat is in the seam
+  // they will give way along
+  const ember = () => 'rgba(255,' + Math.round(110 + Math.sin(now / 560) * 24) + ',24,.92)'
+
+  if (kind === 'helm' && fam === 'great') {
+    // closed: flat on top, a slot to see through, holes to breathe through
+    shape([[-5.8, 15.6], [-6.1, 6.8], [-4.4, 3.2], [4, 3.2], [6.2, 6.8], [6.2, 13.6], [3.8, 16.8], [-3.4, 16.8]], body)
+    shape([[-5.8, 15.6], [-6.1, 6.8], [-4.4, 3.2], [-2.6, 3.2], [-3.4, 8], [-3.2, 16.8]], 'rgba(0,0,0,.24)', 0)
+    stroke([[-4, 3.9], [3.8, 3.9], [5.5, 6.9]], lit, 0.7)
+    shape([[-1.2, 8.8], [6.2, 8.8], [6.2, 10.6], [-1.2, 10.6]], '#0b0907', 0.4)
+    stroke([[-6, 7.9], [6.2, 7.9]], trim, 0.9)
+    for (const [x, y] of [[2.6, 12.4], [4.4, 12.4], [2.6, 14], [4.4, 14]]) dot(x, y, 0.45, '#0b0907')
+    stroke([[-3, 4], [-1.6, 6.6], [-3, 9.4], [-1.4, 12], [-2.4, 15.2]], ember(), 0.9)
+    stroke([[-5.8, 15.9], [-3.4, 16.5], [3.8, 16.5], [6, 14]], trim, 0.9)
+  } else if (kind === 'helm') {
+    // a bowl over the skull, a guard down to the nape and the cheek, the face
+    // left open and a bar down in front of the nose
+    if (fam === 'shell') {        // two spines, as the crab had
+      shape([[-4.6, 5.4], [-7.2, 1.6], [-2.6, 3.6]], body); shape([[-1.6, 3.6], [-1.4, -0.2], [1.6, 3.4]], body)
+    } else if (fam === 'quick') { // a fin swept back
+      shape([[4, 4.4], [-0.6, -1.4, -7.4, 1], [-4.6, 2.6, -4.8, 6.4]], trim)
+      stroke([[2.6, 3], [-1.4, 0.2, -5.4, 1.4]], lit, 0.6)
+    } else if (fam !== 'iron') {  // a comb along the crown
+      shape([[4.6, 4.8], [2.4, 0.8, -1.4, 1.2], [-4.8, 1.8, -5.4, 6]], trim)
+    }
+    shape([[-5.2, 15.2], [-5.9, 8.6], [-5.7, 3, 0, 3], [5.5, 3, 5.8, 8.4], [5.8, 9.5], [0.4, 9.5], [0.3, 13.4], [-1.8, 15.7]], body)
+    shape([[-5.2, 15.2], [-5.9, 8.6], [-5.7, 4.6, -3.2, 3.6], [-4.4, 8, -3.2, 15.4]], 'rgba(0,0,0,.18)', 0)
+    if (fam === 'shell') {
+      stroke([[-5.4, 6.4], [0, 3.6, 5.2, 6]], dark, 0.7); stroke([[-5.6, 5.4], [0, 2.8, 4.6, 5]], lit, 0.5)
+      stroke([[-5, 11.4], [-2.4, 12.4, 0.2, 11.4]], dark, 0.7)
+    } else {
+      stroke([[-1.6, 4.9], [1.6, 4.1, 3.6, 6]], lit, 1)
+      shape([[4.3, 8.8], [5.7, 8.8], [5.5, 12.8], [4.6, 12.8]], body, 0.5)
+    }
+    shape([[-5.8, 7.9], [0, 7.2, 5.8, 7.9], [5.9, 9.5], [0, 8.9, -5.7, 9.5]], trim, 0.5)
+    if (fam === 'iron') for (const x of [-3.8, -0.8, 2.2]) dot(x, 8.4, 0.5, lit)
+    if (fam === 'gold') { dot(3.4, 8.4, 0.8, '#b8322a'); dot(-3.6, 11.6, 0.6, lit) }
+  } else if (kind === 'plate') {
+    // the skirt of it first: two bands that lie under the breastplate
+    shape([[-6.4, 25.2], [6.4, 25.2], [6.9, 28], [0, 29.4, -6.9, 28]], dark)
+    shape([[-6, 22.8], [6, 22.8], [6.6, 25.7], [0, 27.2, -6.6, 25.7]], trim)
+    shape([[-4, 15.3], [0, 17.6, 4, 15.3], [6.2, 16.2], [7.1, 20, 5.9, 23.4], [0, 25.2, -5.9, 23.4], [-7.1, 20, -6.2, 16.2]], body)
+    // turned a little the way the citizen faces: the keel is forward of the
+    // middle, lit before it and in shade behind
+    shape([[-6.2, 16.2], [-4, 15.3], [-3.4, 19.6, -4, 24], [-5.9, 23.4], [-7.1, 20, -6.2, 16.2]], 'rgba(0,0,0,.18)', 0)
+    if (fam === 'shell') {        // the back of a crab, banded on with iron
+      for (const y of [18.4, 20.6, 22.8]) { stroke([[-6, y], [0, y + 1.8, 6, y]], dark, 0.7); stroke([[-5, y - 0.6], [0, y + 1, 5, y - 0.6]], lit, 0.4) }
+      stroke([[-4.6, 16], [-3.6, 24]], trim, 1.1); stroke([[4.6, 16], [3.8, 24]], trim, 1.1)
+    } else {
+      stroke([[1.6, 17], [2.4, 20.4, 1.6, 24.2]], dark, 0.7)
+      stroke([[2.6, 17.4], [4.6, 17.2, 5, 19.4]], lit, 0.9)
+      stroke([[-3.8, 15.9], [0, 18.1, 3.8, 15.9]], fam === 'great' ? trim : lit, 0.7)
+      if (fam === 'iron') for (const [x, y] of [[-4.6, 17.6], [4.8, 21.6], [-4.8, 22]]) dot(x, y, 0.5, lit)
+      if (fam === 'gold') { dot(1.7, 19.8, 1, '#b8322a') }
+    }
+    if (fam === 'great') {
+      stroke([[-1, 24.4], [-3, 21.6], [-0.6, 19.6], [-2, 17.4]], ember(), 1)
+      stroke([[-6.5, 25.4], [0, 27, 6.5, 25.4]], trim, 0.8)
+    }
+  } else if (kind === 'pauldron') {
+    shape([[-2.8, 1.8], [-3.4, -2.8, 0, -2.9], [3.4, -2.8, 2.8, 1.8], [0, 3, -2.8, 1.8]], body)
+    stroke([[-2.7, 0.2], [0, 1.4, 2.7, 0.2]], dark, 0.6)
+    stroke([[-1.6, -1.5], [0, -2.3, 1.5, -1.5]], lit, 0.7)
+  } else if (kind === 'cuff') {
+    shape([[-2.3, 0], [2.3, 0], [2, 2.8], [-2, 2.8]], body, 0.6); stroke([[-1.8, 0.9], [1.8, 0.9]], lit, 0.5)
+  } else if (kind === 'shield') {
+    // a heater: a flat top, a point below, a rim all round and a boss
+    shape([[-4.6, -5.8], [0, -7, 4.6, -5.8], [4.6, 0.4], [4, 4.8, 0, 7.2], [-4, 4.8, -4.6, 0.4]], dark)
+    shape([[-3.5, -4.8], [0, -5.7, 3.5, -4.8], [3.5, 0.3], [3, 3.8, 0, 5.8], [-3, 3.8, -3.5, 0.3]], body, 0)
+    shape([[-3.5, -4.8], [-1.8, -5.3, 0, -5.3], [0, 5.8], [-3, 3.8, -3.5, 0.3]], 'rgba(255,255,255,.2)', 0)
+    if (fam === 'iron') {         // iron straps, riveted
+      stroke([[-3.5, -1.2], [3.5, -1.2]], trim, 1.2); stroke([[0, -5.2], [0, 5.6]], trim, 1.2)
+      for (const [x, y] of [[-2.7, -1.2], [2.7, -1.2], [0, -4.4], [0, 3.2]]) dot(x, y, 0.45, lit)
+    } else if (fam === 'quick') { // two chevrons
+      stroke([[-3.4, 0.6], [0, 3], [3.4, 0.6]], lit, 0.8); stroke([[-3.4, -3.4], [0, -5], [3.4, -3.4]], lit, 0.8)
+    } else stroke([[0, -5.2], [0, 5.6]], dark, 0.9)
+    c.beginPath(); c.arc(0, -1.2, 1.6, 0, 7); c.fillStyle = body; c.fill(); c.strokeStyle = INK; c.lineWidth = 0.6; c.stroke()
+    dot(-0.4, -1.6, 0.6, lit)
+  } else if (kind === 'mask') {
+    // §7dp: THE FOUR BARROW MASKS. Not armour, and the engine says so: being
+    // SEEN in one is the whole of what it buys. Each is the animal's own head
+    // turned the way the citizen looks, so the muzzle and the beak lead. They
+    // were drawn full face, which put a raven's beak on the back of the head
+    // of anybody walking left. Kept under the name that hangs over a citizen.
+    if (fam === 'hart') {
+      for (const [w, col] of [[2, INK], [1.1, '#c49a62']]) {      // antlers behind the skull
+        stroke([[-1.6, 5], [-5, 2.6, -5.4, -2.6]], col, w); stroke([[-4.3, 1.4], [-7.6, 0.6, -8, -1.6]], col, w)
+        stroke([[1.4, 4.8], [1, 1, 3.6, -2.8]], col, w); stroke([[1.4, 1.8], [4.4, 1.8, 5.8, -0.4]], col, w)
+      }
+      shape([[-4, 7.4], [-8.4, 5.4], [-7.6, 8.4, -4, 9.2]], '#a9793f')
+      shape([[-5.2, 12.6], [-5.6, 6, -1, 4.2], [3, 3.6, 4.6, 7.2], [8, 10.6], [8.2, 13, 5.6, 13.6], [1, 13.4]], '#8a6038')
+      shape([[4.4, 10.8], [7.6, 10.4], [8.2, 13, 5.6, 13.6], [2.4, 13.4]], '#c8a274', 0)
+      dot(7.4, 10.9, 0.9, '#17120c')
+      dot(2, 8.4, 1, '#17120c')
+    } else if (fam === 'wolf') {
+      shape([[-4.8, 6.6], [-4.8, -0.6], [-1, 4.2]], '#55514a'); shape([[-0.6, 4.6], [1.6, -0.8], [3.4, 5]], '#6e6a63')
+      shape([[0.6, 4], [1.5, 1.2], [2.4, 4.2]], '#a48f86', 0)
+      shape([[-5.4, 12.8], [-6, 5.6, -1, 4], [3.2, 3.8, 4.4, 7.6], [8.6, 10], [8.8, 12.4], [4.6, 14], [-1, 14.2]], '#6e6a63')
+      shape([[-3, 14], [-1.4, 10.4, 3.4, 10.8], [8.7, 11.6], [8.8, 12.4], [4.6, 14], [-1, 14.2]], '#a8a498', 0)
+      stroke([[4.2, 12.5], [8.4, 11.9]], '#2e2b27', 0.6)
+      dot(8.2, 10.4, 0.9, '#17120c')
+      shape([[1.2, 8.8], [3.4, 7.8], [3, 9.4]], '#e0d048', 0.4)
+    } else if (fam === 'raven') {
+      shape([[3.4, 7], [8.6, 7, 10.8, 12], [7.4, 10.8, 3.6, 11.4]], '#c08a24')
+      stroke([[4, 9.5], [7.4, 9.2, 9.6, 10.9]], '#6e4a10', 0.6)
+      shape([[-5.4, 14], [-6.4, 4.6, 0, 3.2], [4.8, 3, 5.2, 8], [5, 12.4, 1.6, 13.6], [-0.4, 12.6], [-2, 14.8], [-3.4, 13.2]], '#2f2e37')
+      stroke([[-4.4, 7.4], [-2.6, 7.4, -1.6, 9.4]], '#5a5968', 0.7); stroke([[-4.6, 10.2], [-2.8, 10.2, -1.8, 12]], '#5a5968', 0.7)
+      stroke([[-2.6, 4.9], [0.4, 3.8, 2.8, 5]], '#5a5968', 0.7)
+      dot(2.4, 7.8, 1.3, '#e0c648'); dot(2.7, 7.8, 0.6, '#17120c')
+    } else {                                                     // the hare: the ears do all the work
+      for (const [x, tip, w] of [[-3, -5.4, 1.7], [0.6, -1, 1.8]]) {
+        shape([[x - w, 5.4], [tip - w - 0.8, -0.4, tip, -3.6], [tip + w + 0.8, -0.4, x + w, 5.2]], '#b5a07c')
+        shape([[x - w * 0.4, 4.6], [tip - 0.6, 0.4, tip, -2], [tip + 1.3, 0.8, x + w * 0.5, 4.6]], '#d8a698', 0)
+      }
+      shape([[-5.2, 12.8], [-5.8, 6, -1, 4.6], [3, 4, 5, 7.6], [7.2, 10.4, 5.6, 12.6], [2, 14, -1, 13.8]], '#b5a07c')
+      shape([[0.8, 13.8], [1.4, 10.8, 5, 10.4], [6.6, 11, 5.6, 12.6], [3, 13.8, 0.8, 13.8]], '#e8dcc4', 0)
+      dot(6.1, 9.9, 0.7, '#8a4a44')
+      dot(2.2, 8.4, 1.1, '#17120c'); dot(2.5, 8.1, 0.35, '#ffffff')
+    }
+  }
+}
 function itemSprite(item) {
   // §7ek: THE EMBER BREATHES IN THE WINDOW AND MUST NOT IN THE BOOK.
   //
@@ -4317,80 +4482,23 @@ function itemSprite(item) {
         g.beginPath(); g.moveTo(gx3 + 2, 5 + off); g.lineTo(gx3 + 2, 13 + off); g.stroke()
       }
       break
-    // §6bw: SHELL. Not a helm shape and not a plate shape -- a crab's back,
-    // banded on. Overlapping segments and a ridge down the middle, in the wet
-    // orange-brown of a boiled shell, so it never reads as cheap metal.
-    case 'shell-helm': {
-      pl([[7,20],[8,12],[16,6],[24,12],[25,20]], '#a8532c', '#5e2a14')
-      g.fillStyle = '#c2683a'                                   // segments
-      for (let k = 0; k < 3; k++) {
-        g.beginPath(); g.ellipse(16, 11 + k * 3.6, 8.4 - k * 0.9, 2.1, 0, Math.PI, 0); g.fill()
+    // §6s says it plainly -- "the metal is the tier, the shape is the choice".
+    // These are the drawings the body wears, larger: see gearShape.
+    case 'iron-helm': case 'steel-helm': case 'quick-helm': case 'gold-helm': case 'shell-helm': case 'great-helm':
+      // the taller it stands, the smaller it is drawn, so a spine is not cut off
+      { const [x, y, k] = { quick: [17.2, 3.2, 1.72], shell: [17, 2.6, 1.75], great: [16, -3.2, 1.92], iron: [16, -2.2, 1.95] }[item.split('-')[0]] ?? [16, 0.3, 1.85]
+        g.save(); g.translate(x, y); g.scale(k, k); gearShape(g, item, emberNow()); g.restore() }
+      break
+    case 'iron-plate': case 'steel-plate': case 'quick-plate': case 'gold-plate': case 'shell-plate': case 'great-plate':
+      g.save(); g.translate(16, -17.4); g.scale(1.55, 1.55); gearShape(g, item, emberNow())
+      for (const s of [-1, 1]) {                                 // and the shoulders that go with it
+        g.save(); g.translate(s * 6.5, 18.4); gearShape(g, item.replace('plate', 'pauldron')); g.restore()
       }
-      g.fillStyle = 'rgba(255,220,190,.30)'                      // the wet ridge
-      g.fillRect(15.3, 7, 1.4, 12)
-      g.fillStyle = '#4a3728'; g.fillRect(7, 20, 18, 2.4)        // the iron band
-      break }
-    case 'shell-plate': {
-      pl([[9,6],[23,6],[26,13],[24,26],[8,26],[6,13]], '#a8532c', '#5e2a14')
-      g.fillStyle = '#c2683a'
-      for (let k = 0; k < 4; k++) {
-        g.beginPath(); g.ellipse(16, 10 + k * 4.4, 9.2 - k * 0.7, 2.4, 0, Math.PI, 0); g.fill()
-      }
-      g.fillStyle = 'rgba(255,220,190,.28)'; g.fillRect(15.3, 6, 1.4, 20)
-      g.fillStyle = '#4a3728'                                    // the iron that holds it on
-      g.fillRect(7, 12.4, 18, 1.6); g.fillRect(7, 21, 18, 1.6)
-      break }
-    // §6bw: THE MASTERY PAIR. Brimstone-worked, like the arms -- warm dark
-    // slag with heat in the seams -- but a WHOLE piece with one long fissure
-    // rather than a scatter of cracks: it is the fissure that gives way when
-    // the thing spends itself, and it should look like the place it will break.
-    case 'great-helm': case 'great-plate': {
-      const beat = 0.6 + Math.sin(emberNow() / 560 + item.length) * 0.22
-      const emb = (a) => 'rgba(255,' + Math.round(96 + 40 * beat) + ',' + Math.round(24 * beat) + ',' + a + ')'
-      if (item === 'great-helm') {
-        g.fillStyle = emb('0.07'); g.beginPath(); g.arc(16, 13, 8, 0, 7); g.fill()
-        pl([[7,21],[7,12],[16,5],[25,12],[25,21]], '#3c352e', '#15120f')
-        g.strokeStyle = '#6d6153'; g.lineWidth = 1.2               // the lit brow
-        g.beginPath(); g.moveTo(7, 12); g.lineTo(16, 5); g.lineTo(25, 12); g.stroke()
-        g.fillStyle = '#0e0c0a'; g.fillRect(10, 13.4, 12, 2.6)     // the slot to see through
-        g.strokeStyle = emb((0.55 + 0.35 * beat).toFixed(2)); g.lineWidth = 1.7
-        g.beginPath(); g.moveTo(12, 20); g.lineTo(14, 16); g.lineTo(12.5, 11); g.stroke()
-        g.fillStyle = '#8a6b23'; g.fillRect(7, 21, 18, 2.2)        // sulphur at the rim
-      } else {
-        g.fillStyle = emb('0.07'); g.beginPath(); g.arc(16, 16, 10, 0, 7); g.fill()
-        pl([[9,6],[23,6],[26,12],[24,26],[8,26],[6,12]], '#3c352e', '#15120f')
-        g.strokeStyle = '#6d6153'; g.lineWidth = 1.2
-        g.beginPath(); g.moveTo(9, 6); g.lineTo(23, 6); g.lineTo(26, 12); g.stroke()
-        g.strokeStyle = emb((0.55 + 0.35 * beat).toFixed(2)); g.lineWidth = 1.9
-        g.beginPath(); g.moveTo(14, 25); g.lineTo(17, 19); g.lineTo(14.5, 13); g.lineTo(17, 7); g.stroke()
-        g.fillStyle = '#8a6b23'; g.fillRect(8, 11.4, 17, 1.4)
-      }
-      break }
-    // §6s says it plainly -- "the metal is the tier, the shape is the choice"
-    // -- so the metals belong in ONE table and the shapes read from it. Every
-    // case below was carrying its own pair of hex literals, which is why the
-    // steel line kept arriving half-drawn: adding a metal meant finding every
-    // shape by hand and missing two.
-    case 'iron-helm': case 'steel-helm': case 'quick-helm': case 'gold-helm': {
-      const [lo, hi, sheen] = METAL(item)
-      pl([[7,20],[7,13],[16,6],[25,13],[25,20]], lo, hi)
-      g.fillStyle = sheen; g.fillRect(9, 9.5, 14, 2)
-      g.fillStyle = hi; g.fillRect(7, 20, 18, 2.6); break }
-    // THE SHIELD, which this window has never drawn. Every shield in the world
-    // borrowed the HELM's outline through ICON_ALIAS -- so a citizen carrying
-    // an iron shield and an iron helm saw the same picture twice in one pack,
-    // and could not tell at a glance which slot they were about to fill.
-    case 'iron-shield': case 'steel-shield': case 'quick-shield': {
-      const [lo, hi, sheen] = METAL(item)
-      pl([[8,5],[24,5],[24,17],[16,28],[8,17]], lo, hi)     // a heater: flat top, point below
-      g.strokeStyle = hi; g.lineWidth = 1.6                  // the rim, all round
-      g.beginPath(); g.moveTo(10,7); g.lineTo(22,7); g.lineTo(22,16.5)
-      g.lineTo(16,25.5); g.lineTo(10,16.5); g.closePath(); g.stroke()
-      g.fillStyle = hi; g.fillRect(15.2, 6, 1.6, 19)         // the spine
-      g.fillStyle = sheen
-      g.beginPath(); g.moveTo(9,6); g.lineTo(15,6); g.lineTo(11,20); g.fill()
-      g.fillStyle = hi; g.beginPath(); g.arc(16, 14, 2.6, 0, 7); g.fill()   // the boss
-      break }
+      g.restore(); break
+    case 'iron-shield': case 'steel-shield': case 'quick-shield':
+      g.save(); g.translate(16, 15.8); g.scale(2.05, 2.05); gearShape(g, item); g.restore(); break
+    case 'hart-mask': case 'wolf-mask': case 'raven-mask': case 'hare-mask':
+      g.save(); g.translate(item === 'raven-mask' ? 12.4 : 16, item === 'raven-mask' ? 0 : 6.8); g.scale(1.68, 1.68); gearShape(g, item); g.restore(); break
     // AND GREAVES, which drew as a CUIRASS. Legs are a pair and a plate is
     // one piece; nothing about the two silhouettes should agree.
     case 'gold-legs': {   // the only legs this world has; iron, steel and quick ones were drawn here and never existed
@@ -4519,11 +4627,6 @@ function itemSprite(item) {
       for (let i = 0; i < 10; i++) { const r = i % 2 ? 4 : 9.5, a = -Math.PI / 2 + i * Math.PI / 5; pts.push([16 + Math.cos(a) * r, 11 + Math.sin(a) * r]) }
       pl(pts, '#e6c25a', '#8a6b23')
       g.fillStyle = '#fff2c0'; g.beginPath(); g.arc(16, 11, 2, 0, 7); g.fill(); break }
-    case 'iron-plate': case 'steel-plate': case 'quick-plate': case 'gold-plate': {
-      const [lo, hi, sheen] = METAL(item)
-      pl([[9,6],[23,6],[26,12],[24,26],[8,26],[6,12]], lo, hi)
-      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(15.2, 6, 1.6, 20)
-      g.fillStyle = sheen; g.fillRect(9, 7.5, 14, 1.6); break }
     // ---- the shapes (v0.66): each reads as itself at a glance ----
     // §7ap: THE GREAT MAUL. Star-metal on a heartwood haft, brimstone-quenched
     // so it comes off the anvil still smoking.
@@ -5225,43 +5328,6 @@ function itemSprite(item) {
       } else {
         pl([[5,18],[12,12],[27,12],[27,20],[20,26],[5,26]], lit, dark)
         pl([[5,18],[12,12],[27,12],[20,18]], shine)
-      }
-      break
-    }
-    case 'hart-mask':
-    case 'wolf-mask':
-    case 'raven-mask':
-    case 'hare-mask': {
-      // FOUR MASKS, AND THEY MUST NOT BE ONE PICTURE. They are worn on the
-      // head and a citizen choosing between them in a pack can only go by the
-      // sprite, so each gets the one feature that names the animal.
-      const face = (fill, stroke) => {
-        pl([[11,10],[21,10],[23,17],[16,25],[9,17]], fill, stroke)
-        g.fillStyle = '#17120c'
-        g.beginPath(); g.arc(13.2, 16, 1.5, 0, 7); g.fill()
-        g.beginPath(); g.arc(18.8, 16, 1.5, 0, 7); g.fill()
-      }
-      if (item === 'hart-mask') {
-        g.strokeStyle = '#8a6a3a'; g.lineWidth = 1.6
-        for (const s of [-1, 1]) {
-          g.beginPath(); g.moveTo(16 + s * 4, 10); g.lineTo(16 + s * 7, 3); g.stroke()
-          g.beginPath(); g.moveTo(16 + s * 5.5, 6.5); g.lineTo(16 + s * 9.5, 6); g.stroke()
-        }
-        face('#a9793f', '#5e4118')
-      } else if (item === 'wolf-mask') {
-        pl([[10,11],[8,4],[14,8]], '#6e6a62', '#38352f')
-        pl([[22,11],[24,4],[18,8]], '#6e6a62', '#38352f')
-        face('#8a867c', '#3d3a34')
-        pl([[13,22],[19,22],[16,27]], '#55514a', '#2a2724')
-      } else if (item === 'raven-mask') {
-        face('#2f3338', '#14171a')
-        pl([[16,19],[29,24],[16,25]], '#1b1d20', '#0a0b0c')
-      } else {
-        g.strokeStyle = '#b8a894'; g.lineWidth = 3.4; g.lineCap = 'round'
-        g.beginPath(); g.moveTo(13, 10); g.lineTo(10, 2); g.stroke()
-        g.beginPath(); g.moveTo(19, 10); g.lineTo(22, 2); g.stroke()
-        g.lineCap = 'butt'
-        face('#cdbda6', '#7d6e58')
       }
       break
     }
@@ -8565,7 +8631,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b204'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b205'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -10786,32 +10852,7 @@ const SLEEP_AFTER = 500
 // all, and the only thing they buy is being seen in one. Each is the animal's
 // own outline over the head: at forty pixels a silhouette is the whole of the
 // likeness, so the shape carries it and the colour only confirms.
-const MASKS = {
-  'hart-mask': {   // antlers, which is the one everybody will know at a glance
-    hide: '#8a6038', edge: '#4f361d', eye: '#120f0a',
-    face: [[14.6, 12], [14.2, 6], [17, 3.2], [23, 3.2], [25.8, 6], [25.4, 12], [20, 10.4]],
-    // kept inside the citizen's own tile: antlers that climbed out of it
-    // collided with the name plate hanging over every citizen's head
-    ears: [[12.4, -0.8, 3.2, 6.4], [24.4, -0.8, 3.2, 6.4],
-           [10.6, 2.6, 2.6, 4.6], [26.8, 2.6, 2.6, 4.6]],
-  },
-  'wolf-mask': {   // a long muzzle and two sharp ears
-    hide: '#6e6a63', edge: '#3a3733', eye: '#c9d44a',
-    face: [[14.4, 11.6], [14, 6.4], [20, 2.6], [26, 6.4], [25.6, 11.6], [20, 13.6]],
-    ears: [[13.4, 0.2, 4, 5.2], [22.6, 0.2, 4, 5.2]],
-    beak: [[17.8, 10.2], [22.2, 10.2], [21.2, 13.8], [18.8, 13.8]], beak_c: '#2e2b27',
-  },
-  'raven-mask': {  // a hood and a beak, and nothing else needed
-    hide: '#2b2a31', edge: '#15141a', eye: '#d9c24a',
-    face: [[14.6, 12], [14.6, 5.6], [20, 2.2], [25.4, 5.6], [25.4, 12], [20, 10.8]],
-    beak: [[19, 8.6], [24.4, 8.6], [27.4, 11.4], [19, 11.6]], beak_c: '#c08a24',
-  },
-  'hare-mask': {   // the two long ears do all the work
-    hide: '#b5a07c', edge: '#6e5e42', eye: '#7a2f2f',
-    face: [[15.2, 11.8], [15, 6.6], [20, 3.4], [25, 6.6], [24.8, 11.8], [20, 13.2]],
-    ears: [[15.4, -1.6, 3, 9.4], [21.6, -1.6, 3, 9.4]],
-  },
-}
+const MASKS = new Set(['hart-mask', 'wolf-mask', 'raven-mask', 'hare-mask'])   // drawn by gearShape
 // §14d: THE SPAN, AND THE ONE PLACE IT MAY BE BEGUN.
 //
 // `genesis.span` carries the rate and the pool; where a crossing may be
@@ -15135,15 +15176,45 @@ function drawCitizen(X, Y, o) {
       ? 'hsl(' + Math.round((o.now / 30) % 360) + ',70%,45%)':
       o.cape.color
     const CF = o.face ?? 1
-    poly([[X + 20 - CF * 6, Y + 15], [X + 20 - CF * 9, Y + 16],
-          [X + 20 - CF * (10 + Math.abs(sway)), Y + 30 + sway * 0.4],
-          [X + 20 - CF * 5, Y + 29]], capeC, o.cape.trim ? '#e2b63e' : undefined)
+    // THE WHOLE BACK OF THE CITIZEN, and it was a strip four pixels wide down
+    // one side: the one garment a hundred levels buys, and the body in front
+    // of it hid nearly all of it. It hangs to the calf now, shows past both
+    // sides and between the legs, and trails behind.
+    const cx9 = (d) => X + 20 + CF * d, tr9 = Math.abs(sway)
+    cx.beginPath()
+    cx.moveTo(cx9(6), Y + 15.4); cx.lineTo(cx9(-6.4), Y + 15.4)
+    cx.quadraticCurveTo(cx9(-9.6), Y + 22, cx9(-11 - tr9), Y + 32 + sway * 0.4)
+    cx.quadraticCurveTo(cx9(-6), Y + 34.6, cx9(-1), Y + 33.4)
+    cx.quadraticCurveTo(cx9(4), Y + 34.4, cx9(8.4), Y + 32.4)
+    cx.closePath(); inked(capeC)
+    cx.strokeStyle = 'rgba(0,0,0,.22)'; cx.lineWidth = 1.2                 // the folds
+    for (const [a, b] of [[-6.2, -8.2], [-1, -3.4], [3, 3.4]]) {
+      cx.beginPath(); cx.moveTo(cx9(a), Y + 18); cx.lineTo(cx9(b - tr9 * 0.4), Y + 32.4); cx.stroke()
+    }
+    if (o.cape.trim) {
+      cx.strokeStyle = '#e2b63e'; cx.lineWidth = 1.5
+      cx.beginPath(); cx.moveTo(cx9(-6.8), Y + 16.4)
+      cx.quadraticCurveTo(cx9(-9.2), Y + 22, cx9(-10.3 - tr9), Y + 31.4 + sway * 0.4)
+      cx.quadraticCurveTo(cx9(-6), Y + 33.8, cx9(-1), Y + 32.6)
+      cx.quadraticCurveTo(cx9(4), Y + 33.6, cx9(7.8), Y + 31.7); cx.stroke()
+    }
   }
   // §7ep: and not before the blow it belongs to has landed
   const flash = o.hitAt && now - o.hitAt >= 0 && now - o.hitAt < 220
   const tunic = flash ? '#ffffff' : look.tunic
   const tunicDk = flash ? '#dddddd' : look.tunicDk
   const skin = flash ? '#ffffff' : look.skin
+  // WHAT IS WORN HAS SLEEVES. The jumper, the cloak and the shroud were all
+  // drawn on the body alone, with the tunic's arms coming out of them.
+  const [sleeveDk, sleeveLit] = (!flash && {
+    'knitted-jumper': ['#861d22', '#a8262b'], 'winter-cloak': ['#184a2f', '#24694a'], 'king-shroud': ['#472a36', '#5f3947'],
+  }[o.bodyItem]) || [tunicDk, tunic]
+  // the metal of a plate, for the shoulder and the wrist that go with it
+  const plate9 = o.plate && /-plate$/.test(o.bodyItem ?? '') ? o.bodyItem.split('-')[0] : null
+  const armour9 = (what, x, y, k = 1) => {
+    if (!plate9) return
+    cx.save(); cx.translate(x, y); cx.scale(k, 1); gearShape(cx, plate9 + '-' + what, now); cx.restore()
+  }
 
   // legs (alternate while walking)
   // §6cz: A RIDER DOES NOT STAND. Mounted, the legs become one short thigh
@@ -15199,15 +15270,13 @@ function drawCitizen(X, Y, o) {
       rbox(lx - 0.4, Y + 28 + lh - 2.8, 4.4, 3.2, 1); inked('#8c8a86', 0.6)
     }
   } else if (o.legs) {
-    cx.fillStyle = '#e8b93a'
-    cx.fillRect(X + 15 + step * 1.5, Y + 28, 3.6, 7 - Math.abs(step))
-    cx.fillRect(X + 20.9 - step * 1.5, Y + 28, 3.6, 7 - Math.abs(step))
-    cx.fillStyle = 'rgba(255,244,190,.55)'
-    cx.fillRect(X + 15 + step * 1.5, Y + 28, 3.6, 1.3)
-    cx.fillRect(X + 20.9 - step * 1.5, Y + 28, 3.6, 1.3)
-    cx.fillStyle = 'rgba(90,60,0,.30)'
-    cx.fillRect(X + 15 + step * 1.5, Y + 31.5, 3.6, 0.9)
-    cx.fillRect(X + 20.9 - step * 1.5, Y + 31.5, 3.6, 0.9)
+    for (const lx of [X + 16 + step * 1.5, X + 21 - step * 1.5]) {
+      const lh = 7 - Math.abs(step)
+      rbox(lx - 0.4, Y + 27, 4.2, lh, 0.9); inked('#eabd3c', 0.7)
+      cx.fillStyle = 'rgba(255,244,190,.7)'; cx.fillRect(lx + 0.4, Y + 28.4, 0.9, lh - 2)
+      rbox(lx - 0.7, Y + 29.2, 4.8, 1.9, 0.9); inked('#c08c22', 0.6)           // the knee
+      rbox(lx - 0.7, Y + 27 + lh - 1.2, 4.9, 2.3, 0.9); inked('#c08c22', 0.6)  // and the foot
+    }
     }
   }
   // tunic (trapezoid, slight lean while working)
@@ -15264,33 +15333,16 @@ function drawCitizen(X, Y, o) {
       cx.fillRect(X + 19.2 + CF * 1.2, Y + 17, 1.6, 12.6)
       cx.fillRect(X + 11.8, Y + 28.6, 16.4, 1.6)
     } else {
-    const shell9 = o.bodyItem === 'shell-plate', great9 = o.bodyItem === 'great-plate'
-    // §7f-ii: steel is not iron, on the body either. The whole steel tier was
-    // the same brown as the iron one, so a citizen who had spent a week
-    // getting out of iron looked exactly as they had the week before.
-    const steel9 = o.bodyItem === 'steel-plate'
-    cx.fillStyle = great9 ? '#3c352e' : shell9 ? '#a8532c' : steel9 ? '#9aa3ac':
-      o.goldPlate ? '#e8b93a' : o.starPlate ? '#5cb8d9' : '#a3743a'
-    rbox(X + 13.5, Y + 16, 13, 7, 2); inked(cx.fillStyle)
-    cx.fillStyle = great9 ? 'rgba(109,97,83,.9)' : shell9 ? 'rgba(255,220,190,.35)':
-      steel9 ? 'rgba(236,244,250,.5)':
-      o.goldPlate ? 'rgba(255,244,190,.60)' : o.starPlate ? 'rgba(224,246,255,.45)' : 'rgba(255,255,255,.18)'
-    cx.fillRect(X + 15, Y + 16.6, 10, 1.4)
-    if (great9) {   // the seam it will give way along, breathing
-      const beat9 = 0.6 + Math.sin(now / 560) * 0.22
-      cx.strokeStyle = 'rgba(255,' + Math.round(96 + 40 * beat9) + ',24,' + (0.5 + 0.3 * beat9).toFixed(2) + ')'
-      cx.lineWidth = 1.1
-      cx.beginPath(); cx.moveTo(X + 18, Y + 23); cx.lineTo(X + 20, Y + 20)
-      cx.lineTo(X + 18.6, Y + 17); cx.stroke()
-      cx.fillStyle = '#8a6b23'; cx.fillRect(X + 13.5, Y + 19.4, 13, 0.9)
-    } else if (shell9) {
-      cx.fillStyle = 'rgba(94,42,20,.55)'
-      cx.fillRect(X + 13.5, Y + 19, 13, 0.9); cx.fillRect(X + 13.5, Y + 21.4, 13, 0.9)
-    }
-    cx.fillStyle = 'rgba(0,0,0,.18)'; cx.fillRect(X + 19.6, Y + 16.5, 0.9, 6.5)
+    cx.save(); cx.translate(X + 20, Y); cx.scale(F, 1); gearShape(cx, o.bodyItem ?? 'iron-plate', now); cx.restore()
     }
   }
-  if (o.bodyItem !== 'winter-cloak') { cx.fillStyle = tunicDk; cx.fillRect(X + 13, Y + 22, 14, 1.6) } // belt, under no cloak
+  // the belt, under nothing that has a waist of its own
+  if (!o.plate) { cx.fillStyle = tunicDk; cx.fillRect(X + 13, Y + 22, 14, 1.6) }
+  if (o.cape && o.bodyItem !== 'winter-cloak') {   // the cape's collar and the clasp that holds it
+    const capeN = o.cape.radiant ? 'hsl(' + Math.round((o.now / 30) % 360) + ',70%,45%)' : o.cape.color
+    rbox(X + 14.4, Y + 15, 11.2, 2.5, 1.2); inked(capeN, 0.6)
+    cx.beginPath(); cx.arc(X + 20 + F * 2, Y + 16.5, 1.3, 0, 7); inked('#e2b63e', 0.5)
+  }
   if (o.apron) { // a keeper's trade worn over the tunic, under the arms
     rbox(X + 15.4, Y + 18, 9.2, 10.6, 1.6); inked(o.apron, 0.6)
     cx.fillStyle = 'rgba(0,0,0,.16)'; cx.fillRect(X + 15.4, Y + 21.8, 9.2, 0.9)   // the tie
@@ -15314,7 +15366,8 @@ function drawCitizen(X, Y, o) {
   if (!heavy && !drawingBow9) {
     const rax = X + (F > 0 ? 12 : 25.6)
     const ray = Y + 17, rl = 7 + swing * 2
-    rbox(rax, ray - 0.4, 3.4, rl + 0.6, 1.5); inked(tunicDk, 0.7)
+    rbox(rax, ray - 0.4, 3.4, rl + 0.6, 1.5); inked(sleeveDk, 0.7)
+    armour9('cuff', rax + 1.7, ray + rl - 3, 0.85); armour9('pauldron', rax + 1.7, ray + 0.8, 0.9)
     cx.beginPath(); cx.arc(rax + 1.7, ray + rl + 0.7, 1.8, 0, 7); inked(skin, 0.6)
   }
   // 6ce: THE SHIELD, ON THE OFF ARM. Drawn on the REAR side and before the
@@ -15341,12 +15394,13 @@ function drawCitizen(X, Y, o) {
   } else if (o.shield === 'midwinter-lantern' || o.shield === 'singers-star') {
     // §64: A SHORT POLE IN THE OFF HAND, a lantern hanging from its hook or
     // the star-singers' star on top, held up over the head where it is seen
-    const px9 = X + (F > 0 ? 10.5 : 27.5), py9 = Y + 25 + swing
+    const px9 = X + (F > 0 ? 13.7 : 27.3), py9 = Y + 28 + swing, tx9 = px9 - F * 3.6   // it leans out, clear of the head
     cx.strokeStyle = '#5a4020'; cx.lineWidth = 1.3
-    cx.beginPath(); cx.moveTo(px9, py9); cx.lineTo(px9, Y - 2); cx.stroke()
+    cx.beginPath(); cx.moveTo(px9 + F * 0.4, py9); cx.lineTo(tx9, Y - 2); cx.stroke()
+    cx.beginPath(); cx.arc(px9, Y + 24.7 + swing * 2, 1.8, 0, 7); inked(skin, 0.6)   // the fist round it
     if (o.shield === 'midwinter-lantern') {
-      const lx9 = px9 + (F > 0 ? -3 : 3), ly9 = Y + 0.6
-      cx.beginPath(); cx.moveTo(px9, Y - 2); cx.lineTo(lx9, Y - 2); cx.lineTo(lx9, ly9); cx.stroke()
+      const lx9 = tx9 - F * 3, ly9 = Y + 0.6
+      cx.beginPath(); cx.moveTo(tx9, Y - 2); cx.lineTo(lx9, Y - 2); cx.lineTo(lx9, ly9); cx.stroke()
       const beat = 0.82 + Math.sin(now / 160 + X) * 0.12
       cx.fillStyle = 'rgba(255,196,90,' + (0.24 * beat).toFixed(2) + ')'
       cx.beginPath(); cx.arc(lx9, ly9 + 3, 6.5, 0, 7); cx.fill()
@@ -15354,7 +15408,7 @@ function drawCitizen(X, Y, o) {
       cx.fillStyle = '#2b2118'
       cx.fillRect(lx9 - 2.4, ly9 + 0.2, 4.8, 1); cx.fillRect(lx9 - 2.4, ly9 + 5, 4.8, 1)
     } else {
-      const sx9 = px9, sy9 = Y - 4.5, spin = Math.sin(now / 700 + X) * 0.15
+      const sx9 = tx9, sy9 = Y - 4.5, spin = Math.sin(now / 700 + X) * 0.15
       const pts = []
       for (let i = 0; i < 10; i++) {
         const r = i % 2 ? 1.6 : 4, a = spin - Math.PI / 2 + i * Math.PI / 5
@@ -15365,7 +15419,7 @@ function drawCitizen(X, Y, o) {
     }
   } else if (o.shield === 'straw-goat') {
     // §64: a straw goat under the arm, bound in red, facing out
-    const gx9 = X + (F > 0 ? 9.5 : 26.5), gy9 = Y + 22 + swing, GF = F > 0 ? -1 : 1
+    const gx9 = X + 20 - F * 8.8, gy9 = Y + 22.6 + swing, GF = F > 0 ? -1 : 1
     cx.strokeStyle = '#a07c2c'; cx.lineWidth = 0.9
     for (const lx of [-3, -1.4, 1.4, 3]) {
       cx.beginPath(); cx.moveTo(gx9 + lx, gy9 + 1.4); cx.lineTo(gx9 + lx, gy9 + 4.4); cx.stroke()
@@ -15376,6 +15430,7 @@ function drawCitizen(X, Y, o) {
     cx.beginPath(); cx.arc(gx9 + GF * 4.4, gy9 - 5.6, 1.4, 0.6, 3.6); cx.stroke()
     cx.fillStyle = '#c4242a'
     cx.fillRect(gx9 - 2.2, gy9 - 2.2, 1, 4.4); cx.fillRect(gx9 + 1.4, gy9 - 2.2, 1, 4.4)
+    cx.beginPath(); cx.arc(X + 20 - F * 6.4, Y + 24.4 + swing, 1.8, 0, 7); inked(skin, 0.6)   // the hand that has it
   } else if (o.shield === 'sleigh-bell') {
     // §64: a bell on a red ribbon at the hip, swinging more as you walk
     const bx9 = X + (F > 0 ? 11 : 27), by9 = Y + 20 + swing
@@ -15385,16 +15440,7 @@ function drawCitizen(X, Y, o) {
     cx.beginPath(); cx.arc(bx9 + sw9, by9 + 2.2, 2.2, 0, 7); inked('#e0b23a', 0.6)
     cx.fillStyle = '#5a4210'; cx.fillRect(bx9 + sw9 - 1.4, by9 + 2.4, 2.8, 0.7)
   } else if (o.shield) {
-    const sx = X + (F > 0 ? 9.5 : 27.5), sy = Y + 17.5 + swing
-    const face = o.shield === 'quick-shield' ? '#5cb8d9':
-               o.shield === 'steel-shield' ? '#9aa3ac' : '#8a6a3e'
-    const rim  = o.shield === 'quick-shield' ? '#2b6d86':
-               o.shield === 'steel-shield' ? '#5d646b' : '#4d3a1e'
-    poly([[sx, sy], [sx + 6, sy - 1.4], [sx + 6, sy + 7], [sx + 3, sy + 10.5], [sx, sy + 7]], face, rim)
-    cx.fillStyle = 'rgba(255,255,255,.22)'
-    cx.fillRect(sx + 1, sy + 0.6, 1.6, 6.4)
-    cx.fillStyle = rim
-    cx.fillRect(sx + 0.4, sy + 3.4, 5.4, 1.1)
+    cx.save(); cx.translate(X + 20 - F * 8.2, Y + 22.6 + swing); cx.scale(F, 1); gearShape(cx, o.shield, now); cx.restore()
   }
   // tool arm + tool
   const ax = X + (F > 0 ? 25 : 12), ay = Y + 17
@@ -15447,9 +15493,10 @@ function drawCitizen(X, Y, o) {
   // A sleeve in the tunic's own dark, then a hand at the end of it, and the
   // weapon starts where the hand is. Three shapes instead of one, and the
   // eye follows shoulder to hand to haft.
-  rbox(-2.1, -1.6, 4.2, 8.4, 1.8); inked(tunicDk, 0.7)  // the sleeve, off the shoulder
-  cx.fillStyle = tunic
+  rbox(-2.1, -1.6, 4.2, 8.4, 1.8); inked(sleeveDk, 0.7)  // the sleeve, off the shoulder
+  cx.fillStyle = sleeveLit
   cx.fillRect(-1.1, -0.6, 1.1, 6)                     // its lit edge, along the arm
+  armour9('cuff', 0, 3.4); armour9('pauldron', 0, 0)
   cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6)   // the hand, where the haft begins
   if (o.holdProp) {
     // a keeper's prop, in the fist: drawn in the hand's own frame with the
@@ -15752,10 +15799,11 @@ function drawCitizen(X, Y, o) {
     // that moves.
     {
       const shX = X + 20 - BF * 4, shY = Y + 17.5
-      cx.strokeStyle = tunicDk; cx.lineWidth = 3.4
+      cx.strokeStyle = sleeveDk; cx.lineWidth = 3.4
       cx.beginPath(); cx.moveTo(shX, shY); cx.lineTo(nockX - BF * 1.2, gy8); cx.stroke()
-      cx.strokeStyle = tunic; cx.lineWidth = 1.1
+      cx.strokeStyle = sleeveLit; cx.lineWidth = 1.1
       cx.beginPath(); cx.moveTo(shX, shY - 1); cx.lineTo(nockX - BF * 1.2, gy8 - 1); cx.stroke()
+      armour9('pauldron', shX, shY)
       cx.fillStyle = skin
       cx.beginPath(); cx.arc(nockX - BF * 0.4, gy8, 2.2, 0, 7); cx.fill()
     }
@@ -15832,120 +15880,7 @@ function drawCitizen(X, Y, o) {
     }
     cx.restore()
   }
-  if (o.crown) {
-    // §6da: THE CINDER-CROWN, worn over the brow. Hair shows beneath it -- a
-    // king wears a crown, he is not replaced by one -- and it reads REGAL and
-    // BURNED: dull gold points, soot-darkened band, an ember breathing in it.
-    // Being SEEN in it is the whole of what it does, so it is drawn large
-    // enough to catch the eye across the bank, the way trimmed armour did.
-    cx.fillStyle = flash ? '#ffffff' : look.hair            // hair under the crown
-    cx.fillRect(X + 15, Y + 5.5, 10, 3)
-    cx.fillStyle = '#1c150c'                                 // the band, soot-dark
-    cx.fillRect(X + 14.5, Y + 5, 11, 2.4)
-    const beat = 0.55 + Math.sin(now / 540) * 0.24           // an ember still in it
-    cx.fillStyle = 'rgba(255,' + Math.round(96 + 44 * beat) + ',34,' + (0.45 + 0.3 * beat).toFixed(2) + ')'
-    cx.fillRect(X + 19.4, Y + 5.4, 1.4, 1.4)
-    // five points of dull gold, soot creeping up them, one bright survivor
-    poly([[X + 14.5, Y + 5], [X + 15.6, Y + 1.6], [X + 17, Y + 4],
-          [X + 20, Y + 0.8], [X + 23, Y + 4], [X + 24.4, Y + 1.6],
-          [X + 25.5, Y + 5]], '#b8912f', '#7a5f1e')
-    cx.fillStyle = 'rgba(14,12,10,.45)'; cx.fillRect(X + 15, Y + 3, 10, 2)  // tarnish
-    cx.fillStyle = '#e6c25a'; cx.fillRect(X + 19.6, Y + 1.4, 0.9, 3)        // the glint
-  } else if (o.headItem && MASKS[o.headItem]) {
-    // §7dp: THE FOUR BARROW MASKS, which were drawn as a band of metal.
-    //
-    // They are not armour and the engine says so: they are left out of
-    // ARMOUR entirely, so `armourOf` reads them as zero and a mask soaks
-    // nothing. Wearing one costs you a helm, and being SEEN in it is the
-    // whole of what it buys -- which a window that drew it as an iron brow
-    // band gave you none of.
-    //
-    // A face, then: the animal's own shape over the head, with the eyes of
-    // the mask where the citizen's eyes would be. Four silhouettes, because
-    // at this size the outline is the only thing that carries.
-    const M = MASKS[o.headItem]
-    poly(M.face.map(([mx, my]) => [X + mx, Y + my]), M.hide, M.edge)
-    cx.fillStyle = M.eye
-    cx.fillRect(X + 17, Y + 7.6, 1.8, 1.8); cx.fillRect(X + 21.2, Y + 7.6, 1.8, 1.8)
-    if (M.ears) for (const [ex, ey, ew, eh] of M.ears) {
-      poly([[X + ex, Y + ey + eh], [X + ex + ew / 2, Y + ey], [X + ex + ew, Y + ey + eh]], M.hide, M.edge)
-    }
-    if (M.beak) poly(M.beak.map(([mx, my]) => [X + mx, Y + my]), M.beak_c ?? M.edge)
-  } else if (o.headItem === 'red-wool-cap' || o.headItem === 'holly-crown' || o.headItem === 'candle-crown') {
-    // §64: THE MIDWINTER THINGS ON THE HEAD. Hair shows under all three, and
-    // none is a helm: the engine leaves them out of ARMOUR, as it does the
-    // cinder-crown.
-    cx.fillStyle = flash ? '#ffffff' : look.hair
-    cx.fillRect(X + 15, Y + 5.5, 10, 3)
-    const HF = o.face ?? 1
-    if (o.headItem === 'red-wool-cap') {
-      // soft red wool whose tip flops behind, a white brim and a white bobble
-      poly([[X + 14.6, Y + 5.6], [X + 15.4, Y + 2], [X + 20, Y + 0.4], [X + 24.6, Y + 2], [X + 25.4, Y + 5.6]], '#b8282a', '#6e1414')
-      const tx = X + 20 - HF * 7, ty = Y + 6
-      poly([[X + 17, Y + 1.2], [X + 23, Y + 1.2], [tx, ty]], '#b8282a', '#6e1414')
-      cx.fillStyle = '#f3efe6'; cx.beginPath(); cx.arc(tx, ty, 1.9, 0, 7); cx.fill()
-      rbox(X + 14, Y + 4.8, 12, 2.6, 1.2); inked('#f3efe6', 0.6)
-    } else {
-      // a ring of holly round the brow, berries in it; the candle crown is
-      // the same ring with four lights standing in it
-      for (let i = 0; i < 6; i++) {
-        const lx = X + 14.6 + i * 2.1
-        poly([[lx, Y + 5.6], [lx + 1.2, Y + 3.6], [lx + 2.6, Y + 5.6], [lx + 1.2, Y + 7]], '#2f6b34', '#173a1b')
-      }
-      cx.fillStyle = '#c4242a'
-      for (const bx of [16.2, 19.6, 23.4]) { cx.beginPath(); cx.arc(X + bx, Y + 5.9, 0.9, 0, 7); cx.fill() }
-      if (o.headItem === 'candle-crown') {
-        ;[15.6, 18.6, 21.4, 24.4].forEach((kx, i) => {
-          cx.fillStyle = '#f4efdc'; cx.fillRect(X + kx - 0.7, Y + 0.6, 1.4, 4.4)
-          const fl = Math.sin(now / 110 + i * 1.7) * 0.5
-          cx.fillStyle = 'rgba(255,190,80,.18)'
-          cx.beginPath(); cx.arc(X + kx, Y - 0.6, 3.2, 0, 7); cx.fill()
-          cx.fillStyle = 'rgba(255,205,90,.95)'
-          cx.beginPath(); cx.ellipse(X + kx + fl * 0.4, Y - 0.6, 0.8, 1.5, 0, 0, 7); cx.fill()
-        })
-      }
-    }
-  } else if (o.helm) { // metal over the brow; the barber weeps
-    const shellH = o.headItem === 'shell-helm', greatH = o.headItem === 'great-helm'
-    // §7f-ii: steel is not iron. Both drew the same brown band, so the whole
-    // steel tier was invisible on a citizen: you could stand next to somebody
-    // in steel and see an iron helm.
-    const steelH = o.headItem === 'steel-helm'
-    cx.fillStyle = greatH ? '#3c352e' : shellH ? '#a8532c' : steelH ? '#9aa3ac':
-      o.goldHelm ? '#e8b93a' : o.starHelm ? '#5cb8d9' : '#a3743a'
-    // a helm is a bowl over the skull with a rim, not a band laid on it
-    const hf9 = cx.fillStyle
-    cx.beginPath()
-    cx.moveTo(X + 14.6, Y + 10.2); cx.lineTo(X + 14.6, Y + 8)
-    cx.quadraticCurveTo(X + 14.8, Y + 3.8, X + 20, Y + 3.8)
-    cx.quadraticCurveTo(X + 25.2, Y + 3.8, X + 25.4, Y + 8)
-    cx.lineTo(X + 25.4, Y + 10.2); cx.closePath(); inked(hf9)
-    cx.fillStyle = 'rgba(0,0,0,.28)'; cx.fillRect(X + 14.9, Y + 8.9, 10.2, 1.1)   // the rim
-    cx.fillStyle = greatH ? 'rgba(109,97,83,.9)' : shellH ? 'rgba(255,220,190,.35)':
-      steelH ? 'rgba(236,244,250,.55)':
-      o.goldHelm ? 'rgba(255,244,190,.65)' : o.starHelm ? 'rgba(224,246,255,.5)' : 'rgba(255,255,255,.2)'
-    cx.fillRect(X + 16.6, Y + 5, 5, 1.2)
-    if (greatH) {   // §6bw: a slot to see through, and the seam beside it
-      cx.fillStyle = '#0e0c0a'; cx.fillRect(X + 15.6, Y + 7.4, 8.8, 1.5)
-      const beat9 = 0.6 + Math.sin(now / 560) * 0.22
-      cx.fillStyle = 'rgba(255,' + Math.round(96 + 40 * beat9) + ',24,' + (0.45 + 0.3 * beat9).toFixed(2) + ')'
-      cx.fillRect(X + 16.4, Y + 5.2, 0.9, 2)
-    }
-  } else if (o.hooded) {
-    // §6ax: THE WAYFARER'S HOOD, which is worn and was never drawn. It defends
-    // nothing and cannot be bought -- it is given for having walked every
-    // trade -- so being SEEN in it is the entire reward, and a window that
-    // left it off gave a citizen nothing for a hundred hours.
-    //
-    // A soft peak and a cowl that falls over the shoulders, in undyed
-    // road-wool: it should read as a traveller rather than a soldier.
-    poly([[X + 13.5, Y + 12], [X + 15, Y + 5], [X + 20, Y + 2.4],
-          [X + 25, Y + 5], [X + 26.5, Y + 12], [X + 20, Y + 10]], '#8d7f66', '#5c5140')
-    cx.fillStyle = 'rgba(255,248,225,.18)'; cx.fillRect(X + 15.6, Y + 5.4, 8.8, 1.2)
-    cx.fillStyle = '#14110c'                                  // the shadow under it
-    cx.fillRect(X + 16, Y + 8.2, 8, 2.4)
-    cx.fillStyle = '#5c5140'; cx.fillRect(X + 13.5, Y + 12, 13, 1.5)
-  } else {
+  const hair9 = () => {
     // hair that follows the head: a crown, falling lower at the back, and a
     // little over the brow at the front
     const hc = flash ? '#ffffff' : look.hair
@@ -15963,9 +15898,96 @@ function drawCitizen(X, Y, o) {
     cx.lineTo(b9 + F * 3, Y + 13)
     cx.closePath(); inked(hc, 0.7)
   }
+  if (o.crown) {
+    // §6da: THE CINDER-CROWN, worn over the brow. Hair shows beneath it -- a
+    // king wears a crown, he is not replaced by one -- and it reads REGAL and
+    // BURNED: dull gold points, soot-darkened band, an ember breathing in it.
+    // Being SEEN in it is the whole of what it does, so it is drawn large
+    // enough to catch the eye across the bank, the way trimmed armour did.
+    hair9()                                                  // hair under the crown
+    cx.fillStyle = '#1c150c'                                 // the band, soot-dark
+    cx.fillRect(X + 14.5, Y + 5, 11, 2.4)
+    const beat = 0.55 + Math.sin(now / 540) * 0.24           // an ember still in it
+    cx.fillStyle = 'rgba(255,' + Math.round(96 + 44 * beat) + ',34,' + (0.45 + 0.3 * beat).toFixed(2) + ')'
+    cx.fillRect(X + 19.4, Y + 5.4, 1.4, 1.4)
+    // five points of dull gold, soot creeping up them, one bright survivor
+    poly([[X + 14.5, Y + 5], [X + 15.6, Y + 1.6], [X + 17, Y + 4],
+          [X + 20, Y + 0.8], [X + 23, Y + 4], [X + 24.4, Y + 1.6],
+          [X + 25.5, Y + 5]], '#b8912f', '#7a5f1e')
+    cx.fillStyle = 'rgba(14,12,10,.45)'; cx.fillRect(X + 15, Y + 3, 10, 2)  // tarnish
+    cx.fillStyle = '#e6c25a'; cx.fillRect(X + 19.6, Y + 1.4, 0.9, 3)        // the glint
+  } else if (MASKS.has(o.headItem)) {
+    hair9()
+    cx.save(); cx.translate(X + 20, Y); cx.scale(F, 1); gearShape(cx, o.headItem, now); cx.restore()
+  } else if (o.headItem === 'red-wool-cap' || o.headItem === 'holly-crown' || o.headItem === 'candle-crown') {
+    // §64: THE MIDWINTER THINGS ON THE HEAD. Hair shows under all three, and
+    // none is a helm: the engine leaves them out of ARMOUR, as it does the
+    // cinder-crown.
+    hair9()
+    const HF = o.face ?? 1
+    if (o.headItem === 'red-wool-cap') {
+      // soft red wool whose tip flops behind, a white brim and a white bobble
+      poly([[X + 14.6, Y + 5.6], [X + 15.4, Y + 2], [X + 20, Y + 0.4], [X + 24.6, Y + 2], [X + 25.4, Y + 5.6]], '#b8282a', '#6e1414')
+      const tx = X + 20 - HF * 7, ty = Y + 6
+      poly([[X + 17, Y + 1.2], [X + 23, Y + 1.2], [tx, ty]], '#b8282a', '#6e1414')
+      cx.fillStyle = '#f3efe6'; cx.beginPath(); cx.arc(tx, ty, 1.9, 0, 7); cx.fill()
+      rbox(X + 14, Y + 4.8, 12, 2.6, 1.2); inked('#f3efe6', 0.6)
+    } else {
+      // a ring of holly round the brow, berries in it; the candle crown is
+      // the same ring with four lights standing in it
+      for (let i = 0; i < 6; i++) {
+        const lx = X + 13.4 + i * 2.1
+        poly([[lx, Y + 5.6], [lx + 1.2, Y + 3.6], [lx + 2.6, Y + 5.6], [lx + 1.2, Y + 7]], '#2f6b34', '#173a1b')
+      }
+      cx.fillStyle = '#c4242a'
+      for (const bx of [16.2, 19.6, 23.4]) { cx.beginPath(); cx.arc(X + bx, Y + 5.9, 0.9, 0, 7); cx.fill() }
+      if (o.headItem === 'candle-crown') {
+        ;[15.6, 18.6, 21.4, 24.4].forEach((kx, i) => {
+          cx.fillStyle = '#f4efdc'; cx.fillRect(X + kx - 0.7, Y + 0.6, 1.4, 4.4)
+          const fl = Math.sin(now / 110 + i * 1.7) * 0.5
+          cx.fillStyle = 'rgba(255,190,80,.18)'
+          cx.beginPath(); cx.arc(X + kx, Y - 0.6, 3.2, 0, 7); cx.fill()
+          cx.fillStyle = 'rgba(255,205,90,.95)'
+          cx.beginPath(); cx.ellipse(X + kx + fl * 0.4, Y - 0.6, 0.8, 1.5, 0, 0, 7); cx.fill()
+        })
+      }
+    }
+  } else if (o.helm) { // metal over the brow; the barber weeps
+    cx.save(); cx.translate(X + 20, Y); cx.scale(F, 1); gearShape(cx, o.headItem ?? 'iron-helm', now); cx.restore()
+  } else if (o.hooded) {
+    // §6ax: THE WAYFARER'S HOOD, which is worn and was never drawn. It defends
+    // nothing and cannot be bought -- it is given for having walked every
+    // trade -- so being SEEN in it is the entire reward, and a window that
+    // left it off gave a citizen nothing for a hundred hours.
+    //
+    // A soft peak and a cowl that falls over the shoulders, in undyed
+    // road-wool: it should read as a traveller rather than a soldier.
+    // The face is IN it. It was a grey box with a black slot across the front,
+    // which is a great helm made of cloth.
+    const hx = (d) => X + 20 + F * d
+    cx.beginPath()                                            // the cowl, over the shoulders
+    cx.moveTo(hx(-7.6), Y + 18.6); cx.quadraticCurveTo(hx(-6.8), Y + 14, hx(-4), Y + 13.6)
+    cx.lineTo(hx(4), Y + 14.6); cx.quadraticCurveTo(hx(6.8), Y + 15.6, hx(7.2), Y + 18.4)
+    cx.quadraticCurveTo(hx(0), Y + 21, hx(-7.6), Y + 18.6); cx.closePath(); inked('#7a6d56')
+    cx.fillStyle = 'rgba(20,14,8,.34)'; cx.fillRect(hx(F > 0 ? -0.6 : 4.6), Y + 7.4, 5.2, 2.6)   // its shadow on the brow
+    cx.beginPath()
+    cx.moveTo(hx(5.4), Y + 7.8); cx.quadraticCurveTo(hx(4.6), Y + 2.6, hx(-1), Y + 2.6)
+    cx.quadraticCurveTo(hx(-4.4), Y + 2.4, hx(-7.4), Y + 5.2)                // the point, fallen back
+    cx.quadraticCurveTo(hx(-6), Y + 7.6, hx(-6.2), Y + 10.6); cx.lineTo(hx(-6), Y + 16.4)
+    cx.quadraticCurveTo(hx(-2), Y + 18, hx(1.6), Y + 17)
+    cx.quadraticCurveTo(hx(-0.6), Y + 14.6, hx(-0.6), Y + 11.4)
+    cx.quadraticCurveTo(hx(0), Y + 7.8, hx(5.4), Y + 7.8); cx.closePath(); inked('#8d7f66')
+    cx.strokeStyle = 'rgba(255,248,225,.3)'; cx.lineWidth = 0.9
+    cx.beginPath(); cx.moveTo(hx(-2), Y + 4); cx.quadraticCurveTo(hx(2.6), Y + 3.6, hx(4), Y + 6.4); cx.stroke()
+    cx.strokeStyle = 'rgba(0,0,0,.2)'
+    cx.beginPath(); cx.moveTo(hx(-4.4), Y + 6); cx.quadraticCurveTo(hx(-3), Y + 10, hx(-3.6), Y + 16); cx.stroke()
+  } else {
+    hair9()
+  }
   // §7h: the look has carried a beard bit since it was laid out, and no
   // window drew it
-  if (look.beard && !(o.headItem && MASKS[o.headItem])) {
+  const shut9 = MASKS.has(o.headItem) || (o.helm && o.headItem === 'great-helm')   // no face to be seen
+  if (look.beard && !shut9 && !o.hooded) {
     // along the jaw, from the cheek to under the chin, on the face's side
     const jx = (d) => X + 20 + F * d
     cx.beginPath()
@@ -15974,8 +15996,7 @@ function drawCitizen(X, Y, o) {
     cx.lineTo(jx(-2.6), Y + 16.2); cx.closePath()
     inked(flash ? '#ffffff' : look.hair, 0.6)
   }
-  cx.fillStyle = '#1c1710'
-  cx.fillRect(X + (F > 0 ? 21.5 : 17), Y + 10, 1.6, 1.6)
+  if (!shut9) { cx.fillStyle = '#1c1710'; cx.fillRect(X + (F > 0 ? 21.5 : 17), Y + 10, 1.6, 1.6) }
   // §7er: THE JAVELIN, on the near side of the head. ONCE IT IS GONE IT IS
   // GONE: the shaft in flight belongs to the world's own tracer, and a body
   // that keeps hold of it has thrown nothing.

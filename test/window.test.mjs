@@ -716,7 +716,8 @@ test('a fight is fought with the weapon in hand, not with a sword every time', (
   const arm = win.indexOf('AN ARM, SO THE WEAPON IS HELD')
   assert.ok(arm > 0, 'the arm is back to being a bare sliver of skin')
   const limb = win.slice(arm, arm + 1400)
-  assert.ok(/tunicDk/.test(limb), 'the sleeve must read against the body, so it is the tunic\u2019s own dark')
+  assert.ok(/inked\(sleeveDk/.test(limb), 'the arm is not wearing the sleeve of what is on the body')
+  assert.ok(/\|\| \[tunicDk, tunic\]/.test(win), 'the sleeve must read against the body, so it is the tunic\u2019s own dark')
   assert.ok(/arc\(0, 7\.4/.test(limb), 'there must be a hand where the weapon begins')
 })
 

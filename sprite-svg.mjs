@@ -382,7 +382,8 @@ const lift = (file) => {
     line('const isFallStoneId ='),
     line('const iconAliasOf ='),
     line('const iconTintOf'),
-    span('function itemSprite(', '\nconst ICONS = new Proxy'),
+    table('GEAR_METAL'),
+    span('function gearShape(', '\nconst ICONS = new Proxy'),
   ].join('\n')
 }
 
