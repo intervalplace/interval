@@ -8117,7 +8117,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b209'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b210'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -13582,6 +13582,14 @@ function groundDetail(g, x, y, t, live = null) {
     if (r(120) < 0.06) dot(121, 'rgba(240,230,215,.7)', 1.8, 1.2)              // a shell
   }
 }
+// how deep the snow lies at a point of a tile, nought where none does: deep on
+// open ground, thinner where feet keep a road open, not on a floor or on water
+const TRODDEN = new Set(['trail', 'cobble', 'plaza', 'gravel', 'bridge', 'causey'])
+function snowDepth(x, y, fx, fy) {
+  const t = terrainOf(x, y)
+  if (WET_KINDS.has(t) || t === 'floor' || isWetAt(x, y)) return 0
+  return TRODDEN.has(t) ? 0.38 : 0.8 + smoothField(x + fx + 9.3, y + fy + 4.1, 2.6) * 0.08
+}
 function paintGroundTile(g, x, y) {
   const h2 = (x, y, k) => (tileHash(x, y, k) % 1024) / 1024
   const isEdge = (x, y) => x === 0 || y === 0 || x === W - 1 || y === H - 1
@@ -13627,17 +13635,14 @@ function paintGroundTile(g, x, y) {
       }
     }
     // the hedgerow: the world ends in wild green, not in nothing
-    // the snow, on everything that is out of doors and not water: deep on open
-    // ground, thinner where feet keep a road open, and not on a floor
+    // the snow, on everything that is out of doors and not water
     if (inWinter()) {
-      const t9 = terrainOf(x, y)
-      if (!WET_KINDS.has(t9) && t9 !== 'floor' && !isWetAt(x, y)) {
-        const trod = t9 === 'trail' || t9 === 'cobble' || t9 === 'plaza' || t9 === 'gravel' || t9 === 'bridge' || t9 === 'causey'
+      if (snowDepth(x, y, 0.5, 0.5)) {
+        const trod = TRODDEN.has(terrainOf(x, y))
         // in cells, as the ground under it is: one depth for a whole tile laid
         // a chequerboard over every field on the island
         for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-          const deep = trod ? 0.38 : 0.8 + smoothField(x + (i + 0.5) / 4 + 9.3, y + (j + 0.5) / 4 + 4.1, 2.6) * 0.08
-          g.fillStyle = 'rgba(238,242,246,' + deep.toFixed(3) + ')'
+          g.fillStyle = 'rgba(238,242,246,' + snowDepth(x, y, (i + 0.5) / 4, (j + 0.5) / 4).toFixed(3) + ')'
           g.fillRect(px(x) + i * 10, py(y) + j * 10, 10, 10)
         }
         // drifts and hollows, so it is snow lying on ground and not paint
@@ -14158,10 +14163,15 @@ function paintSeam(g, ax, ay, bx, by, horiz) {
   const to = (t, o, first) => { const q = horiz ? [from + t, base + o] : [base + o, from + t]
     if (first) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]) }
   // b's ground where the join leans into a, and a's where it leans into b
-  for (const [col, pick] of [[cb, Math.min], [ca, Math.max]]) {
+  // and each side's snow with it, or a road in winter is edged in summer grass
+  const snow = !inWinter() ? [0, 0] : horiz
+    ? [snowDepth(bx, by, 0.5, 0.125), snowDepth(ax, ay, 0.5, 0.875)]
+    : [snowDepth(bx, by, 0.125, 0.5), snowDepth(ax, ay, 0.875, 0.5)]
+  for (const [col, pick, deep] of [[cb, Math.min, snow[0]], [ca, Math.max, snow[1]]]) {
     g.beginPath(); to(0, 0, true)
     O.forEach((o, k) => to(k * 2, pick(0, o)))
     to(TILE, 0); g.closePath(); g.fillStyle = col; g.fill()
+    if (deep) { g.fillStyle = 'rgba(238,242,246,' + deep.toFixed(3) + ')'; g.fill() }
   }
   const trace = (off) => { g.beginPath(); O.forEach((o, k) => to(k * 2, o + off, k === 0)) }
   if (wa !== wb) {                       // the beach, on the land side of the curve
