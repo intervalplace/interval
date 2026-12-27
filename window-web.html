@@ -1163,8 +1163,7 @@ function shelfHere(state, p) {
 }
 
 function mountedNow(pid, p, nowMs) {
-  const act = p?.action?.type
-  if (act === 'prowess' || act === 'attackp') { _fellOffAt.set(pid, nowMs); return false }
+  if (inAFight(p?.action)) { _fellOffAt.set(pid, nowMs); return false }
   if (nowMs - (_fellOffAt.get(pid) ?? -1e9) < MOUNT_REMOUNT) return false
   return !!p.consignment
 }
@@ -3418,6 +3417,11 @@ function fitCanvas() {
     deskH = Math.max(cssW * 0.5, Math.min(cssW * 0.9, innerHeight - top - 22))
   }
   const cssH = room > 80 ? room : deskH > 80 ? Math.round(deskH) : Math.round(cssW * 400 / BASE_W)       // the window's own shape
+  // and the panel beside it is held to the same height. The log is the part that
+  // gives, and unheld it grew with every line said until the box you answer in
+  // had been pushed off the bottom of the window.
+  const pnl = document.getElementById('panel'), pMax = deskH > 80 ? cssH + 'px' : ''
+  if (pnl && pnl.style.maxHeight !== pMax) pnl.style.maxHeight = pMax
   let w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssH * dpr))
   // a ceiling, so a very large display does not ask for a canvas nobody can paint
   const CAP = 2600
@@ -6990,6 +6994,47 @@ const HEALS = {
 // the three a fire turns into food (engine isRawFood). The eel and the deep
 // fish were not here either, so neither could be cooked from the pack.
 const isRawFoodW = (it) => it === 'raw-fish' || it === 'deep-fish' || it === 'eel'
+// Flour is cooked too, and nothing here ever offered it: the look said "baked
+// at a fire, it is bread" and no fire on the island would take it.
+const isCookedW = (it) => isRawFoodW(it) || it === 'flour'
+// A FIRE IS A HEARTH AS WELL. Every town cooks at one, and the cooking looked
+// for a campfire only, so a hearth said "You start cooking your catch" over a
+// pack of fish that stayed raw. The engine's own set, beside or underfoot.
+// WHERE THE BOAT LIES. She was painted east of the plank whatever was there, and
+// at Eastmere the sea is to the south, so the only ship on the coast stood on a
+// snowfield with the sheep behind her. Five tiles by two: the nearest berth with
+// the most water under it, and never on top of where the fish rise.
+const berths = new Map()
+function boatBerth (n) {
+  const key = n.x + ',' + n.y
+  if (berths.has(key)) return berths.get(key)
+  const taken = new Set(Object.values(world?.nodes ?? {}).filter((m) => m !== n && Math.abs(m.x - n.x) < 9 && Math.abs(m.y - n.y) < 6).map((m) => m.x + ',' + m.y))
+  let best = { dx: 1, dy: 0 }, top = -Infinity
+  for (let dy = -4; dy <= 3; dy++) for (let dx = -7; dx <= 3; dx++) {
+    if (dy <= 0 && dy + 1 >= 0 && dx <= 0 && dx + 4 >= 0) continue        // not on the plank itself
+    const away = Math.max(dx > 0 ? dx : dx + 4 < 0 ? -dx - 4 : 0, dy > 0 ? dy : dy + 1 < 0 ? -dy - 1 : 0)
+    let score = -away * 1.6 - (dx > 0 && dy === 0 ? 0 : 0.5)
+    for (let a = 0; a < 5; a++) for (let b = 0; b < 2; b++) {
+      if (/^(sea|water|river)$/.test(terrainOf(n.x + dx + a, n.y + dy + b))) score += 1
+      if (taken.has((n.x + dx + a) + ',' + (n.y + dy + b))) score -= 1.5
+    }
+    if (score > top) { top = score; best = { dx, dy } }
+  }
+  berths.set(key, best)
+  return best
+}
+const besideFire = (me, s) => !!me && Object.values(s.nodes).some((n) =>
+  (n.type === 'campfire' || n.type === 'fire' || n.type === 'hearth'
+    || (n.type === 'watchfire' && n.fuelUntil > s.tick))
+  && Math.abs(me.x - n.x) + Math.abs(me.y - n.y) <= 1)
+const besidePans = (me, s) => !!me && Object.values(s.nodes).some((n) => n.type === 'salt-pan'
+  && Math.abs(me.x - n.x) + Math.abs(me.y - n.y) === 1)
+// what a fire offers to do with this pack, in the words of what is in it
+const cookWord = (me) => {
+  const fish = me.inventory.some((sl) => sl && isRawFoodW(sl.item)), flour = me.inventory.some((sl) => sl?.item === 'flour')
+  return fish && flour ? 'cook what you carry' : fish ? 'cook your catch' : flour ? 'bake your flour' : null
+}
+const cookSaid = (me) => me.inventory.some((sl) => sl && isRawFoodW(sl.item)) ? 'You start cooking your catch\u2026' : 'You set the loaves to bake\u2026'
 // §7ee: WHAT STACKS, so the bank can say "take the twenty arrows" and mean
 // it. The engine hands over as many as asked, as many as banked and as many as
 // fit, whichever is least, so a window that offers twenty of something that
@@ -7465,6 +7510,43 @@ function ceilLeftOf(p, g, tick) {
   }
   return Math.max(0, g.ceiling.allow - stood)
 }
+// WHEN A SPENT CITIZEN MAY ACT AGAIN: the first hour whose turning rolls
+// enough of the ledger away. Stepped rather than solved, because it is at most
+// twenty-four steps and it cannot then disagree with the sum above.
+function ceilBackIn(p, g, tick) {
+  const size = g.ceiling.window / CEIL_BINS_W
+  for (let b = Math.floor(tick / size) + 1, k = 0; k <= CEIL_BINS_W; b++, k++)
+    if (ceilLeftOf(p, g, b * size) > 0) return b * size - tick
+  return 0
+}
+const stoodDown = () => !inNought && !!world && ceilLeftOf(world.players?.[myId], world.genesis, world.tick) <= 0
+const backWord = () => {
+  const m = ceilBackIn(world.players[myId], world.genesis, world.tick) * TICK_MS / 60000
+  return m < 75 ? 'within the hour' : 'in about ' + Math.round(m / 60) + ' hours'
+}
+// THE CITIZEN'S OWN CLOSING TIME, SAID TO THEM. The world cries it over the
+// whole island in a banner that lasts five seconds, and that was all anybody
+// got: played to the end of a first evening, every press after it was refused
+// at the node's gate and this window said nothing whatever about why.
+let _leftWas = null
+function tellClosing(s) {
+  const me = s.players?.[myId], c = s.genesis?.ceiling
+  if (inNought || !me || !c) { _leftWas = null; return }
+  const left = ceilLeftOf(me, s.genesis, s.tick), was = _leftWas
+  _leftWas = left
+  const day = Math.round(c.allow * TICK_MS / 60000) + ' minutes'
+  if (left <= 0 && (was === null || was > 0)) {
+    intent = null; _heldDeed = null
+    feed('Your ' + day + ' for today are spent, so you stand down. Nothing is taken: you keep all you hold, and you stay where you stand.')
+    feed('You can still talk. Your time starts to come back ' + backWord() + '.')
+    if (was !== null) announceQueue.push({ text: 'That is your day.', skill: null })
+  } else if (left > 0 && was !== null && was <= 0) feed('Some of your time has come back. You can act again.')
+  else if (left > 0 && left <= c.warn && (was === null || was > c.warn)) {
+    const m = Math.max(1, Math.round(left * TICK_MS / 60000))
+    feed('You have about ' + (m === 1 ? 'a minute' : m + ' minutes') + ' left today. When they are spent you stand down where you are, and nothing is taken from you.')
+    if (was !== null) announceQueue.push({ text: 'About ' + m + ' minutes left today', skill: null })
+  }
+}
 let chatScope = 'near'
 try { if (localStorage.getItem('interval.scope') === 'far') chatScope = 'far' } catch {}
 function setChatScope(v) {
@@ -7484,7 +7566,14 @@ async function signChat(text) {
   const sig = toHex(await crypto.subtle.sign('Ed25519', ownKey.priv, new TextEncoder().encode(DOMAIN_CHAT + canonicalJS(msg))))
   ws.send(JSON.stringify({ type: 'rawsay', msg: { ...msg, sig } }))
 }
-async function signAndSend(a) {
+let _heldDeed = null   // one deed waiting for an interval of its own
+function sendHeldDeed(t) {
+  const h = _heldDeed
+  if (!h) return
+  _heldDeed = null
+  if (t <= h.until) signAndSend(h.a, h.until)
+}
+async function signAndSend(a, heldUntil) {
   // Three ways to do nothing, and all three used to do it in silence. A
   // citizen clicked a tree and the tree was simply not chopped, with nothing
   // said and nothing logged, while the SAME citizen in another window chopped
@@ -7497,8 +7586,15 @@ async function signAndSend(a) {
   // newcomer's first line of the log was "still learning which world this is"
   if (!f) { sayErr('this window has no wiring for "' + a.do + '" yet'); return }
   if (!curWorldId) { try { console.debug('send before the world is known: ' + a.do) } catch {} ; return }
+  // the world refuses every deed of a citizen who has stood down, in silence
+  if (stoodDown()) { intent = null; if (!/^(set_?look|look|survey|name)$/i.test(a.do)) feed('You have stood down for today and cannot do that. Your time starts to come back ' + backWord() + '. You can still talk.'); return }
   const tk = a._tick ?? allocTick()
-  if (tk === null) { feed('Too much at once. Try that again in a moment.'); return }
+  // THE LINE IS TWO DEEP AND A WALK CAN FILL IT. The press used to be thrown
+  // away with "Too much at once. Try that again in a moment.", which a citizen
+  // walking up to a goblin was told three times in a minute for clicking it.
+  // The last deed asked for waits for the next free interval instead.
+  if (tk === null) { _heldDeed = { a, until: heldUntil ?? (world?.tick ?? 0) + 4 }; return }
+  _heldDeed = null
   const input = { worldId: curWorldId, tick: tk, playerId: ownKey.pub, ...f }
   const sig = toHex(await crypto.subtle.sign('Ed25519', ownKey.priv, new TextEncoder().encode(DOMAIN_INPUT + canonicalJS(input))))
   ws.send(JSON.stringify({ type: 'raw', input: { ...input, sig } }))
@@ -8341,7 +8437,7 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-const BUILD = 'b180'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b181'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8884,7 +8980,11 @@ function stepToward(s, me, goal, reach, stampTick) {
     if (walkGoal && walkGoal.x === goal.x && walkGoal.y === goal.y) return
   } else if (walkGoal) walkGoal = null   // the journey ended; plan freely again
   const goals = new Set()
-  if (reach) { // the four tiles you can face it from
+  // a beast that has wandered onto the very tile you asked for makes the walk
+  // end beside it, rather than "You can't reach that." about open grass
+  const sat = !reach && Object.values(s.mobs ?? {}).some((m) => (m.hp ?? m.health ?? 1) > 0 && m.x === goal.x && m.y === goal.y)
+  if (sat && Math.max(Math.abs(me.x - goal.x), Math.abs(me.y - goal.y)) === 1) { intent = null; travelMark = null; return }
+  if (reach || sat) { // the four tiles you can face it from
     for (const [mx, my] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const gx = goal.x + mx, gy = goal.y + my
       if (gx >= 0 && gx < W && gy >= 0 && gy < H && !blockedAt(s, gx, gy))
@@ -9162,6 +9262,7 @@ const FORGE_REQ = {
 // does not know the difference offers buttons that do nothing.
 const SMELTED = new Set(["iron", "steel", "quick-ingot", "quick-alloy", "gold-bar"])
 const STAMPED = new Set(['quick-grit'])
+const SMELT_FIRST = new Set(['iron-ore', 'gold-ore'])
 // a log is a log (§6ad), so heartwood pays for anything logs pay for
 function forgeHave(me, item) {
   return me.inventory.reduce((a, sl) => {
@@ -9182,7 +9283,9 @@ function forgeBlockers(me, recipe) {
     const lv = XP_TO_LVL(me.skills[sk] ?? 0)
     if (lv < n) out.push({ kind: 'skill', text: sk + ' ' + n + ' (you have ' + lv + ')' })
   }
-  if (!me.inventory.some((sl) => !sl)) out.push({ kind: 'room', text: 'your pack is full' })
+  // no line about a full pack: what a recipe eats leaves the pack before what
+  // it makes arrives, so the room is always there. It used to say so on every
+  // row, in red, to anybody who walked up with twelve ore.
   return out
 }
 let forgeOpen = false
@@ -9225,7 +9328,7 @@ function openForge(me) {
   groups.push(['and the rest', Object.keys(FORGE).filter((k) => anvilMakes(k) && !claimed.has(k))])
   let html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
     + '<b style="color:#e2b63e">THE ANVIL</b>'
-    + '<span id="forgex" style="cursor:pointer;color:#a89a7c;padding:0 6px">close</span></div>'
+    + '<button id="forgex" style="cursor:pointer;color:#a89a7c;padding:0 6px;background:none;border:0;font:inherit">close</button></div>'
   for (const [label, keys] of groups) {
     html += '<div style="color:#8a7f68;margin:8px 0 4px;letter-spacing:1px">' + label.toUpperCase() + '</div>'
     for (const k of keys) {
@@ -9244,6 +9347,10 @@ function openForge(me) {
       html += '<div style="clear:both"></div></div>'
     }
   }
+  // ore in the pack and nothing on this list to put it in
+  if (me.inventory.some((sl) => sl && SMELT_FIRST.has(sl.item))) html = html.replace('</div>',
+    '</div><div style="color:#c98b5a;font-size:11px;margin-bottom:4px;max-width:440px">You carry ore. '
+    + 'A furnace has to run it into metal before an anvil can work it.</div>')
   box.innerHTML = html
   cv.parentNode.appendChild(box)
   box.addEventListener('click', (e) => {
@@ -10150,7 +10257,7 @@ function drawTravel(s) {
     cx.fillStyle = 'rgba(216,180,90,' + (0.5 + 0.4 * pulse).toFixed(2) + ')'
     cx.beginPath(); cx.moveTo(11, 0); cx.lineTo(-7, -6); cx.lineTo(-7, 6); cx.closePath(); cx.fill()
     cx.rotate(-ang)
-    const mins = (Math.hypot(travelMark.x - me.x, travelMark.y - me.y) * 0.6 / 60)
+    const mins = (Math.hypot(travelMark.x - me.x, travelMark.y - me.y) * TICK_MS / 60000)
     const t = mins < 0.2 ? 'almost there' : mins.toFixed(1) + ' min'
     cx.font = 'bold 11px Verdana'; cx.textAlign = 'center'
     cx.fillStyle = 'rgba(10,8,6,.85)'; cx.fillText(t, 1, 21)
@@ -10222,6 +10329,7 @@ function renderT(now) { // one clock for drawing AND clicking: what you see is w
 // the two inputs cannot drift into offering different verbs -- which is the
 // fault this project keeps finding, and a menu that disagrees with the bar
 // would be a citizen learning two worlds.
+let _menuWas = null   // where the last menu stood, so its second page opens there
 let _menuAt = null   // set for the length of one right-click, read here only
 // §5t-iv: A MENU BELONGS UNDER THE THING YOU TOUCHED.
 //
@@ -10358,7 +10466,7 @@ function chooseAction(opts, at) {
     } }]
   }
   const where = at ?? _menuAt ?? _pressAt
-  if (where) return floatMenu(opts, where)
+  if (where) { _menuWas = where; return floatMenu(opts, where) }
   const bar = document.getElementById('choosebar') ?? (() => {
     const d = document.createElement('div'); d.id = 'choosebar'
     d.style.cssText = 'display:flex;gap:6px;margin:4px 0'
@@ -10425,7 +10533,7 @@ function floatMenu(opts, at) {
   _menuEl = d
 }
 addEventListener('pointerdown', (e) => { if (!_inMenu(e.target)) closeMenu() }, true)
-addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenu(); dropSpell() } })
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenu(); closeForge(); dropSpell() } })
 addEventListener('wheel', closeMenu, { passive: true })
 addEventListener('blur', closeMenu)
 
@@ -11738,10 +11846,11 @@ function _onState(s, worldId, local) {
     // nothing in it: a few coins nobody mentioned, no tool, no direction. The
     // people of the town know where things are now; this says to ask them.
     { const g0 = s.players?.[myId]?.gold ?? 0
-      feed('You have ' + (g0 ? g0 + ' gold' : 'no coin') + ' and the clothes you stand in. '
+      feed('You have ' + (g0 ? g0 + ' gold' : 'no gold') + ' and the clothes you stand in. '
         + 'The people of Anchor know where the work is: talk to them.') }
   }
   world = s
+  tellClosing(s)
   // §7dv/§7dw: THE DIAL, refreshed on every state the world sends. It is a
   // clock on a wall, so it lives outside the panels and outside the feed, and
   // `Alt+C` puts it away for anybody who reads a dial and tenses rather than
@@ -11776,6 +11885,7 @@ function _onState(s, worldId, local) {
   //
   // A face belongs to a citizen in the world. Nothing in Nought is saved, so
   // there is nothing here for a face to be saved to.
+  if (!inNought) sendHeldDeed(s.tick)
   // §6bz: the hand is free now, so take up what was waiting for it.
   if (pendingWield && meL && !meL.action && lastStamped <= s.tick) {
     const pw = pendingWield; pendingWield = null
@@ -12101,6 +12211,10 @@ function _onState(s, worldId, local) {
     // appears in 'attacked', 'earthcraft' in 'the mining camp is lost': a naive
     // `includes` would put a pickaxe on an announcement about a camp. The
     // world names a skill in exactly one sentence shape, so match that.
+    // One citizen's closing time is nobody else's news, and their own is told
+    // in `tellClosing`. With a hundred people on the island these two lines
+    // would be the only thing the banner ever said.
+    if (/: closing time in \d+ minutes\.$| stands down\.$/.test(a.text)) continue
     const m9 = /\bmaster(?:ed|s|y of)?\s+([a-z]+)/i.exec(a.text)
     const named = m9 && SKILLS.includes(m9[1].toLowerCase()) ? m9[1].toLowerCase() : null
     announceQueue.push({ text: a.text, skill: named })
@@ -12318,12 +12432,24 @@ function _onState(s, worldId, local) {
     // §6m-viii: the eel and the deep fish are raw food too, and this only
     // ever looked for the shallow catch, so a fisher stood at a fire with a
     // pack of eels and was told they had cooked everything they had.
-    const i = me.inventory.findIndex(sl => sl && isRawFoodW(sl.item))
-    const fire = Object.values(s.nodes).find(n => (n.type === 'campfire' || n.type === 'fire')
-      && Math.abs(me.x - n.x) + Math.abs(me.y - n.y) === 1)
+    const i = me.inventory.findIndex(sl => sl && isCookedW(sl.item))
+    const fire = besideFire(me, s)
     if (i === -1) { intent = null; feed("You've cooked everything you had.") }
     else if (!fire) { intent = null }
     else send({ do: 'cook', slot: i })
+  }
+  else if (me && intent?.kind === 'fletchall') {
+    const i = me.inventory.findIndex(sl => sl?.item === intent.item)
+    if (i === -1) intent = null
+    else send({ do: 'fletch', slot: i, make: intent.make })
+  }
+  else if (me && intent?.kind === 'alchall') {
+    // one from the stack each time the working is ready, until the last of it
+    // is gone, a step is taken, or the ground or the hand stops allowing it
+    const i = me.inventory.findIndex(sl => sl?.item === intent.item)
+    const sp = (SPELLBOOK[bookOf(me)] ?? []).find((o) => o.v === 'transmute')
+    if (i === -1 || !sp || castable(sp, me, s)) intent = null
+    else if (!pendingAlch && s.tick - (me.lastTransmute ?? -99) >= ALCH_EVERY(me)) { send({ do: 'alch', slot: i }); pendingAlch = { slot: i, item: intent.item, at: s.tick, quiet: true } }
   }
   else if (me && intent?.kind === 'prowess' && (me.action?.mobId === intent.id || !s.mobs[intent.id] || s.mobs[intent.id].hp <= 0)) {
     intent = null // the fight began, or the target is gone
@@ -12405,6 +12531,11 @@ function _onState(s, worldId, local) {
       if (intent.kind === 'pvpattack') { send({ do: 'attackp', targetId: intent.id }); intent = null }
       else if (intent.kind === 'plant') { send({ do: 'plant', slot: intent.slot }); feed('You press a seed into the tilled earth.'); intent = null }
       else if (intent.kind === 'harvest') { send({ do: 'harvest', nodeId: intent.id }); feed('You gather the golden heads. The earth rests.'); intent = null }
+      else if (intent.kind === 'gather' && intent.needs && !intent.needs.includes(me.equipment?.weapon?.item)) {
+        // the tool is on its way up out of the pack
+        intent.waited = (intent.waited ?? 0) + 1
+        if (intent.waited > 6) { feed('You have not got the tool in your hand. Wield it first.'); intent = null }
+      }
       else if (intent.kind === 'gather') { send({ do: 'gather', nodeId: intent.id }); feed(intent.msg); intent = null }
       else if (intent.kind === 'prowess') {
         // the hunt persists: keep the intent until the state confirms the
@@ -12416,8 +12547,8 @@ function _onState(s, worldId, local) {
       else if (intent.kind === 'meet') { openTrade(intent.id); intent = null }
       else if (intent.kind === 'use') { const u = intent.id; intent = null; pressNodeNow(u) }
       else { // at the fire: start cooking if there's anything raw
-        const i = me.inventory.findIndex(sl => sl && isRawFoodW(sl.item))
-        if (i !== -1) { intent = { kind: 'cookall' }; feed('You start cooking your catch\u2026') }
+        const i = me.inventory.findIndex(sl => sl && isCookedW(sl.item))
+        if (i !== -1) { intent = { kind: 'cookall' }; feed(cookSaid(me)) }
         else { feed('You have nothing to cook.'); intent = null }
       }
     }
@@ -12500,27 +12631,35 @@ function _onState(s, worldId, local) {
     // the blow is shown where it lands, in red over you; "You take 2 damage. (4
     // times)" in the talk said it again in the voice of a ledger
     if (me.hp < old.hp) SFX.hit()
-    if (me.hp > old.hp && !died) { // name what actually left the pack
-      const gone = (it) => old.inventory.filter(sl => sl?.item === it).length
-                         > me.inventory.filter(sl => sl?.item === it).length
-      const food = gone('cooked-fish') ? 'the fish' : gone('broth') ? 'the broth':
-                 gone('ale') ? 'the ale' : null
-      feed(food ? 'You eat ' + food + '. It heals ' + (me.hp - old.hp) + '.':
-                'You recover ' + (me.hp - old.hp) + '.')
-      SFX.eat()
-    }
+    // A meal mends over a few intervals, and each one was read out: "You eat the
+    // cooked fish. It heals 2. You recover 2. You recover 2." The press says what
+    // was eaten; this says once, at the end, what it all came to.
+    if (me.hp > old.hp && !died) { if (!mending) SFX.eat(); mending += me.hp - old.hp }
+    else if (mending) { if (!died) feed('You mend ' + mending + '.'); mending = 0 }
     // announce what landed in the inventory this tick
     const GAIN = {
   'wooden-bow': 'You whittle the log into a bow.',
+  'staff': 'You shape the log into a staff.', 'wand': 'You whittle the log down to a wand.',
+  'torch': 'You make a torch of the log. Any fire you stand beside will light it.',
+  'rod': 'You shape a rod and string it.', 'oak-rod': 'You shape an oak rod and string it.',
+  'ironbark-rod': 'You shape an ironbark rod and string it.', 'heartwood-rod': 'You shape a heartwood rod and string it.',
+  'heartwood-staff': 'The sigil goes into the binding. A heartwood staff.',
+  'heartwood-bow': 'The sigil goes into the binding. A heartwood bow.',
   'arrows': 'You knap the bones into arrowheads. Five arrows.',
   // §6dg
   'iron-javelin': 'You draw the iron out and socket three short shafts. Three javelins.',
   'steel-javelin': 'You draw the steel out and socket three short shafts. Three javelins.',
   'quick-javelin': 'The quickmetal takes the shape without complaint. Three javelins.',
   'iron-helm': 'You hammer out an iron helm.',
-  'iron-plate': 'You hammer out an iron plate.', 'logs': 'A length of wood comes away.', 'ore': 'A lump of ore breaks loose.',
+  'iron-plate': 'You hammer out an iron plate.', 'logs': 'A length of wood comes away.', 
+  'iron-ore': 'A lump of iron ore breaks loose.', 'rubble': 'A piece of the fall comes away. The blow is kept.', 'coal': 'A lump of coal breaks loose.',
+  'gold-ore': 'Gold ore breaks loose.', 'quick-stone': 'A magic stone breaks loose.', 'brimstone': 'You knock a piece of brimstone free.',
+  'oak-logs': 'A length of oak comes away.', 'ironbark': 'A length of ironbark comes away.', 'heartwood': 'A length of heartwood comes away.',
                    'raw-fish': 'A fish takes the hook.', 'cooked-fish': 'Cooked through.',
-                   'charred-fish': 'Too long over the heat. It is charred.' }
+                   'charred-fish': 'Too long over the heat. It is charred.',
+  'cooked-deep-fish': 'Cooked through.', 'charred-deep-fish': 'Too long over the heat. It is charred.',
+  'charred-eel': 'Too long over the heat. It is charred.', 'bread': 'A loaf, and a good one.', 'charred-bread': 'Too long over the heat. The loaf is charred.',
+  'salt-fish': 'The salt takes it. It will keep.', 'salt-deep-fish': 'The salt takes it. It will keep.' }
     const cnt = inv => inv.reduce((m, sl) => (sl && (m[sl.item] = (m[sl.item] || 0) + 1), m), {})
     const a = cnt(old.inventory), b = cnt(me.inventory)
 
@@ -12533,6 +12672,23 @@ function _onState(s, worldId, local) {
     // are, which is the honest count.
     if (me.x !== old.x || me.y !== old.y) footstep(me.x, me.y)
     alchLanded(old, me)
+    buyLanded(old, me)
+    // the anvil's list stood open over the middle of the world however far its
+    // reader had walked, with a goblin fight going on behind it
+    if (forgeOpen && (me.x !== old.x || me.y !== old.y)
+        && !Object.values(s.nodes).some((n) => n.type === 'anvil' && Math.abs(n.x - me.x) <= 1 && Math.abs(n.y - me.y) <= 1)) closeForge()
+    // a bow with the beast already on you is not drawn, it is swung, and it
+    // teaches prowess and spends no arrow. Said once a visit: it reads as a
+    // broken bow to anybody who has not been told.
+    if (!toldClub && onACreature(me.action) && me.lastSwing !== old.lastSwing
+        && RANGED_ITEMS.has(me.equipment?.weapon?.item) && !/javelin|hollow-bow/.test(me.equipment.weapon.item)) {
+      const foe = s.mobs?.[me.action.mobId]
+      const quiver = (p) => p.inventory.reduce((t, sl) => t + (sl?.item === 'arrows' ? sl.qty : 0), 0)
+      if (foe && quiver(me) === quiver(old) && Math.abs(foe.x - me.x) + Math.abs(foe.y - me.y) === 1) {
+        toldClub = true
+        feed('Too close to draw. You strike with the ' + say1(me.equipment.weapon.item) + ' itself, which teaches prowess.')
+      }
+    }
 
     // crossing into the Wilds is announced; leaving it, gratefully noted
     const wasWild = inWildsC(old.x, old.y), isWild = inWildsC(me.x, me.y)
@@ -12542,15 +12698,15 @@ function _onState(s, worldId, local) {
     // loosed arrows fly: one tracer per exchange, timed by the same law
     for (const [pid2, p2] of Object.entries(s.players)) {
       const act = p2.action
-      if (!act || (act.type !== 'prowess' && act.type !== 'attackp')) continue
+      if (!inAFight(act)) continue
       // §6dg: EVERY DRAWN ARM, NOT THE FIRST BOW. This read `!== 'wooden-bow'`,
       // so the horn-bow, both crossbows, the sigil-bow, the dragonbow, the
       // handgonne and the javelins loosed NOTHING a citizen could see. Being
       // shot at from five tiles looked like your health bar deciding to fall.
       const wi2 = p2.equipment?.weapon?.item
       if (!RANGED_ITEMS.has(wi2)) continue
-      // ...and on the weapon's own rhythm, not a hardcoded two
-      if ((s.tick - (act.since ?? 0)) % (WEAPON_EVERY[wi2] ?? 2) !== 0) continue
+      // ...and when the arm says it swung, which is the weapon's own rhythm
+      if ((p2.lastSwing ?? -9) === (prev.players?.[pid2]?.lastSwing ?? -9)) continue
       const t2 = act.mobId ? s.mobs[act.mobId] : s.players[act.targetId]
       if (!t2 || Math.abs(p2.x - t2.x) + Math.abs(p2.y - t2.y) <= 1) continue
       effects.push({ kind: 'arrowshot', x: p2.x, y: p2.y, tx: t2.x, ty: t2.y, at: performance.now() })
@@ -12672,7 +12828,7 @@ function _onState(s, worldId, local) {
           + '. Pleasure doing business.')
       } else if ((me.gold ?? 0) > (old.gold ?? 0)) {
         SFX.trade()
-        feed('Trade done: ' + ((me.gold ?? 0) - (old.gold ?? 0)) + ' coin.')
+        feed('Trade done: ' + ((me.gold ?? 0) - (old.gold ?? 0)) + ' gold.')
       } else if (performance.now() - lastCancelAt > 3000) {
         feed('The table is gone: they stood up, or the goods moved.')
       }
@@ -12683,7 +12839,12 @@ function _onState(s, worldId, local) {
     const lifted = new Set(Object.entries(prev.ground ?? {})
       .filter(([gid, g]) => !s.ground?.[gid] && ((g.x === old.x && g.y === old.y) || (g.x === me.x && g.y === me.y)))
       .map(([, g]) => g.item))
-    for (const item in b) if ((b[item] || 0) > (a[item] || 0) && item !== tradeItem && !withdrawn.has(item) && !died && !lifted.has(item)) {
+    // and neither was a thing paid for: a bow from the fletcher was answered
+    // with "You whittle the log into a bow."
+    const paidFor = (me.gold ?? 0) < (old.gold ?? 0)
+    // nor a thing taken out of the hand to make room for another
+    const wore = new Set(Object.values(old.equipment ?? {}).filter(Boolean).map((e) => e.item))
+    for (const item in b) if (!wore.has(item) && (b[item] || 0) > (a[item] || 0) && item !== tradeItem && !withdrawn.has(item) && !died && !lifted.has(item) && !paidFor) {
       if (GAIN[item]) feed(GAIN[item])
       SFX[item]?.()
     }
@@ -12699,7 +12860,8 @@ function _onState(s, worldId, local) {
     // so this said "The fire catches" every time a tree gave a log, with no
     // fire anywhere. Found playing the first hour as a stranger.
     { const logsOf = (p) => (p.inventory ?? []).reduce((n, sl) => n + (sl?.item === 'logs' ? (sl.qty ?? 1) : 0), 0)
-      if (me.skills.woodcraft > old.skills.woodcraft && logsOf(me) < logsOf(old)) feed('The fire catches.') }
+      if (me.skills.woodcraft > old.skills.woodcraft && logsOf(me) < logsOf(old)
+          && Object.values(s.nodes).some((n) => n.type === 'fire' && n.x === old.x && n.y === old.y)) feed('The fire catches.') }
     // your foe fell → its loot is lying there
     if (onACreature(old.action)) {
       const mob = s.mobs[old.action.mobId], mobOld = prev.mobs[old.action.mobId]
@@ -12709,7 +12871,11 @@ function _onState(s, worldId, local) {
     if (old.action?.type === 'gather' && !me.action) {
       const n = s.nodes[old.action.nodeId]
       if (n && n.depletedUntil > s.tick) feed({ 'tree': 'The tree falls.', 'rock': 'The rock crumbles.',
-        'fishing-spot': 'The fish stop biting: for now.' }[n.type] ?? 'Exhausted.')
+        'oak-tree': 'The oak falls.', 'ironbark-tree': 'The ironbark falls.', 'heartwood-tree': 'The heartwood falls.',
+        'iron-rock': 'The seam is worked out for now.', 'coal-rock': 'The seam is worked out for now.',
+        'gold-rock': 'The seam is worked out for now.', 'quick-rock': 'The seam is worked out for now.',
+        'rockfall': 'The dust has to settle before that stone can be struck again.',
+        'fishing-spot': 'The fish stop biting: for now.' }[n.type] ?? 'There is nothing more here for now.')
     }
   } catch (err) {
     // §6dj: THIS SWALLOWED THE HIT SPLATS. Everything a citizen SEES about a
@@ -17907,12 +18073,20 @@ function drawScene(now) {
         // and the plank standing proud of the quay so you can see where to
         // stand.
         const sway = Math.sin((world?.tick ?? 0) * 0.05 + n.x) * 2.5
-        cx.fillStyle = '#a8875a'                                    // the gangplank
-        cx.fillRect(X + 4, Y + 14, 44, 11)
+        const B = boatBerth(n), mid = B.dx <= 0 && B.dx + 4 >= 0, west = B.dx < 0 && !mid
+        cx.save(); cx.translate(X + 20, Y + 20)                     // the gangplank, laid toward her
+        if (mid) cx.rotate(B.dy < 0 ? -Math.PI / 2 : Math.PI / 2); else if (west) cx.scale(-1, 1)
+        cx.fillStyle = '#a8875a'; cx.fillRect(-16, -6, 44, 11)
         cx.fillStyle = '#7a5f38'
-        for (let i = 0; i < 5; i++) cx.fillRect(X + 6 + i * 9, Y + 14, 2, 11)
-        cx.fillStyle = '#5f4b30'; cx.fillRect(X + 4, Y + 24, 44, 3)
-        cx.save(); cx.translate(X + 50, Y + 22 + sway)
+        for (let i = 0; i < 5; i++) cx.fillRect(-14 + i * 9, -6, 2, 11)
+        cx.fillStyle = '#5f4b30'; cx.fillRect(-16, 4, 44, 3)
+        cx.restore()
+        // the mooring rope, from the plank to wherever she lies
+        const hx = X + (mid ? 20 : B.dx * 40 + (west ? 185 : 15)), hy = Y + B.dy * 40 + (mid && B.dy < 0 ? 50 : 6)
+        cx.strokeStyle = '#8a7f68'; cx.lineWidth = 2
+        cx.beginPath(); cx.moveTo(X + 20, Y + 16); cx.quadraticCurveTo((X + 20 + hx) / 2, (Y + 16 + hy) / 2 + 12, hx, hy + sway); cx.stroke()
+        cx.save(); cx.translate(X + B.dx * 40 + (west ? 190 : 10), Y + B.dy * 40 + 22 + sway)
+        if (west) cx.scale(-1, 1)
         cx.fillStyle = '#3a2c1c'                                    // the hull
         cx.beginPath(); cx.moveTo(0, -26); cx.lineTo(168, -30)
         cx.lineTo(196, 8); cx.lineTo(156, 40); cx.lineTo(8, 36); cx.closePath(); cx.fill()
@@ -17934,8 +18108,6 @@ function drawScene(now) {
         cx.beginPath(); cx.moveTo(46, -96); cx.lineTo(74, -98); cx.lineTo(70, -64); cx.lineTo(54, -63); cx.closePath(); cx.fill()
         cx.fillStyle = '#8a2f2a'                                    // a strip of colour on the sail
         cx.fillRect(52, -84, 60, 6)
-        cx.strokeStyle = '#8a7f68'; cx.lineWidth = 2                // the mooring rope
-        cx.beginPath(); cx.moveTo(4, -14); cx.quadraticCurveTo(-24, 4, -46, -4); cx.stroke()
         cx.restore()
         return
       }
@@ -17954,42 +18126,6 @@ function drawScene(now) {
         for (let i = 0; i < 5; i++) cx.fillRect(X + 9 + i * 5, Y + 24 + (i % 2) * 3, 4, 1.4)
         cx.fillStyle = 'rgba(190,200,150,.30)'                     // and what it gives up
         cx.fillRect(X + 15, Y + 20, 3, 2); cx.fillRect(X + 22, Y + 23, 2, 2)
-        return
-      }
-      if (n.type === 'ferry') {
-        // §7bu: THE GANGPLANK, and the boat drawn beside it over the water.
-        // The tile is the plank; the hull is painted across the sea alongside,
-        // which is the fountain's trick -- 'U' is a WELL node the windows draw
-        // as a basin, because a node type is a rules-hash change and a hull is
-        // purely visual. So: one node to stand on, and a vessel five tiles long.
-        const roll = Math.sin((world?.tick ?? 0) * 0.05 + n.x) * 1.6
-        cx.save(); cx.translate(X, Y)
-        // the hull, running east over the water
-        cx.fillStyle = '#4a3a26'
-        cx.beginPath()
-        cx.moveTo(40, 26 + roll); cx.lineTo(190, 20 + roll)
-        cx.lineTo(178, 40 + roll); cx.lineTo(44, 40 + roll); cx.closePath(); cx.fill()
-        cx.fillStyle = '#6b5334'
-        cx.beginPath()
-        cx.moveTo(42, 24 + roll); cx.lineTo(186, 19 + roll)
-        cx.lineTo(180, 30 + roll); cx.lineTo(44, 32 + roll); cx.closePath(); cx.fill()
-        cx.strokeStyle = '#3a2c1c'; cx.lineWidth = 1
-        for (let i = 1; i < 5; i++) { cx.beginPath()
-          cx.moveTo(44 + i * 28, 22 + roll); cx.lineTo(44 + i * 28, 39 + roll); cx.stroke() }
-        // mast and furled sail
-        cx.strokeStyle = '#5a4a30'; cx.lineWidth = 3
-        cx.beginPath(); cx.moveTo(108, 22 + roll); cx.lineTo(104, -34 + roll); cx.stroke()
-        cx.fillStyle = '#c9bc9a'
-        cx.beginPath(); cx.moveTo(104, -30 + roll); cx.lineTo(150, -6 + roll)
-        cx.lineTo(106, 4 + roll); cx.closePath(); cx.fill()
-        cx.strokeStyle = 'rgba(120,105,80,.9)'; cx.lineWidth = 1
-        cx.beginPath(); cx.moveTo(104, -34 + roll); cx.lineTo(178, 22 + roll); cx.stroke()
-        cx.restore()
-        // the plank itself, which is the tile a citizen stands on
-        cx.fillStyle = '#6b5334'; cx.fillRect(X + 4, Y + 14, 32, 12)
-        cx.fillStyle = '#8a6f45'
-        for (let i = 0; i < 3; i++) cx.fillRect(X + 6 + i * 10, Y + 14, 7, 12)
-        cx.fillStyle = '#3a2c1c'; cx.fillRect(X + 1, Y + 8, 5, 24)   // the bollard
         return
       }
       if (n.type === 'salt-pan') {
@@ -21546,6 +21682,8 @@ requestAnimationFrame(function frame(now) {
 })
 
 let panelSig = ''
+// what the line at the foot says while a deed runs on
+const WHAT_DOING = { walk: 'walking', gather: 'working', attack: 'fighting', attackp: 'fighting', raise: 'building' }
 function panel(s) {
   const me = s.players[myId]; if (!me) return
   // walking changes nothing here; rebuilding anyway stole frames
@@ -21569,6 +21707,9 @@ function panel(s) {
   const sig = JSON.stringify([me.hp, me.name, me.skills, me.inventory, me.equipment, me.gold, nearStoreSig,
     nearBarSig, me.consignment,
     me.vaults, me.trade,
+    // the lit craft and the line at the foot say what you are doing, so they
+    // must notice when you stop: the foot said "busy" a minute after the tree fell
+    me.action?.type, me.action?.nodeId,
     // §5c-ii: and the OTHER side of the table, whoever is at one with me,
     // because the panel draws their goods and their acceptance too
     Object.values(s.players).filter(p => p.trade?.with === myId).map(p => [p.trade, p.name, p.x, p.y])])
@@ -21743,7 +21884,7 @@ function panel(s) {
     if (st.reach) bits.push('reach ' + st.reach)
     if (st.pierces) bits.push('goes round armour')
     const price = PRICES?.[name]
-    if (price) bits.push(price + ' coin' + (price === 1 ? '' : 's'))
+    if (price) bits.push('worth ' + price + ' gold')
     return '<b>' + name.replace(/-/g, ' ') + '</b>'
       + (bits.length ? '<span class="stat">' + bits.join(', ') + '</span>' : '')
   }
@@ -21951,8 +22092,7 @@ function panel(s) {
       const askB = stallB ? (STALL_SELLS[stallB.kind] ?? {})[b] : undefined
       if (askB === undefined) { feed('Nobody here sells that.'); return }
       if ((me.gold ?? 0) < askB) { feed('Not enough coin for that.'); return }
-      send({ do: 'buy', item: b })
-      feed((STALL_NAME[stallB.kind] ?? 'the trader') + ' slides it across.')
+      buyIt(b, askB)
     }
   }
   // §11c: THE ROAD, WHEREVER YOU ARE. A hauler needs this on the road, not at
@@ -21995,7 +22135,7 @@ function panel(s) {
       + '<br><span style="color:#a89a7c;font-size:10px">No bank, no recall. Anyone else carrying may strike you.</span>'
   }
   document.getElementById('status').textContent =
-    me.action ? 'busy: ' + me.action.type : 'idle: click the world'
+    me.action ? (WHAT_DOING[me.action.type] ?? 'busy') : stoodDown() ? 'stood down for today' : 'idle: click the world'
 }
 
 document.getElementById('gambitbtn').addEventListener('click', (e) => {
@@ -22310,8 +22450,14 @@ function tellArrival() {
   // §0: NOT WHILE IN NOUGHT. A resident's local body is freshly made and so has
   // lastInput 0, which read as a first waking in a world they have not reached.
   if (inNought) return
-  if ((me9.lastInput ?? 0) === 0 || asleep < 8) { feed('You wake in Tallyholm for the first time.'); return }
-  const s9 = Math.round(asleep * 0.6)
+  // A RELOAD IS NOT A BIRTH. Back inside eight intervals read as a first
+  // waking, to a citizen ninety minutes old. A body that has never taken a
+  // step or learned a thing is the new one.
+  if ((me9.lastInput ?? 0) === 0 || (asleep < 8 && !me9.walked && !Object.values(me9.skills ?? {}).some(Boolean))) {
+    feed('You wake in Tallyholm for the first time.'); return
+  }
+  if (asleep < 8) return
+  const s9 = Math.round(asleep * TICK_MS / 1000)
   const t9 = s9 >= 172800 ? Math.round(s9 / 86400) + ' days' : s9 >= 86400 ? 'a day':
     s9 >= 7200 ? Math.round(s9 / 3600) + ' hours' : s9 >= 3600 ? 'an hour':
     s9 >= 120 ? Math.round(s9 / 60) + ' minutes' : 'a moment'
@@ -22504,7 +22650,7 @@ sunCv.addEventListener('pointerup', (e2) => {
   travelMark = { x: near.x, y: near.y }
   const where = (IS_EXPANSE4() && typeof localeAt4 === 'function')
     ? (localeAt4(gx, gy) ?? '') : ''
-  const mins = Math.hypot(gx - me.x, gy - me.y) * 0.6 / 60
+  const mins = Math.hypot(gx - me.x, gy - me.y) * TICK_MS / 60000
   // only when it has something to say: a bare "Setting out." at every press
   // of the chart was the log talking to itself
   if (where || mins >= 0.3) feed('Setting out' + (where ? ' for ' + where : '')
@@ -23320,6 +23466,32 @@ const bookOf = (p) => (p?.book === 'barrow' ? 'barrow' : 'common')
 // what a transmute just sent was for, so the feed can say it came apart when
 // the world says so, and not before
 let pendingAlch = null
+// intervals the working wants between one and the next, by what is in the hand
+const ALCH_EVERY = (p) => ({ 'heartwood-staff': 2, staff: 3 }[p?.equipment?.weapon?.item] ?? 4)
+// A PURCHASE IS SAID WHEN THE COIN HAS LEFT, not when the button is pressed. A
+// step still in flight can carry a citizen one tile off the stall, the world
+// refuses, and "You buy the iron hatchet for 20 gold." was a lie: no hatchet,
+// and nothing said why.
+let toldClub = false
+let mending = 0   // what a meal has given back so far
+let pendingBuy = null
+function buyIt (item, ask) {
+  send({ do: 'buy', item })
+  pendingBuy = { item, ask, at: world.tick }
+}
+function buyLanded (old, me) {
+  const pb = pendingBuy
+  if (!pb || !old || !me) return
+  const count = (p) => (p.inventory ?? []).reduce((t, sl) => t + (sl?.item === pb.item ? (sl.qty ?? 1) : 0), 0)
+  if (count(me) > count(old) && (me.gold ?? 0) < (old.gold ?? 0)) {
+    pendingBuy = null
+    feed('You buy the ' + say1(pb.item) + ' for ' + pb.ask + ' gold.')
+  } else if ((world?.tick ?? 0) - pb.at > 3) {
+    pendingBuy = null
+    feed('The ' + say1(pb.item) + ' did not change hands. ' + (me.inventory.some((sl) => !sl)
+      ? 'Stand right beside the stall and ask again.' : 'Your pack is full.'))
+  }
+}
 function alchLanded (old, me) {
   const pa = pendingAlch
   if (!pa || !old || !me) return
@@ -23328,8 +23500,9 @@ function alchLanded (old, me) {
   if (spent) {
     pendingAlch = null
     feed('You unmake the ' + say1(pa.item) + (PRICES[pa.item] > 0 ? ' into gold.' : ', for the practice.'))
-  } else if ((world?.tick ?? 0) - pa.at > 3) {
+  } else if ((world?.tick ?? 0) - pa.at > (pa.quiet ? 1 : 3)) {
     pendingAlch = null
+    if (pa.quiet) return   // working through a stack: the next ask is already due
     feed('Nothing comes of it. The working wants a moment between one and the next.')
   }
 }
@@ -23583,7 +23756,7 @@ const NODE_LOOK = {
   'brimstone-vent': 'A brimstone vent, smoking.',
   'muck-heap': 'A muck heap. A spade turns it and it pays a farmer.',
   'salt-pan': 'Salt pans, raked flat and drying.',
-  rockfall: 'A rockfall. Loose stone, no seam.',
+  rockfall: 'Boulders, shoulder-high, filling the pass. Every blow struck here is kept, whoever strikes it, and enough of them would open the road.',
   'fishing-spot': 'A place to cast from.',
   // §13h: THE ONLY BAREHANDED RUNG IN THE WHOLE GATHERING ECONOMY, and the
   // engine says so in its own margin: "a newcomer with nothing can eat." You
@@ -23619,7 +23792,7 @@ const NODE_LOOK = {
   store: 'A counter. A consignment is taken up here and discharged here.',
   stall: 'A trade stall. It keeps one trade.',
   market: 'A citizen’s own stall. One kind of good, at whatever they ask.',
-  well: 'A well. You can drink from it.',
+  well: 'A well. Drink from it and you are whole again, and it costs nothing.',
   fountain: 'A fountain.',
   signpost: 'A signpost.', waystone: 'A waystone, cut with the road.',
   tollgate: 'A tollgate. The keeper mends the deck, and takes planks for it.',
@@ -23634,6 +23807,15 @@ const NODE_LOOK = {
   'midwinter-fire': 'The midwinter fire. It is lit from the first of December to the tenth of January.',
   cart: 'A cart.', dedication: 'A dedication. Somebody paid for this to stand.',
 }
+function workLine(n, sk, tool) {
+  const nm = NODE_NAME[n.type] ?? say1(n.type), t = tool ? say1(tool) : null
+  return n.type === 'fishing-spot' || n.type === 'deep-fish-spot'
+      || n.type === 'gibbet-shoal' ? 'You cast your line\u2026'
+    : n.type === 'eel-spot' ? 'You reach into the run for the buck.'
+    : sk === 'woodcraft' ? 'You put your ' + (t ?? 'axe') + ' to the ' + nm + '.'
+    : sk === 'earthcraft' ? 'You set your ' + (t ?? 'pick') + ' to the ' + nm + '.'
+    : 'You begin gathering.'
+}
 function lookAtNode(n) {
   if (!n) return
   const nm = NODE_NAME[n.type] ?? say1(n.type)
@@ -23643,7 +23825,9 @@ function lookAtNode(n) {
   feed(said
     + (g ? ' It wants ' + g.skill + ' ' + g.level + '.' : '')
     + (mine ? ' It is yours.' : '')
-    + (n.name ? ' It is called ' + n.name + '.' : ''))
+    + (n.name ? ' It is called ' + n.name + '.' : '')
+    + (n.type === 'rockfall' ? (n.struck ? ' It has been struck ' + (n.struck === 1 ? 'once.' : n.struck + ' times.')
+      : ' Nobody has struck this one yet.') : ''))
 }
 // §7ek: AND WHO SOMEBODY IS. Nothing here is anything the window was not
 // already drawing over their head or in the column beside it: a name, a
@@ -23809,6 +23993,42 @@ function whoWorksHere(n) {
 // §7em: AND IT SAYS WHAT A THING IS, NOT WHAT IT PAYS. It used to print the
 // heal and the rate a food mends at, and how far a weapon reaches. Those are
 // yields, and a yield is the player's to find out.
+// §7ep-ix: AND WHAT IT IS FOR. "An iron ore. Alchemy can unmake it." was the
+// whole answer to somebody holding eight of them at the only anvil in the
+// world, wondering why it would not take them. What a raw thing becomes, and
+// the kind of place it becomes it, is a fact nobody finds by trying: a deed the
+// world refuses is refused in silence. Where the place is, people will tell you.
+const USED_FOR = {
+  logs: 'A knife makes a bow, a staff or a torch of it, and it burns. An anvil wants it for hafts.',
+  'oak-logs': 'It burns, an oak rod is made of it, and steel tools are hafted with it.',
+  ironbark: 'The haft of the heaviest arms, and of a good rod.',
+  heartwood: 'It makes the best rod, and with a sigil in the binding a staff or a bow.',
+  'iron-ore': 'Two are smelted into iron at a furnace. The anvil works iron, not ore.',
+  'gold-ore': 'Five are smelted into a gold bar at a furnace.',
+  iron: 'An anvil makes tools, arms and armour of it. A furnace makes steel of it.',
+  steel: 'An anvil makes arms and armour of it.',
+  'gold-bar': 'An anvil makes golden armour of it.',
+  coal: 'It keeps a furnace burning.', charcoal: 'It keeps a furnace burning, and it goes into gunpowder.',
+  'quick-stone': 'Three make a sigil at an altar. Five are crushed to grit under a stamp.',
+  'quick-grit': 'Eight are smelted into a quickmetal ingot at a furnace.',
+  'quick-ingot': 'An anvil makes quickmetal arms of it.',
+  sigil: 'It pays for a spell, or goes into the binding of a bow or a staff.',
+  brimstone: 'It tips arrows with fire, and goes into gunpowder and the great arms.',
+  'crab-shell': 'An anvil makes light armour of it, with a little iron.',
+  arrows: 'A bow looses them from the pack. Keep them there; nothing more is needed.',
+  bones: 'A knife makes arrows of them.',
+  grain: 'A mill grinds it to flour, and a brewpot makes ale of it.', flour: 'Baked at a fire or a hearth, it is bread.',
+  seeds: 'Sown in a tilled row.', sapling: 'Set in a grove plot.',
+  planks: 'They mend a bridge and raise a building.',
+  staff: 'In hand, it turns anything with a price into gold.', wand: 'In hand, it turns anything with a price into gold.',
+  'holy-water': 'It is what lets a blow land on a barrow-wight.',
+  torch: 'Any fire beside you will light it.',
+  spade: 'It turns a muck heap.',
+}
+const usedFor = (item) => USED_FOR[item]
+  ?? (/-hatchet$/.test(item) ? 'Take it in hand, then click a tree.'
+    : /-pickaxe$/.test(item) ? 'Take it in hand, then click a seam in the rock.'
+      : /(^|-)rod$/.test(item) ? 'Take it in hand, then click where the fish rise.' : null)
 function lookAtItem(item) {
   if (!item) return
   const w = say1(item)
@@ -23822,15 +24042,17 @@ function lookAtItem(item) {
   // a thing that is many (logs, arrows, bones) takes no article
   const say = [(/[^s]s$/.test(w) ? w[0].toUpperCase() + w.slice(1) : (/^[aeiou]/i.test(w) ? 'An ' : 'A ') + w) + '.']
   if (bits.length) say.push(bits.join(', ') + '.')
+  const use9 = usedFor(item)
+  if (use9) say.push(use9)
   if (HEALS[item]) say.push('Eaten, it mends you.')
-  else if (isRawFoodW(item)) say.push('Raw. It wants a fire.')
+  else if (isRawFoodW(item)) say.push('Cooked at a fire or a hearth, it mends you.')
   if (EQUIPPABLE.has(item)) say.push(TWO_HANDED.has(item)
     ? 'Two hands: nothing else may be held with it.' : 'It can be worn.')
   // no keeper buys anything any more, so a price is what a thing is worth to
   // the world: whether alchemy can unmake it, and what prayer keeps of it
   const them9 = /[^s]s$/.test(w)
-  say.push(item in PRICES ? 'Alchemy can unmake ' + (them9 ? 'them.' : 'it.')
-    : (them9 ? 'They have no price, and alchemy cannot unmake them.' : 'It has no price, and alchemy cannot unmake it.'))
+  say.push(item in PRICES ? 'A staff can turn ' + (them9 ? 'them' : 'it') + ' into gold.'
+    : (them9 ? 'They have no price, and a staff cannot turn them into gold.' : 'It has no price, and a staff cannot turn it into gold.'))
   // §5v: and where bones are laid to rest, which is the one thing a newcomer
   // holding them cannot find out by trying
   if (item === 'bones' || item === 'dragon-bones')
@@ -23904,6 +24126,9 @@ function invOptions(i) {
     label: 'turn into gold',
     act: () => { send({ do: 'alch', slot: +i }); pendingAlch = { slot: +i, item: it.item, at: world.tick } },
   }]
+  const alike = meNow.inventory.reduce((t, sl) => t + (sl?.item === it.item ? (sl.qty ?? 1) : 0), 0)
+  if (alchOpt.length && alike > 1) alchOpt.push({ label: 'turn all ' + alike + ' into gold',
+    act: () => { intent = { kind: 'alchall', item: it.item } } })
   const tail = [...bankOpt, ...alchOpt, ...(isKeepsakeW(it.item) ? [] : [drop])]
 
   // §7cz: rubble is marl, and a citizen holding it should be told what it is for
@@ -23939,10 +24164,13 @@ function invOptions(i) {
       feed(it.item === 'fire-arrows'
         ? 'You set a fire arrow on the string. It flies shorter, and it will not touch plate.':
         'You set an ordinary shaft on the string.') } }
+    const tip = it.item === 'arrows' && (it.qty ?? 1) >= 4 && XP_TO_LVL(meNow.skills.woodcraft ?? 0) >= 24
+      && meNow.inventory.some((sl) => sl?.item === 'brimstone')
+      ? [{ label: 'tip four with brimstone', act: () => send({ do: 'fletch', slot: +i, make: 'fire-arrows' }) }] : []
     const say = { label: 'look at the ' + name, act: () => feed('Arrows fly on their own: wield a bow and a '
       + 'quiver and they go. ' + (it.qty ?? 1) + ' in the pack'
       + (on ? ', and these are the ones on the string.' : '.')) }
-    return { name, opts: on ? [say, nock, ...tail] : [nock, say, ...tail] }
+    return { name, opts: on ? [say, nock, ...tip, ...tail] : [nock, say, ...tip, ...tail] }
   }
 
   if (it.item === 'quick-stone') {
@@ -24056,6 +24284,7 @@ function invOptions(i) {
   if (it.item === 'bones') return { name, opts: [
     ...(besideOssuary(world.players[myId]) ? [{ label: 'lay the bones in the ossuary', act: () => buryFrom(i, 'plain') }] : []),
     { label: 'fletch arrows', act: () => send({ do: 'fletch', slot: +i, make: 'arrows' }) },
+    ...(alike > 1 ? [{ label: 'fletch all ' + alike + ' into arrows', act: () => { intent = { kind: 'fletchall', item: 'bones', make: 'arrows' } } }] : []),
     look,
     ...tail,
   ] }
@@ -24075,9 +24304,7 @@ function invOptions(i) {
         send({ do: 'kindle' }); feed('You build the wood high and set it alight. The country will see this.')
         tone(140, 0.5, { type: 'sawtooth', vol: 0.05 }); tone(220, 0.6, { type: 'sine', vol: 0.04, at: 0.12 })
       } }] : []),
-      { label: 'fletch a bow', act: () => send({ do: 'fletch', slot: +i, make: 'bow' }) },
-      { label: 'fletch a staff', act: () => send({ do: 'fletch', slot: +i, make: 'staff' }) },
-      { label: 'fletch a wand', act: () => send({ do: 'fletch', slot: +i, make: 'wand' }) },
+      ...fletchLine(i, it.item, meNow),
     ]
     // §7ek: AND A WILLOW BUCK, which was the one deed in the rules this
     // window could not file from anywhere. A buck is one log set in a run:
@@ -24173,8 +24400,14 @@ function invOptions(i) {
     ...tail,
   ] }
 
-  if (isRawFoodW(it.item)) return { name, opts: [
-    { label: 'cook the ' + name, act: () => { send({ do: 'cook', slot: +i }); feed('You hold it over the heat\u2026') } },
+  // Offered where it can be done. It was offered in the middle of a field,
+  // said "You hold it over the heat", and nothing happened. The look says
+  // where to take it.
+  if (isCookedW(it.item)) return { name, opts: [
+    ...(isRawFoodW(it.item) && besidePans(world?.players?.[myId], world)
+      ? [{ label: 'salt the ' + name, act: () => { send({ do: 'cook', slot: +i }); feed('You lay it in the salt\u2026') } }]
+      : besideFire(world?.players?.[myId], world)
+        ? [{ label: (it.item === 'flour' ? 'bake the ' : 'cook the ') + name, act: () => { send({ do: 'cook', slot: +i }); feed('You hold it over the heat\u2026') } }] : []),
     look,
     ...tail,
   ] }
@@ -24184,8 +24417,42 @@ function invOptions(i) {
   // do by accident, and it is also exactly the set of goods a citizen would
   // transmute. Beside a vault the first option is the deposit, which is the
   // whole reason to stand at one.
-  return { name, opts: nearVault ? [...bankOpt, look, ...alchOpt, drop]
-                                 : [look, ...alchOpt, drop] }
+  // the better woods burn and are shaped as plain logs are
+  const wood = WOODS.has(it.item) ? [
+    { label: 'light a fire', act: () => {
+      intent = null
+      send({ do: 'light', slot: +i }); feed('You strike at the kindling\u2026')
+      pendingLight = { slot: +i, tick: world?.tick ?? 0 } } },
+    ...fletchLine(i, it.item, meNow),
+  ] : []
+  return { name, opts: nearVault ? [...bankOpt, look, ...wood, ...alchOpt, drop]
+                                 : [look, ...wood, ...alchOpt, drop] }
+}
+// WHAT A PIECE OF WOOD CAN BE SHAPED INTO, as one line that opens a list.
+//
+// There were three lines and the rules know eleven shapings. The torch, the
+// four rods and the two heartwood goods could be made by nobody holding this
+// window, and the torch is what gets a citizen through the Smother.
+// [what, the wood, how many of it, woodcraft, and what else goes in]
+const WOODS = new Set(['logs', 'oak-logs', 'ironbark', 'heartwood'])
+const SHAPES = [
+  ['bow', null, 1, 1], ['staff', 'logs', 1, 1], ['wand', 'logs', 1, 1], ['torch', 'logs', 1, 1],
+  ['rod', 'logs', 2, 1], ['oak-rod', 'oak-logs', 2, 10], ['ironbark-rod', 'ironbark', 2, 30],
+  ['heartwood-rod', 'heartwood', 2, 70],
+  ['heartwood-staff', 'heartwood', 2, 90, 'sigil'], ['heartwood-bow', 'heartwood', 3, 90, 'sigil'],
+]
+const aShape = (m) => (/^[aeiou]/.test(m) ? 'an ' : 'a ') + say1(m)
+function fletchLine(i, item, me) {
+  const has = (k) => me.inventory.reduce((t, sl) => t + (sl?.item === k ? (sl.qty ?? 1) : 0), 0)
+  const n = has(item), lvl = XP_TO_LVL(me.skills?.woodcraft ?? 0)
+  const can = SHAPES.filter(([, wood, qty, at, also]) => (wood ?? item) === item && n >= qty && lvl >= at && (!also || has(also)))
+  if (!can.length) return []
+  return [{ label: 'fletch\u2026', act: () => chooseAction([
+    { head: 'fletch from ' + say1(item) },
+    ...can.map(([make, , qty]) => ({ label: aShape(make) + (qty > 1 ? ' (' + qty + ' ' + say1(item) + ')' : ''),
+      act: () => send({ do: 'fletch', slot: +i, make }) })),
+    ...(n > 1 ? [{ label: 'bows, from all ' + n, act: () => { intent = { kind: 'fletchall', item, make: 'bow' } } }] : []),
+  ], _menuWas) }]
 }
 // §5v (v8): BONES ARE LAID TO REST BESIDE AN OSSUARY, and nowhere else: at
 // the monastery on the Downs, the Moorgrave or the Boneyard. Beside one of
@@ -25145,7 +25412,11 @@ function worldPress(e, asLeft) {
         // and a town is tens of tiles from anywhere worth hunting.
         const meW = world.players[myId]
         const adj = Math.abs(meW.x - n.x) + Math.abs(meW.y - n.y) === 1
-        if (!adj) { feed('You peer into the well. Somewhere far below, a tick echoes.'); return }
+        // It used to say "somewhere far below, a tick echoes" from anywhere but
+        // beside it, to a citizen on forty-eight of sixty-four who had walked
+        // over to find out how to mend.
+        if (!adj) { intent = { kind: 'use', id }; feed('You make for the well.'); return }
+        if ((meW.hp ?? 0) >= (meW.maxHp ?? 64)) { feed('Cold, clear water. It mends whoever drinks it, and you are whole: you leave it for somebody who is not.'); return }
         send({ do: 'drink' })
         // §6dd: it restores you to full and spends your arm, and the well is
         // dry behind you for a hundred intervals
@@ -25228,8 +25499,7 @@ function worldPress(e, asLeft) {
                     if (purseM < n.ask) { feed('It is ' + n.ask + ' gold and you have ' + purseM + '.'); return }
                     if (!adj) { intent = { kind: 'use', id }
                       feed('You make for the stall.'); return }
-                    send({ do: 'buy', item: good })
-                    feed('You buy the ' + say1(good) + ' for ' + n.ask + ' gold.') } }]
+                    buyIt(good, n.ask) } }]
               : [{ label: good ? 'nothing is for sale: it is unpriced' : 'there is nothing on it',
                   dim: true, act: () => feed(good
                     ? 'A stall with no price on it hands its stock out for nothing, so the world '
@@ -25242,8 +25512,7 @@ function worldPress(e, asLeft) {
         if (!good) { feed('A stall, and nothing on it.'); return }
         if (!(n.ask > 0)) { feed('A stall of ' + qty + ' ' + good.replace(/-/g,' ') + ', unpriced. Nothing is for sale.'); return }
         if (!adj) { feed(qty + ' ' + good.replace(/-/g,' ') + ' at ' + n.ask + ' gold. Walk to it to buy.'); return }
-        send({ do: 'buy', item: good })
-        feed('You buy the ' + good.replace(/-/g, ' ') + ' for ' + n.ask + ' gold.')
+        buyIt(good, n.ask)
         return
       }
       if (n.type === 'ossuary') {
@@ -25646,11 +25915,10 @@ function worldPress(e, asLeft) {
         flashClick(n.x, n.y, false); return
       }
       if (n.type === 'rockfall') {
-        if (!adj(n)) { intent = { kind: 'use', id }
-          feed('Boulders, shoulder-high, filling the throat of the pass.'); return }
+        // and then it is a rock like any other. It used to file the swing from
+        // here, past the check on the tool, so a citizen with the pick in
+        // their pack was told they had set it to the fall and nothing followed.
         if ((n.depletedUntil ?? 0) > (world?.tick ?? 0)) { feed('This stone is spent for now. Another, or come back.'); return }
-        send({ do: 'gather', nodeId: id }); feed('You set the pick to the fall.')
-        flashClick(n.x, n.y, false); return
       }
       if (n.type === 'vault') {
         // §7ee: THE BANK SHOWS WHAT IS IN IT.
@@ -25728,8 +25996,7 @@ function worldPress(e, asLeft) {
             dim: purse < pr,
             act: () => {
               if (purse < pr) { feed('The ' + say1(it) + ' is ' + pr + ' gold and you have ' + purse + '.'); return }
-              send({ do: 'buy', item: it })
-              feed('You buy the ' + say1(it) + ' for ' + pr + ' gold.')
+              buyIt(it, pr)
             } })),
           { label: 'just looking', act: () => {} },
         ])
@@ -25752,10 +26019,10 @@ function worldPress(e, asLeft) {
       if (n.type === 'hearth') {
         flashClick(n.x, n.y, false)
         if (!adj(n)) { intent = { kind: 'use', id }; feed('You make for the hearth.'); return }
-        const rawH = me.inventory.findIndex(sl => sl && isRawFoodW(sl.item))
         const optsH = []
-        if (rawH !== -1) optsH.push({ label: 'cook your catch',
-          act: () => { intent = { kind: 'cookall' }; feed('You start cooking your catch\u2026'); nudgeIntent() } })
+        const wordH = cookWord(me)
+        if (wordH) optsH.push({ label: wordH,
+          act: () => { intent = { kind: 'cookall' }; feed(cookSaid(me)); nudgeIntent() } })
         // §7ek: and a brewpot is raised beside a HEARTH, which is the thing
         // the engine actually asks for. The house offered it and the hearth
         // did not, so the one option was on the wrong building.
@@ -25845,8 +26112,11 @@ function worldPress(e, asLeft) {
         if (!adj(n) && !(me.x === n.x && me.y === n.y)) { intent = { kind: 'use', id }; return }
         const li = me.inventory.findIndex(sl => sl?.item === 'logs')
         const lit = n.fuelUntil > (world?.tick ?? 0)
-        const mins = Math.max(0, Math.round((n.fuelUntil - (world?.tick ?? 0)) * 0.6 / 60))
+        const wordF = lit ? cookWord(me) : null
+        const mins = Math.max(0, Math.round((n.fuelUntil - (world?.tick ?? 0)) * TICK_MS / 60000))
         const opts = []
+        if (wordF) opts.push({ label: wordF,
+          act: () => { intent = { kind: 'cookall' }; feed(cookSaid(me)); nudgeIntent() } })
         if (li !== -1) opts.push({ label: 'stoke the fire (1 log)', act: () => {
           send({ do: 'stoke', nodeId: id, slot: li })
           feed('You feed the watchfire. It answers.')
@@ -25925,8 +26195,8 @@ function worldPress(e, asLeft) {
       }
       if (n.type === 'campfire' || n.type === 'fire') {
         if (!adj(n)) { intent = { kind: 'gatherfire', id, msg: 'You warm your hands by the fire.' }; return }
-        const i = me.inventory.findIndex(s => s && isRawFoodW(s.item))
-        if (i !== -1) { intent = { kind: 'cookall' }; feed('You start cooking your catch\u2026') }
+        const i = me.inventory.findIndex(s => s && isCookedW(s.item))
+        if (i !== -1) { intent = { kind: 'cookall' }; feed(cookSaid(me)) }
         else feed('You have nothing to cook.')
         return
       }
@@ -26167,22 +26437,20 @@ function worldPress(e, asLeft) {
       const need9 = sk9 && n.type !== 'eel-spot' ? (GATHER_TOOLS[sk9] ?? null) : null
       const held9 = me.equipment?.weapon?.item
       if (need9 && need9.length && !need9.includes(held9)) {
-        const inPack = (me.inventory || []).some(sl => sl && need9.includes(sl.item))
-        feed(inPack
-          ? 'You are carrying ' + TOOL_WORD[sk9] + ' but you are not holding it. Wield it first.'
-          : 'You need ' + TOOL_WORD[sk9] + ' for that.')
-        flashClick(n.x, n.y, false)
+        // ONE PRESS TAKES THE TOOL UP AND SETS IT TO WORK. This said "Wield it
+        // first" and stopped, so anybody who both fought and mined opened
+        // their pack twice for every seam.
+        const at9 = (me.inventory || []).findIndex(sl => sl && need9.includes(sl.item))
+        if (at9 === -1) { feed('You need ' + TOOL_WORD[sk9] + ' for that.'); flashClick(n.x, n.y, false); return }
+        const took9 = me.inventory[at9].item
+        wieldFrom(at9, me.inventory[at9])
+        intent = { kind: 'gather', id, needs: need9, msg: workLine(n, sk9, took9) }
+        flashClick(n.x, n.y, true)
         return
       }
       // AND THE WINDOW SAYS WHAT IS ACTUALLY IN THE HAND. "You swing your axe
       // at the tree" was printed whether or not there was an axe.
-      const tool9 = held9 ? say1(held9) : null
-      const msg = n.type === 'fishing-spot' || n.type === 'deep-fish-spot'
-          || n.type === 'gibbet-shoal' ? 'You cast your line\u2026'
-        : n.type === 'eel-spot' ? 'You reach into the run for the buck.'
-        : sk9 === 'woodcraft' ? 'You put your ' + (tool9 ?? 'axe') + ' to the ' + (NODE_NAME[n.type] ?? say1(n.type)) + '.'
-        : sk9 === 'earthcraft' ? 'You set your ' + (tool9 ?? 'pick') + ' to the ' + (NODE_NAME[n.type] ?? say1(n.type)) + '.'
-        : 'You begin gathering.'
+      const msg = workLine(n, sk9, held9)
       flashClick(n.x, n.y, true)
       if (adj(n)) { send({ do: 'gather', nodeId: id }); feed(msg) }
       else intent = { kind: 'gather', id, msg }                // one click does it all

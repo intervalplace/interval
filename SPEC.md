@@ -12508,9 +12508,15 @@ A record's `heard`, when present, has exactly those three fields: `by` an id of
 `said` is a pure function of the state, the asker and the node spoken to. A
 citizen is a **newcomer** when their standing is under **30**.
 
+- **To a citizen at half their health or less**, whoever is asked says first and
+  only: `You are hurt, and waiting will not mend it. The well will, and it asks
+  nothing: <where W>.` for the nearest `well` W, when there is one.
 - **A guard** says the goblins line (below) to a newcomer when there is a
   living goblin, and otherwise `The road is watched, citizen.`
-- **The smith** says `Iron and logs. The rest is rhythm.`
+- **The smith**, to a citizen carrying any `iron-ore`, says `That is ore, and I
+  work iron. The furnace makes one of the other: <where F>.` for the nearest
+  `furnace` F, when there is one; and otherwise `Iron and logs. The rest is
+  rhythm.`
 - **A keeper at a stall.** A keeper whose `kind` is a stall kind, and who
   stands within **3** tiles (Chebyshev) of a `stall` of that kind, names the
   shelf: every item that stall sells, in table order, as `a`/`an` and the item
@@ -12525,7 +12531,7 @@ citizen is a **newcomer** when their standing is under **30**.
   coin for banker and merchant; goblins for watchman, mourner, arms, armour and
   bows. If that line has nothing to name, or the keeper's kind has no line, or
   the citizen is not a newcomer, the keeper says entry
-  `(tick + node.x + node.y) mod 3` of: `Fine day for it.`, `Mind the step.`,
+  `(tick + node.x + node.y) mod 3` of: `Keep well.`, `Mind the step.`,
   `Been here since the founding, and I will be here after you.`
 
 The lines, where `<where X>` is defined in 63b and `<tool K>` names the first

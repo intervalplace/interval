@@ -795,3 +795,40 @@ for. A thing lifted off the ground is not announced as if it had been made.
 - **Saving a copy explains the given name** when the name asked for at the
   door has not been earned yet.
 - **An eel buck is offered only beside water.**
+
+## 7ep-x. What a stranger's first evening found (v8)
+
+- **A line in the feed is written when the thing has happened.** A purchase is
+  said when the coin has left; a meal says once, at the end, what it mended;
+  a deed that finds the interval full waits for the next one (up to four)
+  rather than being thrown away with an apology.
+- **A deed is offered where it can be done.** Raw fish and flour have "cook",
+  "bake" or "salt" in the pack only beside a fire, a hearth, a burning
+  watchfire or the salt pans. Everywhere else the look says where to take
+  them. Every one of those fires cooks a whole catch from one press.
+- **One press takes the right tool up and sets it to work**, out of the pack,
+  for every kind of ground. With no such tool carried, the window says which
+  is wanted. The rockfall goes the same way as any seam.
+- **A look says what a thing is for**: what is made of it, and at what kind of
+  place. It does not say how far off that place is. People will tell you that.
+- **Fletching is one line that opens a page** of the shapes this wood, this
+  level and this pack will really make.
+- **A thing that repeats is asked for once**: "turn all into gold", "fletch all
+  into arrows". Moving, or anything else pressed, ends it.
+- **A bow with the beast already beside you is swung, not drawn**, and the
+  window says so the first time in a visit. A loosed arrow is seen to fly.
+- **The status line says what is being done** in words, not in the engine's.
+- **The anvil's list closes** on Escape and when its reader walks away.
+- **The boat lies in the water.** Five tiles by two, at the nearest berth with
+  the most sea under it and none of the fishing, with a rope to her plank. She
+  used to be drawn east of the plank whatever was there.
+- **The map draws the Ridge**, unbroken. Its passes are not marked: finding
+  them is the traveller's.
+- **Times are reckoned at the interval's real length**, one second. Walks were
+  told two fifths short.
+- **Closing time is said to the citizen it belongs to**, in the feed and the
+  banner: ten minutes out, when it comes, and at any press after it, with how
+  long until the time starts to come back. Other citizens' closing times are
+  not shown. The world refuses a spent citizen in silence, so the window must
+  not.
+- **Coming back within a few seconds is not a first waking.**

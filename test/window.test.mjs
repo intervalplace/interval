@@ -1582,7 +1582,8 @@ test('a stall is bought from at the stall', () => {
   assert.ok(at > 0, 'the stall click is gone or renamed')
   const body = code.slice(at, at + 2400)
   assert.match(body, /chooseAction\(/, 'the stall no longer opens anything')
-  assert.match(body, /do: 'buy', item: it/, 'the stall menu does not buy')
+  assert.match(body, /buyIt\(it/, 'the stall menu does not buy')
+  assert.match(code, /function buyIt[^{]*\{\s*send\(\{ do: 'buy', item \}\)/, 'buyIt does not buy')
   assert.equal(/bar below/.test(body), false, 'the stall points at a bar again')
   // every ware is offered, and what you cannot afford is dimmed rather than
   // hidden: the price is the thing a citizen came to find out
@@ -2890,4 +2891,39 @@ test('a citizen made in this browser is asked to save a copy before crossing', (
   const at = win.indexOf('async function ownIdentity() {')
   const body = win.slice(at, win.indexOf('\n}\n', at))
   assert.ok(!/interval-keyout:/.test(body), 'a key minted in this browser is marked as saved the moment it is made')
+})
+
+// ONE PATH FOR EVERY GATHERING. The rockfall filed its swing from a branch of
+// its own, past the check on the tool in the hand, so the window said "You set
+// the pick to the fall" and the world refused it in silence for ever.
+test('no ground files a gather without the tool check', () => {
+  const win = fs.readFileSync(path.join(root, 'window-web.html'), 'utf8')
+  const sends = win.split('\n').filter((l) => l.includes("send({ do: 'gather'"))
+  assert.equal(sends.length, 2, 'a third place files a gather:\n' + sends.join('\n'))
+})
+
+// The map's caption opens with the Ridge and the map did not draw one.
+test('the map draws the ridge it describes', () => {
+  const map = fs.readFileSync(path.join(root, 'site/map.html'), 'utf8')
+  const at = map.indexOf('function terrainNatural(')
+  assert.match(map.slice(at, map.indexOf('\n}\n', at)), /onWall\(x, y\)\) return 'mountain'/)
+})
+
+// The interval was 600ms once. Every walk the window timed was told two fifths
+// short, and a sleep and a watchfire with it.
+test('no time is reckoned at the old length of an interval', () => {
+  const win = fs.readFileSync(path.join(root, 'window-web.html'), 'utf8')
+  assert.doesNotMatch(win, /\* 0\.6 \/ 60\b/)
+  assert.doesNotMatch(win, /asleep \* 0\.6/)
+})
+
+// Played to the end of a first evening: the world cried "closing time" over
+// the whole island in a five second banner, then refused every press in
+// silence and the window never said why.
+test('a citizen is told their own closing time, and why nothing they press works after it', () => {
+  const win = fs.readFileSync(path.join(root, 'window-web.html'), 'utf8')
+  const send = win.slice(win.indexOf('async function signAndSend'), win.indexOf('// ---- sound: the world'))
+  assert.match(send, /if \(stoodDown\(\)\)[^\n]*feed\(/, 'a refused press says so')
+  assert.match(win, /world = s\n  tellClosing\(s\)/, 'and it is told as the day runs out')
+  assert.match(win, /closing time in \\d\+ minutes\\\.\$\| stands down/, 'and nobody is told anybody else\'s')
 })

@@ -2084,7 +2084,9 @@ console.log('\n--- 8s. a deed pressed in Nought actually lands ---')
     const from = { x: run.players[ID].x, y: run.players[ID].y }
     let stumbled = 0, moved = false
     for (let t = 0; t < 12; t++) {
-      if (t === 0) ctx.__h.press(from.x + 3, from.y, false)   // walk away
+      // bare ground, not (13, 10): a tree stands there, so that press asked for
+      // an axe and the walking seen here was left over from an earlier check
+      if (t === 0) ctx.__h.press(from.x - 3, from.y, false)   // walk away
       ctx.__h.set(ctx.__h.noughtState(), ID)
       ctx.__h.noughtRun()
       if (ctx.__h.said().some((l) => /stumbled/.test(l))) stumbled++

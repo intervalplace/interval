@@ -1467,7 +1467,7 @@ const TALK_STALL_REACH = 3;    // a keeper this close to a stall of their kind k
 // and what a stall keeper adds, for somebody new, about where the thing is used
 const TALK_STALL_POINTS = { lumber: 'trees', delve: 'iron', fisher: 'fish',
   arms: 'goblins', armour: 'goblins', bows: 'goblins' };
-const TALK_IDLE = ['Fine day for it.', 'Mind the step.',
+const TALK_IDLE = ['Keep well.', 'Mind the step.',
   'Been here since the founding, and I will be here after you.'];
 // The eight winds, without trigonometry: two nodes must agree to the letter,
 // and tan(22.5 degrees) is 0.4142..., so the cut is |minor| * 1000 < |major| * 414.
@@ -1556,9 +1556,23 @@ function talkPoint(s, p, from, what, own = false) {
 // THE ONE RULE FOR WHAT IS SAID. Pure in (state, asker, the one spoken to).
 function talkLine(s, p, n) {
   const newcomer = standingOf(p) < TALK_NEWCOMER;
+  // THE HURT ARE TOLD ABOUT THE WATER, before anything else. Played as a
+  // stranger: health does not come back by waiting, every town has a well that
+  // gives all of it for nothing, and in ninety minutes nobody said either.
+  if (p.health * 2 <= maxHealth(p)) {
+    const w = talkNearest(Object.entries(s.nodes), n, (q) => q.type === 'well');
+    if (w) return 'You are hurt, and waiting will not mend it. The well will, and it asks nothing: ' + talkWhere(s.genesis, n, w) + '.';
+  }
   if (n.type === 'guard')
     return (newcomer && talkPoint(s, p, n, 'goblins')) || 'The road is watched, citizen.';
-  if (n.type === 'smith') return 'Iron and logs. The rest is rhythm.';
+  if (n.type === 'smith') {
+    // ORE AT THE ANVIL. Played as a stranger: eight iron ore carried to the one
+    // anvil in the world, and the smith there said nothing about the furnace.
+    const f = countItem(p.inventory, 'iron-ore') > 0
+      && talkNearest(Object.entries(s.nodes), n, (q) => q.type === 'furnace');
+    return f ? 'That is ore, and I work iron. The furnace makes one of the other: ' + talkWhere(s.genesis, n, f) + '.'
+      : 'Iron and logs. The rest is rhythm.';
+  }
   const atStall = STALL_SELLS[n.kind] && talkNearest(Object.entries(s.nodes), n, (q) => q.type === 'stall'
     && q.kind === n.kind && Math.max(Math.abs(q.x - n.x), Math.abs(q.y - n.y)) <= TALK_STALL_REACH);
   if (atStall) {
@@ -6013,9 +6027,8 @@ const T = {
   spell: (v) => ['mend'].includes(v) || 'must be a constitutional spell',   // §6bq: anchor repealed
   make: (v) => ['bow', 'arrows', 'heartwood-bow', 'staff', 'heartwood-staff', 'wand',
                 'rod', 'oak-rod', 'ironbark-rod', 'heartwood-rod',   // 6bk: a rod is shaped wood
-                'torch'].includes(v)   // §7dt: a log and a knife
-    
-    || 'must be bow, arrows, staff, wand or a heartwood one',
+                'torch', 'fire-arrows'].includes(v)   // §7dt: a log and a knife
+    || 'must be a bow, arrows, a staff, a wand, a rod, a torch or a heartwood one',
   name: (v) => isValidName(v) || 'must be a constitutional name',
   // §6as-iii: WHERE THE LESSON GOES IS THE CITIZEN'S CHOICE, NOT THE WEAPON'S.
   //
@@ -11117,7 +11130,7 @@ function validInput(state, input, ctx) {
       if (SALTS_TO[slot.item] && hasAdjacentNode(state, ctx, p, 'salt-pan')) return true;
       // beside the flame, or standing in it: walkable fires made the second
       // possible, and a citizen in a fire they cannot cook on is a trap
-      return hasAdjacentNode(state, ctx, p, _FIRE_TYPES) || fireOnTile(state, ctx, p.x, p.y);
+      return atFire(state, ctx, p);
     }
     case 'stop':
       return true;
@@ -12229,6 +12242,17 @@ function validInput(state, input, ctx) {
         return countItem(p.inventory, 'heartwood') >= 3
             && countItem(p.inventory, 'sigil') >= 1;
       }
+      // The four rods and the fire arrow were written into the executor and
+      // refused here, so nobody ever made one: the better rods could only be
+      // taken off a drownling, and a fire arrow could not be had at all.
+      if (ROD_OF[input.make]) return sl.item === ROD_OF[input.make]
+        && effLevel(p.skills.woodcraft) >= ROD_FLETCH_REQ[input.make]
+        && countItem(p.inventory, sl.item) >= 2;
+      if (input.make === 'fire-arrows') return sl.item === 'arrows'
+        && effLevel(p.skills.woodcraft) >= 24
+        && countItem(p.inventory, 'arrows') >= 4 && countItem(p.inventory, 'brimstone') >= 1
+        && (canAddItem(p.inventory, 'fire-arrows') || countItem(p.inventory, 'arrows') === 4
+          || countItem(p.inventory, 'brimstone') === 1);
       return (input.make === 'bow' && isLog(sl.item))
         || (input.make === 'arrows' && sl.item === 'bones')
         || (input.make === 'staff' && sl.item === 'logs')
@@ -13160,6 +13184,14 @@ function fireOnTile(state, ctx, x, y) { // a fire you are standing IN is a fire 
 // while a stick lit in a field could. Its only job in the whole engine was
 // standing next to brewpots. Now a town is somewhere a cook goes.
 const _FIRE_TYPES = new Set(['campfire', 'fire', 'hearth']);
+// §20a: AND A WATCHFIRE THAT IS BURNING. Its hearth bonus and its keeper's fee
+// were both written, and the gate in front of them never knew it was a fire, so
+// nobody could cook at one. One answer for the validator, the pan and the torch.
+function atFire(state, ctx, p) {
+  return hasAdjacentNode(state, ctx, p, _FIRE_TYPES) || fireOnTile(state, ctx, p.x, p.y)
+    || hasAdjacentNode(state, ctx, p, 'watchfire', (n) => (n.fuelUntil ?? 0) > state.tick)
+    || Object.values(state.nodes).some((n) => n.type === 'watchfire' && n.x === p.x && n.y === p.y && (n.fuelUntil ?? 0) > state.tick);
+}
 // ---------------------------------------------------------------------------
 // §11: HAULING. The consignment, the drawn route, and what weight over distance
 // is worth. Every value here is a pure function of the state and the beacon.
@@ -14255,7 +14287,7 @@ function nextState(state, inputs, _legacyBeacon) {
     const _q = s.players[_pid];
     if (_q.health <= 0) continue;
     if (!countItem(_q.inventory, 'torch') && _q.equipment?.weapon?.item !== 'torch') continue;
-    if (!(hasAdjacentNode(s, _ctx, _q, _FIRE_TYPES) || fireOnTile(s, _ctx, _q.x, _q.y))) continue;
+    if (!atFire(s, _ctx, _q)) continue;
     _q.torchUntil = s.tick + TORCH_TICKS;
   }
   const _preMaster = {};
@@ -17409,7 +17441,7 @@ function nextState(state, inputs, _legacyBeacon) {
     } else if (inp.type === 'cook') {
       // re-check against new state; instant, same-tick resolution (§6a)
       const slot = p.inventory[inp.slot];
-      const nearFire = hasAdjacentNode(s, _ctx, p, _FIRE_TYPES) || fireOnTile(s, _ctx, p.x, p.y); // v0.80: the tile underfoot counts, exactly as the validator says
+      const nearFire = atFire(s, _ctx, p); // v0.80: the tile underfoot counts, exactly as the validator says
       // §7i/§7j: FLOUR BECOMES BREAD, on the same tally as every other cook.
       // Grain goes to the mill first (see `grind`); a loaf is two steps and a
       // destination, which is what earns it seven points and beats a fish.

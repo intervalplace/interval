@@ -76,7 +76,7 @@ test('malformed SDK calls are refused before signing, not turned into junk input
   assert.throws(() => c.cast('fireball'), /spell/)
   // the message names every make the constitution allows, and there are more
   // of them now than 'bow or arrows'
-  assert.throws(() => c.fletch(0, 'catapult'), /must be bow, arrows/)
+  assert.throws(() => c.fletch(0, 'catapult'), /must be .*bow.*arrows/)
   assert.throws(() => c.claimName('-nope'), /name/)
   assert.throws(() => c.wield(99), /slot/)
   assert.throws(() => c.smith('adamant-sword'), /recipe/)

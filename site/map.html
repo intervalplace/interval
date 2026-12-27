@@ -52,11 +52,11 @@
     <div id="whereis"></div>
   </div>
   <p id="findnote" style="color:var(--dim);font-size:12px;margin:6px 0 0"></p>
-  <p class="maplegend">The <b>Ridge</b> runs sea to sea and is crossed at its two passes or
-  not at all. Nineteen <b>meres, tarns and pools</b> lie inland, and six becks run off the high
+  <p class="maplegend">The <b>Ridge</b> is the grey wall down the east of the island. It runs sea to sea and is
+  crossed at its two passes or not at all. Nineteen <b>meres, tarns and pools</b> lie inland, and six becks run off the high
   ground into the Great River and the sea. Where the passes are, which of them is shut, and what
   stands beside any of it are things to find out.</p>
-  <p class="maplegend">generator <code>interval-expanse-v7</code> &middot; rules <code>489faa9e9fe0be31&hellip;</code>
+  <p class="maplegend">generator <code>interval-expanse-v7</code> &middot; rules <code>ad07c4c9f1e6828d&hellip;</code>
   &middot; the island is frozen: every founding under v7 stands on this same Tallyholm, whatever
   seed its ledger carries, so a chart drawn once is true in every world</p>
 </main>
@@ -2301,8 +2301,17 @@ function groundUnder(x, y) {
   }
   return biomeAtE(x, y)
 }
+// THE RIDGE IS LAND, AND THE CAPTION OPENS WITH IT. It went missing from this
+// chart when the island was redrawn for v6, so somebody who planned a walk to
+// the east coast here met a wall of rock the map had never mentioned. It is
+// drawn unbroken: that there are two passes is said under the map, and where
+// they are is left to be found.
+function onWall(x, y) {
+  return V7() && (Math.abs(x - ridgeX4(y)) <= 2 || onBarrow4(x, y))
+}
 function terrainNatural(x, y) {
   const t = terrainOfE(x, y)
+  if (t !== 'sea' && t !== 'river' && t !== 'bridge' && onWall(x, y)) return 'mountain'
   if (!BUILT.has(t)) return t
   // a bridge and a causey STAND OVER WATER: take the work away and the water
   // is still there, so these become river rather than whatever the bank is.
@@ -2379,7 +2388,7 @@ const PAL = {
   // island is plainly the subject, cool enough and just dark enough against
   // cream that the coastline is a shore rather than the edge of the paper.
   sea: '#ccd8e2', shoal: '#bccbd9', river: '#8da8c2', bridge: '#9a7a3f',
-  cobble: '#bcb39b', flag: '#c3bba3', gravel: '#cbc5b5', sand: '#e4d8b4', trail: '#c6a257', mountain: '#b5afa3',
+  cobble: '#bcb39b', flag: '#c3bba3', gravel: '#cbc5b5', sand: '#e4d8b4', trail: '#c6a257', mountain: '#968e80',
   wilds: '#c0ab8d', greenwood: '#93a877', crags: '#c1bbad', fens: '#b2bf99', meadow: '#ccd2a3',
   heartlands: '#ccd2a3', downs: '#dcd7a7', moor: '#bcb0c0',
   chalk: '#ebe6cc', peat: '#a79380', causey: '#cec8ac', floor: '#c5a77b',

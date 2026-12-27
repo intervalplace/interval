@@ -121,7 +121,7 @@ test('a citizen of standing hears the old words, not directions', () => {
   const p = s.players[who.playerId]
   for (const k of Object.keys(p.skills)) p.skills[k] = Math.max(p.skills[k], 2000)
   const said = ask(s, who, id).players[who.playerId].heard.said
-  assert.ok(['Fine day for it.', 'Mind the step.',
+  assert.ok(['Keep well.', 'Mind the step.',
     'Been here since the founding, and I will be here after you.'].includes(said), said)
   assert.ok(n)
 })
@@ -131,4 +131,28 @@ test('two engines write the same words', () => {
   const { s, who } = beside(id)
   const a = ask(s, who, id), b = ask(structuredClone(s), who, id)
   assert.equal(a.players[who.playerId].heard.said, b.players[who.playerId].heard.said)
+})
+
+// "The anvil wants iron" was all the smith said to somebody standing there with
+// a pack of ore, and the furnace is a long walk in one direction.
+test('the smith tells somebody carrying ore where the furnace is', () => {
+  const [id] = nodeOf((n) => n.type === 'smith')
+  const { s, who } = beside(id)
+  const plain = ask(s, who, id).players[who.playerId].heard.said
+  assert.doesNotMatch(plain, /ore/)
+  s.players[who.playerId].inventory[0] = { item: 'iron-ore', qty: 1 }
+  const said = ask(s, who, id).players[who.playerId].heard.said
+  assert.match(said, /ore.*furnace.*(north|south|east|west)/)
+})
+
+// The one thing a hurt newcomer needs, which ninety minutes of play never said.
+test('the hurt are told about the well, whoever they ask, and the whole are not', () => {
+  for (const type of ['keeper', 'guard', 'smith']) {
+    const [id] = nodeOf((n) => n.type === type)
+    const { s, who } = beside(id)
+    s.players[who.playerId].health = 32
+    assert.match(ask(s, who, id).players[who.playerId].heard.said, /^You are hurt, and waiting will not mend it\. The well will, and it asks nothing: /)
+    s.players[who.playerId].health = 33
+    assert.doesNotMatch(ask(s, who, id).players[who.playerId].heard.said, /You are hurt/)
+  }
 })

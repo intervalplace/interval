@@ -106,6 +106,10 @@ export function makeDial({ corner = 'bottom-right', scale = 1 } = {}) {
   const label = document.createElement('div')
   host.appendChild(label)
 
+  // a dark face behind them: over snow the readings could not be read at all
+  svg.appendChild(el('circle', { cx: CX, cy: CY, r: R_OUT + 3, fill: '#17130d', opacity: 0.72 }))
+  label.style.cssText = 'display:inline-block;padding:1px 6px;border-radius:7px;background:rgba(23,19,13,.72);white-space:nowrap'
+
   // the two grooves the hands run in
   svg.appendChild(el('circle', { cx: CX, cy: CY, r: R_OUT, fill: 'none', stroke: '#3a3325', 'stroke-width': 3 }))
   svg.appendChild(el('circle', { cx: CX, cy: CY, r: R_IN, fill: 'none', stroke: '#3a3325', 'stroke-width': 5 }))
