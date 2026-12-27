@@ -1421,18 +1421,22 @@ test('a cape for every craft, and it says which grade', () => {
   assert.match(body, new RegExp('< ' + E.MASTERY), 'the cape has drifted off mastery')
   // and the two upper steps count what the world can actually count
   assert.match(body, /p\.raised/, 'the trim is back on a second mastery, which cannot happen')
-  assert.match(body, /trim: raised >= CAPE_RAISED_MASTER/)
-  assert.match(body, /radiant: raised >= CAPE_RAISED_RADIANT/)
-  // §5x: one raised makes a master. Three is every apprentice slot this world
-  // gives, which APPRENTICE_MILESTONES sets at three.
-  const nums = win.match(/const CAPE_RAISED_MASTER = (\d+), CAPE_RAISED_RADIANT = (\d+)/)
-  assert.ok(nums, 'the two thresholds are gone or renamed')
-  assert.equal(Number(nums[1]), 1, 'one raised is what §5x says makes a master')
-  assert.equal(Number(nums[2]), E.APPRENTICE_MILESTONES.length,
-    'the radiant cape wants every apprentice slot the world gives')
+  assert.match(body, /raised: Math\.min\(raised, CAPE_RAISED_ALL\)/)
+  // Three is every apprentice slot this world gives, which
+  // APPRENTICE_MILESTONES sets at three.
+  const all = win.match(/const CAPE_RAISED_ALL = (\d+)/)
+  assert.ok(all, 'the threshold is gone or renamed')
+  assert.equal(Number(all[1]), E.APPRENTICE_MILESTONES.length,
+    'the last mantle wants every apprentice slot the world gives')
+  // §5x: one raised makes a master, and there is a pin for each of them
+  assert.match(win, /n >= 1 \? gold/)
+  assert.match(win, /i < Math\.min\(3, n\)/)
   // and it hangs, so it sways: nothing loose in this window stands rigid
-  const draw = code.slice(code.indexOf('if (o.cape) {'), code.indexOf('if (o.cape) {') + 700)
-  assert.match(draw, /sway/, 'the cape has stopped moving')
+  const draw = win.slice(win.indexOf('function mantle9('), win.indexOf('function mantle9(') + 700)
+  assert.match(draw, /Math\.sin\(o\.now/, 'the mantle has stopped moving')
+  // both halves of it, or a mastery is a sheet behind the shoulders again
+  assert.match(win, /if \(o\.cape\) mantle9\(false\)/)
+  assert.match(win, /if \(o\.cape\) \{ mantle9\(true\)/)
 })
 
 test('the window and the engine agree which craft a calling masters', () => {
@@ -2247,29 +2251,14 @@ test('every creature moves between ticks', () => {
 // the same link positions, so they cannot drift back into being different
 // objects. A cosmetic flex has to be visibly the thing it flatters.
 test('the gold chain is drawn as the old chain, not as jewellery', () => {
-  const at = win.indexOf("case 'gold-chain':")
-  assert.ok(at > 0, 'the gold chain has no sprite')
-  const gold = win.slice(at, win.indexOf('break }', at))
-  const ot = win.indexOf("case 'old-chain':")
-  const old = win.slice(ot, win.indexOf('break }', ot))
-  // ONE link run, walked by both. Not "the same numbers written twice":
-  // the same array, so the sag can be retuned and the two cannot part.
-  assert.match(win, /const CHAIN_LINKS = \(\(\) => \{/,
-    'the chains no longer share one set of links')
-  for (const [name, body] of [['old', old], ['gold', gold]])
-    assert.match(body, /for \(const L of CHAIN_LINKS\)/,
-      `the ${name} chain does not walk the shared links, so the two are free `
-      + 'to become different objects again')
-  // and it is not a draped cord with beads on it
-  assert.ok(!/quadraticCurveTo/.test(gold),
-    'the gold chain is drawn as a draped curve, which is a necklace')
-  // §35: A CHAIN HANGS. Every link turned by the tangent where it sits,
-  // rather than all of them at one fixed angle, which is a chain drawn as a
-  // line. Spaced by ARC LENGTH, or a sagging run bunches them at one end.
-  assert.match(win, /a: Math\.atan2\(a1\.y - a0\.y, a1\.x - a0\.x\)/,
-    'the links no longer lie along the curve they sit on')
-  assert.match(win, /const want = \(i \/ \(N - 1\)\) \* total/,
-    'the links are not spaced by arc length, so a sag bunches them')
+  // one run of links hung from the fist, and the metal is the only difference
+  const at = win.indexOf('// A CHAIN IS LINKS.')
+  assert.ok(at > 0, 'the chains have no drawing')
+  const both = win.slice(at, win.indexOf('} else if', at))
+  assert.match(both, /const c = m9 === 'gold' \? '#[0-9a-f]{6}' : '#[0-9a-f]{6}'/, 'the two chains are no longer one drawing in two metals')
+  assert.equal((both.match(/m9 ===/g) || []).length, 1, 'gold is told from iron by more than its colour')
+  assert.ok((both.match(/links9\(/g) || []).length >= 3, 'the chains are not made of links')
+  assert.match(win, /'gold-chain': \[/); assert.match(win, /'old-chain': \[/)
 })
 
 // §7ej: NOTHING IN A CLOSURE MAY BE READ ABOVE ITS OWN DECLARATION.
@@ -3010,4 +2999,33 @@ test('the blow that kills has a number, and somebody swings it', () => {
 
 test('no creature paints its own name over the plate that says it', () => {
   assert.ok(!/fillText\('THE (DRAGON|SPIDER)'/.test(win))
+})
+
+test('iron is one grey, in the bag and in the hand', () => {
+  // the bar, the hatchet and the pickaxe were orange while the sword, the mell
+  // and the armour of the same metal were grey
+  const iron = win.match(/iron:\s+\['(#[0-9a-f]{6})', '#5f594d'/)
+  assert.ok(iron, 'the iron of the tools is gone or renamed')
+  assert.ok(win.includes(`iron: ['${iron[1]}', '#5f594d'], steel:`), 'the tool in the fist is another iron')
+  assert.ok(win.includes(`o.ironTool ? '${iron[1]}'`), 'the tool at work is another iron')
+})
+
+test('the pack shows the thing the hand holds', () => {
+  // a weapon had one drawing for the hand and another for the pack, and they
+  // were not the same object. One drawing, and every arm and tool is in it
+  const a = win.indexOf('const PACK_FIT = {')
+  const fit = new Set([...win.slice(a, win.indexOf('\n}', a)).matchAll(/^ {2}'([^']+)': \[/gm)].map((m) => m[1]))
+  const arms = [...Object.keys(E.WEAPONS), ...[...E.ITEMS].filter((w) => /-hatchet$|-pickaxe$|(^|-)rod$|staff$/.test(w))]
+  assert.deepEqual(arms.filter((w) => E.ITEMS.has(w) && !fit.has(w)), [], 'these have no place in the pack')
+  const s = win.slice(win.indexOf('function itemSprite('), win.indexOf('const ICON_URL ='))
+  const twice = [...s.matchAll(/case '([^']+)'/g)].map((m) => m[1]).filter((w) => fit.has(w))
+  assert.deepEqual(twice, [], 'these are drawn a second time, where nobody will see it')
+})
+
+test('a citizen has two hands, and the shield is over the mantle', () => {
+  // the carried weapon was drawn at the side with a fist round it while the arm
+  // was raised to cast, which made three; and the mantle covered the shield
+  const at = (s) => { const i = win.indexOf(s); assert.ok(i > 0, 'no ' + s); return i }
+  assert.ok(at("o.anim !== 'fight' && o.anim !== 'cast' && !o.shooting && !busy9"), 'a busy arm carries as well')
+  assert.ok(at('mantle9(true); offHand9()') > at('if (!o.cape) offHand9()'), 'the mantle covers the shield')
 })

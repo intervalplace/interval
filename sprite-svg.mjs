@@ -1,8 +1,8 @@
 // THE BROWSER WINDOW'S ITEM DRAWINGS, AS VECTOR ART FOR THE PRINTED BOOK.
 //
-// `itemSprite` in window-web.html is 1,188 lines of canvas paths and contains
-// no drawImage, no getImageData and no bitmap of any kind. It is pinned to a
-// 32-unit box only by `c.width = 32`. So the drawings are not pictures of a
+// `itemSprite` in window-web.html is canvas paths laid out in a box of 32. Its
+// one step that touches pixels, the ink edge, is skipped at SPRITE_PX 32,
+// which is what this asks for. So the drawings are not pictures of a
 // size: they are instructions, and a printed page can have them at the page's
 // own resolution rather than at 32 pixels blown up to 7.6mm.
 //
@@ -33,9 +33,8 @@ const HERE = fileURLToPath(new URL('.', import.meta.url))
 // A 2d context's worth of state, writing SVG elements instead of pixels.
 //
 // TRANSFORMS ARE BAKED INTO THE COORDINATES rather than emitted as a <g
-// transform>. The sprites only ever translate and rotate, never scale, so a
-// circle stays a circle and an ellipse keeps its radii with its rotation
-// turned; and baking avoids having to mirror canvas's save/restore stack in
+// transform>. The sprites turn, move, mirror and scale evenly, so a circle
+// stays a circle and an ellipse keeps its shape with its rotation turned; and baking avoids having to mirror canvas's save/restore stack in
 // nested groups, which is where a shim like this usually goes wrong.
 const TAU = Math.PI * 2
 const r2 = (n) => {
@@ -99,7 +98,7 @@ class SvgPen {
   pt (x, y) {
     const [a, b, c, d, e, f] = this.m
     const p = [a * x + c * y + e, b * x + d * y + f]
-    const pad = this.lineWidth / 2
+    const pad = this.wide / 2
     const q = this.pend
     if (p[0] - pad < q[0]) q[0] = p[0] - pad
     if (p[1] - pad < q[1]) q[1] = p[1] - pad
@@ -107,7 +106,14 @@ class SvgPen {
     if (p[1] + pad > q[3]) q[3] = p[1] + pad
     return p
   }
-  get turn () { return Math.atan2(this.m[1], this.m[0]) }   // no scale, so exact
+  // the pack's weapons are the hand's drawing enlarged, so a radius, a line and
+  // a turn all go through the transform. Even scaling only, mirrored or not.
+  get big () { return Math.hypot(this.m[0], this.m[1]) }
+  get wide () { return this.lineWidth * this.big }
+  turned (rot) {
+    const [a, b, c, d] = this.m, x = Math.cos(rot), y = Math.sin(rot)
+    return Math.atan2(b * x + d * y, a * x + c * y)
+  }
 
   // ---- paths
   _newPath () { this.d = ''; this.here = null; this.start = null; this.sole = null; this.ops = 0 }
@@ -164,11 +170,12 @@ class SvgPen {
     if (this.here) this.d += `L${r2(p0[0])} ${r2(p0[1])}`
     else this.d += `M${r2(p0[0])} ${r2(p0[1])}`
     const n = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2)))
-    const flag = sweep > 0 ? 1 : 0
-    const xr = r2((rot + this.turn) * 180 / Math.PI)
+    const [a, b, c, d] = this.m, k = this.big
+    const flag = (sweep > 0) === (a * d - b * c > 0) ? 1 : 0   // a mirror turns it the other way
+    const xr = r2(this.turned(rot) * 180 / Math.PI)
     for (let i = 1; i <= n; i++) {
       const p = on(a0 + sweep * i / n)
-      this.d += `A${r2(rx)} ${r2(ry)} ${xr} 0 ${flag} ${r2(p[0])} ${r2(p[1])}`
+      this.d += `A${r2(rx * k)} ${r2(ry * k)} ${xr} 0 ${flag} ${r2(p[0])} ${r2(p[1])}`
       this.here = p
     }
     this.ops++
@@ -184,9 +191,9 @@ class SvgPen {
   _el (fill, stroke) {
     let g
     if (this.sole) {
-      const { cx, cy, rx, ry, rot } = this.sole
+      const { cx, cy, rot } = this.sole, rx = this.sole.rx * this.big, ry = this.sole.ry * this.big
       const p = this.pt(cx, cy)
-      const turn = r2((rot + this.turn) * 180 / Math.PI)
+      const turn = r2(this.turned(rot) * 180 / Math.PI)
       g = Math.abs(rx - ry) < 1e-9
         ? `<circle cx="${r2(p[0])}" cy="${r2(p[1])}" r="${r2(rx)}"`
         : `<ellipse cx="${r2(p[0])}" cy="${r2(p[1])}" rx="${r2(rx)}" ry="${r2(ry)}"` +
@@ -196,7 +203,7 @@ class SvgPen {
     }
     g += fill ? ` fill="${fill}"` : ' fill="none"'
     if (stroke) {
-      g += ` stroke="${stroke}" stroke-width="${r2(this.lineWidth)}"`
+      g += ` stroke="${stroke}" stroke-width="${r2(this.wide)}"`
       if (this.lineCap !== 'butt') g += ` stroke-linecap="${this.lineCap}"`
     }
     if (this.globalAlpha < 1) g += ` opacity="${r2(this.globalAlpha)}"`
@@ -229,7 +236,7 @@ class SvgPen {
     if (this._lastD === this.d && this._last === this.out.length - 1 && this.out[this._last].includes('fill="')) {
       const was = this.out[this._last]
       if (!was.includes('stroke=')) {
-        let add = ` stroke="${this.strokeStyle}" stroke-width="${r2(this.lineWidth)}"`
+        let add = ` stroke="${this.strokeStyle}" stroke-width="${r2(this.wide)}"`
         if (this.lineCap !== 'butt') add += ` stroke-linecap="${this.lineCap}"`
         this.out[this._last] = was.replace('/>', add + '/>')
         // the same element, now also stroked: its extent is already banked,
@@ -262,7 +269,7 @@ class SvgPen {
         `<rect x="${r2(Math.min(p[0], q[0]))}" y="${r2(Math.min(p[1], q[1]))}" ` +
         `width="${r2(Math.abs(q[0] - p[0]))}" height="${r2(Math.abs(q[1] - p[1]))}"` +
         (fill ? ` fill="${fill}"` : ' fill="none"') +
-        (stroke ? ` stroke="${stroke}" stroke-width="${r2(this.lineWidth)}"` : '') +
+        (stroke ? ` stroke="${stroke}" stroke-width="${r2(this.wide)}"` : '') +
         (this.globalAlpha < 1 ? ` opacity="${r2(this.globalAlpha)}"` : '') + '/>')
       this._kept()
     } else {
@@ -304,7 +311,7 @@ class SvgPen {
     const anchor = this.textAlign === 'center' ? 'middle' : this.textAlign === 'right' ? 'end' : 'start'
     this.out.push(
       `<text x="${r2(p[0])}" y="${r2(p[1])}" fill="${this.fillStyle}" ` +
-      `font-family="${f[3]}" font-size="${f[2]}"` + (f[1] ? ' font-weight="bold"' : '') +
+      `font-family="${f[3]}" font-size="${r2(f[2] * this.big)}"` + (f[1] ? ' font-weight="bold"' : '') +
       (anchor !== 'start' ? ` text-anchor="${anchor}"` : '') +
       `>${String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`)
     this._kept()
@@ -354,7 +361,7 @@ const mix = (c, t, a) => {
 // Lifted out of window-web.html at every run. The landmarks are checked, so
 // this fails with the name of the piece that moved rather than with a
 // ReferenceError from the middle of a 900KB file.
-const lift = (file) => {
+export const lift = (file) => {
   const W = readFileSync(file, 'utf8')
   const table = (name) => {
     const a = W.indexOf(`const ${name} = {`)
@@ -383,7 +390,17 @@ const lift = (file) => {
     line('const iconAliasOf ='),
     line('const iconTintOf'),
     table('GEAR_METAL'),
-    span('function gearShape(', '\nconst ICONS = new Proxy'),
+    span('function gearShape(', '\nconst ICON_URL ='),
+    // and what a hand holds, which is what the pack shows
+    'let cx = null',
+    span('const poly9 =', '\nconst mobMaxHp'),
+    line('const THROWN_ITEMS ='),
+    table('BOW_LOOK'),
+    span('function bowShape(', '\n}') + '\n}',
+    span('function crossbowShape(', '\n}') + '\n}',
+    span('function heldWeapon (', '\n// THE SIPHON POURS'),
+    span('function rbox(', '\n// THE CITIZEN IS ONE FIGURE'),
+    line('const CIT_INK ='),
   ].join('\n')
 }
 
@@ -409,6 +426,7 @@ const ready = () => {
   // the book's icons come out a different colour on every run, so the book
   // could not be diffed and an art regression would have hidden in the noise.
   globalThis.SPRITE_FROZEN = 0
+  globalThis.SPRITE_PX = 32
   draw = new Function('Pen', body)(SvgPen)
   return draw
 }

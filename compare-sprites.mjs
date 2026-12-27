@@ -5,9 +5,8 @@
 // The browser window draws its own, in canvas paths. One word therefore has
 // two pictures, and a third if you count the mesh itself.
 //
-// THE SPRITES ARE NOT PIXEL ART. itemSprite is 1,219 lines and contains no
-// drawImage, no getImageData, no bitmap of any kind -- 1,131 vector calls
-// pinned to a 32-unit box only by `c.width = 32`. So they can be drawn at any
+// THE SPRITES ARE NOT PIXEL ART. They are vector paths laid out in a box of
+// 32, with an ink edge added at the end, so they can be drawn at any
 // size, and whether they belong in a printed book is an art question rather
 // than a resolution one. This sheet is for answering it by looking.
 //
@@ -18,8 +17,8 @@
 //   node compare-sprites.mjs            writes the sheet and prints its path
 import fs from 'node:fs'
 import path from 'node:path'
+import { lift } from './sprite-svg.mjs'
 
-const W = fs.readFileSync('window-web.html', 'utf8')
 const ICONS = '/Users/matsjulner/Documents/Unreal Projects/interval/Art/Icons/'
 const OUT = process.env.OUT || '/private/tmp/claude-501/-Users-matsjulner-Documents-Unreal-Projects-interval/d4aebce9-c39a-4f8e-86ec-ab2848a159a1/scratchpad/sprite-compare.html'
 
@@ -37,50 +36,12 @@ const SHOW = [
   'bread', 'flour', 'planks', 'torch', 'chart', 'graver', 'sapling', 'wolf-mask',
 ]
 
-// ---- the window's own drawing code, lifted whole ----
-const slice = (startsWith, endsAt) => {
-  const a = W.indexOf(startsWith)
-  if (a < 0) throw new Error('not found: ' + startsWith)
-  const b = W.indexOf(endsAt, a + startsWith.length)
-  return W.slice(a, b)
-}
-// A TABLE ENDS AT ITS OWN CLOSING BRACE, not at whatever happens to be
-// declared next. Ending ICON_TINT at `const NODE_FAMILY` swept up the
-// fall-stone block in between and declared it twice, which the parser caught
-// and a looser check would not have.
-const table = (name) => {
-  const a = W.indexOf(`const ${name} = {`)
-  if (a < 0) throw new Error('no table ' + name)
-  return W.slice(a, W.indexOf('\n}', a) + 2)
-}
-const line = (starts) => {
-  const a = W.indexOf(starts)
-  if (a < 0) throw new Error('no line ' + starts)
-  return W.slice(a, W.indexOf('\n', a))
-}
-const pieces = [
-  'const ICON_CV = {}',                       // itemSprite's own cache
-  table('METAL_PALETTE'),
-  line('const METAL = (it) =>'),
-  table('ICON_ALIAS'),
-  table('ICON_TINT'),
-  line('const isFallStoneId ='),
-  line('const iconAliasOf ='),
-  line('const iconTintOf'),
-  table('GEAR_METAL'),
-  slice('function gearShape(', '\nconst ICONS = new Proxy'),
-]
-let code = pieces.join('\n')
+// ---- the window's own drawing code, lifted whole, by the one that lifts it ----
+let code = lift(new URL('./window-web.html', import.meta.url).pathname.replace(/%20/g, ' '))
 // ONE CHANGE, AND IT IS THE POINT OF THE EXERCISE: the canvas is made at the
-// size asked for and the context scaled, so the same paths are drawn large.
-code = code
-  .replace("const c = document.createElement('canvas'); c.width = 32; c.height = 32",
-           "const c = document.createElement('canvas'); c.width = SIZE; c.height = SIZE")
-  .replace("const g = c.getContext('2d')",
-           "const g = c.getContext('2d'); g.scale(SIZE / 32, SIZE / 32)")
-  .replace('function itemSprite(item) {', 'function itemSprite(item, SIZE) {\n  SIZE = SIZE || 32')
-  .replace('if (ICON_CV[item]) return ICON_CV[item]', 'if (ICON_CV[item + SIZE]) return ICON_CV[item + SIZE]')
-  .replace('return ICON_CV[item] = c', 'return ICON_CV[item + SIZE] = c')
+// size asked for, so the same paths are drawn large. The window keeps one
+// picture of each word; this keeps one of each at each size.
+code = code.replace('const ICON_CV = {}', 'let ICON_CV = {}')
 
 const b64 = (w) => {
   const f = path.join(ICONS, w + '.png')
@@ -146,7 +107,8 @@ for (const [word, png] of SHOW) {
     // drawn at twice the printed pixel count so the comparison is of the art
     // and not of the browser's upscaler
     const px = Math.round(sizeMm * mm * 2)
-    const cv = itemSprite(word, px)
+    globalThis.SPRITE_PX = px; ICON_CV = {}
+    const cv = itemSprite(word)
     cv.style.width = sizeMm + 'mm'; cv.style.height = sizeMm + 'mm'
     b.appendChild(cv)
     tr.appendChild(b)

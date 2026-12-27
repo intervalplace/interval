@@ -992,3 +992,25 @@ of the cut. A blow that takes more than was left still says what it was.
 THE PRACTICE WORLD IS RUN BESIDE THE PAGE, NOT ON IT. Nought is worked out in
 this browser rather than by a node, and working out an interval on the page's
 own thread stopped the drawing and the music once a second while it was done.
+
+## 7ep-xii. One drawing of each thing
+
+THE PACK SHOWS THE THING THE HAND HOLDS. An arm or a tool is drawn once, and
+that drawing is in the fist, in the blow, in the stroke at a tree or a rock, in
+the pack and in the printed book. What differs is where it is put and how
+large. A new arm needs a line in the pack's table and no second picture.
+
+EVERYTHING IN THE PACK HAS THE SAME INK EDGE, whether it can be held or not. A
+glow has none.
+
+IRON IS ONE GREY, as the bar, as the tool, as the blade and as the plate. The
+rust belongs to the ore.
+
+MASTERY IS WORN AS A MANTLE: a short cloth over the shoulders in the colour of
+the craft, pinned at one side, longer behind than before. It is the citizen's
+standing and not a thing in the pack, so it lies over whatever they wear. A
+shield, or whatever else the off arm carries, lies over the mantle.
+
+A CITIZEN HAS TWO HANDS. An arm that is raised to cast is holding the staff it
+casts with, and an arm that is wanted for work has put its weapon on its back,
+unless the weapon is the tool of that work.

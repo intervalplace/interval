@@ -56,6 +56,9 @@ const tableOf = (name) => {
 }
 const alias = tableOf('ICON_ALIAS')
 const items = list(E.ITEMS)
+// a weapon or a tool has no case: the pack shows the hand's own drawing of it
+const fitAt = W.indexOf('const PACK_FIT = {')
+for (const m of W.slice(fitAt, W.indexOf('\n}', fitAt)).matchAll(/^ {2}'([^']+)': \[/gm)) cased.add(m[1])
 const noSprite = items.filter((w) => !cased.has(w) && !alias[w]
   && !cased.has(w.split('-').slice(1).join('-')) && !cased.has(w.split('-')[0]))
 ok(!noSprite.length, `all ${items.length} items have a sprite` +
