@@ -30,7 +30,6 @@
     color: #6d6049; font: italic 14px "Iowan Old Style", Palatino, Georgia, serif;
     letter-spacing: 1px; pointer-events: none; }
   .maplegend { font-size: 13px; color: #6d6049; }
-  .maplegend b { color: #6b4f16; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -39,30 +38,14 @@
 <main class="stone">
   <div class="torch l"></div><div class="torch r"></div>
   <h1>TALLYHOLM</h1>
-  <p class="tagline">a tally is the split stick whose two halves prove each other, which is how this world stays real</p>
-  <p>This map is not a picture. The island below is <b>computed in your browser from the
-  seed</b>, by the same functions every window uses and every node verifies: if this chart
-  and the world ever disagreed, one of them would be in breach of the constitution.
-  Drag to pan, scroll or pinch to zoom.</p>
-
-  <p>It draws <b>the land only</b>. The sea, the rivers, the meres and what grows where:
-  everything you could learn by standing on a piece of ground and looking at it. No roads,
-  no towns, no keepers, no markets, and no names. Those are not rules, they are the world,
-  and the world is found rather than published. The handbook says the same on every page it
-  could have listed them on.</p>
+  <p class="tagline">The land only. The towns and the roads are for finding.</p>
   <div id="chartwrap">
     <canvas id="chart" width="634" height="362"></canvas>
     <div id="growing">the island is growing from the seed&hellip;</div>
     <div id="whereis"></div>
   </div>
   <p id="findnote" style="color:var(--dim);font-size:12px;margin:6px 0 0"></p>
-  <p class="maplegend">The <b>Ridge</b> is the grey wall down the east of the island. It runs sea to sea and is
-  crossed at its two passes or not at all. Nineteen <b>meres, tarns and pools</b> lie inland, and six becks run off the high
-  ground into the Great River and the sea. Where the passes are, which of them is shut, and what
-  stands beside any of it are things to find out.</p>
-  <p class="maplegend">generator <code>interval-expanse-v7</code> &middot; rules <code>3f258f0310a6268b&hellip;</code>
-  &middot; the island is frozen: every founding under v7 stands on this same Tallyholm, whatever
-  seed its ledger carries, so a chart drawn once is true in every world</p>
+  <p class="maplegend">Drag to move, scroll or pinch to zoom.</p>
 </main>
 </div>
 <script>
@@ -2362,8 +2345,6 @@ async function chartTheLiveWorld() {
     if (!gen) return
     configure({ generator: gen.worldGenerator || GEN, seed: gen.genesisSeed || GSEED,
       worldW: gen.worldW || 634, worldH: gen.worldH || 362 })
-    const leg = document.querySelector('.maplegend code')
-    if (leg && gen.worldGenerator) leg.textContent = gen.worldGenerator
     // the real roads, from the node that laid them
     try {
       const rr = await intervalApi('/api/roads', { cache: 'no-store' })

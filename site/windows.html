@@ -18,57 +18,21 @@
   <h1>No window is the world</h1>
   <p class="tagline">The window you play in is one way of looking at it.</p>
 
-<p class="spec" style="text-align:center;max-width:46em;margin:0 auto 18px;font-size:12px">
-  There is no server to connect to, so there is nothing between you and the
-  world but the window itself. It holds the rules, the map and the art,
-  computes every interval on your own machine, and needs about <b>120 KB</b> of
-  world state to know where everybody is. It is <b>one HTML file</b> and
-  installs nothing. <a href="/play/flat">Play in the browser</a>.
-</p>
-
-  <h2>A window is not the world</h2>
-  <p>The world is not in the window, and it is not even a page. It is a protocol: a rule for turning one state and a set of
-  deeds into the next state, agreed one second at a time by every node that
-  runs it. Interval is that agreement. Everything you see here is one
-  program's opinion about how to paint it.</p>
-  <p>Which means the window here is not the client, with everything else an
-  alternative. It is a window, written first, out of the same protocol anyone
-  else can read. A window that draws the world in a terminal, or reads it aloud, or
-  paints it on a headset, or fits it into a watch face, is not a lesser way to
-  play Interval. It is Interval, seen from somewhere else.</p>
-
-  <h2>What the world insists on</h2>
-  <p>A window may choose its colours, its camera, its sounds, whether to show
-  a map at all. It may not choose what is true. Where a citizen stands, what
-  they carry, which country they are in, how much of the world they have
-  touched: all of it is settled by the protocol before any window opens, and
-  every window that reads the same tick must agree about every one of them.</p>
-  <p>That line is drawn deliberately, and it is drawn tightly. Two people who
-  disagree about where the Fens end cannot arrange to meet there, so geography
-  is law. Two people whose windows report different levels for the same
-  citizen do not have a disagreement about pixels, they have a disagreement
-  about a person, so standing and calling are law. Almost nothing else is.</p>
+  <p>The world is a set of rules that every node agrees on, one second at a
+  time. A window draws it. It may choose its colours, its camera and its
+  sounds, but not what is true: where a citizen stands, what they carry and
+  what level they are is the same in every window.</p>
 
   <h2>Write your own</h2>
-  <p>The state of the world is public and readable over a plain HTTP endpoint,
-  and a window needs nothing more than that plus the ability to sign a deed
-  with a key. No permission, no registration, no approved client list. If your
-  hashes match, you are a citizen, and so is whatever you wrote to look at it
-  with.</p>
-  <p>Seven retired windows still ship with the node: a
-  <a href="/play/mist">mist window</a> drawn from inside your own head, a
-  <a href="/play/deep">deep window</a> that puts the camera behind a citizen's
-  shoulder, a <a href="/play/photo">photo window</a> that holds it at eye
-  height, a <a href="/play/lantern">lantern window</a> at forty-five degrees, a
-  <a href="/play/holo">holo window</a>, a <a href="/play/hill">hill window</a>
-  that looks straight down because this world is a grid and a grid wants to be
-  looked down on, and a <a href="/play/writ">writ window</a>, which is not
-  steered at all: you write one function, it is called once an interval, and it
-  returns one deed. All of them still open and still read the same tick, and
-  none of them is kept up any more, so expect them to fall behind. They are
-  left in because a window nobody maintains is still a window, and because the
-  point of this page is that anyone may write one, which is worth less if the
-  ones that fall behind quietly disappear.</p>
-  <p>The <a href="/manual">handbook</a> documents the state and the rules.
-  Every one of them ships with the node, and every one is yours to take apart.</p>
+  <p>The state of the world is public over plain HTTP. All a window needs
+  besides that is a key to sign with. There is nobody to ask and nothing to
+  register. The <a href="/manual">handbook</a> has the rules.</p>
+
+  <h2>Older windows</h2>
+  <p>These still open, but none of them is kept up:
+  <a href="/play/mist">mist</a>, <a href="/play/deep">deep</a>,
+  <a href="/play/photo">photo</a>, <a href="/play/lantern">lantern</a>,
+  <a href="/play/holo">holo</a>, <a href="/play/hill">hill</a> and
+  <a href="/play/writ">writ</a>. The one that is kept up is the one
+  you <a href="/play/flat">play in the browser</a>.</p>
 </main></div></body></html>

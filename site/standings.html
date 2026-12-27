@@ -20,10 +20,7 @@
 <script src="/site/nav.js"></script>
 <div class="page"><main class="stone">
   <h1>Standings</h1>
-  <p class="tagline">Anybody can check any rank on this page. Each one is worked out
-  from signed inputs and certified history, so it is yours and not this
-  server's.</p>
-  <div id="finder">
+  <div id="finder" style="margin-top:16px">
     <input id="find" type="search" placeholder="Find a citizen" autocomplete="off" spellcheck="false">
     <button id="findme" class="stab" title="The window keeps your key in this browser">Find me</button>
     <button id="unaidedBtn" class="stab" aria-pressed="false"
@@ -34,27 +31,17 @@
   <div id="board">Loading the world…</div>
 
   <h2>The Nine</h2>
-  <p>One race per trade, and each can only be won once. Whoever wins it is
-  named here for as long as the world lasts. The nearest race is at the top.</p>
+  <p>The first to master each trade. Each can only be won once.</p>
   <div id="races">Loading the races…</div>
 
   <h2>The Records</h2>
-  <p>The fewest intervals anybody has taken from level fifty to a hundred in
-  one trade. A record can always be beaten.</p>
-  <p><b>Unaided</b> citizens had never taken a thing from another: no trade,
-  no pile, no cart, no stall. <b>Supplied</b> citizens had. Neither is the
-  cheat.</p>
+  <p>The fewest intervals from level fifty to a hundred. <b>Unaided</b> means
+  they never took a thing from another citizen.</p>
   <div id="records">loading the records…</div>
 
   <h2>The Firsts</h2>
-  <p>Twenty-four things can be done first, and each only once. Whoever did it
-  holds it while this world lasts.</p>
+  <p>Twenty-four things, and each can be done first only once.</p>
   <div id="firsts">loading the record…</div>
-  <p style="font-size:11px;color:var(--dim);margin-top:14px">Raw data:
-  <code>GET /api/hiscores</code>. Identities are free, so global rank is
-  a measure of work done, not of who's "best": real prestige lives in
-  the communities that vouch for their own. Build your own board; it's
-  just a window.</p>
 </main></div>
 <script>
 // Tell the truth about what failed. A 404 means this node is older than this
@@ -627,7 +614,7 @@ async function loadFirsts() {
     }
     el.innerHTML = html + '</table>'
       + '<p style="font-size:11px;color:var(--dim);margin-top:10px">'
-      + got.length + ' of 24 claimed. Raw data: <code>GET /api/firsts</code>.</p>'
+      + got.length + ' of 24 claimed.</p>'
   } catch (e) { el.textContent = e.message }
 }
 
@@ -674,10 +661,6 @@ function loadRecordsInto(el, j) {
       + '<td>' + cell(R['supplied:' + sk]) + '</td></tr>'
   }
   el.innerHTML = html + '</table>'
-    + '<p style="font-size:11px;color:var(--dim);margin-top:10px">'
-    + 'Intervals from level fifty to a hundred. Three kept per board, for ever. '
-    + 'A citizen keeps their own time whether or not it placed: look them up '
-    + 'above. Raw data: <code>GET /api/records</code>.</p>'
   wireBoard()
 }
 async function loadRecords() {
