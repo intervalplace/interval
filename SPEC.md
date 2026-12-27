@@ -12570,7 +12570,9 @@ take a name (§5a).
   who holds or carries a tool for it (any hatchet, any pickaxe, any rod), the
   next of those three in that order, round again to the first, whose tool they
   neither hold nor carry and which has something to name; and when there is
-  none, their own line. If that line has nothing to name, or the keeper's kind has no line, or
+  none, their own line. A keeper
+  whose own line is trees does not move on from it while it would end with the
+  staff sentence below, that a log can be shaped into one. If their line has nothing to name, or the keeper's kind has no line, or
   the citizen is not a newcomer, the keeper says entry
   `(tick + node.x + node.y) mod 3` of: `Keep well.`, `Mind the step.`,
   `Been here since the founding, and I will be here after you.`

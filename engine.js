@@ -1537,7 +1537,9 @@ const talkCoalWants = (p) => effLevel(p.skills?.earthcraft) >= NODE_GATE['coal-r
   : ' Coal wants an earthcraft of ' + NODE_GATE['coal-rock'].level + ', and iron ore will teach you that much.';
 // THE NEXT TRADE. A stranger with a hatchet in the pack asked a shepherd what
 // to do, and was sent to the axe man for a hatchet. Somebody who has the tool
-// hears the next line round whose tool they lack.
+// hears the next line round whose tool they lack. An axe with no staff is not
+// done with the trees: one with two coins left was sent for a twenty gold
+// pickaxe, and not told that a log makes a staff.
 const TALK_TRADES = ['trees', 'iron', 'fish'];
 const talkHasTool = (p, what) => {
   const tools = what === 'trees' ? AXES : what === 'iron' ? PICKS : RODS;
@@ -1545,7 +1547,8 @@ const talkHasTool = (p, what) => {
 };
 function talkTrade(s, p, from, what) {
   const i = TALK_TRADES.indexOf(what);
-  if (i >= 0 && talkHasTool(p, what)) for (let k = 1; k < 3; k++) {
+  const unstaffed = what === 'trees' && talkLogStaff(s, p) !== '';
+  if (i >= 0 && !unstaffed && talkHasTool(p, what)) for (let k = 1; k < 3; k++) {
     const next = TALK_TRADES[(i + k) % 3];
     const said = !talkHasTool(p, next) && talkPoint(s, p, from, next);
     if (said) return said;
