@@ -1448,7 +1448,7 @@ for (const k of Object.keys(STALL_SELLS)) if (!STALL_KINDS.includes(k)) throw ne
 // writes the same ones.
 const TALK_REACH = 2;          // across a counter: Chebyshev, not adjacency
 const TALK_HOLD = 30;          // intervals a reply stays in the record
-const TALK_NEWCOMER = 30;      // below this standing, a keeper points the way
+const TALK_NEWCOMER = NAME_STANDING;   // with no standing for a name, a keeper points the way
 const TALK_SAID_MAX = 400;
 const TALKERS = new Set(['keeper', 'guard', 'smith']);
 // what each calling knows the way to
@@ -1456,7 +1456,7 @@ const TALK_POINTS = {
   drover: 'trees', shepherd: 'trees', sawyer: 'trees', beekeeper: 'trees',
   quarrier: 'iron', collier: 'iron', delver: 'iron',
   innkeeper: 'fish', brewer: 'fish', miller: 'fish',
-  banker: 'coin', merchant: 'coin',
+  banker: 'coin', merchant: 'flags',
   watchman: 'goblins', mourner: 'goblins',
   // a trade's own keeper away from any stall (the Woodward, a delver at the
   // High Delving) knows the same way the stall does, and sells nothing
@@ -1495,6 +1495,13 @@ function talkNearest(list, from, pred) {
   }
   return best;
 }
+// is there water on the straight line between two tiles?
+function talkOverWater(s, from, to) {
+  const dx = to.x - from.x, dy = to.y - from.y, n = Math.max(Math.abs(dx), Math.abs(dy));
+  for (let i = 1; i < n; i++)
+    if (isWaterAt(s, from.x + Math.floor((2 * i * dx + n) / (2 * n)), from.y + Math.floor((2 * i * dy + n) / (2 * n)))) return true;
+  return false;
+}
 // what the transmute rule takes for an instrument (§6ao)
 const TALK_STAVES = new Set(['staff', 'wand', 'heartwood-staff', 'goo-staff']);
 const talkItem = (item) => item.replace(/-/g, ' ');
@@ -1508,48 +1515,77 @@ function talkTool(s, from, kind, item = Object.keys(STALL_SELLS[kind])[0]) {
   return CALLING_NAMES[kind].replace(/^t/, 'T') + ' sells ' + talkA(item) + ' for ' + price + ' gold'
     + (st ? ', ' + talkWhere(s.genesis, from, st) : '') + '.';
 }
+const talkHasStaff = (p) => TALK_STAVES.has(p.equipment?.weapon?.item)
+  || (p.inventory ?? []).some((q) => q && TALK_STAVES.has(q.item));
+// THE LAST COIN. Played as three strangers who put their coin into seeds, a
+// dagger and a rod: no keeper buys, so not one of them had a way to a coin
+// alone for the rest of the evening. Said only while there is still a staff's
+// price to keep, and never of the axe, whose first log can BE the staff.
+function talkKeepForStaff(s, p, kind) {
+  const staff = STALL_SELLS.bows?.staff, gold = p.gold ?? 0;
+  if (!s.genesis.transmuteWhere || staff == null || kind === 'bows' || kind === 'lumber' || talkHasStaff(p)) return '';
+  if (gold < staff || gold - Math.min(...Object.values(STALL_SELLS[kind])) >= staff) return '';
+  return ' Keep ' + staff + ' gold for a staff first: it is what turns a thing into coin, and no keeper buys.';
+}
+// THE AXE IS THE OTHER WAY TO A STAFF, and nobody said so: a stranger stood in
+// the snow with ten logs and two coins, twenty minutes from the fletcher.
+const talkLogStaff = (s, p) => s.genesis.transmuteWhere && !talkHasStaff(p)
+  ? ' A log can be shaped into a staff, and a staff in hand turns a thing into coin.' : '';
+// The level is the seam's own gate, said before the walk rather than at the end
+// of it, and only to somebody who has not got it.
+const talkCoalWants = (p) => effLevel(p.skills?.earthcraft) >= NODE_GATE['coal-rock'].level ? ''
+  : ' Coal wants an earthcraft of ' + NODE_GATE['coal-rock'].level + ', and iron ore will teach you that much.';
 // `own`: said by the keeper of that very stall, who has just named the price
 function talkPoint(s, p, from, what, own = false) {
   const g = s.genesis, N = Object.entries(s.nodes);
   if (what === 'trees') {
     const t = talkNearest(N, from, (n) => n.type === 'tree');
-    return t ? 'Trees an axe will take: ' + talkWhere(g, from, t) + '.' + (own ? '' : ' ' + talkTool(s, from, 'lumber')) : null;
+    return t ? 'Trees an axe will take: ' + talkWhere(g, from, t) + '.' + (own ? '' : ' ' + talkTool(s, from, 'lumber')) + talkLogStaff(s, p) : null;
   }
   if (what === 'iron') {
     const t = talkNearest(N, from, (n) => n.type === 'iron-rock');
-    return t ? 'There is iron ' + talkWhere(g, from, t) + '.' + (own ? '' : ' It wants a pickaxe. ' + talkTool(s, from, 'delve')) : null;
+    return t ? 'There is iron ' + talkWhere(g, from, t) + '.' + (own ? '' : ' It wants a pickaxe. ' + talkTool(s, from, 'delve') + talkKeepForStaff(s, p, 'delve')) : null;
   }
   if (what === 'fish') {
     const t = talkNearest(N, from, (n) => n.type === 'fishing-spot');
-    return t ? 'The fish rise ' + talkWhere(g, from, t) + '.' + (own ? '' : ' It wants a rod. ' + talkTool(s, from, 'fisher')) : null;
+    return t ? 'The fish rise ' + talkWhere(g, from, t) + '.' + (own ? '' : ' It wants a rod. ' + talkTool(s, from, 'fisher') + talkKeepForStaff(s, p, 'fisher')) : null;
   }
   if (what === 'goblins') {
     const t = talkNearest(Object.entries(s.mobs), from, (m) => m.type === 'goblin' && m.health > 0);
     return t ? 'Goblins, ' + talkWhere(g, from, t) + '. They will fight you with whatever you have, and that is how you learn.' : null;
+  }
+  // Played as somebody who only wanted to see the island: five towns in ten
+  // minutes, and nothing in the world said that walking is a trade here.
+  if (what === 'flags') {
+    // THE RIVER. The nearest flag to the market was 26 tiles west of it and 356
+    // on foot. A flag with water on the straight line to it is named only when
+    // every other one has the same.
+    const flags = (s.markers ?? []).map((m, i) => [String(i).padStart(4, '0'), m]);
+    const t = talkNearest(flags, from, (m) => !talkOverWater(s, from, m)) ?? talkNearest(flags, from, () => true);
+    return t ? 'A survey flag stands ' + talkWhere(g, from, t) + '. Walk to it and stand on it, and it is counted to your wayfaring. '
+      + 'It wants no tool, and the far ones count for more.' : null;
   }
   if (what === 'coin') {
     const gold = p.gold ?? 0;
     const carry = gold > 0 ? 'You carry ' + gold + ' gold. ' : 'You carry no coin. ';
     // A world that transmutes anywhere, staffless, has no staff to point at.
     if (!g.transmuteWhere) return carry + talkTool(s, from, 'lumber') + ' An axe is how most begin.';
-    // THE STAFF FIRST. Played as a stranger, the axe was a dead end alone: it
-    // left two coins, no keeper buys logs, and the staff that turns them into
-    // coin was out of reach. A staff bought first leaves ten, and bones from a
-    // goblin fought bare-handed are priced.
+    // THE STAFF FIRST. No keeper buys, so nothing gathered is coin without one.
+    // Bought, it leaves ten, and bones from a goblin fought bare-handed are
+    // priced. Or it is shaped out of the first log an axe takes.
     const c = cityRectOf(g);
     const home = TERRAINS[g.worldGenerator]?.place?.(g, (c.x0 + c.x1) >> 1, (c.y0 + c.y1) >> 1);
     const where = ', in any town but ' + (home && !home.country ? home.name : 'the one you woke in')
       + ' and in the wilds.';
-    const has = TALK_STAVES.has(p.equipment?.weapon?.item)
-      || (p.inventory ?? []).some((q) => q && TALK_STAVES.has(q.item));
-    if (has) return carry + 'With a staff in hand, anything with a price can be turned into coin' + where;
+    if (talkHasStaff(p)) return carry + 'With a staff in hand, anything with a price can be turned into coin' + where;
     const staff = STALL_SELLS.bows?.staff;
     if (staff == null) return carry + talkTool(s, from, 'lumber') + ' An axe is how most begin.';
-    if (gold >= staff) return carry + talkTool(s, from, 'bows', 'staff')
+    const either = talkTool(s, from, 'bows', 'staff') + ' Or a log can be shaped into one.';
+    if (gold >= staff) return carry + either
       + ' With it in hand, anything with a price can be turned into coin' + where
       + ' Even a goblin\'s bones have a price.';
     return carry + 'Until you hold a staff, what you gather is worth what another citizen will give for it. '
-      + talkTool(s, from, 'bows', 'staff');
+      + either;
   }
   return null;
 }
@@ -1571,18 +1607,31 @@ function talkLine(s, p, n) {
     const f = countItem(p.inventory, 'iron-ore') > 0
       && talkNearest(Object.entries(s.nodes), n, (q) => q.type === 'furnace');
     return f ? 'That is ore, and I work iron. The furnace makes one of the other: ' + talkWhere(s.genesis, n, f) + '.'
+        + (countItem(p.inventory, 'coal') + countItem(p.inventory, 'charcoal') > 0 ? '' : ' It burns coal.' + talkCoalWants(p))
       : 'Iron and logs. The rest is rhythm.';
+  }
+  // THE FURNACE WANTS FEEDING. Five ore were carried half across the island on
+  // the smith's word, to a cold furnace, and the collier beside it said to mind
+  // the step. The coal was seventeen tiles behind them.
+  if (n.kind === 'collier' && countItem(p.inventory, 'iron-ore') > 0) {
+    const c = talkNearest(Object.entries(s.nodes), n, (q) => q.type === 'coal-rock');
+    if (c) return 'Two of that ore make one iron, in a furnace that is lit. Coal lights it, and there is coal '
+      + talkWhere(s.genesis, n, c) + '.' + talkCoalWants(p);
   }
   const atStall = STALL_SELLS[n.kind] && talkNearest(Object.entries(s.nodes), n, (q) => q.type === 'stall'
     && q.kind === n.kind && Math.max(Math.abs(q.x - n.x), Math.abs(q.y - n.y)) <= TALK_STALL_REACH);
   if (atStall) {
     const shelf = talkShelf(n.kind);
     const more = newcomer && TALK_STALL_POINTS[n.kind] ? talkPoint(s, p, n, TALK_STALL_POINTS[n.kind], true) : null;
-    return shelf.charAt(0).toUpperCase() + shelf.slice(1) + '.' + (more ? ' ' + more : '');
+    return shelf.charAt(0).toUpperCase() + shelf.slice(1) + '.' + (newcomer ? talkKeepForStaff(s, p, n.kind) : '')
+      + (more ? ' ' + more : '');
   }
   if (newcomer && TALK_POINTS[n.kind]) {
     const said = talkPoint(s, p, n, TALK_POINTS[n.kind]);
-    if (said) return said;
+    // THE MOURNER NAMES THEIR OWN CRAFT. They pointed at goblins and never said
+    // a word of mourning, and the nearest ossuary is a long walk nobody guesses.
+    const o = said && n.kind === 'mourner' && talkNearest(Object.entries(s.nodes), n, (q) => q.type === 'ossuary');
+    if (said) return said + (o ? ' Bones can be laid to rest beside an ossuary, and that is mourning: ' + talkWhere(s.genesis, n, o) + '.' : '');
   }
   return TALK_IDLE[(s.tick + n.x + n.y) % TALK_IDLE.length];
 }
@@ -2112,7 +2161,7 @@ const PRAYER_KEEP = 70;
 // only PRICED things, so the old chain, a dragonbow, a sigil and a chart are
 // exactly as losable at ninety-nine as at one.
 const PRAYER_KEEP_TWO = 100;   // §4b: mastery
-const NEWCOMER_KEEP = 30;      // §6c-iii: below this standing, one priced thing survives a death
+const NEWCOMER_KEEP = NAME_STANDING;   // §6c-iii: with no standing for a name, one priced thing survives a death
 // §64: MIDWINTER, AND WHAT THE FIRE GIVES.
 //
 // From the first of December to the tenth of January by the world's own
@@ -10866,6 +10915,16 @@ function adjacent(p, n) { // orthogonal (§5): you face what you work
 // executor refuses -- or the reverse -- is a fork.
 //
 // Every clause below was already the move rule; nothing here is new law.
+// §7cd: the steps a follower will try toward somebody `ox, oy` away, best first.
+// None of them ever steps back, so a follower cannot be walked in circles.
+function followSteps(ox, oy) {
+  const dx = Math.sign(ox), dy = Math.sign(oy);
+  if (dx && dy) {
+    const flat = [[dx, 0], [0, dy]];
+    return [[dx, dy], ...(Math.abs(ox) >= Math.abs(oy) ? flat : flat.reverse())];
+  }
+  return dx ? [[dx, 0], [dx, 1], [dx, -1]] : [[0, dy], [1, dy], [-1, dy]];
+}
 function canStep(state, ctx, p, dx, dy) {
       if (![ -1, 0, 1 ].includes(dx) || ![ -1, 0, 1 ].includes(dy)) return false;
       const nx = p.x + dx, ny = p.y + dy;
@@ -13964,27 +14023,30 @@ function nextState(state, inputs, _legacyBeacon) {
   // in the Wilds, because a band crossing the Wilds behind one navigator is the
   // whole point of the thing, and it never copies an action, because a follow
   // that swings for you is a bot with extra steps.
-  for (const [_pid, _p] of Object.entries(s.players)) {
-    if (!_p.following || _p.health <= 0) continue;
+  // v8: AND IT WALKS ROUND THINGS, by the walker's own rule. It tried the one
+  // tile on the straight line and stood still if that was a hedge, so in walled
+  // country two people walking together were parted by the first gate. Now it
+  // tries the tiles either side of the line as well, and every one of them is
+  // asked of `canStep`: the copy of the walking rule that stood here had never
+  // heard of a crossing, so a follower was carried over a ford or a rockfall
+  // that would have refused them on their own feet.
+  //
+  // In id order, because one follower may be following another.
+  for (const _pid of Object.keys(s.players).filter((id) => s.players[id].following).sort()) {
+    const _p = s.players[_pid];
+    if (_p.health <= 0) continue;
     const _t = s.players[_p.following];
-    if (!_t || _t.health <= 0) { delete _p.following; continue; }
+    if (!_t || _t.health <= 0) { delete ownPlayer(s, _pid).following; continue; }
     const _d = Math.max(Math.abs(_t.x - _p.x), Math.abs(_t.y - _p.y));
-    if (_d > FOLLOW_LOSE) { delete _p.following; continue; }
+    if (_d > FOLLOW_LOSE) { delete ownPlayer(s, _pid).following; continue; }
     if (_d <= 1) continue;                       // already at their shoulder
     if ((_p.rootedUntil ?? 0) > s.tick) continue;
-    const _dx = Math.sign(_t.x - _p.x), _dy = Math.sign(_t.y - _p.y);
-    const _nx = _p.x + _dx, _ny = _p.y + _dy;
-    if (_nx < 1 || _ny < 1 || _nx >= s.genesis.worldW - 1 || _ny >= s.genesis.worldH - 1) continue;
-    // the same tests the move rule makes, and no others: a follower may not
-    // walk through what a walker may not walk through
-    if (terrainBlocked(s.genesis, _nx, _ny)) continue;
-    if (blockingNodeAt(s, _ctx, _nx, _ny)) continue;
-    let _occupied = false;
-    for (const _m of Object.values(s.mobs))
-      if (_m.health > 0 && _m.x === _nx && _m.y === _ny) { _occupied = true; break; }
-    if (_occupied) continue;
-    _p.x = _nx; _p.y = _ny;
-    _p.action = null;              // THE FLIGHT RULE. A step is a step. (2b-i)
+    const _step = followSteps(_t.x - _p.x, _t.y - _p.y)
+      .find(([dx, dy]) => canStep(s, _ctx, _p, dx, dy));
+    if (!_step) continue;
+    const _q = ownPlayer(s, _pid);
+    _q.x += _step[0]; _q.y += _step[1];
+    _q.action = null;              // THE FLIGHT RULE. A step is a step. (2b-i)
   }
   // (and it runs AFTER the tick context is built, because it asks the same
   // passability questions a walker asks and those need the context. The first

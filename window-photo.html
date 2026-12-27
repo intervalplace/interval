@@ -832,7 +832,7 @@ window.__markKeyExported = markKeyExported
 // inside a copy of it. That is a gap, not a licence: the three MUST NOTs above
 // bind a window whether or not it has somewhere pleasant to wait.
 // ---------------------------------------------------------------------------
-const VIGIL_TICKS = 1000, ATTEND_WINDOW = 2000
+const VIGIL_TICKS = 300, ATTEND_WINDOW = 3600
 let attendSentAt = -1, crossArmed = false, crossSentAt = -1
 // our slot in the world's attendance, if it holds one
 function myWait(s) {
@@ -10357,12 +10357,12 @@ function nodeSheet(id, n) {
         ? { label: 'sow your row', act: () => walk('bare, tilled earth',
             () => send({ do: 'plant', slot: si })) }
         : { label: 'it waits for seeds', dim: true, act: () => feed('goblins hoard them') })
-    } else if (el >= 1200) {
+    } else if (el >= 720) {
       rows.push({ label: 'take your row in', act: () => walk('flowering, and ready',
         () => send({ do: 'harvest', nodeId: id })) })
     } else {
-      feed(el < 400 ? 'a sprout. the interval provides, slowly.'
-        : el < 800 ? 'green rows, knee-high. patience.' : 'flowering. nearly.')
+      feed(el < 240 ? 'a sprout. the interval provides, slowly.'
+        : el < 480 ? 'green rows, knee-high. patience.' : 'flowering. nearly.')
       return
     }
     if (haveOf('rubble') > 0) rows.push({ label: 'spread rubble on it (the crop comes on faster)',

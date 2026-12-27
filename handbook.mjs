@@ -784,6 +784,10 @@ page('', `
   ${p(`It pays in wayfaring, not in coin, and it pays by the tile and by how
       much of the load you are carrying. A long road with a full pack is the
       whole of the wage.`)}
+  ${p(`So does a <b>survey flag</b>. There are always some standing about the
+      island. Stand on one and it is counted to your wayfaring, by how far it
+      stood from Anchor, and another goes up somewhere else. Some mark what
+      earlier hands left, and you keep what you find.`)}
   ${p(`<i>The consignment is not your pack. It is a second container a vault
       cannot reach and you cannot eat out of.</i>`)}`)
 

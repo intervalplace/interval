@@ -62,10 +62,12 @@ test('nothing comes home from the Wilds, even from a beast', () => {
   p.skills.mourning = E.XP_TABLE[100]
   p.inventory[0] = { item: 'quick-sword', qty: 1 }
   E.addMob(s, 'troll-1', 'troll', 7, 5)
+  const whole = s.mobs['troll-1'].health
   let t = E.nextState(s, [])
   t = E.nextState(t, [sign(a, { tick: t.tick, type: 'attack', mobId: 'troll-1' })])
   for (let i = 0; i < 400 && t.players[a.playerId].deaths === undefined; i++) {
     t.players[a.playerId].health = Math.min(t.players[a.playerId].health, 1)
+    t.mobs['troll-1'].health = whole   // or once in a while the citizen wins first
     t = E.nextState(t, [])
   }
   assert.equal(t.players[a.playerId].deaths, 1, 'the troll killed them')
@@ -119,4 +121,47 @@ test('mourning: bones are laid to rest beside an ossuary and nowhere else', () =
   t = E.nextState(t, [sign(a, { tick: t.tick, type: 'bury', slot: 1 })])
   assert.equal(t.players[a.playerId].inventory[1], null, 'beside the ossuary they are laid down')
   assert.ok((t.players[a.playerId].skills.mourning ?? 0) > before, 'and it teaches mourning')
+})
+
+// Two people walking to Thornvale together were parted by the first hedge: the
+// follower tried one tile, on the straight line, and stood still if it was shut.
+const inFile = (s, a, b) => {
+  s.players[a.playerId].following = b.playerId
+  for (let i = 0; i < 9; i++) s = E.nextState(s, [])
+  return s.players[a.playerId]
+}
+test('falling in: a follower walks round what stands in the way', () => {
+  for (const [bx, by] of [[12, 5], [12, 7], [5, 12]]) {
+    const s = E.newWorld(G)
+    const a = E.generateIdentity(), b = E.generateIdentity()
+    E.addPlayer(s, a.playerId, 5, 5); E.addPlayer(s, b.playerId, bx, by)
+    const sx = Math.sign(bx - 5), sy = Math.sign(by - 5)
+    E.addNode(s, 'post', 'tree', 5 + 2 * sx, 5 + 2 * sy)
+    E.addNode(s, 'post-2', 'tree', 5 + 3 * sx, 5 + 3 * sy)
+    const p = inFile(s, a, b)
+    assert.ok(Math.max(Math.abs(p.x - bx), Math.abs(p.y - by)) <= 1, `led to ${bx},${by}, stopped at ${p.x},${p.y}`)
+  }
+})
+
+// Whiting Isle is drawn on after its boat is seated, and on one island the
+// Chalk Barrow's fence came down between the landing and everything else: one
+// tile of shingle, a chest in plain sight, and no way on but back.
+test('the boats: every landing leads somewhere', () => {
+  const _q = console.warn; console.warn = () => {}
+  const g = WG.makeExpanse7Genesis('stranger', RULES, 0)
+  const w = WG.buildWorld(g)
+  console.warn = _q
+  const shut = new Set(Object.values(w.nodes).filter((n) => n.type !== 'ferry').map((n) => n.x + ',' + n.y))
+  const quays = Object.entries(w.nodes).filter(([, n]) => n.type === 'ferry')
+  assert.ok(quays.length >= 4, `${quays.length} quays`)
+  for (const [id, n] of quays) {
+    const seen = new Set([n.x + ',' + n.y]), q = [[n.x, n.y]]
+    for (let i = 0; i < q.length && q.length < 60; i++)
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = q[i][0] + dx, y = q[i][1] + dy, k = x + ',' + y
+        if (seen.has(k) || shut.has(k) || WG.blockedAt(g, x, y) || WG.isWater(g, x, y)) continue
+        seen.add(k); q.push([x, y])
+      }
+    assert.ok(q.length >= 60, `a citizen stepping off at ${id} can reach ${q.length} tiles`)
+  }
 })

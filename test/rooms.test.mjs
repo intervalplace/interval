@@ -22,6 +22,7 @@ import { missingRooms, rooflessPlaces } from '../roomcheck.mjs'
 import { PLANS5_V6 } from '../worldgen-shire-v6.mjs'
 import { VILLAGE_PLANS } from '../worldgen-villages-v7.mjs'
 import { PLACES_V7 } from '../worldgen-places-v7.mjs'
+import * as WG from '../worldgen-expanse7.mjs'
 
 test('no drawn room is missing from PLAN_ROOMS', () => {
   const guilty = []
@@ -59,4 +60,14 @@ test('nothing in a hand-drawn place stands in its own room with no floor', () =>
   assert.deepEqual(guilty, [],
     'these are rooms by the drawing and the world lays no floor in them, so '
     + 'what stands in them stands outdoors: ' + guilty.join('; '))
+})
+
+// The lookup indexed the CORNER of each room, which is all there is of a room
+// one tile across and a fifteenth of the only one that is not.
+test('the Lantern has boards from wall to wall', () => {
+  const g = WG.makeExpanse7Genesis('stranger', 'a'.repeat(64), 0)
+  const [x, y, w, h] = WG.loneRooms(g)[0]
+  assert.deepEqual([w, h], [5, 3])
+  for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++)
+    assert.equal(WG.groundKindAt(g, x + dx, y + dy), 'floor', `${x + dx},${y + dy}`)
 })

@@ -2241,9 +2241,18 @@ node.onTick = (state) => {
   //
   // It changes rarely -- a torch lit, a torch burnt down, the last fire arrow
   // spent -- so it is sent on CHANGE and costs nothing the rest of the time.
+  //
+  // AND HOW MANY PEOPLE THERE ARE, told the same way. A patch carries only the
+  // zones around a citizen, so a window that counted its own copy was counting
+  // its neighbours: a newcomer waiting at the fountain read "One citizen awake"
+  // in a world with more, for the whole five minutes they had to decide in.
+  const folk = Object.values(state.players)
+  const awake = folk.filter((q) => E.isAwake(q, state.tick)).length
   for (const [ws, cl] of sockets.entries()) {
     if (ws.readyState !== 1) continue
     try {
+      const soulsNow = awake + '/' + folk.length
+      if (ws._soulsWas !== soulsNow) { ws._soulsWas = soulsNow; ws.send(JSON.stringify({ type: 'souls', awake, of: folk.length })) }
       // two shapes of client: a local one carries its key in `identity`, an
       // external window was registered with a bare `playerId`
       const pid = cl?.identity?.playerId ?? cl?.playerId

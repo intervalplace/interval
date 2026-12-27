@@ -140,6 +140,7 @@ vm.runInContext(body + `
 ;globalThis.__said = []
 ;globalThis.__h = {
   set: (w, i) => { world = w; myId = i },
+  sworn: (t) => { SWORN_T = t },   // it comes down /api/tables
   // the menu, caught at the one door every menu goes through. floatMenu gets
   // the FINAL list -- heading and 'walk here' included -- which is the thing
   // being tested, so the spy goes here and not on chooseAction.
@@ -158,6 +159,7 @@ vm.runInContext(body + `
                  preventDefault () {}, target: {} })
   },
   inv: (i, asMenu) => invClick(i, asMenu),
+  settle: () => { intent = null; moveLock = null },
   // the two doors a live pillar answers, and what the window did with them
   takeGround: (gd) => takeGroundTold(gd),
   wet: (x, y) => isWetAt(x, y),
@@ -483,11 +485,15 @@ console.log('\n--- 2b. and so does everything else you can press ---')
     const other = E.generateIdentity()
     E.addPlayer(s, other.playerId, 10, 11)
     s.players[other.playerId].name = 'alder'
+    // the offer is made only by somebody fit to teach
+    s.players[ID].calling = 'forester'; s.players[ID].skills.woodcraft = E.XP_TABLE[100]
+    ctx.__h.sworn(E.SWORN)
     ctx.__h.set(s, ID)
     ctx.__h.press(10, 11, true)
     const labels = (takeMenu() ?? []).filter((o) => o && o.label).map((o) => o.label)
     ok(labels.some((l) => /apprentice/.test(l)),
       'and taking somebody on is one of them: ' + labels.join(' / '))
+    ctx.__h.sworn(null)
   }
 }
 
@@ -1313,8 +1319,9 @@ console.log('\n--- 8i. the ground a citizen cannot walk on says so ---')
     wall.some((c) => /10, ?9, ?7/.test(c))
       ? 'and the step has its lip where it meets ground somebody can stand on'
       : 'the step has no lip (it drew: ' + wall.slice(0, 8).join(' ') + ')')
-  // AND IT SAYS SO. A press that returns in silence is indistinguishable
-  // from a window that has stopped listening.
+  // AND IT SAYS SO, to somebody standing at it. A press that returns in
+  // silence is indistinguishable from a window that has stopped listening.
+  st.players[ID].x = 17
   ctx.__h.hush()
   sent.length = 0
   ctx.__h.press(18, 10, false)
@@ -1326,6 +1333,15 @@ console.log('\n--- 8i. the ground a citizen cannot walk on says so ---')
     !sent.some((a) => a && a.do === 'walk')
       ? 'and it files no walk into a place the engine will refuse'
       : 'the window filed a walk into a wall')
+  // and from further off the press is a direction: up to it, and not into it
+  st.players[ID].x = 10
+  sent.length = 0
+  ctx.__h.press(18, 10, false)
+  const toward = sent.find((a) => a && (a.do === 'walk' || a.do === 'move'))
+  ok(toward && toward.dx > 0, toward && toward.dx > 0
+    ? 'and pressed from across the field it walks up to it'
+    : 'a press on a far wall did not walk toward it: ' + JSON.stringify(sent))
+  ctx.__h.settle()
   // §7eo: AND THE CHART SHOWS IT TOO. "The barrow's mound was not visible on
   // the minimap."
   //
@@ -1391,6 +1407,31 @@ console.log('\n--- 8i. the ground a citizen cannot walk on says so ---')
           + beside + '), so nothing impassable is on it')
   }
   ctx.__h.takeGround({ w: 40, h: 30, rows: [], biomes: [], blocked: [] })
+}
+
+console.log('\n--- 8i-ii. a keeper shut in behind a stall can be spoken to ---')
+{
+  // the arms-master of Millbrook has a stall, a hearth and two walls on the
+  // four tiles beside them, and a press from across the square said "You
+  // can't reach that." about somebody standing in plain view
+  const st = fresh()
+  E.addNode(st, 'kpr-shut', 'keeper', 18, 10)
+  for (const [i, [x, y]] of [[17, 10], [19, 10], [18, 9], [18, 11]].entries()) E.addNode(st, 'shut-' + i, 'wall', x, y)
+  ctx.__h.msg({ type: 'state', state: st, worldId: WID })
+  await new Promise((r) => setImmediate(r))
+  ctx.__h.set(st, ID)
+  ctx.__h.settle()
+  ctx.__h.hush()
+  sent.length = 0
+  ctx.__h.press(18, 10, false)
+  const st2 = structuredClone(st); st2.tick++
+  ctx.__h.msg({ type: 'state', state: st2, worldId: WID })
+  await new Promise((r) => setImmediate(r))
+  const off = sent.find((a) => a && (a.do === 'walk' || a.do === 'move'))
+  const no = /can.t reach/.test(ctx.__h.said().join(' '))
+  ok(off && !no, off && !no ? 'a press on them walks to within earshot'
+    : 'a press on them went nowhere: ' + (ctx.__h.said().join(' ') || 'silence'))
+  ctx.__h.settle()
 }
 
 console.log('\n--- 8j. a citizen can stop following ---')
@@ -1970,7 +2011,7 @@ console.log('\n--- 8s. a deed pressed in Nought actually lands ---')
     // §5v (v8): beside an ossuary, which is the only place bones are laid down
     ['lay the dragon bones in the ossuary', () => {
       E.addNode(ctx.__h.noughtState(), 'oss-9', 'ossuary', ctx.__h.noughtState().players[ID].x, ctx.__h.noughtState().players[ID].y + 1)
-      world9hurt(); row9('0', /^lay them in the ossuary/)() }],
+      world9hurt(); row9('0', /^lay them to rest/)() }],
     ['eat the cooked deep fish', () => {
       ctx.__h.noughtState().players[ID].hp = 1
       world9hurt(); row9('1', /^eat/)() }],

@@ -25,6 +25,52 @@ function beside(id, dx = 1) {
 }
 const ask = (s, who, id) => E.nextState(s, [sign(who, { tick: s.tick, type: 'talk', nodeId: id })])
 
+test('a merchant points a newcomer at the nearest survey flag', () => {
+  const [id, n] = nodeOf((q) => q.type === 'keeper' && q.kind === 'merchant')
+  const { s, who } = beside(id)
+  const dry = (dx) => { for (let i = 1; i < Math.abs(dx); i++) if (WG.isWater(g, n.x + Math.sign(dx) * i, n.y)) return false; return true }
+  // the world tops its flags up from the asker's own arrival, so fill the rest
+  // far away or one of them lands nearer than either now and then
+  s.markers = [{ x: n.x + 60, y: n.y, kind: 'ord', bornAt: 1 }, { x: n.x - 20, y: n.y, kind: 'ord', bornAt: 1 },
+    ...Array.from({ length: (g.survey?.k ?? 8) - 2 }, () => ({ x: n.x + 200, y: n.y, kind: 'ord', bornAt: 1 }))]
+  // the nearer one is over the river, so the farther is the one named
+  assert.ok(dry(60) && !dry(-20), 'the river still runs west of the market')
+  const said = ask(s, who, id).players[who.playerId].heard.said
+  assert.match(said, /^A survey flag stands east of here, (at|in) .+\. Walk to it and stand on it, and it is counted to your wayfaring\. /)
+  s.markers = []
+  assert.doesNotMatch(ask(s, who, id).players[who.playerId].heard.said, /no survey|undefined/)
+})
+
+test('a newcomer about to spend their last coin is told to keep a staff\'s price', () => {
+  for (const [kind, type] of [['delver', 'keeper'], ['seed', 'keeper'], ['arms', 'keeper']]) {
+    const stalls = Object.values(W0.nodes).filter((q) => q.type === 'stall' && q.kind === kind)
+    const [id] = nodeOf((q) => q.type === type && q.kind === kind
+      && (kind === 'delver' || stalls.some((t) => Math.max(Math.abs(t.x - q.x), Math.abs(t.y - q.y)) <= 3)))
+    const said = (gold, staff) => {
+      const { s, who } = beside(id)
+      s.players[who.playerId].gold = gold
+      if (staff) s.players[who.playerId].inventory[5] = { item: 'staff', qty: 1 }
+      return ask(s, who, id).players[who.playerId].heard.said
+    }
+    assert.match(said(22), /Keep 12 gold for a staff first/, kind + ' warns')
+    assert.doesNotMatch(said(2), /Keep 12/, 'too late to say it')
+    assert.doesNotMatch(said(200), /Keep 12/, 'enough for both')
+    assert.doesNotMatch(said(22, true), /Keep 12/, 'the staff is already bought')
+  }
+})
+
+test('a newcomer sent for an axe is told the first log can be the staff', () => {
+  for (const kind of ['drover', 'lumber']) {
+    const [id] = nodeOf((q) => q.type === 'keeper' && q.kind === kind)
+    const { s, who } = beside(id)
+    const said = () => ask(s, who, id).players[who.playerId].heard.said
+    assert.match(said(), / A log can be shaped into a staff, and a staff in hand turns a thing into coin\.$/, kind)
+    assert.doesNotMatch(said(), /Keep 12/, kind)
+    s.players[who.playerId].inventory[5] = { item: 'staff', qty: 1 }
+    assert.doesNotMatch(said(), /shaped/, kind + ', who has one')
+  }
+})
+
 test('a keeper answers, and the answer is in the asker\'s record', () => {
   const [id] = nodeOf((n) => n.type === 'keeper' && n.kind === 'banker')
   const { s, who } = beside(id)
@@ -49,6 +95,7 @@ test('a newcomer who spent their coin is told a staff is still the way', () => {
   s.players[who.playerId].gold = 2
   const said = ask(s, who, id).players[who.playerId].heard.said
   assert.ok(said.startsWith('You carry 2 gold. Until you hold a staff, what you gather is worth what another citizen will give for it. The fletcher sells a staff for 12 gold, '), said)
+  assert.ok(said.endsWith(' Or a log can be shaped into one.'), said)
 })
 
 test('a newcomer who carries a staff is told where it works', () => {
@@ -142,7 +189,17 @@ test('the smith tells somebody carrying ore where the furnace is', () => {
   assert.doesNotMatch(plain, /ore/)
   s.players[who.playerId].inventory[0] = { item: 'iron-ore', qty: 1 }
   const said = ask(s, who, id).players[who.playerId].heard.said
-  assert.match(said, /ore.*furnace.*(north|south|east|west)/)
+  assert.match(said, /ore.*furnace.*(north|south|east|west).*coal.*earthcraft of 20/)
+})
+
+// And the collier beside the cold furnace said to mind the step.
+test('a collier tells somebody carrying ore what the furnace burns, and where', () => {
+  const [id] = nodeOf((n) => n.kind === 'collier')
+  const { s, who } = beside(id)
+  s.players[who.playerId].inventory[0] = { item: 'iron-ore', qty: 1 }
+  assert.match(ask(s, who, id).players[who.playerId].heard.said, /Coal lights it.*(north|south|east|west).*earthcraft of 20/)
+  s.players[who.playerId].skills.earthcraft = E.XP_TABLE[20]
+  assert.doesNotMatch(ask(s, who, id).players[who.playerId].heard.said, /earthcraft of/)
 })
 
 // The one thing a hurt newcomer needs, which ninety minutes of play never said.
@@ -155,4 +212,20 @@ test('the hurt are told about the well, whoever they ask, and the whole are not'
     s.players[who.playerId].health = 33
     assert.doesNotMatch(ask(s, who, id).players[who.playerId].heard.said, /You are hurt/)
   }
+})
+
+test('a mourner tells a newcomer where bones are laid to rest', () => {
+  const [id] = nodeOf((q) => q.type === 'keeper' && q.kind === 'mourner')
+  const { s, who } = beside(id)
+  assert.match(ask(s, who, id).players[who.playerId].heard.said,
+    /^Goblins, .+ Bones can be laid to rest beside an ossuary, and that is mourning: .+ of here.*\.$/)
+})
+
+// The first thing anybody sees of the island was bare stone, with every keeper
+// and the fountain just off the edge of the glass.
+test('a newcomer wakes beside the fountain, with somebody to talk to in sight', () => {
+  const at = WG.spawnDry(g)
+  const near = (pred, d) => nodeOf((q) => pred(q) && Math.abs(q.x - at.x) <= d && Math.abs(q.y - at.y) <= d)
+  assert.ok(near((q) => q.type === 'fountain', 2), 'the fountain')
+  assert.ok(near((q) => q.type === 'keeper', 4), 'a keeper')
 })

@@ -3941,7 +3941,7 @@ citizen returns to the spawn point at full HP with their action cleared
 and their **entire inventory and equipment destroyed** (in the Wilds,
 spilled where they fell: spec 2g). Skills, XP, name, and **vaults**
 survive, and so does one priced thing for a mourner at prayer 70 (§4b) or a
-citizen under standing 30 (§6c-iii). Destroyed items leave the world: death
+citizen under standing 50 (§6c-iii). Destroyed items leave the world: death
 is the deepest sink.
 
 A death also leaves a lasting mark on the body: see §6c-ii.
@@ -4029,7 +4029,7 @@ nothing to defend against.
 
 ## 6c-iii. The newly arrived keep one thing
 
-A citizen whose standing is under **30** keeps their dearest priced thing
+A citizen whose standing is under **50**, too little to take a name (§5a), keeps their dearest priced thing
 through a death, exactly as a mourner at prayer 70 does (§4b): the same
 choice of item, the same exceptions (nothing survives for the branded, and
 nothing on the Lists), and only priced things, so the old chain, a
@@ -4042,6 +4042,13 @@ earn more: no keeper buys anything (§6l), and turning a thing into gold
 wants a staff in hand, the cheapest of which is twelve. Every gatherable on
 the island wants a tool. So the first death of the first hour ended the
 game for anybody who was not already friends with somebody.
+
+The bar was 30 at first, and one errand cleared it. Played as a stranger: eight
+logs hauled round three counters taught fifteen levels of wayfaring in eighteen
+minutes, and on the next haul a beast on the moor took everything, seven gold
+left and no tool, at the forty-ninth minute of a first evening. The keepers had
+stopped giving directions at the same moment, by the same number. A citizen is a
+newcomer until they could take a name, which is an evening or so of anything.
 
 **Abuse, worked.** A fresh character could carry one priced item through a
 death; a veteran at prayer 70 always could. It mints nothing: the item
@@ -12506,7 +12513,8 @@ A record's `heard`, when present, has exactly those three fields: `by` an id of
 ### 63a. What is said
 
 `said` is a pure function of the state, the asker and the node spoken to. A
-citizen is a **newcomer** when their standing is under **30**.
+citizen is a **newcomer** when their standing is under **50**, too little to
+take a name (§5a).
 
 - **To a citizen at half their health or less**, whoever is asked says first and
   only: `You are hurt, and waiting will not mend it. The well will, and it asks
@@ -12515,8 +12523,16 @@ citizen is a **newcomer** when their standing is under **30**.
   living goblin, and otherwise `The road is watched, citizen.`
 - **The smith**, to a citizen carrying any `iron-ore`, says `That is ore, and I
   work iron. The furnace makes one of the other: <where F>.` for the nearest
-  `furnace` F, when there is one; and otherwise `Iron and logs. The rest is
-  rhythm.`
+  `furnace` F, when there is one, then, to a citizen carrying neither `coal` nor
+  `charcoal`, ` It burns coal.<coal wants>`; and otherwise `Iron and logs. The
+  rest is rhythm.` `<coal wants>` is ` Coal wants an earthcraft of N, and iron
+  ore will teach you that much.`, where N is the level the `coal-rock` gate
+  asks, to a citizen whose effective earthcraft is under N, and nothing to
+  anybody else.
+- **A collier**, to a citizen carrying any `iron-ore`, says `Two of that ore make
+  one iron, in a furnace that is lit. Coal lights it, and there is coal <where
+  C>.<coal wants>` for the nearest `coal-rock` C, when there is one; and otherwise what any
+  other keeper says.
 - **A keeper at a stall.** A keeper whose `kind` is a stall kind, and who
   stands within **3** tiles (Chebyshev) of a `stall` of that kind, names the
   shelf: every item that stall sells, in table order, as `a`/`an` and the item
@@ -12525,11 +12541,14 @@ citizen is a **newcomer** when their standing is under **30**.
   newcomer the lumber stall's keeper adds the trees line, the delve stall's the
   iron line and the fisher's the fish line, each without its tool sentence, and
   the arms, armour and bows keepers add the goblins line; each after one space.
+  Between the shelf and that line, to a newcomer, stands `<keep K>`.
 - **Any other keeper**, to a newcomer, says the line for their `kind`:
   trees for drover, shepherd, sawyer, beekeeper and lumber; iron for quarrier,
   collier, delver and delve; fish for innkeeper, brewer, miller and fisher;
-  coin for banker and merchant; goblins for watchman, mourner, arms, armour and
-  bows. If that line has nothing to name, or the keeper's kind has no line, or
+  coin for banker; flags for merchant; goblins for watchman, mourner, arms, armour and
+  bows. A mourner adds, after their line, ` Bones can be laid to rest beside an
+  ossuary, and that is mourning: <where O>.` for the nearest `ossuary` O, when
+  there is one. If that line has nothing to name, or the keeper's kind has no line, or
   the citizen is not a newcomer, the keeper says entry
   `(tick + node.x + node.y) mod 3` of: `Keep well.`, `Mind the step.`,
   `Been here since the founding, and I will be here after you.`
@@ -12540,17 +12559,38 @@ item on stall kind K's shelf: `The axe man` / `The delver` / `The fisher`
 `, the price, ` gold`, then `, <where S>` for the nearest stall of kind K if
 there is one, and `.`:
 
+`<keep K>` is nothing at all unless the founding has a `transmuteWhere`, K is
+neither `bows` nor `lumber`, the citizen neither holds nor carries a `staff`, `wand`,
+`heartwood-staff` or `goo-staff`, their gold is at least the staff's price P,
+and their gold less the cheapest price on K's shelf is under P. Then it is
+` Keep P gold for a staff first: it is what turns a thing into coin, and no
+keeper buys.`
+
+`<log staff>` is nothing at all unless the founding has a `transmuteWhere` and
+the citizen neither holds nor carries one of those four. Then it is ` A log can
+be shaped into a staff, and a staff in hand turns a thing into coin.`
+
 - trees, from the nearest `tree` node T: `Trees an axe will take: <where T>.`
-  then ` <tool lumber>`.
+  then ` <tool lumber><log staff>`. The lumber stall's own keeper leaves out the
+  tool sentence and keeps `<log staff>`.
 - iron, from the nearest `iron-rock` node T: `There is iron <where T>.` then
-  ` It wants a pickaxe. <tool delve>`.
+  ` It wants a pickaxe. <tool delve><keep delve>`.
 - fish, from the nearest `fishing-spot` node T: `The fish rise <where T>.` then
-  ` It wants a rod. <tool fisher>`.
+  ` It wants a rod. <tool fisher><keep fisher>`.
 - goblins, from the nearest living goblin G: `Goblins, <where G>. They will
   fight you with whatever you have, and that is how you learn.`
+- flags, from the nearest entry M of `state.markers` that is not over water, or
+  the nearest of all when every one of them is. M is **over water** when, with
+  `dx`, `dy` the difference from the node and `n = max(|dx|, |dy|)`, any tile
+  `(node.x + floor((2 i dx + n) / 2n), node.y + floor((2 i dy + n) / 2n))` for
+  `i` from 1 to `n - 1` is water (7dz):
+  `A survey flag stands
+  <where M>. Walk to it and stand on it, and it is counted to your wayfaring.
+  It wants no tool, and the far ones count for more.`
 - coin: `You carry N gold. ` (or `You carry no coin. ` when N is 0), then
-  one of the following. `<tool bows staff>` is `<tool bows>` naming the staff
-  and its price rather than the first item on the shelf. `<towns>` is `, in any
+  one of the following. `<either>` is `<tool bows>` naming the staff
+  and its price rather than the first item on the shelf, then ` Or a log can be
+  shaped into one.` `<towns>` is `, in any
   town but `, the generator's name for the place at the centre of the spawn
   city's rectangle (or `the one you woke in` when it names none, or names a
   country), then ` and in the wilds.`
@@ -12559,19 +12599,20 @@ there is one, and `.`:
   - when the citizen holds or carries a `staff`, `wand`, `heartwood-staff` or
     `goo-staff`: `With a staff in hand, anything with a price can be turned
     into coin<towns>`
-  - when N is at least the staff's price: `<tool bows staff>`, then ` With it
+  - when N is at least the staff's price: `<either>`, then ` With it
     in hand, anything with a price can be turned into coin<towns>`, then
     ` Even a goblin's bones have a price.`
   - otherwise: `Until you hold a staff, what you gather is worth what another
-    citizen will give for it. ` then `<tool bows staff>`.
+    citizen will give for it. ` then `<either>`.
 
-  The staff comes first because the axe alone is a dead end: no keeper buys,
-  so a newcomer who spends twenty of their twenty-two on a hatchet holds logs
-  nobody alone can turn into coin. A staff leaves ten, and the bones of a
-  goblin fought bare-handed are priced.
+  The staff comes first because no keeper buys: a newcomer whose coin went on
+  seeds, a rod or a dagger holds nothing that they alone can turn into coin. A
+  staff bought leaves ten, and the bones of a goblin fought bare-handed are
+  priced; or an axe is bought, and the first log is the staff.
 
 "Nearest" is by Chebyshev distance from the node spoken to; ties go to the
-lower id by string comparison.
+lower id by string comparison. A marker's id, for this purpose, is its index in
+`state.markers`, written in four digits.
 
 ### 63b. Where, and never how far
 
@@ -16096,6 +16137,15 @@ beside them. It obeys the flight rule the same as any other step, by the
 same line: a step clears your action, so a follower who is carried into
 reach cannot also swing that interval. A pursuer who moves cannot swing --
 that is true of feet, whoever chose the direction.
+
+The step is the straight one if a walker could take it. If not, the follower
+tries the two tiles either side of that line: with the leader off at a slant,
+the longer way first and then the shorter; with the leader dead ahead, the
+slant to the greater coordinate and then to the lesser. The first a walker
+could take is taken, and if none can be, the follower stands. "A walker could
+take" is the whole of the walking rule, crossings included: nobody is carried
+over a ford or a rockfall that would refuse them alone. Followers step in id
+order.
 
 It breaks by itself when the following stops making sense: they are gone,
 they are dead, or they are further off than you can see. It does NOT break

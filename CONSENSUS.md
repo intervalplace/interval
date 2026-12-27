@@ -1,6 +1,6 @@
 # Interval Consensus Specification v1.10 (Byzantine Safety Upgrade)
 
-*Release 1.0.6, protocol spec v1.05, rules hash `ad07c4c9f1e6828d`…`*
+*Release 1.0.6, protocol spec v1.05, rules hash `f5c140944e5e5cff`…`*
 
 **Certified Interval Bundles, the agreement protocol for authoritative worlds.**
 

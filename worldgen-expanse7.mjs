@@ -2742,14 +2742,17 @@ const _loneMemo = new Map()
 // guesses rather than measurements: I could not look at the world without a
 // five-minute round trip.
 //
-// The list is a pure function of the genesis, so it is built once. And since
-// every entry is a single tile, the lookup is a Set of 'x,y' rather than a scan.
+// The list is a pure function of the genesis, so it is built once, and the
+// lookup is a Set of 'x,y' rather than a scan. Every entry is a single tile BUT
+// ONE: the Lantern's room is 5x3, and read as its first corner it was one square
+// of boards in the snow with the hearth standing on grass beside it.
 export function loneRoomTiles(g) {
   const k = g.genesisSeed + ':' + g.worldW + 'x' + g.worldH
   let hit = _loneMemo.get(k)
   if (!hit) {
     hit = new Set()
-    for (const [x, y] of loneRooms(g)) hit.add(x + ',' + y)
+    for (const [x, y, w, h] of loneRooms(g))
+      for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) hit.add((x + dx) + ',' + (y + dy))
     _loneMemo.set(k, hit)
   }
   return hit
@@ -3151,10 +3154,15 @@ export function spawnDry(g) {
       if (ch !== '.' && ch !== '@') return false
       return !isWater(g, x, y) && !onRidge(g, x, y) && !onBarrow(g, x, y)
     }
+    // BESIDE THE FOUNTAIN, not at the drawing's middle. The middle was bare
+    // stone with the fountain and every keeper just off the edge of the glass,
+    // so the first thing anybody saw of the island was an empty square.
+    const fy = rows.findIndex((r) => r.includes('U'))
+    const sx = fy < 0 ? a.x : x0 + rows[fy].indexOf('U') + 2, sy = fy < 0 ? a.y : y0 + fy
     for (let rad = 0; rad < Math.max(pw, ph); rad++)
       for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue
-        if (openHere(a.x + dx, a.y + dy)) return { x: a.x + dx, y: a.y + dy }
+        if (openHere(sx + dx, sy + dy)) return { x: sx + dx, y: sy + dy }
       }
   }
   // the capital refused every tile of its own plaza: fall back to the old
@@ -4958,14 +4966,36 @@ export function buildWorld(genesis) {
       const em = ss.find((t) => t.tag === 'eastmere')
       if (isle && em) {
         // the isle's quay, on its western shore facing home
+        //
+        // AND OFF THE DRAWING, WITH A WAY INLAND. The Chalk Barrow is drawn on
+        // this isle after the boat is seated, and on the stranger's island its
+        // fence came down between the landing and everything else: one tile of
+        // shingle, a chest in plain sight, and no way to it but back.
+        const drawn = (x, y) => placeSeatsOf(g).some((P) => x >= P.x0 && y >= P.y0 && x < P.x0 + P.w && y < P.y0 + P.h
+          && P.rows[y - P.y0][x - P.x0] !== '~')
+        const pans = new Set()
+        const open = (x, y) => inB(x, y) && !isWater(g, x, y) && !blockedAt(g, x, y) && free(x, y) && !drawn(x, y) && !pans.has(x + ',' + y)
+        // how much of the isle a citizen stepping ashore here can walk, by the
+        // four straight ways only
+        const inland = (at) => {
+          const seen = new Set([at[0] + ',' + at[1]]), q = [at]
+          for (let i = 0; i < q.length && q.length < 60; i++)
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const x = q[i][0] + dx, y = q[i][1] + dy, k = x + ',' + y
+              if (!seen.has(k) && open(x, y)) { seen.add(k); q.push([x, y]) }
+            }
+          return q.length
+        }
         let put2 = null
-        for (let dx = -isle.rx; dx <= 0 && !put2; dx++)
-          for (let dy = -3; dy <= 3; dy++) {
-            const x = isle.x + dx, y = isle.y + dy
-            if (!inB(x, y) || isWater(g, x, y) || blockedAt(g, x, y) || !free(x, y)) continue
-            put2 = [x, y]; break
-          }
+        for (const reach of [3, isle.ry])
+          for (let dx = -isle.rx; dx <= isle.rx && !put2; dx++)
+            for (let dy = -reach; dy <= reach; dy++) {
+              const x = isle.x + dx, y = isle.y + dy
+              if (!open(x, y) || !open(x, y + 1) || !open(x + 1, y) || inland([x, y]) < 60) continue
+              put2 = [x, y]; break
+            }
         if (put2) {
+          for (const [dx, dy] of [[0, 0], [0, 1], [1, 0]]) pans.add((put2[0] + dx) + ',' + (put2[1] + dy))
           put('ferry-whiting', 'ferry', put2[0], put2[1], {})
           put('whiting-sign', 'signpost', put2[0], put2[1] + 1,
             { text: 'Whiting Isle, the boat home' })
@@ -4980,13 +5010,14 @@ export function buildWorld(genesis) {
           // with nothing behind it, and there is one such place.
           let sp = 0
           // and not on a place's drawing, which clears its own footprint later
-          // and took three of the five pans on the half-size island
-          const placeAt = (x, y) => placeSeatsOf(g).some((P) => x >= P.x0 && y >= P.y0 && x < P.x0 + P.w && y < P.y0 + P.h
-            && P.rows[y - P.y0][x - P.x0] !== '~')
+          // and took three of the five pans on the half-size island; nor where
+          // a pan would shut the landing in
           for (let dx = -4; dx <= 4 && sp < 5; dx++) for (let dy = -3; dy <= 3 && sp < 5; dy++) {
             const x = put2[0] + dx, y = put2[1] + dy
-            if (!inB(x, y) || isWater(g, x, y) || blockedAt(g, x, y) || !free(x, y) || placeAt(x, y)) continue
+            if (!open(x, y)) continue
             if (Math.abs(dx) + Math.abs(dy) < 2) continue
+            pans.add(x + ',' + y)
+            if (inland(put2) < 60) { pans.delete(x + ',' + y); continue }
             put('saltpan-' + sp, 'salt-pan', x, y, {}); sp++
           }
           put('whiting-keeper', 'keeper', put2[0] + 1, put2[1],

@@ -1,7 +1,7 @@
 # Interval. Testing & Freeze Evidence
 
 Release 1.0.6, protocol spec v1.05, consensus spec v1.10, rules hash
-`ad07c4c9f1e6828d…`.
+`f5c140944e5e5cff…`.
 
 This document states exactly what is tested, with what inputs, for how
 long. Coverage is **finite and enumerated**, the claims below are about
@@ -10,13 +10,16 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 760 tests across:
+`node --test test/*.test.mjs`, 773 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes
   home from the Wilds even from a beast, a beast may take a gambit and dies
   the ordinary death, every gambit rests the arm longer than a swing, and
-  bones are laid to rest beside an ossuary and nowhere else.
+  bones are laid to rest beside an ossuary and nowhere else. And that every
+  boat lands somewhere a citizen can walk on from: Whiting Isle's landing was
+  once fenced in by a barrow drawn after it. And that a citizen who has fallen
+  in behind another walks round a post in the way.
 - `midwinter.test.mjs`, §64: the midwinter fire gives the first winter's
   keepsake and writes the winter down, once a winter, never to a key without
   standing, nothing outside 1 December to 10 January or after ten winters, a
@@ -426,7 +429,8 @@ possible executions.
   It skips where there is no second engine to ask.
 - `mourning.test.mjs` (§5m), what a dying citizen keeps, through the real death
   site rather than a faked `health = 0`: nothing below seventy, the dearest
-  priced thing at seventy, the two dearest at mastery. All three were [] for
+  priced thing at seventy, the two dearest at mastery, and a newcomer below fifty
+  in everything keeps their dearest tool. All three were [] for
   every citizen in every world until `skills.prayer` was corrected to
   `skills.mourning`.
 - `light.test.mjs` (§7dq), what counts as carrying a light, as a table: the

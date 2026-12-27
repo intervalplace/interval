@@ -1866,7 +1866,8 @@ test('the bank and the counter open a list, like the stall does', () => {
   const store = branch('store')
   assert.ok(/chooseAction\(/.test(store), 'the counter still answers with a sentence')
   assert.ok(/do: 'consign'/.test(store), 'nothing at the counter seals a consignment')
-  assert.ok(/do: 'deliver'/.test(store), 'nothing at the counter discharges one')
+  assert.ok(/kind: 'dischargeall'/.test(store), 'nothing at the counter discharges one')
+  assert.ok(/intent\?\.kind === 'dischargeall'\)[\s\S]{0,400}do: 'deliver'/.test(code), 'and the errand delivers nothing')
 })
 
 // §7ec: A FLOOR DOES NOT FRAY.
@@ -2449,6 +2450,17 @@ test('a fire arrow burns, on the string and in the air', () => {
   assert.match(win, /if \(o\.fireNocked\) \{/, 'a drawn bow shows no fire on the head')
 })
 
+// A patch carries the zones around one citizen, so a window that counts its own
+// copy counts neighbours: a newcomer at the fountain of a busy world was told
+// that one citizen was awake in it.
+test('the window is told how many people there are, and does not count them', () => {
+  const srv = fs.readFileSync(path.join(root, 'serve.mjs'), 'utf8')
+  assert.match(srv, /type: 'souls', awake, of: folk\.length/, 'the node says it')
+  assert.match(win, /if \(m\.type === 'souls'\) \{ theSouls = m; return \}/, 'and the window takes it')
+  for (const line of win.split('\n').filter((l) => /Object\.keys\(s\.players[^)]*\)[^\n]*\.length/.test(l)))
+    assert.match(line, /theSouls/, 'counted from the copy it holds: ' + line.trim())
+})
+
 // §7dq-iii/iv: THE DARK, AND THE LIGHT A CITIZEN CARRIES.
 //
 // The engine has said since the Smother was written that "the cave is dark,
@@ -2681,7 +2693,7 @@ test('the farm plot answers the right button, not just the left', () => {
   // a grown row pulled, a row still coming on only looked at (§7y)
   assert.match(body, /if \(!sownR && seedR !== -1\) opts\.push/,
     'the plot offers to sow a row that is already sown, or with no seeds')
-  assert.match(body, /if \(sownR && elR >= 1200\) opts\.push/,
+  assert.match(body, /if \(sownR && cropStage\(elR\) === 3\) opts\.push/,
     'the plot offers to pull a crop that is not grown')
 })
 
@@ -2926,4 +2938,20 @@ test('a citizen is told their own closing time, and why nothing they press works
   assert.match(send, /if \(stoodDown\(\)\)[^\n]*feed\(/, 'a refused press says so')
   assert.match(win, /world = s\n  tellClosing\(s\)/, 'and it is told as the day runs out')
   assert.match(win, /closing time in \\d\+ minutes\\\.\$\| stands down/, 'and nobody is told anybody else\'s')
+})
+
+// Two newcomers met at the fountain and were the same person twice: the gate
+// had stopped asking for a face and the window went on sending number nought.
+test('a newcomer wears the face they were born with', () => {
+  const win = fs.readFileSync(path.join(root, 'window-web.html'), 'utf8')
+  assert.match(win, /let pickLook = null\n/)
+  assert.match(win, /do: 'set_look', look: pickLook \?\? bornLook\(\)/)
+})
+
+// They walked to Millbrook in file, and the one behind could not leave: only a
+// press on bare ground let go, and a press on a stall or the little map did not.
+test('any errand at all ends a follow', () => {
+  const win = fs.readFileSync(path.join(root, 'window-web.html'), 'utf8')
+  const step = win.slice(win.indexOf('function stepToward('))
+  assert.match(step.slice(0, 1200), /if \(me\.following\) \{[\s\S]*do: 'unfollow'/)
 })

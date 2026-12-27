@@ -123,6 +123,29 @@ for (const file of IN_SERVICE) {
   })
 }
 
+// AND THE BARE NUMBERS. The window went on asking 1200 ticks of a crop after
+// the engine came down to 720: a farmer stood eight minutes over a ripe row and
+// was told it was flowering. Any number the two files give the same NAME has to
+// be the same number.
+test('every number a window names after one of the engine\'s is that number', () => {
+  const numbers = (file) => {
+    const out = new Map()
+    for (const line of fs.readFileSync(path.join(root, file), 'utf8').split('\n')) {
+      if (!/\bconst\b/.test(line) || /^\s*\/\//.test(line)) continue
+      for (const m of line.matchAll(/\b([A-Z][A-Z0-9_]{2,})\s*=\s*(-?[\d_.]+(?:\s*\*\s*[\d_]+)*)\s*(?=[,;\/ ]|$)/g))
+        out.set(m[1], m[2].replace(/_/g, '').split('*').reduce((a, b) => a * Number(b), 1))
+    }
+    return out
+  }
+  const law = numbers('engine.js')
+  const faults = []
+  for (const file of IN_SERVICE)
+    for (const [name, n] of numbers(file))
+      if (law.has(name) && law.get(name) !== n) faults.push(`${file} ${name}: ${n}, and the engine says ${law.get(name)}`)
+  assert.ok(law.has('GROW_TICKS_RIPE') && numbers('window-web.html').has('GROW_TICKS_RIPE'), 'the crop is still among them')
+  assert.deepEqual(faults, [])
+})
+
 // AND THE WINDOWS THAT ARE NOT GUARDED ARE NAMED.
 //
 // If one of these is ever brought back into service, move it into IN_SERVICE

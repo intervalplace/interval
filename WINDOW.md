@@ -832,3 +832,127 @@ for. A thing lifted off the ground is not announced as if it had been made.
   not shown. The world refuses a spent citizen in silence, so the window must
   not.
 - **Coming back within a few seconds is not a first waking.**
+- **The fountain's own button saves the copy it speaks of.** It read "Save a
+  copy of yourself before you cross" and could not be pressed.
+- **A citizen who has saved their copy is not told to save it.** They are told
+  what a fresh one is for.
+- **A deed left out of a menu for a reason of place has its reason in the
+  look.** Turning a thing to gold wants a bank within reach, or the Wilds; a
+  town's wall reaches further than its bank does.
+- **Head, body and leg armour is worn; a weapon or a shield is wielded.**
+- **A survey flag stands on the little map**, and pulling one up is said.
+- **Coming to a town or a named place for the first time is said, once**, for
+  each citizen in each world: "You come to Thornbury." A town also says which
+  stalls keep there, and whether it holds the island's anvil or its furnace.
+  There is so little of each that walking past one unknowing is a real loss.
+- **A death is said as a death**: the waking comes first, and neither the hurt
+  it undid nor the border it crossed is announced beside it.
+- **The feed ends at its last line**, however tall the panel is made, and the
+  line a newcomer needs first is the last one said to them.
+- **A citizen who has not earned a name speaks under the one their key gives**,
+  the same one their panel and their nameplate use. The node signs such a line
+  with six characters of the key, and a newcomer's first hello read as that.
+- **A crop is drawn at the stage the engine has it at.** The window's own count
+  ripened it late.
+- **Beasts and wares are named with spaces** in the feed and the menus alike.
+- **Snow lies in smooth drifts** and not in squares.
+- **A refused unmaking says it was the place**, when it was the place, and one
+  lost to another deed in the same interval is asked for again before the
+  citizen is told anything.
+- **"Put these on the string" is offered when there are two kinds to choose
+  between**, and not to a citizen with one.
+- **No line sends a citizen for a tool the world does not have.** Logs and bones
+  are worked with the hands; two of the looks spoke of a knife.
+- **The talk is never pushed off the screen by a table.** The pack's box gives
+  up its empty board to a trade or an open vault first.
+- **A coin box is picked up whole when pressed**, so typing 5 makes five.
+- **A finished trade is told from both sides**: what was given and what came.
+  A gift is a trade like any other.
+- **Only a master is offered an apprentice.**
+- **A follow that ends by itself is said.** The world ends it when the leader is
+  out of sight; the one following is told whom they lost.
+- **Speech over a head is broken into short lines, edged in ink and kept inside
+  the glass**, and a longer line stays up longer. On a phone one long line began
+  and ended off the screen.
+- **A bite taken too soon after the last is answered.** The world refuses it in
+  silence, and the window had said it was eaten.
+- **Being asked to trade is said in the talk and heard**, not only drawn.
+- **A finger hovers over nothing.** The name of the last thing touched is taken
+  down when the finger is lifted.
+- **A counter seals the goods or the whole pack**, whichever is asked. The only
+  offer had been everything, bow and staff with the logs, and what is discharged
+  at the far end is gone.
+
+A HAND THAT IS FULL IS EMPTIED AND THEN FILLED, whatever the feet are doing.
+Taking up a bow with a shield raised is two deeds, and the second waited for a
+citizen standing idle: press the bow, walk to the butts, and they were shot at
+with a hatchet. The second goes as soon as the hand is free.
+
+A PRESS ON THE GROUND STOPS A FIGHT THAT HAD NOT BEGUN. Press a butt and then,
+within the same interval, the ground: nobody was at work when the ground was
+pressed, so nothing was stopped, and the walk waited behind a fight with a
+thing that never falls. The walk is the later word and wins. The other way
+round, a blow or an axe in reach ends the walk it interrupts, which used to be
+taken up again when the goblin fell.
+
+A LEG THAT COUNTS IS SAID, in the log and with a sound, as well as in the bar.
+
+THE NAME UNDER THE PACK GOES WITH THE THING. A finger has no hover to leave,
+so the last thing touched stayed named there after it was eaten or put down.
+
+THE WALK IS ASKED FOR UNTIL IT IS GIVEN. The stop that frees the feet can be
+lost: an interval takes one deed from a citizen, and the blow pressed before it
+may be the one. So while a walk waits behind work the stop goes again every
+second interval. In Nought the window queues one deed an interval as well: two
+signed for the same one are a forked pair and both were being dropped, so a
+butt pressed and then the ground did neither.
+
+THE FIRST LINE SAYS WHO IS NEAREST. "Talk to them", it said, on an empty square:
+the drover stood two tiles past the edge of the picture. It names the nearest
+keeper now, and the way.
+
+A HAULER STANDING BESIDE THE COUNTER IS COUNTED. A leg is counted on a deed, and
+a citizen who had walked there and stopped had none to give. The window files
+the smallest one for them. The goods are taken off in one press, "discharge
+everything", and it is offered only where the road ends: offered at every
+counter it was refused at all of them but the last.
+
+THE CARD AT THE FOUNTAIN READS THE CLOCK. Once the wait is served it says "You
+can cross now" and no longer counts five minutes that have passed.
+
+A NEWCOMER WEARS THE FACE THEY WERE BORN WITH. The gate stopped asking for a
+face and the window went on sending number nought, so two strangers who met at
+the fountain were the same person twice. The face comes from the citizen's own
+key until they choose another at the looking glass. The coats were eight near
+blacks; they are dyes now: russet, madder, moss, plum, woad, weld, undyed wool
+and slate.
+
+ANY ERRAND ENDS A FOLLOW. A follower who pressed a stall, a beast or the little
+map was dragged back by the one in front and told something was in the way. The
+first step of any errand lets go and says so, and while a citizen follows, the
+status line says who they are walking behind.
+
+A PICKUP IS SAID WHEN IT IS IN THE PACK. Two citizens reaching for one sack
+both read "You pick up the bones", and one of them had none. The loser is told
+that somebody else had it first. A pile under somebody's feet is on their menu,
+at the top, above trading with them. On a shared tile your own citizen is drawn
+on top, so nobody loses themselves behind a stranger.
+
+A TRADE WITH NOTHING ON EITHER SIDE CANNOT BE SETTLED, and a settled one says
+how many of each thing changed hands.
+
+THE NODE SAYS HOW MANY PEOPLE THERE ARE. A patch carries only the zones around
+a citizen, so a window that counted its own copy was counting its neighbours.
+The door, the strip over the practice world and the first line in Tallyholm
+all read the node's `souls` message now, and fall back to the count of what
+is held only when a node does not send it.
+
+A PRESS ON A WALL IS A DIRECTION. A left press on a wall, a stake or ground
+nobody can stand on walks to the open tile nearest it, as a press on the
+little map does. The sentence about the wall is for a citizen already there.
+
+A KEEPER IS NOT CALLED HE OR SHE. The world does not say, and the figure drawn
+at the stall may be either, so a keeper's line is written without the word.
+
+TALK CARRIES TWO TILES, SO A PRESS ON A KEEPER WALKS TO WITHIN TWO TILES. It
+does not ask for a tile beside them: a keeper behind a stall may have none.

@@ -91,11 +91,18 @@ test('at mastery the two dearest do', () => {
 
 // §6c-iii: AND THE NEWLY ARRIVED KEEP ONE THING. A newcomer spends twenty of
 // twenty-two gold on a hatchet; if one death took it they had no way to earn
-// another alone. Under standing thirty the dearest priced thing comes home.
+// another alone. With no standing for a name, the dearest priced thing comes home.
 test('a newcomer keeps their dearest priced thing, and only that', () => {
   const w = worldWith(null)
   const b = w.players[bob.playerId]
   b.inventory[0] = { item: 'iron-hatchet', qty: 1 }
   b.inventory[1] = { item: 'logs', qty: 1 }
   assert.deepEqual(killBob(w), ['iron-hatchet'], 'the hatchet comes home and the logs do not')
+  // one haul round three counters teaches fifteen levels of wayfaring, and it
+  // used to end the keeping in the middle of a first evening
+  const h = worldWith(null)
+  h.players[bob.playerId].skills.wayfaring = E.XP_TABLE[20]
+  h.players[bob.playerId].skills.woodcraft = E.XP_TABLE[8]
+  h.players[bob.playerId].inventory[0] = { item: 'iron-hatchet', qty: 1 }
+  assert.deepEqual(killBob(h), ['iron-hatchet'], 'and one long haul does not make a settled citizen')
 })
