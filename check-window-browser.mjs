@@ -52,9 +52,11 @@ const page = fs.readFileSync(PAGE, 'utf8')
 const WIN = fs.readFileSync(process.env.CHECK_WINDOW || path.join(HERE, 'window-web.html'), 'utf8')
 const headAt = WIN.indexOf('<head>') + 6
 const p0 = page.indexOf('<head>') + 6
-const BEFORE = page.slice(p0, page.indexOf(WIN.slice(headAt, headAt + 120), p0))
+const p1 = page.indexOf(WIN.slice(headAt, headAt + 120), p0)
+const BEFORE = page.slice(p0, p1)
 const a = page.lastIndexOf('<script>\n  // THE SWEEP DRIVES ITSELF')
-if (!BEFORE || a < 0) { console.log('the island page has changed shape; run with --rebuild'); process.exit(1) }
+// NOT FOUND IS -1, and a slice to -1 is the whole page: every script ran twice
+if (p1 < 0 || !BEFORE || a < 0) { console.log('the island page has changed shape; run with --rebuild'); process.exit(1) }
 const AFTER = page.slice(a, page.lastIndexOf('</body>'))
 const live = path.join(OUT, 'browser-live.html')
 fs.writeFileSync(live, WIN.replace('<head>', '<head>' + BEFORE).replace('</body>', AFTER + '</body>'))

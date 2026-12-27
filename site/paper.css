@@ -668,3 +668,20 @@ tr.mine td:nth-child(2) { color: var(--bk-brown); }
 @media (max-width: 360px) {
   nav.stone a { font-size: 9px; letter-spacing: .3px; padding: 0 4px; }
 }
+
+/* ---- THE FRONT PAGE'S PICTURE, SET AS A PLATE ----
+ *
+ * One picture of the world, framed with the book's own hairline and given a
+ * caption, the way the book sets an illustration. */
+.early { text-align: center; margin: 0 0 30px; }
+.early .playsub { margin-top: 10px; }
+.plate { margin: 0 0 30px; }
+.plate img { display: block; width: 100%; height: auto; box-sizing: border-box;
+  border: 1px solid var(--bk-brown); padding: 5px; }
+.plate figcaption { margin-top: 9px; text-align: center; font-style: italic;
+  font-size: 13.5px; color: var(--bk-quiet); }
+
+/* With no node answering, a page says so once. The numbers and tables it
+ * would have filled are put away instead of standing there empty. */
+body.world-away .cover .tick, body.world-away .cover .stats, body.world-away .cover .worldid,
+body.world-away #finder, body.world-away #picker, body.world-away #board ~ * { display: none; }

@@ -50,6 +50,9 @@ document.body.insertAdjacentHTML('afterbegin', `
 // answers, even with a refusal, has answered: a post the board refused must
 // not be sent again somewhere else.
 const SITE_NODES = []
+// What a page says when no node answers. It is read by a visitor, who has no
+// node and cannot start one, so it does not ask them whether theirs is on.
+const WORLD_AWAY = 'The world cannot be reached just now. Try again in a little while.'
 function intervalNodes () {
   const out = []
   const q = new URLSearchParams(location.search).get('node')

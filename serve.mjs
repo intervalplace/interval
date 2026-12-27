@@ -999,7 +999,7 @@ const PAGES = { '/': 'index.html',
                 '/manual': 'manual.html', '/standings': 'standings.html',
                 '/board': 'board.html',
                 '/windows': 'windows.html', '/shop': 'shop.html',
-                '/map': 'map.html', '/marks': 'marks.html' }
+                '/map': 'map.html' }
 const MIME = { html: 'text/html', css: 'text/css', js: 'text/javascript',
                png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp',
                svg: 'image/svg+xml', ico: 'image/x-icon',

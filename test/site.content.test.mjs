@@ -123,7 +123,7 @@ test('no page sells the world by comparison', () => {
   }
 })
 
-test('the door is on the homepage, and it comes after the argument', () => {
+test('the door is under the opening lines, and again after the argument', () => {
   const i = read('index.html')
   assert.match(i, /class="playbtn"/)
 
@@ -136,12 +136,17 @@ test('the door is on the homepage, and it comes after the argument', () => {
   // window being official. A confident button followed by three qualifications
   // reads less confident than no button at all.
   //
-  // So the door is at the bottom now, after the comparison and after the list
-  // of what this world is NOT. By then a reader has a reason to walk through
-  // it. The page still opens with the world's own tick, which proves it is
-  // running without asking anybody to click anything.
-  assert.ok(i.indexOf('Every other world') < i.indexOf('playbtn'),
-    'the argument comes first, then the door')
+  // So it went to the bottom, after the whole argument, and that had a fault of
+  // its own: somebody who wanted in had to scroll past all of it to find out
+  // there was a door. There are two now. The first comes AFTER the lines that
+  // say what this is, so nobody is asked before they are told, and it carries
+  // one short line and no qualifications. The second is where it was, for a
+  // reader who wanted the argument first.
+  const lede = i.indexOf('class="lede"'), argument = i.indexOf('Every other world')
+  const first = i.indexOf('class="playbtn"'), last = i.lastIndexOf('class="playbtn"')
+  assert.ok(lede > 0 && lede < first, 'what it is comes first, then the door')
+  assert.ok(first < argument, 'a door before the argument')
+  assert.ok(argument < last, 'and a door after it')
 
   // AND THE FIRST THING OFFERED IS THE ONE WITH NO COST. The download was on
   // top, which put the macOS-only, several-hundred-megabyte option in front of
@@ -394,7 +399,7 @@ test('every page the router offers loads only assets that are on disk', () => {
   const src = fs.readFileSync(path.join(root, 'serve.mjs'), 'utf8')
   const block = src.slice(src.indexOf('const PAGES = {'), src.indexOf('const MIME'))
   const pages = [...block.matchAll(/'([a-z-]+\.html)'/g)].map((m) => m[1])
-  assert.ok(pages.length >= 8, `found ${pages.length} routed pages`)
+  assert.ok(pages.length >= 7, `found ${pages.length} routed pages`)
   const missing = []
   for (const f of new Set(pages)) {
     const p = path.join(root, 'site', f)
