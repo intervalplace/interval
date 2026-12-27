@@ -3031,7 +3031,7 @@ test('a citizen has two hands, and the shield is over the mantle', () => {
   // was raised to cast, which made three; and the mantle covered the shield
   const at = (s) => { const i = win.indexOf(s); assert.ok(i > 0, 'no ' + s); return i }
   assert.ok(at("o.anim !== 'fight' && o.anim !== 'cast' && !o.shooting && !busy9"), 'a busy arm carries as well')
-  assert.ok(at('mantle9(true); offHand9()') > at('if (!o.cape) offHand9()'), 'the mantle covers the shield')
+  assert.ok(at('mantle9(true); offArm9()') > at('if (!o.cape) offArm9()'), 'the mantle covers the shield')
 })
 
 test('the citizen in the worn tab only stands', () => {

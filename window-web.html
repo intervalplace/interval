@@ -673,11 +673,12 @@ let RES = 1
 // default opened to about eighteen tiles wide, and the citizen can choose.
 //
 // Eighteen tiles drew every citizen and creature small enough that a fight
-// was hard to read, so the default is now 'near', about eleven tiles wide,
-// and the whole scale moved in with it. The wide views stay a press away.
+// was hard to read, so the default went in to 'near', about eleven tiles. They
+// are drawn far better than they were then and a fight reads from further off,
+// so it is 'wide' now, eighteen again. The near views stay a press away.
 const ZOOM_STEPS = [1.55, 1.25, 1.00, 0.78, 0.60]
 const ZOOM_NAMES = ['close', 'near', 'open', 'wide', 'far']
-let zoomIx = 1                     // 'near': ~11 x 8 tiles
+let zoomIx = 3                     // 'wide': ~18 x 15 tiles
 let ZOOM = ZOOM_STEPS[zoomIx]
 let ZR = ZOOM * RES
 const TILE = 40
@@ -8117,7 +8118,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b211'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b212'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9866,6 +9867,24 @@ const blowAt = (b, g = BLOW_GUARD) => {
   return 1 + (g - 1) * (k * k * (3 - 2 * k))
 }
 const splats = []     // { x, y, amount, at } damage made visible
+// what citizens swung at this interval and did not hurt, as [kind, id]. The arm
+// was spent (`lastSwing` moved) and the target's health did not fall. A meal
+// and a mending spend the arm as well, and those are told by the citizen's own
+// health going up or by when they last ate.
+function citizensMissed(prev, s) {
+  const out = []
+  for (const [pid, p] of Object.entries(s.players ?? {})) {
+    const o = prev.players?.[pid]
+    if (!o || (p.lastSwing ?? -9) < s.tick || p.lastSwing === o.lastSwing) continue
+    if (p.lastAte === s.tick || p.hp > o.hp) continue
+    const act = p.action ?? o.action
+    const mob = act?.type === 'attack', id = mob ? act.mobId : act?.type === 'attackp' ? act.targetId : null
+    const was = (mob ? prev.mobs : prev.players)?.[id], q = (mob ? s.mobs : s.players)?.[id]
+    if (!was || !q || !(q.hp > 0) || q.hp < was.hp) continue
+    out.push([mob ? 'mob' : 'player', id])
+  }
+  return out
+}
 const effects = []    // { kind, x, y, at } rites and works made visible
 // what each deed looks like from across a clearing. Only kinds this window can
 // actually draw: inventing one here is a silent no-op, and the deeds people
@@ -11832,6 +11851,12 @@ function _onState(s, worldId, local) {
         if ((prev.mobs?.[mid]?.lastSwing ?? -9) === s.tick) continue
         splats.push({ x: me2.x, y: me2.y, me: true, amount: 0, at: performance.now() + BLOW_ANSWER * TICK_MS })
       }
+    }
+    // AND A CITIZEN'S OWN, which were never said: whoever swung at a beast and
+    // found nothing saw an arm go through it and no word about why.
+    for (const [tk, id2] of citizensMissed(prev, s)) {
+      const q2 = tk === 'mob' ? s.mobs[id2] : s.players[id2]
+      splats.push({ x: q2.x, y: q2.y, me: tk === 'player' && id2 === myId, amount: 0, at: lands })
     }
   }
   if (!entered) updateGate(s, worldId)
@@ -15061,7 +15086,16 @@ function drawCitizen(X, Y, o) {
     cx.save(); cx.translate(X + 20 - F * 8.2, Y + 22.6 + swing); cx.scale(F, 1); gearShape(cx, o.shield, now); cx.restore()
   }
   }
-  if (!o.cape) offHand9()
+  // and it goes with the arm it is on. A thing at the hip hangs from the belt
+  // and a pole is kept upright, so those two do not turn with the arm.
+  const offArm9 = () => {
+    const r9 = walking && !/^(horn|sleigh-bell)$/.test(o.shield ?? '') ? step * 0.2 : 0
+    cx.save()
+    if (/^(midwinter-lantern|singers-star)$/.test(o.shield ?? '')) cx.translate(-7.7 * Math.sin(r9), 0)
+    else { const sx9 = X + 20.5 - F * 6.8; cx.translate(sx9, Y + 17); cx.rotate(r9); cx.translate(-sx9, -Y - 17) }
+    offHand9(); cx.restore()
+  }
+  if (!o.cape) offArm9()
   // tool arm + tool
   const ax = X + 18.5 + F * 6.5, ay = Y + 17
   cx.save()
@@ -15270,10 +15304,13 @@ function drawCitizen(X, Y, o) {
     // fault is three pixels, so subtracting one frame from another cannot
     // find it. `sweep.mjs --wear iron-sword,horn` shows it in one picture.
     // A check that cannot fail is worse than no check (§7ek).
+    // the fist is at the end of an arm that swings as they walk, so what is in
+    // it goes where the fist goes, and tips a little with it
+    const rest9 = F * 0.15, dx9 = 7.4 * (Math.sin(rest9) - Math.sin(armTurn9)), dy9 = 7.4 * (Math.cos(armTurn9) - Math.cos(rest9))
     if (BOW_LOOK[o.wepItem]) {
       // §7eq-ii: a bow at rest is held, upright, in the resting bow hand: the
       // arm's shoulder and its idle lean, so the grip is where the fist is
-      const hx = X + 20 + F * 5.4, hy = Y + 25.3
+      const hx = X + 20 + F * 5.4 + dx9, hy = Y + 25.3 + dy9
       // and just outside the fist, so it hangs beside the leg rather than
       // standing over the edge of the tunic
       cx.save(); cx.translate(hx + F * 2.4, hy)
@@ -15281,7 +15318,7 @@ function drawCitizen(X, Y, o) {
       cx.restore()
       cx.beginPath(); cx.arc(hx, hy, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
     } else {
-      cx.save(); cx.translate(X + 20 + F * 7, Y + 24); cx.rotate(F * carryLean(o.wepItem))
+      cx.save(); cx.translate(X + 20 + F * 7 + dx9, Y + 24 + dy9); cx.rotate(F * carryLean(o.wepItem) + (armTurn9 - rest9) * 0.6)
       heldWeapon(cx, o.wepItem, F, now)
       cx.beginPath(); cx.arc(0, 0, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
       cx.restore()
@@ -15447,7 +15484,7 @@ function drawCitizen(X, Y, o) {
     cx.beginPath(); cx.arc(gx8, gy8, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
   }
 
-  if (o.cape) { mantle9(true); offHand9() }
+  if (o.cape) { mantle9(true); offArm9() }
   // head: skin, hair cap, eye toward facing
   rbox(X + 15.5, Y + 6.6, 9, 9.4, 2.4); inked(skin)
   // §6af-viii: AND YOU CAN SEE THAT YOU ARE SET.

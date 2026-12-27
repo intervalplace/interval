@@ -984,6 +984,17 @@ wide as it was. So a part's place is worked out from `face` and never picked by
 asking which side of nought it is on. A beast is long and drawn side on, so it
 does shorten as it comes round, though never to an edge.
 
+WHAT IS HELD GOES WITH THE HAND. The arms swung as a citizen walked and the
+sword and the shield hung still beside them. Both take the arm's own angle now.
+A thing on the belt does not, and a pole is carried upright.
+
+A MISS IS SAID WHOEVER MISSED. Only a beast's was, so a citizen whose arm went
+through a goblin was told nothing. An arm that was spent on something whose
+health did not fall is a miss, and a meal, which spends the arm too, is not.
+
+THE VIEW OPENS WIDE, about eighteen tiles across. Somebody who has chosen
+another keeps what they chose.
+
 A BLOW IS ONE EVENT. The arm, the number, the flinch, the bar and the fall are
 all timed to the moment the weapon lands. That includes the last one: the
 engine clears the action in the interval the beast dies, so the window swings
