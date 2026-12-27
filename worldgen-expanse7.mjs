@@ -3497,12 +3497,14 @@ export function makeExpanse7Genesis(genesisSeed, rulesHash, anchorMs = 0, W = V7
   g.stallsLineRoads = true
   g.transmuteWhere = 'towns-and-wilds'
   // §6ao (v6): gathering needs a tool, and a newcomer wakes with just enough
-  // coin (22 gold) for ONE bronze tool at the market -- a hatchet, a pickaxe,
-  // or a rod (each ~20). Not two. So the first act is a walk to Millbrook, a
-  // choice of trade, and the first gather; the second tool is bought with what
-  // the first one earns.
+  // coin for ONE tool at the market -- a hatchet, a pickaxe or a rod (each
+  // 20) -- and the staff (12) that turns what it gathers into coin. Not two
+  // tools. So the first act is a walk to Millbrook, a choice of trade, and the
+  // first gather; the second tool is bought with what the first one earns.
+  // It was 22, the tool alone, and a rod or a pickaxe then left a stranger
+  // holding things no keeper buys and no way to a staff.
   g.toolGated = true
-  g.newcomerGold = 22
+  g.newcomerGold = 34
   // §6ao (v6): waystones are earned by standing (frontier stones ask a great
   // deal), and the anchor-recall is now the Wilds escape -- the one thing magic
   // was first for -- castable only from the danger it answers. `true` uses the

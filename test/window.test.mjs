@@ -782,8 +782,16 @@ test('no live line asks whether an action is `prowess`, which it never is', () =
 //
 // This runs the drawing rather than reading it: a context that counts what it
 // is asked to paint, once per weapon the world has.
+// what the one weapon drawing leans on: the blade test and the inked outline,
+// which strokes the window's own pen rather than one it is handed
+const inkOf = (win) => {
+  const k = win.indexOf('function inked('), b = win.indexOf('const isBlade = '), x = win.indexOf('function rbox(')
+  assert.ok(k > 0 && b > 0 && x > 0, 'inked, rbox or isBlade is gone or renamed')
+  return "let cx; const CIT_INK = '#000'\n" + win.slice(b, win.indexOf('\n', b)) + '\n' + win.slice(k, win.indexOf('\n}\n', k) + 3)
+    + win.slice(x, win.indexOf('\n}\n', x) + 3)
+}
 test('every weapon the world has is drawn by the one drawing', async () => {
-  const a = win.indexOf('function heldWeapon (cx, it, F, now) {')
+  const a = win.indexOf('function heldWeapon (cx, it, F, now')
   assert.ok(a > 0, 'the one weapon drawing is gone or renamed')
   const fn = win.slice(a, win.indexOf('\n}\n', a) + 2)
   const r = win.indexOf('const RANGED_ITEMS = new Set([')
@@ -804,7 +812,7 @@ test('every weapon the world has is drawn by the one drawing', async () => {
   assert.ok(ph > 0, 'poly9 is gone or renamed')
   const poly9 = win.slice(ph, win.indexOf('\n', win.indexOf('cx.fill()', ph)))
   const draw = new Function(ranged + '\n' + bowLook + '\n' + thrown + '\n'
-    + poly9 + '\n' + fn + '\nreturn heldWeapon')()
+    + poly9 + '\n' + inkOf(win) + fn + '\nreturn (c, ...a) => { cx = c; return heldWeapon(c, ...a) }')()
 
   // a context that paints nothing and remembers being asked
   const pen = () => {
@@ -992,7 +1000,7 @@ test('a flurry swings as many times as it has blows', () => {
 // belt and nobody looked twice; in the fist it is a man holding the heavy
 // end. This runs the drawing and asks where the weight ended up.
 test('a weapon reaches away from the hand, not back through it', async () => {
-  const a = win.indexOf('function heldWeapon (cx, it, F, now) {')
+  const a = win.indexOf('function heldWeapon (cx, it, F, now')
   const fn = win.slice(a, win.indexOf('\n}\n', a) + 2)
   const r = win.indexOf('const RANGED_ITEMS = new Set([')
   const ranged = win.slice(r, win.indexOf('])', r) + 2)
@@ -1008,7 +1016,7 @@ test('a weapon reaches away from the hand, not back through it', async () => {
   const ph = win.indexOf('const poly9 = ')
   const poly9 = win.slice(ph, win.indexOf('\n', win.indexOf('cx.fill()', ph)))
   const draw = new Function(ranged + '\n' + bowLook + '\n' + thrown + '\n'
-    + poly9 + '\n' + fn + '\nreturn heldWeapon')()
+    + poly9 + '\n' + inkOf(win) + fn + '\nreturn (c, ...a) => { cx = c; return heldWeapon(c, ...a) }')()
 
   // a context that remembers where it was asked to paint
   const spans = (it) => {
@@ -2938,6 +2946,26 @@ test('a citizen is told their own closing time, and why nothing they press works
   assert.match(send, /if \(stoodDown\(\)\)[^\n]*feed\(/, 'a refused press says so')
   assert.match(win, /world = s\n  tellClosing\(s\)/, 'and it is told as the day runs out')
   assert.match(win, /closing time in \\d\+ minutes\\\.\$\| stands down/, 'and nobody is told anybody else\'s')
+})
+
+// The day used to end on "nothing is taken from you" and no reason to return.
+test('a citizen standing down is told what is waiting for them', () => {
+  const win = fs.readFileSync(path.join(root, 'window-web.html'), 'utf8')
+  const src = win.slice(win.indexOf('function whatWaits('), win.indexOf('function tellClosing('))
+  const waits = new Function('SKILL_ORDER', 'XP_TO_LVL', 'capOfSkill', 'SKILL_UNLOCKS', 'standingOf', 'NAME_STANDING_W',
+    src + '; return whatWaits')(['woodcraft', 'mourning'], (x) => x, () => 50,
+    { woodcraft: [{ level: 1, text: 'shape the rod' }, { level: 10, text: 'shape the oak rod' }], mourning: [{ level: 70, text: 'x' }] },
+    () => 20, 50)
+  assert.deepEqual(waits({ skills: { woodcraft: 7, mourning: 9 }, name: null }), [
+    'Your woodcraft is 7. What comes next is at 10: shape the oak rod.',
+    'Your levels come to 20 in all. At 50 you may take a name of your own.'])
+  assert.equal(waits({ skills: { mourning: 9 }, name: 'mats' }).length, 0, 'nothing past the ceiling is promised')
+})
+
+// Somebody speaking in Millbrook was said to be in Thornvale.
+test('chat names the place the little map names', () => {
+  const win = fs.readFileSync(path.join(root, 'window-web.html'), 'utf8')
+  assert.match(win, /const where = sp \? regionNameAt\(sp\.x, sp\.y\)/)
 })
 
 // Two newcomers met at the fountain and were the same person twice: the gate

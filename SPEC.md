@@ -3159,7 +3159,7 @@ A player need not exist in genesis to join a world.
   ONLY input type valid for an unknown playerId.
 - On success the player is created at the **spawn point**: the center
   tile `(floor(worldW/2), floor(worldH/2))`: with
-  a pack empty but for the newcomer's quiver (below), no name, no
+  an empty pack, `newcomerGold` coin, no name, no
   action, level-1 skills.
 - Spawning is permanent: there is no despawn. Identities are
   free, but each playerId spawns at most once, ever.
@@ -3167,15 +3167,12 @@ A player need not exist in genesis to join a world.
   taken in canonical `playerId` order (§5h). A spawn that does not fit
   is not applied and may be sent again.
 
-**The newcomer's quiver (v0.78).** Every soul wakes with twenty-five
-arrows in the first slot of their pack. The number is arithmetic, not
-generosity: at ranged 1 with a wooden bow, an arrow lands half the time
-for 1 damage, so a goblin costs about ten expected arrows, the quiver
-is two goblins with slack. The archer need not first be a brawler,
-which is §7f's own principle brought home to combat's house. Spawning
-is creation-only, so death never refills the quiver; imported citizens
-arrive with their own packs and receive nothing; and at one gold an
-arrow, the kit is worth less than the walk it saves.
+**No quiver.** Every soul used to wake with twenty-five arrows (v0.78), so
+that an archer need not first be a brawler. It was priced at one gold an
+arrow, and an arrow unmade pays four (§6dc): the gift was a hundred gold,
+three times the purse beside it, to anybody who bought a staff and never a
+bow. A pack is empty at the start now. An archer's first arrows come from
+bones, five to a bone, and a goblin fought bare-handed leaves bones.
 
 ## 5h. Spawning is not an action
 
@@ -3397,16 +3394,15 @@ if **both** hold:
 
 1. **absent**: `FORGET_AFTER` (36,000 ticks, six hours) with no input;
 2. **empty-handed**: no name, nothing banked, nothing equipped, no action, no
-   trade, every skill still at its floor, nothing in the pack but the
-   twenty-five arrows every soul wakes with, and **no more gold than the purse
-   every soul wakes with** (`newcomerGold`).
+   trade, every skill still at its floor, nothing in the pack, and **no more
+   gold than the purse every soul wakes with** (`newcomerGold`).
 
-Both. One level, one coin *over the newcomer's purse*, one name, one item
-beyond the quiver, and the world keeps that citizen for good.
+Both. One level, one coin *over the newcomer's purse*, one name, one item,
+and the world keeps that citizen for good.
 
-**The purse is carved out for the same reason the quiver is.** This clause
+**The purse is carved out because the world hands it over.** This clause
 read "no gold" and the engine read `gold > 0`, while every soul spawns holding
-`newcomerGold`: twenty-two on a v7 world. So no citizen was ever
+`newcomerGold`: thirty-four on a v7 world. So no citizen was ever
 empty-handed, the sweep never fired once, and the archive flooding §5h is
 written against was open again at one permanent citizen an interval. A thing
 the world hands you on arrival is not a deed you did; only what is *over* it
@@ -3863,7 +3859,7 @@ what a thing is worth is what a citizen will give for it. That is the
 point.
 
 Four, and not six or ten, because of what four has to buy. A newcomer
-wakes with `newcomerGold`: twenty-two, one tool at a stall, and their
+wakes with `newcomerGold`: thirty-four, one tool and a staff, and their
 second tool costs twenty: five casts, about half a minute, an errand
 and not a career. Above that the number is monetary policy and nothing
 else. The sustainable mint is roughly 550 casts a citizen-hour at the
@@ -4039,8 +4035,8 @@ nothing on the Lists), and only priced things, so the old chain, a
 dragonbow, a sigil and a chart are as losable to a newcomer as to anybody.
 It is one thing, not two, whatever their prayer.
 
-**Why.** A newcomer arrives with twenty-two gold, and a hatchet costs twenty.
-One death took the hatchet and left two gold, and alone they had no way to
+**Why.** A newcomer arrives with thirty-four gold; a hatchet costs twenty and a
+staff twelve. One death took both and left two gold, and alone they had no way to
 earn more: no keeper buys anything (§6l), and turning a thing into gold
 wants a staff in hand, the cheapest of which is twelve. Every gatherable on
 the island wants a tool. So the first death of the first hour ended the
@@ -12634,7 +12630,8 @@ be shaped into a staff, and a staff in hand turns a thing into coin.`
 
   The staff comes first because no keeper buys: a newcomer whose coin went on
   seeds, a rod or a dagger holds nothing that they alone can turn into coin. A
-  staff bought leaves ten, and the bones of a goblin fought bare-handed are
+  staff bought leaves twenty-two, which is a tool, and the bones of a goblin
+  fought bare-handed are
   priced; or an axe is bought, and the first log is the staff.
 
 "Nearest" is by Chebyshev distance from the node spoken to; ties go to the
@@ -14066,9 +14063,9 @@ empty ones; see the migration below.
 raise a max hit would be on other citizens.
 6bu: A FLOOR OF THREE, which touches the bottom and nothing else.
 
-A newcomer holds 22 gold. The arms stall sells the iron-dagger at 16,
-the spear at 28, the sword at 30 -- so the ONLY weapon they can buy
-has hit 0, and `1 + floor(1/10) + 0` is one. `dmg = 1 + (roll % 1)`
+A newcomer holds 34 gold, and a tool is 20 of it. The arms stall sells
+the iron-dagger at 16, the spear at 28, the sword at 30 -- so whoever
+buys a tool first fights bare-handed, or with a dagger that has hit 0, and `1 + floor(1/10) + 0` is one. `dmg = 1 + (roll % 1)`
 is then ALWAYS EXACTLY ONE: never a two, never a lucky blow, for the
 first several hours. Attack was 27 minutes to level five where every
 other trade in this world takes three, and a beginner who never sees

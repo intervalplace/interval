@@ -89,9 +89,9 @@ test('at mastery the two dearest do', () => {
   assert.ok(kept.includes('quick-sword') && kept.includes('logs'))
 })
 
-// §6c-iii: AND THE NEWLY ARRIVED KEEP ONE THING. A newcomer spends twenty of
-// twenty-two gold on a hatchet; if one death took it they had no way to earn
-// another alone. With no standing for a name, the dearest priced thing comes home.
+// §6c-iii: AND THE NEWLY ARRIVED KEEP ONE THING. A newcomer spends
+// their purse on a hatchet and a staff; if one death took both they had no way
+// to earn another alone. With no standing for a name, the dearest priced thing comes home.
 test('a newcomer keeps their dearest priced thing, and only that', () => {
   const w = worldWith(null)
   const b = w.players[bob.playerId]

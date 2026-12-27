@@ -819,6 +819,10 @@ for. A thing lifted off the ground is not announced as if it had been made.
   window says so the first time in a visit. A loosed arrow is seen to fly.
 - **The status line says what is being done** in words, not in the engine's.
 - **The anvil's list closes** on Escape and when its reader walks away.
+- **What is said is parchment**, `#f6ead0`, over the head and in the box alike.
+  It was yellow over the head and the world's own colour in the box.
+- **A blade is held by its grip, point outward**, and a rod in the hand is a
+  fishing rod: bent, with a line and a float.
 - **The boat lies in the water.** Five tiles by two, at the nearest berth with
   the most sea under it and none of the fishing, with a rope to her plank. She
   used to be drawn east of the plank whatever was there.
@@ -828,7 +832,9 @@ for. A thing lifted off the ground is not announced as if it had been made.
   told two fifths short.
 - **Closing time is said to the citizen it belongs to**, in the feed and the
   banner: ten minutes out, when it comes, and at any press after it, with how
-  long until the time starts to come back. Other citizens' closing times are
+  long until the time starts to come back. When it comes they are also told what
+  is waiting for them: the next thing their best trade opens, and how near a
+  name is. Other citizens' closing times are
   not shown. The world refuses a spent citizen in silence, so the window must
   not.
 - **Coming back within a few seconds is not a first waking.**

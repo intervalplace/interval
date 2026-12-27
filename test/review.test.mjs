@@ -32,6 +32,7 @@ test('the Lists: a blow may be struck on the isle', () => {
   const w = WG.buildWorld(g)
   console.warn = _q
   const q = w.nodes['ferry-lists']
+  assert.equal(g.newcomerGold, 34, 'and a purse of one tool and a staff')   // a genesis is slow to make, so it is asked here
   assert.ok(q, 'the founded island has a Lists quay')
   assert.ok(!E.inWilds(g, q.x, q.y), 'the isle is not Wilds ground, which is why this was broken')
   const s = structuredClone(w)
@@ -164,6 +165,25 @@ test('the boats: every landing leads somewhere', () => {
       }
     assert.ok(q.length >= 60, `a citizen stepping off at ${id} can reach ${q.length} tiles`)
   }
+})
+
+// Everyone used to wake with twenty-five arrows: a hundred gold, unmade.
+test('the newcomer: an empty pack, a tool and a staff in coin, and forgotten if untouched', () => {
+  const g = { ...G, newcomerGold: 34 }
+  const a = E.generateIdentity(), b = E.generateIdentity()
+  let s = E.newWorld(g)
+  s = E.nextState(s, [sign(a, { tick: s.tick, type: 'attend' }, E.worldId(g))])
+  for (let i = 0; i < E.VIGIL_TICKS + 2; i++) s = E.nextState(s, [])
+  s = E.nextState(s, [sign(a, { tick: s.tick, type: 'spawn' }, E.worldId(g))])
+  const p = s.players[a.playerId]
+  assert.deepEqual(p.inventory.filter(Boolean), [])
+  assert.equal(p.gold, 34)
+  E.addPlayer(s, b.playerId, 9, 5)
+  s.players[b.playerId].inventory[0] = { item: 'bones', qty: 1 }
+  s.tick += 21601
+  const after = E.nextState(s, []).players
+  assert.equal(after[a.playerId], undefined, 'a key never used is forgotten')
+  assert.ok(after[b.playerId], 'and one bone is enough to be kept')
 })
 
 // Five goblins dropped five seeds and they stood in five slots: picking up

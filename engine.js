@@ -216,7 +216,7 @@ const WALK_MAX_STEPS = 512;
 //   1. absent a long time -- FORGET_AFTER ticks with no input at all
 //   2. EMPTY-HANDED -- nothing was ever accumulated: no name, no gold, no
 //      bank, no equipment, every skill still at its floor, and nothing in
-//      the pack but the quiver every soul wakes with
+//      the pack, which every soul wakes with empty
 //
 // A citizen who earned one level, banked one coin, or took one name is kept
 // forever, however long they stay away. The founder can leave for a decade
@@ -499,16 +499,14 @@ function _carriesBow(p) {
 }
 function everWasSomebody(p, genesis) {
   if (p.name !== null && p.name !== undefined) return true;
-  // §5f: THE NEWCOMER'S PURSE IS WHAT EVERYONE WAKES WITH, exactly as the
-  // newcomer's quiver is, and only what is OVER it is a deed.
+  // §5f: THE NEWCOMER'S PURSE IS WHAT EVERYONE WAKES WITH, and only what is
+  // OVER it is a deed.
   //
   // This read `> 0`, and every soul spawns holding `newcomerGold`. So on a
   // world founded with any starting coin at all -- which is every v7 world --
   // NO CITIZEN WAS EVER EMPTY-HANDED, the sweep this function exists to
   // perform never fired once, and the archive flooding §5h is written against
-  // was open again at one permanent citizen an interval. The quiver is carved
-  // out eight lines below for precisely this reason; the purse was given the
-  // same carve-out in the constitution and never in the code.
+  // was open again at one permanent citizen an interval.
   if ((p.gold ?? 0) > (genesis?.newcomerGold ?? 0)) return true;
   if (p.vaults && Object.keys(p.vaults).length > 0) return true;   // §6g: any vault at all
   if (p.equipment && EQUIP_SLOTS.some((k) => p.equipment[k])) return true;   // 6bz: not three hard-coded names
@@ -517,14 +515,8 @@ function everWasSomebody(p, genesis) {
   for (const sk of SKILLS) {
     if ((p.skills?.[sk] ?? 0) !== 0) return true;
   }
-  // the newcomer's quiver is what everyone wakes with; anything else is a deed
-  let slots = 0;
-  for (const it of (p.inventory ?? [])) {
-    if (!it) continue;
-    slots++;
-    if (it.item !== 'arrows' || it.qty > 25) return true;
-  }
-  return slots > 1;
+  // everyone wakes with an empty pack, so anything in it is a deed
+  return (p.inventory ?? []).some(Boolean);
 }
 // v0.76: and a part of that is always kept for people this world has never
 // seen. Serving known citizens first (v0.70) stopped a flood of fresh keys
@@ -4921,7 +4913,7 @@ const TRANSMUTE_SHARE = 3, TRANSMUTE_OF = 4;   // three quarters, in integers
 // worth is what a citizen will give for it, which is the whole point.
 //
 // Four, and not six or ten, because of what four has to buy. A newcomer wakes
-// with `newcomerGold` (twenty-two, one tool at a stall) and their second tool
+// with `newcomerGold` (thirty-four, one tool and a staff) and their second tool
 // costs twenty: five casts, about half a minute of alchemy, which is an errand
 // and not a career. Above that the number is monetary policy and nothing else:
 // the sustainable mint is roughly 550 casts a citizen-hour at the foot of the
@@ -10734,7 +10726,7 @@ function addPlayer(state, playerId, x, y) {
     vaults: {},
     lastInput: state.tick,
     // §6ao (v6): a newcomer wakes with just enough coin for ONE tool at the
-    // market -- an iron axe, a rod, or a pickaxe -- and nothing over. So the
+    // market -- an iron axe, a rod, or a pickaxe -- and a staff. So the
     // first thing a citizen does is walk to Millbrook, CHOOSE a trade, buy the
     // tool, and start; and to buy the second tool they must gather and SELL the
     // first. It turns the empty-handed tree-hug outside the spawn into an
@@ -13197,9 +13189,9 @@ function prayerKeeps(p, tick, genesis, state) {
   // the table, no book, no plate, no mourner's grace.
   if (state && inLists(state, p.x, p.y)) return bound;
   // §6c-iii: AND THE NEWLY ARRIVED KEEP ONE THING TOO. A newcomer who spent
-  // twenty of their twenty-two gold on a hatchet and died had two gold and no
-  // way to earn more alone: no keeper buys, and turning a thing into gold
-  // wants a twelve-gold staff. So until a citizen has a little standing, the
+  // their purse on a hatchet and a staff and died had two gold and no way to
+  // earn more alone: no keeper buys, and turning a thing into gold wants a
+  // twelve-gold staff. So until a citizen has a little standing, the
   // mourner's grace is theirs already, and the hatchet comes home.
   const isNew = standingOf(p) < NEWCOMER_KEEP;
   if (lv < PRAYER_KEEP && !shroudSpared && !isNew) return bound;
@@ -15500,15 +15492,9 @@ function nextState(state, inputs, _legacyBeacon) {
       if (at >= 0) s.attend.splice(at, 1);
       if (s.attend && s.attend.length === 0) delete s.attend;
       const sp = spawnOf(s.genesis); addPlayer(s, pid, sp.x, sp.y);
-      // the newcomer's quiver (v0.78): every soul wakes with twenty-five
-      // arrows. At ranged 1 with a wooden bow an arrow lands half the
-      // time for 1, so a 5hp goblin costs ~10 expected: the quiver is
-      // two goblins with slack, the ARCHER need not first be a
-      // brawler (§7f's own principle, in combat's house). Spawn is
-      // creation-only (§5b: the only input for unknown ids), so death
-      // never re-fills it, and imported citizens arrive with their own
-      // packs untouched.
-      ownPlayer(s, pid).inventory[0] = { item: 'arrows', qty: 25 };
+      // NOTHING IN THE PACK (§5b). Every soul used to wake with twenty-five
+      // arrows, and at four coins an arrow unmade that was a hundred gold,
+      // three times the purse, for nothing. A goblin's bones make five.
       continue;
     }
     // §21c: a citizen who sent an input is about to be written to, so take the
@@ -18391,9 +18377,10 @@ function nextState(state, inputs, _legacyBeacon) {
         // raise a max hit would be on other citizens.
         // 6bu: A FLOOR OF THREE, which touches the bottom and nothing else.
         //
-        // A newcomer holds 22 gold. The arms stall sells the iron-dagger at 16,
-        // the spear at 28, the sword at 30 -- so the ONLY weapon they can buy
-        // has hit 0, and `1 + floor(1/10) + 0` is one. `dmg = 1 + (roll % 1)`
+        // A newcomer holds 34 gold, and a tool is 20 of it. The arms stall sells
+        // the iron-dagger at 16, the spear at 28, the sword at 30 -- so whoever
+        // buys a tool first fights bare-handed, or with a dagger that has hit 0,
+        // and `1 + floor(1/10) + 0` is one. `dmg = 1 + (roll % 1)`
         // is then ALWAYS EXACTLY ONE: never a two, never a lucky blow, for the
         // first several hours. Attack was 27 minutes to level five where every
         // other trade in this world takes three, and a beginner who never sees
@@ -19071,8 +19058,8 @@ function nextState(state, inputs, _legacyBeacon) {
   // of the hash like everything else.
   //
   // It only ever removes a key that was created and never used. See
-  // everWasSomebody: one level, one coin, one name, one item beyond the
-  // starting quiver, and the world keeps you for good.
+  // everWasSomebody: one level, one coin over the purse, one name, one
+  // item, and the world keeps you for good.
   {
     let swept = 0;
     for (const pid of Object.keys(s.players).sort()) {

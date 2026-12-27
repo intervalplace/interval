@@ -2,7 +2,7 @@
 
 *A world with a constitution instead of an owner.*
 
-*Release 1.0.6 · protocol spec v1.05 · consensus spec v1.10 · rules hash `28a367c26f6e1f54`…
+*Release 1.0.6 · protocol spec v1.05 · consensus spec v1.10 · rules hash `6abad025c26a2d8f`…
 These four move together; a change to any one of them is a new release, and a
 change to the constitution is a new world.*
 
@@ -23,7 +23,7 @@ The live world is **Tallyholm**: [interval.place](https://interval.place).
 ## Play
 
 Open [interval.place/play](https://interval.place/play). A key is minted in your
-browser and you wake in the Heartlands with twelve empty slots and twenty-two
+browser and you wake in the Heartlands with twelve empty slots and thirty-four
 coins. Chop, dig, fish, cook, carry, trade, fight if you want to. Swear a
 calling when you know what you are; you will not be able to take it back.
 

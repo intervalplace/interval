@@ -7578,6 +7578,24 @@ const backWord = () => {
 // got: played to the end of a first evening, every press after it was refused
 // at the node's gate and this window said nothing whatever about why.
 let _leftWas = null
+// WHAT IS WAITING FOR THEM, said as they stand down. The day ended on "nothing
+// is taken from you", which is a kindness and no reason to come back. So it
+// says the next thing their best trade opens and how near a name is: only what
+// is true of them, and never how long any of it takes. Not what they have
+// sown, which rots within the hour.
+function whatWaits(me) {
+  const out = []
+  let best = null
+  for (const sk of SKILL_ORDER) {
+    const lvl = XP_TO_LVL(me.skills?.[sk] ?? 0), cap = capOfSkill(me, sk)
+    const next = (me.skills?.[sk] ?? 0) > 0 && (SKILL_UNLOCKS[sk] ?? []).find((r) => r.level > lvl && (!cap || r.level <= cap))
+    if (next && (!best || lvl > best.lvl)) best = { sk, lvl, next }
+  }
+  if (best) out.push('Your ' + best.sk + ' is ' + best.lvl + '. What comes next is at ' + best.next.level + ': ' + best.next.text + '.')
+  const st = standingOf(me)
+  if (!me.name && st < NAME_STANDING_W) out.push('Your levels come to ' + st + ' in all. At ' + NAME_STANDING_W + ' you may take a name of your own.')
+  return out
+}
 function tellClosing(s) {
   const me = s.players?.[myId], c = s.genesis?.ceiling
   if (inNought || !me || !c) { _leftWas = null; return }
@@ -7587,6 +7605,7 @@ function tellClosing(s) {
   if (left <= 0 && (was === null || was > 0)) {
     intent = null; _heldDeed = null
     feed('Your ' + day + ' for today are spent, so you stand down. Nothing is taken: you keep all you hold, and you stay where you stand.')
+    for (const line of whatWaits(me)) feed(line)
     feed('You can still talk. Your time starts to come back ' + backWord() + '.')
     if (was !== null) announceQueue.push({ text: 'That is your day.', skill: null })
   } else if (left > 0 && was !== null && was <= 0) feed('Some of your time has come back. You can act again.')
@@ -8491,7 +8510,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b201'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b202'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9692,7 +9711,9 @@ function onMessage (ev) {
     const st9 = curState ?? world
     const sp = st9?.players?.[m.playerId]
     const mine = st9?.players?.[myId]
-    const where = sp ? localeAt4(sp.x, sp.y) : null
+    // the same name the little map gives: this asked an older island's list,
+    // and said Thornvale of somebody standing in Millbrook
+    const where = sp ? regionNameAt(sp.x, sp.y) : null
     const far = (sp && mine) ? Math.max(Math.abs(sp.x - mine.x), Math.abs(sp.y - mine.y)) > 24 : false
     // the node signs a citizen who has not earned a name with six characters of
     // their key; everywhere else they are Tidwald of Kirkden, so here too
@@ -9702,7 +9723,7 @@ function onMessage (ev) {
       + (where ? '<span style="color:' + (far ? '#8a8170' : '#b9a97e') + '">, '
           + where + '</span>' : '')
       + '<span style="color:#fff">:</span> '
-      + (far ? '<span style="color:#a89a7c">' : '') + m.text.replace(/</g, '&lt;') + (far ? '</span>' : ''))
+      + '<span style="color:' + (far ? '#a89a7c' : SPOKEN) + '">' + m.text.replace(/</g, '&lt;') + '</span>')
   }
 }
 
@@ -9925,6 +9946,10 @@ const HURT_SHOWS_MS = 8000
 const mobStruck = {}  // §7ej: mobId -> ms of the last blow it LANDED
 let celebrate = null  // { text, at }: level-up banner + sparks
 let announceShow = null, announceQueue = [], _lastAnnounceTick = null // global milestone cries
+// WHAT IS SAID IS ONE COLOUR, over the head and in the box beside it: the
+// palette's parchment, a shade paler than what the world itself says. It was
+// yellow, which is another game's.
+const SPOKEN = '#f6ead0'
 const bubbles = {}    // pid -> { text, at } speech bubbles
 // a line of talk in lengths the eye takes at once, broken between words
 function speechLines(text, most = 28) {
@@ -11632,7 +11657,7 @@ function noughtCard() {
     + '<b style="color:#e0a94a">Nothing here is saved and nothing can be lost</b>, so you can die for free. '
     + 'Others on their way in are here too, each on their own copy.</p>'
     + '<p style="margin:0 0 11px">You have every tool and plenty of gold. Chop, mine, fish, fight something far too big for you. '
-    + 'When you cross you start over with a little gold, a sheaf of arrows and no tools.</p>'
+    + 'When you cross you start over with a little gold, an empty pack and no tools.</p>'
     + '<p style="margin:0 0 16px;color:#9a8f78">' + (ripe ? 'You can cross now' : 'In ' + wordFor(VIGIL_TICKS) + ' you can cross') + '. Walk to the <b style="color:#cdbf9f">fountain in Anchor</b>, '
     + 'the town you are standing in, and click it. That happens once and cannot be undone.</p>'
     + '<p style="margin:0 0 16px;padding:9px 11px;background:#0d0b08;border-left:2px solid #5d4e37;color:#9a8f78">'
@@ -11852,7 +11877,7 @@ function noughtNotice(s) {
   }
   if (!saidOnce.pack && (me.inventory ?? []).filter(Boolean).length >= 8) {
     saidOnce.pack = 1
-    feed('A full pack. None of it crosses: a soul arrives with a quiver and nothing else, however long it stayed here.')
+    feed('A full pack. None of it crosses: a soul arrives with a little gold and an empty pack, however long it stayed here.')
   }
   if (!saidOnce.hour && noughtSince && Date.now() - noughtSince > 3600000) {
     saidOnce.hour = 1
@@ -13150,18 +13175,48 @@ const lerpPos = (o, n, t) => (!o || teleported(o, n))
 // so the fight pose simply translates to the hand and calls the same lines.
 // A weapon is a weapon whether it is riding your hip or coming down on a
 // troll.
-function heldWeapon (cx, it, F, now) {
+function heldWeapon (cx, it, F, now, drop = 12) {   // drop: how far a rod's line hangs
   const o = { wepItem: it }
   // A BLADE IS HELD POINT-UP. Every sword and dagger here is drawn running
   // DOWN from the guard, so in the hand at rest it hung point-down like a
   // bell rope and in a fight it pointed at the ground: reported as "swords
   // are upside down in the hand, daggers too". Spears were always drawn
   // point-up. One mirror for all of them, rather than five drawings redone.
-  const blade9 = /-sword$|-dagger$|^bare-blade$/.test(it ?? '')
+  const blade9 = isBlade(it)
   if (blade9) { cx.save(); cx.scale(1, -1) }
-    if (o.wepItem === 'iron-sword') {
-      cx.fillStyle = '#c9862a'; cx.fillRect(-0.8, 0, 1.6, 8)
-      cx.fillStyle = '#5c4023'; cx.fillRect(-2.2, -1, 4.4, 1.6)
+    if (blade9) {
+      // A BLADE HAS A POINT, A GUARD OVER THE FIST AND A POMMEL UNDER IT. It
+      // was a brown bar of one width with a brown bar across its foot, so it
+      // was the right way up and still reported as upside down: a wooden
+      // handle standing out of the hand with the sword missing. Pale metal,
+      // as the pack has always drawn it, and the grip shows both sides of
+      // the fingers.
+      const m9 = /^(iron|steel|quick|great)-/.exec(it)?.[1]
+      const [lit, edge] = { iron: ['#d6d0c2', '#6b6558'], steel: ['#e6edf5', '#7c899a'],
+        quick: ['#a6e8ff', '#2a7d9e'], great: ['#8b8579', '#35312b'] }[m9] ?? ['#c8c8c0', '#66665e']
+      const short = /-dagger$/.test(it), big = m9 === 'great'
+      const w = short ? 1.25 : big ? 2.1 : 1.45, top = short ? 9.5 : big ? 19 : 15.5, g9 = short ? 2.6 : 3.4
+      cx.fillStyle = '#4a3018'; cx.fillRect(-0.85, -3.4, 1.7, 5.8)            // the grip
+      cx.beginPath(); cx.arc(0, -4, big ? 1.7 : 1.35, 0, 7); inked(m9 === 'quick' ? '#3a5a6a' : '#a8803a', 0.5)   // the pommel
+      poly9(cx, [[-w, 2.6], [-w, top - 3], [0, top], [w, top - 3], [w, 2.6]])
+      inked(lit, 0.6)
+      cx.fillStyle = edge; cx.globalAlpha *= 0.45; cx.fillRect(0, 3, w - 0.2, top - 5.6); cx.globalAlpha /= 0.45   // the far side of the ridge
+      rbox(-g9, 1.7, g9 * 2, 1.5, 0.5); inked(m9 === 'quick' ? '#3a5a6a' : '#a8803a', 0.5)      // the guard
+    } else if (/(^|-)rod$/.test(it)) {
+      // A FISHING ROD, NOT A STAVE. It had no line here at all. Thick at the
+      // butt and thin at the tip, bent a little by its own line, and the
+      // line hanging off the end of it with a float on.
+      const wood9 = { 'heartwood-rod': '#b08a3e', 'ironbark-rod': '#3f5a3a', 'oak-rod': '#6b4a22' }[it] ?? '#7a5c32'
+      cx.lineCap = 'round'; cx.strokeStyle = wood9
+      cx.lineWidth = 2; cx.beginPath(); cx.moveTo(0, 5); cx.lineTo(0, -5); cx.stroke()
+      cx.lineWidth = 1.1; cx.beginPath(); cx.moveTo(0, -5); cx.quadraticCurveTo(0, -16, F * 3, -23); cx.stroke()
+      cx.fillStyle = '#d9cba6'; cx.fillRect(-1.2, -3.6, 2.4, 1.2)              // the whipping
+      const sw9 = Math.sin(now / 420) * 0.8                                      // it hangs loose, so it sways
+      const lx = F * 3 + F * drop * 0.644 + sw9, ly = -23 + drop * 0.765                           // plumb, once the carry's lean is taken out
+      cx.strokeStyle = 'rgba(236,232,220,.85)'; cx.lineWidth = 0.6
+      cx.beginPath(); cx.moveTo(F * 3, -23); cx.lineTo(lx, ly); cx.stroke()
+      cx.beginPath(); cx.arc(lx, ly, 1.3, 0, 7); inked('#c0392b', 0.4)           // the float
+      cx.lineCap = 'butt'
     } else if (/-hatchet$|-pickaxe$/.test(o.wepItem)) {
       // A TOOL IS HELD BY THE HAFT. Both drew their head AT the origin, which
       // is the hand, so a woodcutter gripped the axe by its blade with the
@@ -13190,18 +13245,6 @@ function heldWeapon (cx, it, F, now) {
         cx.beginPath(); cx.arc(0, hy - 5.5 * big, 6.5 * big, 0.95, 2.19); cx.stroke()
         cx.lineCap = 'butt'
       }
-    } else if (o.wepItem === 'quick-dagger') {
-      // a short quickmetal blade, cyan, gleaming, half a sword
-      cx.fillStyle = '#8ce0ff'; cx.fillRect(-0.7, 0, 1.4, 6)
-      cx.fillStyle = '#dffaff'; cx.fillRect(-0.35, 0, 0.7, 6)
-      cx.fillStyle = '#3a5a6a'; cx.fillRect(-2, -1, 4, 1.4)
-    } else if (o.wepItem === 'iron-dagger') {
-      cx.fillStyle = '#c9862a'; cx.fillRect(-0.7, 0, 1.4, 5.5)
-      cx.fillStyle = '#5c4023'; cx.fillRect(-1.8, -1, 3.6, 1.4)
-    } else if (o.wepItem === 'quick-sword') {
-      cx.fillStyle = '#8ce0ff'; cx.fillRect(-0.9, 0, 1.8, 9)
-      cx.fillStyle = '#dffaff'; cx.fillRect(-0.4, 0, 0.8, 9)
-      cx.fillStyle = '#3a5a6a'; cx.fillRect(-2.4, -1, 4.8, 1.6)
     } else if (o.wepItem === 'staff' || o.wepItem === 'heartwood-staff') {
       // A STAVE IS LEANED ON. It runs BELOW the hand to the ground and above
       // it to about the shoulder -- a walking stick, not a flagpole. There was
@@ -13343,13 +13386,7 @@ function heldWeapon (cx, it, F, now) {
       const lit = { iron: '#c9862a', steel: '#dfe6ee', quick: '#5cb8d9', gold: '#ffd23f',
         great: '#3a3630', bone: '#e8e4d0', shell: '#a8532c' }[m9 ? m9[1] : ''] ?? '#b8b8b0'
       const wood = '#5c4023'
-      if (/-sword$|^bare-blade$/.test(it)) {
-        cx.fillStyle = wood; cx.fillRect(-2.2, -1, 4.4, 1.6)
-        cx.fillStyle = lit; cx.fillRect(-0.9, 0.4, 1.8, /^great-/.test(it) ? 10 : 8)
-      } else if (/-dagger$/.test(it)) {
-        cx.fillStyle = wood; cx.fillRect(-1.8, -1, 3.6, 1.4)
-        cx.fillStyle = lit; cx.fillRect(-0.7, 0.2, 1.4, 5.5)
-      } else if (it === 'barb') {
+      if (it === 'barb') {
         // §7cn: THE BARB, as its pack picture has it: a short grip and a
         // ring of hooked teeth. It was drawn as a spear, so in the hand it
         // could not be told from the bone spear.
@@ -15354,10 +15391,12 @@ function drawCitizen(X, Y, o) {
   }
   const metal = o.starSword && o.anim === 'fight' ? '#8ce0ff' : o.ironTool ? '#c9862a' : '#8a8a82'
   if (o.anim === 'gather' && o.tool === 'rod') { // fishing rod: long, thin, line down
-    cx.rotate(F * -0.5)
-    cx.fillStyle = '#5c4023'; cx.fillRect(-0.8, 6, 1.6, 15)
-    cx.strokeStyle = 'rgba(230,230,230,.8)'; cx.lineWidth = 0.8
-    cx.beginPath(); cx.moveTo(0, 21); cx.lineTo(F * 4, 26 + Math.sin(o.now / 300) * 1.5); cx.stroke()
+    // the rod he carries, held up and out over the water with the line let
+    // down: it pointed at his own feet, and was a plain stick of its own
+    cx.save(); cx.translate(0, 7.4); cx.rotate(F * (1.3 - swing * 1.1))
+    heldWeapon(cx, /(^|-)rod$/.test(o.toolItem ?? '') ? o.toolItem : /(^|-)rod$/.test(o.wepItem ?? '') ? o.wepItem : 'rod', F, now, 30)
+    cx.restore()
+    cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
   } else if (heavy) { // a pick or an axe, in both hands, the real one
     // A PICK AND AN AXE ARE SWUNG, NOT WAVED. The arm went up and down on a
     // sine, as fast one way as the other, holding a three-pixel stub of a pick,
@@ -15444,7 +15483,7 @@ function drawCitizen(X, Y, o) {
       // carry, which along a swinging arm points back at the shoulder.
       // Turned round, the blade runs on from the fist the way the arm is
       // going: up at the top of the wind-up, in front of him when it lands.
-      if (/-spear$|^bone-spear$|-javelin$|-sword$|-dagger$|^bare-blade$|^barb$/.test(o.wepItem)) { cx.rotate(Math.PI)
+      if (/-spear$|^bone-spear$|-javelin$|-sword$|-dagger$|^bare-blade$|^barb$|(^|-)rod$/.test(o.wepItem)) { cx.rotate(Math.PI)
         if (/-spear$|^bone-spear$|-javelin$/.test(o.wepItem)) cx.translate(0, 4)
       }
       heldWeapon(cx, o.wepItem, F, o.now)
@@ -15479,6 +15518,7 @@ function drawCitizen(X, Y, o) {
   // there. Do not read this comment as the explanation for it.
   if (o.wepItem && o.anim !== 'fight' && !o.shooting
       && !(o.anim === 'gather' && (o.ironTool || heavy))
+      && !(o.anim === 'gather' && o.tool === 'rod' && /(^|-)rod$/.test(o.wepItem))
       && !(inHand9 && o.wepItem === 'spade')) {
     // §6bv-ii: AND IT RIDES ON THE HAND THAT HOLDS IT.
     //
@@ -15513,6 +15553,7 @@ function drawCitizen(X, Y, o) {
     } else {
       cx.save(); cx.translate(X + (F > 0 ? 27 : 13), Y + 24); cx.rotate(F * 0.7)
       heldWeapon(cx, o.wepItem, F, now)
+      if (isBlade(o.wepItem) || /(^|-)rod$/.test(o.wepItem)) { cx.beginPath(); cx.arc(0, 0, 2.1, 0, 7); inked(skin, 0.6) }   // the fingers over the grip
       cx.restore()
     }
   }
@@ -20794,7 +20835,7 @@ function drawScene(now) {
     const wep = p.equipment?.weapon?.item
     // the very tool doing the work: the wielded one if it is the right kind,
     // else the first of that kind in the pack, so its metal is drawn
-    const kindRe = tool === 'pick' ? /-pickaxe$/ : tool === 'axe' ? /-hatchet$/ : null
+    const kindRe = tool === 'pick' ? /-pickaxe$/ : tool === 'axe' ? /-hatchet$/ : tool === 'rod' ? /(^|-)rod$/ : null
     const toolItem = !kindRe ? null : kindRe.test(wep ?? '') ? wep
       : ((p.inventory ?? []).map((sl) => sl?.item).find((i) => kindRe.test(i ?? '')) ?? null)
     const ironTool = (famOf(workNode?.type) === 'tree' && wep === 'iron-hatchet')
@@ -20980,7 +21021,7 @@ function drawScene(now) {
         // over a player's head there is their CHAT, and the name is hover
         // text, the right-click menu and the line in the chat box.
         //
-        // And this window already has that. `bubbles` has drawn gold text
+        // And this window already has that. `bubbles` has drawn text
         // over heads for four seconds since long before any of this, so the
         // mechanism that puts a name in the world is already the right one:
         // somebody says something, their words appear over them and their
@@ -21379,7 +21420,7 @@ function drawScene(now) {
     cx.globalAlpha = 1
   }
 
-  // speech: gold words over heads, broken into short lines, kept inside the
+  // speech: pale words over heads, broken into short lines, kept inside the
   // window and edged in ink. It was one line however long it ran, so on a phone
   // a sentence began and ended off the glass, and gold on snow is no reading.
   for (const [pid, b] of Object.entries(bubbles)) {
@@ -21390,7 +21431,7 @@ function drawScene(now) {
     const bx2 = px(lerpPos(o, p, t).x) + 20
     const by2 = py(o ? lerp(o.y, p.y, t) : p.y) - 12
     cx.globalAlpha = now - b.at > stay - 600 ? (stay - (now - b.at)) / 600 : 1
-    cx.fillStyle = '#ffff9c'; cx.font = 'bold 11px Verdana'; cx.textAlign = 'center'
+    cx.fillStyle = SPOKEN; cx.font = 'bold 11px Verdana'; cx.textAlign = 'center'
     const lines = b.lines ??= speechLines(b.text)
     const m = cx.getTransform()
     const half = Math.max(...lines.map((l) => cx.measureText(l).width)) / 2 + 4
@@ -22115,7 +22156,7 @@ function panel(s) {
   // rebuilt every animation frame (~60/s), which destroyed the slot elements
   // between a tap's press and release so the click event almost never fired.
   // THE PURSE. Coin is not an item and lives beside the pack, so it was shown
-  // nowhere: a newcomer arrived with twenty-two gold and no way to know it,
+  // nowhere: a newcomer arrived with a purse and no way to know it,
   // and a hatchet costs twenty.
   { const pu = document.getElementById('purse'), g = me.gold ?? 0
     if (pu && pu.dataset.g !== String(g)) { pu.dataset.g = String(g)

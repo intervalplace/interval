@@ -979,9 +979,9 @@ number their own special scores from.
 raise a max hit would be on other citizens.
 6bu: A FLOOR OF THREE, which touches the bottom and nothing else.
 
-A newcomer holds 22 gold. The arms stall sells the iron-dagger at 16,
-the spear at 28, the sword at 30 -- so the ONLY weapon they can buy
-has hit 0, and `1 + floor(1/10) + 0` is one. `dmg = 1 + (roll % 1)`
+A newcomer holds 34 gold, and a tool is 20 of it. The arms stall sells
+the iron-dagger at 16, the spear at 28, the sword at 30 -- so whoever
+buys a tool first fights bare-handed, or with a dagger that has hit 0, and `1 + floor(1/10) + 0` is one. `dmg = 1 + (roll % 1)`
 is then ALWAYS EXACTLY ONE: never a two, never a lucky blow, for the
 first several hours. Attack was 27 minutes to level five where every
 other trade in this world takes three, and a beginner who never sees
