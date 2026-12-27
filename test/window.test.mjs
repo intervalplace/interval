@@ -785,9 +785,9 @@ test('no live line asks whether an action is `prowess`, which it never is', () =
 // what the one weapon drawing leans on: the blade test and the inked outline,
 // which strokes the window's own pen rather than one it is handed
 const inkOf = (win) => {
-  const k = win.indexOf('function inked('), b = win.indexOf('const isBlade = '), x = win.indexOf('function rbox(')
-  assert.ok(k > 0 && b > 0 && x > 0, 'inked, rbox or isBlade is gone or renamed')
-  return "let cx; const CIT_INK = '#000'\n" + win.slice(b, win.indexOf('\n', b)) + '\n' + win.slice(k, win.indexOf('\n}\n', k) + 3)
+  const k = win.indexOf('function inked('), b = win.indexOf('const isBlade = '), l = win.indexOf('const carryLean = '), x = win.indexOf('function rbox(')
+  assert.ok(k > 0 && b > 0 && l > 0 && x > 0, 'inked, rbox, isBlade or carryLean is gone or renamed')
+  return "let cx; const CIT_INK = '#000'\n" + win.slice(b, win.indexOf('\n', b)) + '\n' + win.slice(l, win.indexOf('\n', l)) + '\n' + win.slice(k, win.indexOf('\n}\n', k) + 3)
     + win.slice(x, win.indexOf('\n}\n', x) + 3)
 }
 test('every weapon the world has is drawn by the one drawing', async () => {
@@ -889,14 +889,21 @@ test('the bow a citizen draws is the bow they are holding', () => {
   // how they came to disagree in the first place. (It was slung on the back,
   // behind the body, where the torso hid it; it is held in the hand now, by
   // heldBow, and the body hands it BOW_LOOK's row.)
-  const sl = win.indexOf('function heldBow(cx, B, F) {')
-  assert.ok(sl > 0, 'the bow at rest no longer reads the one table')
-  const slung = win.slice(sl, win.indexOf('\n}', sl))
+  //
+  // ONE SHAPE NOW, AT REST AND DRAWN: both poses call bowShape, so it is
+  // bowShape that has to read the row.
+  const sl = win.indexOf('function bowShape(cx, B, deep, now) {')
+  const hb = win.indexOf('function heldBow(cx, B, F, now = 0) {')
+  assert.ok(sl > 0 && hb > 0, 'the bow at rest no longer reads the one table')
+  const rest = win.slice(hb, win.indexOf('\n}', hb))
+  assert.ok(/bowShape\(cx, B,/.test(rest) && /crossbowShape\(cx, B,/.test(rest), 'the bow at rest is a drawing of its own again')
+  assert.ok(/bowShape\(cx, B8,/.test(stance) && /crossbowShape\(cx, B8,/.test(stance), 'the stance is a drawing of its own again')
+  const slung = win.slice(sl, win.indexOf('\n}', sl)) + rest
   for (const field of ['limb', 'string', 'span', 'thick']) {
     assert.ok(new RegExp('B\\.' + field).test(slung),
       'the bow at rest ignores its ' + field + ', so every bow is held alike')
   }
-  assert.ok(/heldBow\(cx, BOW_LOOK\[o\.wepItem\], F\)/.test(win),
+  assert.ok(/heldBow\(cx, BOW_LOOK\[o\.wepItem\], F, now\)/.test(win),
     'the body does not hand the bow at rest its own row of the table')
   // and the table itself must tell them apart: eight rows, no two the same
   const bl = win.indexOf('const BOW_LOOK = {')
@@ -1020,13 +1027,18 @@ test('a weapon reaches away from the hand, not back through it', async () => {
 
   // a context that remembers where it was asked to paint
   const spans = (it) => {
-    const ys = []
+    // and which way up the page is: most of these are drawn from the grip out
+    // and mirrored for the carry, which a pen that ignores scale cannot see
+    const ys = [], held = []; let up = 1
     const cx = new Proxy({}, {
       get: (t, k) => {
-        if (k === 'fillRect') return (x, y, w, h) => ys.push(y, y + h)
-        if (k === 'arc') return (x, y) => ys.push(y)
-        if (k === 'ellipse') return (x, y) => ys.push(y)
-        if (k === 'moveTo' || k === 'lineTo') return (x, y) => ys.push(y)
+        if (k === 'save') return () => held.push(up)
+        if (k === 'restore') return () => { up = held.pop() }
+        if (k === 'scale') return (x, y) => { up *= Math.sign(y) }
+        if (k === 'fillRect') return (x, y, w, h) => ys.push(up * y, up * (y + h))
+        if (k === 'arc') return (x, y) => ys.push(up * y)
+        if (k === 'ellipse') return (x, y) => ys.push(up * y)
+        if (k === 'moveTo' || k === 'lineTo') return (x, y) => ys.push(up * y)
         return () => {}
       },
       set: () => true,
@@ -1035,9 +1047,10 @@ test('a weapon reaches away from the hand, not back through it', async () => {
     return ys
   }
 
-  // a stave is gripped in the middle and a bow across its belly, so those are
-  // not held by one end at all. Everything else hangs from the hand.
-  const twoEnded = (it) => /staff$|^wand$|^handgonne$|bow$|crossbow$/.test(it)
+  // a bow is gripped across its belly and the hand cannon has a stance of its
+  // own. The staves and the wand were let off here too, as things gripped in
+  // the middle, and every one of them was being swung butt first.
+  const twoEnded = (it) => /^handgonne$|bow$/.test(it)
   // The drawing is the CARRY orientation. A weapon whose weight sits above
   // the grip is one that is carried over the shoulder, and the fight pose
   // must then TURN it: a spear stands upright on a road and leads with its

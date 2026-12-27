@@ -2781,9 +2781,9 @@ console.log('\n--- 8v. the body shoots, rather than standing still ---')
     for (const xs of rows.values()) if (xs.length === 2)
       gap = Math.round(Math.abs(xs[0] - xs[1]) * 100) / 100
     return { threw: null, gap, legs: legs.map((r) => Math.round(r[3] * 100) / 100),
-      // the javelin's shaft, drawn 16 by 1.3 in the throwing hand and by
+      // the light down the javelin's shaft, 16.8 by 0.364, drawn in the throwing hand and by
       // nothing else in this window
-      shaft: penRect.some((r) => Math.abs(r[2] - 16) < 0.001 && Math.abs(r[3] - 1.3) < 0.001) }
+      shaft: penRect.some((r) => Math.abs(r[2] - 0.364) < 0.001 && Math.abs(r[3] - 16.8) < 0.001) }
   }
   const braced = (m) => m.gap !== null && m.gap > 5.01
   {
