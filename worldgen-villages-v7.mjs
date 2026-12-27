@@ -25,8 +25,8 @@
 //   one function           it does one thing and has no opinion on the rest
 //   a name already on      every one of these is seated at a LOCALE that has
 //     the chart              been named since v4 and had nothing in it
-//   beside a road you      not at the end of one. Rimmington, Draynor and
-//     were walking           Barbarian Village are all things you pass.
+//   beside a road you      not at the end of one. The villages people
+//     were walking           remember are the ones they passed.
 //
 // THE BANK IS THE WHOLE DEFINITION, and it costs nothing to enforce. A drawn
 // settlement is laid by layDrawnTown, which never runs the vaultFill in

@@ -1,4 +1,4 @@
-// v8: THE FIVE RULES THE RUNESCAPE REVIEW CHANGED, each asked of the engine
+// v8: THE FIVE RULES THE REVIEW OF BORROWINGS CHANGED, each asked of the engine
 // the way a citizen asks it: signed inputs through nextState.
 //
 //   the Lists     anyone may strike anyone on the isle (it lay outside the Wilds)

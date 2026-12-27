@@ -59,7 +59,7 @@ for (const a of ss) {
 }
 const nmin = Math.min(...nn), nmax = Math.max(...nn)
 console.log('  spacing band: ' + nmin + '-' + nmax + ' tiles   ratio ' + (nmax / nmin).toFixed(1)
-  + 'x   (RuneScape\u2019s core-to-frontier ratio is roughly 3-5x)')
+  + 'x   (for comparison, a good core-to-frontier ratio is roughly 3-5x)')
 
 // --- 3. TOWN SIZE: can you get lost in it? ---
 console.log('\n-- towns --')

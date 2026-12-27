@@ -7,10 +7,10 @@
 // than the map it was measured against and fewer PLACES, because the fifth
 // croft is not a place -- it is wallpaper with a door.
 //
-// The comparison that settled it: RuneScape in 2002, an island of roughly this
+// The comparison that settled it: an older game's map, of roughly this
 // size, carries about sixty named places and perhaps eight of them are ever
-// required. McGrubor's Wood. Keep LeFaye. Melzar's Maze. The Zoo. A park
-// inside Falador. Two windmills. A jail. Every one appears exactly once, most
+// required. A wood somebody owns. A keep. A maze. A zoo. A park
+// inside a city. Two windmills. A jail. Every one appears exactly once, most
 // are buildings with a door and something behind it, and nearly all of them
 // sit BESIDE a road you were already walking rather than at the end of one.
 // Nobody designed a landmark framework. Somebody built a zoo.
@@ -628,9 +628,9 @@ export const PLACE_FLOOR = ','
 
 // WHO IS THERE.
 //
-// An empty building is a diorama. What made the Black Knights' Fortress worth
-// remembering is that walking into it at level three killed you, and what made
-// the dark wizards on the Varrock road worth remembering is that they did not.
+// An empty building is a diorama. What makes a fortress worth
+// remembering is that walking into it as a beginner kills you, and what makes
+// a few odd wizards beside a road worth remembering is that they do not.
 // Both are the same lesson: a place needs an inhabitant before it is a place.
 //
 // Deliberately small numbers, and deliberately no rewards. Nothing here drops

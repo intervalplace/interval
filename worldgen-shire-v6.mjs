@@ -164,7 +164,7 @@ export const PLANS5_V6 = {
     // of pavement between every pair, so nothing read as a street because there
     // was no ground for a street to be a street AGAINST.
     //
-    // A town is DENSE. Varrock's houses nearly touch; the gap between them IS
+    // A town is DENSE. In a real one the houses nearly touch; the gap between them IS
     // the street, one tile, and the open ground is one square everything faces.
     // Seventeen buildings here, shoulder to shoulder in four ranges, from a 9x6
     // store down to a 4x4 cot, with a one-tile gap between neighbours, a spur
@@ -235,7 +235,7 @@ export const PLANS5_V6 = {
     // rather than a street, and nothing in it dominated -- 7x6 beside 6x4
     // beside 5x4 is one register, not a town.
     //
-    // Six rules, off a map of Varrock:
+    // Six rules, off the plan of a town that works:
     //
     //   LANES ONE TILE WIDE. A street is a gap you walk down, not a plaza you
     //   cross. The buildings crowd it on both sides.

@@ -108,7 +108,7 @@
 //   * towns are LAID OUT: a wall, a gate with its guards, two street
 //     lanes, a plaza, and multi-tile BUILDINGS with doors. The capital
 //     has two banks, deliberately far apart, which invents two quarters
-//     out of nothing (Varrock's trick, and it is the best one).
+//     out of nothing (the best trick a town plan has).
 //   * the BARROW: a blocked upland in the middle of the heartlands that
 //     the roads must go around. The straight line between two places is
 //     wrong, which is what makes a route a route.
@@ -457,8 +457,8 @@ export const brandX = (g, _y) => BRAND_X(g)
 // country -- it is a smudge on a border, and a citizen would never say
 // "I'll meet you on the Moor" about it. Both now get a second seed and a
 // heavier weight, paid for out of the heartlands, which had 38% and did not
-// need it. A dominant home country is correct (RuneScape's plains are the
-// biggest thing on its map); six identical ones are not, and neither are
+// need it. A dominant home country is correct (one country ought to be the
+// biggest thing on the map); six identical ones are not, and neither are
 // two slivers.
 //
 // Note on the "evenness" metric: raising the small countries LOWERS the
@@ -516,8 +516,8 @@ export function biomeAt(g, x, y) {
 }
 
 // ---------- the locales: names smaller than a country ----------
-// RuneScape has dozens of named places that are not towns -- Barbarian
-// Village, Ice Mountain, the Monastery, the Digsite. They are what people
+// A country has dozens of named places that are not towns: a hill, a ruin,
+// a stretch of wood. They are what people
 // actually navigate by, because "north of Anchor" is a bearing and "up on
 // Bleakfell" is a place. Nineteen of them, in an ellipse each, keyed off
 // features where a feature exists and off the canvas where none does.
@@ -1161,7 +1161,7 @@ export function settlementsOf(g) {
          nomY: A.y - hh('anchor') - gap(13) - hh('thornbury'), kind: 'forge', ring: 'shire' })
   // Hollybarrow sits a full field west of the river, not in Millbrook's
   // lap: the shire's spacing band is 55 to 90 tiles (33 to 54 seconds),
-  // which is RuneScape's Lumbridge-to-Draynor and Draynor-to-Port Sarim.
+  // which is a walk short enough to make on a whim.
   // Closer than that and two towns read as one town with a gap in it.
   seat({ tag: 'hollybarrow', name: 'Hollybarrow', nomX: A.x - hw('anchor') - gap(70) - hw('hollybarrow'),
          nomY: A.y - hh('anchor') - gap(31) - hh('hollybarrow'), kind: 'farm', ring: 'shire' })
@@ -2685,8 +2685,8 @@ export function placeSeatsOf(g) {
     // dry seat it found, which is how the Bothy ended up at 260,77 and the
     // Sawyer's Camp at 466,36 -- both a long way off any road, in country
     // nobody crosses. A place nobody walks past is not texture, it is a
-    // screenshot. What makes Draynor Manor work is that it is BESIDE the road
-    // from Draynor to Varrock: you do not go to it, you pass it, and one day
+    // screenshot. What makes a haunted house work is that it is BESIDE a road
+    // people already walk: you do not go to it, you pass it, and one day
     // you go in.
     //
     // So the search is scored rather than first-hit. Every candidate seat that
@@ -3815,7 +3815,7 @@ export function buildWorld(genesis) {
       // §6am (v6): THE CAPITAL NO LONGER SMITHS. Anchor is where you spawn and
       // return, not where you work metal -- the one anvil is Thornbury's. What
       // stood here was a smithy with two anvils; it is now a plain hall, so the
-      // capital is presence, and the forge is a journey. (Lumbridge, not Varrock.)
+      // capital is presence, and the forge is a journey.
       seatBuilding(4, -9, 6, 5, 's', [[0, 0, 'store'], [1, 0, 'keeper']])
       seatBuilding(-16, 4, 6, 5, 'n', [[0, 0, 'store'], [1, 0, 'keeper']])
       // the keep: the biggest room on the island
@@ -6422,7 +6422,7 @@ export function buildWorld(genesis) {
   // the heartlands carried 35 built things per thousand tiles and the Moor
   // carried 0.4 -- eight objects in seventeen thousand tiles. That is not
   // an economy problem and it does not want new resource tiers to fix it.
-  // It wants what the fields between Falador and Varrock have: fences,
+  // It wants what the fields between two real towns have: fences,
   // cairns, old walls, somebody's abandoned attempt at something. None of
   // it is worth gathering. All of it is worth walking past.
   //
@@ -6832,7 +6832,7 @@ export function buildWorld(genesis) {
   }
   { // The Moorwatch. The Moor's job is not to be farmed, it is to be the
     // APPROACH: the last country before the Brandline, where the ground
-    // stops being safe. Barbarian Village earns its place by being on the
+    // stops being safe. A place like that earns its keep by being on the
     // way to somewhere, not by what is in it. So: a watchpost, a fire kept
     // burning, and the last waystone before the stones.
     let px = brandX(g, Math.round(H * 0.21)) + 14, py = Math.round(H * 0.21)
@@ -6993,7 +6993,7 @@ export function buildWorld(genesis) {
   // going to carry it either. A port is not a place the coves MIGHT land;
   // it is the one place they must, and seating it deliberately is the same
   // move this generator already makes for the towns themselves.
-  // §6ao (v6): a PORT'S SHOAL is small and shared -- Karamja had a lobster spot
+  // §6ao (v6): a PORT'S SHOAL is small and shared -- a spot
   // or two on one dock, not a wall of them. Four tight spots at each port, and
   // the coves and the scattered shore-spots that used to smear fishing across
   // the whole coastline are gone. Durable nodes mean four hold any crowd, and
@@ -7124,7 +7124,7 @@ export function buildWorld(genesis) {
     return n
   }
   // §6ao (v6): SPARSE, SHARED, TIGHT. The gathering resources are cut hard and
-  // packed tight -- Draynor had five or six willows, Karamja a lobster spot or
+  // packed tight -- five or six trees in a stand, a fishing spot or
   // two on one dock, and this is ONE shared world, not a hundred servers each
   // needing their own. Every node is durable (see g.gather) and gives a stream,
   // so a handful serves any crowd; scattering them only keeps citizens APART.
@@ -7137,8 +7137,8 @@ export function buildWorld(genesis) {
   const cf = ss.find(s => s.tag === 'cragfoot')
   const nearS = (s, rad) => (x, y) => Math.hypot(x - s.x, y - s.y) <= rad
   // §6ao (v6): GREENHOLLOW'S STAND IS A WALK FROM THE BANK. The trees used to
-  // sit beside the bank -- efficient, but no ritual; the Draynor-willow, not
-  // the Varrock-mine. Now the seam is set ~40 seconds' walk (about 67 tiles)
+  // sit beside the bank -- efficient, but no ritual.
+  // Now the seam is set ~40 seconds' walk (about 67 tiles)
   // from Greenhollow's bank, out into the greenwood, so a chopper fills up,
   // carries the logs back past the town, banks, and returns -- the walk every
   // woodcutter shares a thousand times, which is how a place becomes home.
@@ -7222,7 +7222,7 @@ export function buildWorld(genesis) {
   // little more spread is fine -- but still cut hard, ~88 -> ~14.
   counts.magicWilds = clusterScatter('wdmagic', 14, deepWilds, mrock, 2, 20)
 
-  // §6am (v6): THE THREE MID SEAMS. One tight clump each -- Draynor-willow scale
+  // §6am (v6): THE THREE MID SEAMS. One tight clump each
   // (~6 nodes), set DEEPER in its country than the baseline, so the middle of
   // the game is a place a citizen walks out to and stands in with the others
   // who have come as far. Durable, so six nodes hold any crowd.
@@ -7412,7 +7412,7 @@ export function buildWorld(genesis) {
     counts.drownedShoal = sPlaced
   }
 
-  // §6ao (v6): the doorstep copses are GONE -- the low-level Draynor in every
+  // §6ao (v6): the doorstep copses are GONE -- the beginner's grove in every
   // town's backyard that scattered the starting population and undid the
   // Schelling point before it formed. A newcomer walks to Greenhollow to chop,
   // the way they walk to Cragfoot to mine. Landmark copses (the Vale Copse, the
@@ -7583,7 +7583,7 @@ export function buildWorld(genesis) {
     // §6ao (v6): the named copses (the Vale Copse, the Long Holt...) stay on the
     // map as TEXTURE -- a silhouette you skirt, a landmark you steer by -- but
     // they are no longer gatherable groves. A couple of trees each for the
-    // shape, not the dozens that made every copse a little rival Draynor and
+    // shape, not the dozens that made every copse a little rival to it and
     // scattered the woodcutters away from Greenhollow. Chopping is at the timber
     // town; these are scenery.
     let ct = 0
@@ -9458,9 +9458,9 @@ export function buildWorld(genesis) {
   // fishing spots as scenery (a T, an n, an F in the plan), and a few copses
   // and old oaks stand about the shire -- all of them GATHERABLE, which made
   // rival groves at Hollybarrow and elsewhere that undercut the one nursery at
-  // Greenhollow. RuneScape had four thousand normal trees and congregation
-  // happened anyway, at its scarce willows; the abundance did nothing. We do
-  // deliberately what it did by accident: the ONLY places to gather are the
+  // Greenhollow. A world can hold four thousand trees and congregation
+  // still happens at the few scarce ones; the abundance does nothing. We do
+  // deliberately what happens there by accident: the ONLY places to gather are the
   // seams we placed. Every other tree/rock/fishing-spot becomes a look-alike
   // LANDMARK -- it still stands there, you just can't work it. The intended
   // seams (gwtree, cgrock/iron, the coal/oak/eel seams, port fish, quick-rock)

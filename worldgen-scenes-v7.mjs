@@ -10,7 +10,7 @@
 // A stump ALONE is texture. A stump, a second stump, a log-pile and a cold
 // charcoal-ring within four tiles is somebody's afternoon.
 //
-// Measured against RuneScape in 2004, which is the comparison this island has
+// Measured against an older game's town park, a comparison this island has
 // invited from the start: their park is a fountain, two benches, a gravel
 // path, a clipped hedge, a bed of blue flowers and a pillared gazebo that does
 // nothing -- six props inside ten tiles, reading as one authored place. Nobody

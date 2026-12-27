@@ -1085,7 +1085,7 @@ export function buildWorld(genesis) {
   counts.copseTrees = copse
 
   const mob = (kind) => (id, x, y) => E.addMob(w, id, kind, x, y)
-  // the Anchor commons (Lumbridge law): the first goblin is a sight
+  // the Anchor commons (the first town's law): the first goblin is a sight
   // from the capital's walls in ANY direction, a sparse ring, 18 to 60
   // tiles out, thinned to a third of band density by the draw's own
   // digest. The budget grows to fund it, so the fens stay as thick as

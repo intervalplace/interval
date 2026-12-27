@@ -1,9 +1,9 @@
 // THE HOLDINGS, AND THE LANES THAT REACH THEM.
 //
-// Measured against the map this island is always compared to (RuneScape,
-// 2002, drawn at about the same six pixels to the tile):
+// Measured against the map this island is always compared to (an older
+// game's, drawn at about the same six pixels to the tile):
 //
-//                          RuneScape 2002     Tallyholm v7 (before this)
+//                          that map           Tallyholm v7 (before this)
 //   road / track / wall        11.6%                1.8%
 //   buildings                   8.5%                1.2%
 //   ploughed field              2.3%                0.06%
@@ -19,7 +19,7 @@
 //
 // And the six-fold road gap is not because their roads are wider. It is
 // topology. Every road on Tallyholm ran from a town to a town -- a minimum
-// spanning tree with ten leaves. On their map you can leave Falador, fork
+// spanning tree with ten leaves. On their map you can leave a city, fork
 // three times, and arrive at one hut. A road that ends at somebody's door
 // implies a person who is not on the map, and that implication is most of what
 // makes a country feel lived in.

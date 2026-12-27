@@ -1,7 +1,7 @@
 // THE SHIRE, authored by hand.
 //
-// Lumbridge was not procedural. Varrock was not procedural. The reason
-// RuneScape's core feels worn-in is that somebody wore it in: the chicken
+// The towns people remember were not procedural. The reason
+// a good one feels worn-in is that somebody wore it in: the chicken
 // pen is beside the farm because fighting chickens beside a farm is funny,
 // and no distance metric on earth produces that.
 //

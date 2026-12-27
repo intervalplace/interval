@@ -6,7 +6,7 @@
 // that does not exist looks like. A citizen concludes the world is gone, and a
 // window fails over away from a node that was seconds from ready.
 //
-// Nobody minds a game loading. RuneScape loaded. What nobody forgives is a
+// Nobody minds a game loading. What nobody forgives is a
 // blank nothing with no reason attached.
 //
 // This cannot live on the main thread. Worldgen is straight-line synchronous

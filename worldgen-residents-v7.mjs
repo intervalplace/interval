@@ -6,7 +6,7 @@
 // something can be done, and that is the right number of those: eight
 // brewhouses would be wallpaper for the reason nine shrines were.
 //
-// The answer is that somebody lives here. Lumbridge's houses are empty too;
+// The answer is that somebody lives here. Plenty of remembered towns have empty houses;
 // the difference is that people are standing in them.
 //
 // No new vocabulary. Every calling below is already in the engine's

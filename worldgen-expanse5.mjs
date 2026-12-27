@@ -71,7 +71,7 @@
 //   * towns are LAID OUT: a wall, a gate with its guards, two street
 //     lanes, a plaza, and multi-tile BUILDINGS with doors. The capital
 //     has two banks, deliberately far apart, which invents two quarters
-//     out of nothing (Varrock's trick, and it is the best one).
+//     out of nothing (the best trick a town plan has).
 //   * the BARROW: a blocked upland in the middle of the heartlands that
 //     the roads must go around. The straight line between two places is
 //     wrong, which is what makes a route a route.
@@ -223,8 +223,8 @@ export const brandX = (g, _y) => BRAND_X(g)
 // country -- it is a smudge on a border, and a citizen would never say
 // "I'll meet you on the Moor" about it. Both now get a second seed and a
 // heavier weight, paid for out of the heartlands, which had 38% and did not
-// need it. A dominant home country is correct (RuneScape's plains are the
-// biggest thing on its map); six identical ones are not, and neither are
+// need it. A dominant home country is correct (one country ought to be the
+// biggest thing on the map); six identical ones are not, and neither are
 // two slivers.
 //
 // Note on the "evenness" metric: raising the small countries LOWERS the
@@ -274,8 +274,8 @@ export function biomeAt(g, x, y) {
 }
 
 // ---------- the locales: names smaller than a country ----------
-// RuneScape has dozens of named places that are not towns -- Barbarian
-// Village, Ice Mountain, the Monastery, the Digsite. They are what people
+// A country has dozens of named places that are not towns: a hill, a ruin,
+// a stretch of wood. They are what people
 // actually navigate by, because "north of Anchor" is a bearing and "up on
 // Bleakfell" is a place. Nineteen of them, in an ellipse each, keyed off
 // features where a feature exists and off the canvas where none does.
@@ -634,7 +634,7 @@ export function settlementsOf(g) {
     { tag: 'thornbury',  name: 'Thornbury',  ...seatDrawnTown(g, 'thornbury', cx + 78, cy - 34),                  ...P('thornbury'),   kind: 'market',  ring: 'shire' },
     // Hollybarrow sits a full field west of the river, not in Millbrook's
     // lap: the shire's spacing band is 55 to 90 tiles (33 to 54 seconds),
-    // which is RuneScape's Lumbridge-to-Draynor and Draynor-to-Port Sarim.
+    // which is a walk short enough to make on a whim.
     // Closer than that and two towns read as one town with a gap in it.
     { tag: 'hollybarrow',name: 'Hollybarrow',...seatDrawnTown(g, 'hollybarrow', cx - 96, cy - 52),                ...P('hollybarrow'), kind: 'farm',    ring: 'shire' },
     // ---- THE FRONTIER ----
@@ -2443,7 +2443,7 @@ export function buildWorld(genesis) {
   // the heartlands carried 35 built things per thousand tiles and the Moor
   // carried 0.4 -- eight objects in seventeen thousand tiles. That is not
   // an economy problem and it does not want new resource tiers to fix it.
-  // It wants what the fields between Falador and Varrock have: fences,
+  // It wants what the fields between two real towns have: fences,
   // cairns, old walls, somebody's abandoned attempt at something. None of
   // it is worth gathering. All of it is worth walking past.
   //
@@ -2705,9 +2705,9 @@ export function buildWorld(genesis) {
   { // The Sheepfolds. The Downs get a BANK, and a tight ring of ordinary
     // stone around it -- not a new tier, not a better rock, the same rock
     // the Crags have. What the Downs sell is LOGISTICS: the only place on
-    // the island you can cut stone and bank it without a walk. That is
-    // precisely Al Kharid, whose mine holds nothing unique and is the most
-    // worked in the game, and it needs no new item to exist.
+    // the island you can cut stone and bank it without a walk. A mine
+    // with nothing unique in it can be the most worked on the island for that
+    // alone, and it needs no new item to exist.
     const c = siteSeek(0.72, 0.71, 'downs', 8)
     sput('fold-house', 'hearth', c.x, c.y - 4); sput('kpr-fold-shep', 'keeper', c.x + 1, c.y - 4, { name: keeperName('fold', 'shep') })
     sput('fold-hearth', 'campfire', c.x - 1, c.y - 4)
@@ -2744,7 +2744,7 @@ export function buildWorld(genesis) {
   }
   { // The Moorwatch. The Moor's job is not to be farmed, it is to be the
     // APPROACH: the last country before the Brandline, where the ground
-    // stops being safe. Barbarian Village earns its place by being on the
+    // stops being safe. A place like that earns its keep by being on the
     // way to somewhere, not by what is in it. So: a watchpost, a fire kept
     // burning, and the last waystone before the stones.
     let px = brandX(g, Math.round(H * 0.21)) + 14, py = Math.round(H * 0.21)

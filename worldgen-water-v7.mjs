@@ -5,8 +5,8 @@
 // coast, and all of the coast was on the outer edge of the map where nobody
 // walks. Compare the map this island is measured against, where an enormous
 // share of the interest comes from water INSIDE the landmass -- a central sea
-// with three islands in it, the lakes at Hemenster and Baxtorian, the swamp
-// south of Lumbridge. Coast is where things happen. A country whose only
+// with three islands in it, lakes in the hills, a swamp
+// south of the first town. Coast is where things happen. A country whose only
 // shoreline faces outward has hidden all of it behind a two-minute walk to the
 // edge of the world.
 //
