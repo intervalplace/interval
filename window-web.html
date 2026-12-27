@@ -8117,7 +8117,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b210'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b211'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -12756,16 +12756,21 @@ function lerpPos(o, n, t) {
     v: Math.hypot(g.ux * a1 + dx * b1 + g.wx * c1, g.uy * a1 + dy * b1 + g.wy * c1) }
 }
 // TURNING ROUND TAKES A MOMENT. A figure drawn facing left was drawn facing
-// right on the very next frame. It narrows to an edge and opens again the
-// other way, in the time it takes to notice. `k` is how wide to draw it.
-const TURN_MS = 140
+// right on the very next frame. This is how far round they are, from -1 to 1.
+// It was once a width instead, and everybody turned like a card being flipped.
+// A change of mind goes from wherever they had got to. It is never quite
+// nought, because a canvas will not draw a thing with no width at all.
+const TURN_MS = 160
 const _turns = {}
 function turnOf(id, face, now) {
-  const w = _turns[id] ??= { f: face, at: -9e9 }
-  if (w.f !== face) { w.f = face; w.at = now }
-  const q = (now - w.at) / TURN_MS
-  if (q < 0 || q >= 1) return { f: face, k: 1 }
-  return { f: q < 0.5 ? -face : face, k: Math.max(0.28, Math.abs(Math.cos(q * Math.PI))) }
+  const w = _turns[id] ??= { f: face, from: face, at: -9e9 }
+  const at = () => {
+    const q = Math.max(0, Math.min(1, (now - w.at) / TURN_MS))
+    return w.from + (w.f - w.from) * (1 - Math.cos(q * Math.PI)) / 2
+  }
+  if (w.f !== face) { w.from = at(); w.f = face; w.at = now }
+  const f = at()
+  return Math.abs(f) < 0.06 ? 0.06 * face : f
 }
 // AND SO DOES CHANGING WHAT YOU ARE DOING. An arm at the side was over the
 // head on the next frame. This remembers where the arm was and carries it to
@@ -14414,7 +14419,7 @@ function drawCitizen(X, Y, o) {
     const coatDk = 'rgba(0,0,0,.22)'
     cx.fillStyle = 'rgba(0,0,0,.25)'
     cx.beginPath(); cx.ellipse(CXH + F2 * 2, GND - 0.5, 16, 3.4, 0, 0, 7); cx.fill()
-    cx.save(); cx.translate(CXH, 0); cx.scale(F2, 1)              // drawn facing right, turned by the scale
+    cx.save(); cx.translate(CXH, 0); cx.scale((F2 < 0 ? -1 : 1) * Math.max(0.5, Math.abs(F2)), 1)              // drawn facing right, turned by the scale
     cx.lineJoin = 'round'; cx.lineCap = 'round'
     const smooth = (pts) => {                                     // a closed curve through the points' midpoints
       const m = (i) => { const p = pts[i % pts.length], q = pts[(i + 1) % pts.length]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] }
@@ -14679,6 +14684,9 @@ function drawCitizen(X, Y, o) {
   // The interval is divided by the blows and the swing repeats inside it.
   X += lunge; Y += bob + STOOP
   const F = o.face
+  // part way round, the parts of them travel and the body keeps its width, and
+  // so does what is worn close to it
+  const FW = (F < 0 ? -1 : 1) * Math.max(0.86, Math.abs(F))
 
   // shadow: in high detail it leans away from the sun and stretches at the golden hours
   cx.fillStyle = 'rgba(0,0,0,.28)'
@@ -14942,7 +14950,7 @@ function drawCitizen(X, Y, o) {
       cx.fillRect(X + 19.2 + CF * 1.2, Y + 17, 1.6, 12.6)
       cx.fillRect(X + 11.8, Y + 28.6, 16.4, 1.6)
     } else {
-    cx.save(); cx.translate(X + 20, Y); cx.scale(F, 1); gearShape(cx, o.bodyItem ?? 'iron-plate', now); cx.restore()
+    cx.save(); cx.translate(X + 20, Y); cx.scale(FW, 1); gearShape(cx, o.bodyItem ?? 'iron-plate', now); cx.restore()
     }
   }
   // the belt, under nothing that has a waist of its own
@@ -14968,7 +14976,7 @@ function drawCitizen(X, Y, o) {
   // arms. A crossbow's stance draws no pulling arm, so that one keeps this.
   const drawingBow9 = o.shooting && BOW_LOOK[o.wepItem] && !BOW_LOOK[o.wepItem].stock
   if (!heavy && !drawingBow9) {
-    const rax = X + (F > 0 ? 12 : 25.6)
+    const rax = X + 18.8 - F * 6.8
     const ray = Y + 17, rl = 7 + swing * 2
     // against the leg on its own side, as an arm goes
     cx.save(); cx.translate(rax + 1.7, ray); cx.rotate(step * (walking ? 0.2 : 0)); cx.translate(-rax - 1.7, -ray)
@@ -14991,7 +14999,7 @@ function drawCitizen(X, Y, o) {
     // came out looking like a beginner's buckler. Slung at the hip on its
     // cord, mouth up, because that is how you carry a thing you may have to
     // put to your lips in a hurry.
-    const hx9 = X + (F > 0 ? 10 : 26), hy9 = Y + 20 + swing
+    const hx9 = X + 18 - F * 8, hy9 = Y + 20 + swing
     cx.beginPath()
     cx.moveTo(hx9 - 2, hy9 + 4); cx.quadraticCurveTo(hx9 + 2, hy9 + 5, hx9 + 4, hy9)
     cx.lineTo(hx9 + 5.5, hy9 - 4); cx.lineTo(hx9 + 3, hy9 - 4)
@@ -15004,7 +15012,7 @@ function drawCitizen(X, Y, o) {
   } else if (o.shield === 'midwinter-lantern' || o.shield === 'singers-star') {
     // §64: A SHORT POLE IN THE OFF HAND, a lantern hanging from its hook or
     // the star-singers' star on top, held up over the head where it is seen
-    const px9 = X + (F > 0 ? 13.7 : 27.3), py9 = Y + 28 + swing, tx9 = px9 - F * 3.6   // it leans out, clear of the head
+    const px9 = X + 20.5 - F * 6.8, py9 = Y + 28 + swing, tx9 = px9 - F * 3.6   // it leans out, clear of the head
     cx.strokeStyle = '#5a4020'; cx.lineWidth = 1.3
     cx.beginPath(); cx.moveTo(px9 + F * 0.4, py9); cx.lineTo(tx9, Y - 2); cx.stroke()
     cx.beginPath(); cx.arc(px9, Y + 24.7 + swing * 2, 1.8, 0, 7); inked(skin, 0.6)   // the fist round it
@@ -15043,7 +15051,7 @@ function drawCitizen(X, Y, o) {
     cx.beginPath(); cx.arc(X + 20 - F * 6.4, Y + 24.4 + swing, 1.8, 0, 7); inked(skin, 0.6)   // the hand that has it
   } else if (o.shield === 'sleigh-bell') {
     // §64: a bell on a red ribbon at the hip, swinging more as you walk
-    const bx9 = X + (F > 0 ? 11 : 27), by9 = Y + 20 + swing
+    const bx9 = X + 19 - F * 8, by9 = Y + 20 + swing
     const sw9 = Math.sin(now / 160) * (0.5 + Math.abs(step) * 0.8)
     cx.strokeStyle = '#c4242a'; cx.lineWidth = 1.1
     cx.beginPath(); cx.moveTo(bx9, by9 - 3); cx.lineTo(bx9 + sw9, by9 + 0.4); cx.stroke()
@@ -15055,7 +15063,7 @@ function drawCitizen(X, Y, o) {
   }
   if (!o.cape) offHand9()
   // tool arm + tool
-  const ax = X + (F > 0 ? 25 : 12), ay = Y + 17
+  const ax = X + 18.5 + F * 6.5, ay = Y + 17
   cx.save()
   cx.translate(ax + 1.5, ay + 1)
   // §7e: FIVE MORE BODIES, so that a deed is not mimed as standing still.
@@ -15172,7 +15180,7 @@ function drawCitizen(X, Y, o) {
     cx.beginPath(); cx.arc(F * 2, 20, 2, 0, 7); cx.fill()
   } else if (o.anim === 'gather') { // hatchet
     cx.fillStyle = '#5c4023'; cx.fillRect(-1, 8, 2, 9)
-    cx.fillStyle = metal; cx.fillRect(F > 0 ? 1 : -6, 14, 5, 4)
+    cx.fillStyle = metal; cx.fillRect(-2.5 + F * 3.5, 14, 5, 4)
   } else if (o.anim === 'fight') {
     // §7f: AND IT IS THE SAME WEAPON HE WAS CARRYING.
     //
@@ -15265,7 +15273,7 @@ function drawCitizen(X, Y, o) {
     if (BOW_LOOK[o.wepItem]) {
       // §7eq-ii: a bow at rest is held, upright, in the resting bow hand: the
       // arm's shoulder and its idle lean, so the grip is where the fist is
-      const hx = X + (F > 0 ? 25.4 : 14.6), hy = Y + 25.3
+      const hx = X + 20 + F * 5.4, hy = Y + 25.3
       // and just outside the fist, so it hangs beside the leg rather than
       // standing over the edge of the tunic
       cx.save(); cx.translate(hx + F * 2.4, hy)
@@ -15273,7 +15281,7 @@ function drawCitizen(X, Y, o) {
       cx.restore()
       cx.beginPath(); cx.arc(hx, hy, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
     } else {
-      cx.save(); cx.translate(X + (F > 0 ? 27 : 13), Y + 24); cx.rotate(F * carryLean(o.wepItem))
+      cx.save(); cx.translate(X + 20 + F * 7, Y + 24); cx.rotate(F * carryLean(o.wepItem))
       heldWeapon(cx, o.wepItem, F, now)
       cx.beginPath(); cx.arc(0, 0, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
       cx.restore()
@@ -15291,7 +15299,7 @@ function drawCitizen(X, Y, o) {
     // in the hand, which is where the tool arm left it (the same shoulder
     // and length the javelin reads), and tipped up by the kick
     const gth = BF * (-1.45 - gKick * 0.32)
-    const gsx = X + (BF > 0 ? 26.5 : 13.5), gsy = Y + 18
+    const gsx = X + 20 + BF * 6.5, gsy = Y + 18
     const bx = gsx - 7.4 * Math.sin(gth) - BF * 4, by = gsy + 7.4 * Math.cos(gth)
     cx.save(); cx.translate(bx, by); cx.scale(BF, 1); cx.rotate(-gKick * 0.38)
     cx.save(); cx.translate(1, 0); cx.rotate(Math.PI / 2); heldWeapon(cx, 'handgonne', 1, o.now, 12, true); cx.restore()
@@ -15378,7 +15386,7 @@ function drawCitizen(X, Y, o) {
     // numbers the arm is drawn with -- and drawn a third again as large, so
     // the limbs reach from the brow to the knee.
     const aRot8 = 1.30 - aPull * 0.06
-    const gx8 = X + (BF > 0 ? 26.5 : 13.5) + BF * 7.4 * Math.sin(aRot8)
+    const gx8 = X + 20 + BF * 6.5 + BF * 7.4 * Math.sin(aRot8)
     const gy8 = Y + 18 + 7.4 * Math.cos(aRot8)
     const R8 = span8 * 1.3
     cx.save(); cx.translate(gx8, gy8); cx.scale(BF, 1)
@@ -15463,7 +15471,7 @@ function drawCitizen(X, Y, o) {
   // never told. Nobody else could see it however it were drawn, because there
   // is nothing there to see. What everyone sees is the blow when it lands.
   if (o.gambitUp) {
-    const gx9 = X + (F > 0 ? 25 : 12) + 1.5, gy9 = Y + 18
+    const gx9 = X + 18.5 + F * 6.5 + 1.5, gy9 = Y + 18
     const beat9 = 0.5 + 0.5 * Math.sin(now / 260)
     cx.save()
     cx.globalAlpha = 0.30 + 0.30 * beat9
@@ -15521,7 +15529,7 @@ function drawCitizen(X, Y, o) {
     cx.fillStyle = '#e6c25a'; cx.fillRect(X + 19.6, Y + 1.4, 0.9, 3)        // the glint
   } else if (MASKS.has(o.headItem)) {
     hair9()
-    cx.save(); cx.translate(X + 20, Y); cx.scale(F, 1); gearShape(cx, o.headItem, now); cx.restore()
+    cx.save(); cx.translate(X + 20, Y); cx.scale(FW, 1); gearShape(cx, o.headItem, now); cx.restore()
   } else if (o.headItem === 'red-wool-cap' || o.headItem === 'holly-crown' || o.headItem === 'candle-crown') {
     // §64: THE MIDWINTER THINGS ON THE HEAD. Hair shows under all three, and
     // none is a helm: the engine leaves them out of ARMOUR, as it does the
@@ -15556,7 +15564,7 @@ function drawCitizen(X, Y, o) {
       }
     }
   } else if (o.helm) { // metal over the brow; the barber weeps
-    cx.save(); cx.translate(X + 20, Y); cx.scale(F, 1); gearShape(cx, o.headItem ?? 'iron-helm', now); cx.restore()
+    cx.save(); cx.translate(X + 20, Y); cx.scale(FW, 1); gearShape(cx, o.headItem ?? 'iron-helm', now); cx.restore()
   } else if (o.hooded) {
     // §6ax: THE WAYFARER'S HOOD, which is worn and was never drawn. It defends
     // nothing and cannot be bought -- it is given for having walked every
@@ -15572,7 +15580,7 @@ function drawCitizen(X, Y, o) {
     cx.moveTo(hx(-7.6), Y + 18.6); cx.quadraticCurveTo(hx(-6.8), Y + 14, hx(-4), Y + 13.6)
     cx.lineTo(hx(4), Y + 14.6); cx.quadraticCurveTo(hx(6.8), Y + 15.6, hx(7.2), Y + 18.4)
     cx.quadraticCurveTo(hx(0), Y + 21, hx(-7.6), Y + 18.6); cx.closePath(); inked('#7a6d56')
-    cx.fillStyle = 'rgba(20,14,8,.34)'; cx.fillRect(hx(F > 0 ? -0.6 : 4.6), Y + 7.4, 5.2, 2.6)   // its shadow on the brow
+    cx.fillStyle = 'rgba(20,14,8,.34)'; cx.fillRect(X + 17.4 + F * 2, Y + 7.4, 5.2, 2.6)   // its shadow on the brow
     cx.beginPath()
     cx.moveTo(hx(5.4), Y + 7.8); cx.quadraticCurveTo(hx(4.6), Y + 2.6, hx(-1), Y + 2.6)
     cx.quadraticCurveTo(hx(-4.4), Y + 2.4, hx(-7.4), Y + 5.2)                // the point, fallen back
@@ -15599,14 +15607,14 @@ function drawCitizen(X, Y, o) {
     cx.lineTo(jx(-2.6), Y + 16.2); cx.closePath()
     inked(flash ? '#ffffff' : look.hair, 0.6)
   }
-  if (!shut9) { cx.fillStyle = '#1c1710'; cx.fillRect(X + (F > 0 ? 21.5 : 17), Y + 10, 1.6, 1.6) }
+  if (!shut9) { cx.fillStyle = '#1c1710'; cx.fillRect(X + 19.25 + F * 2.25, Y + 10, 1.6, 1.6) }
   // §7er: THE JAVELIN, on the near side of the head. ONCE IT IS GONE IT IS
   // GONE: the shaft in flight belongs to the world's own tracer, and a body
   // that keeps hold of it has thrown nothing.
   if (archer && THROWN_ITEMS.has(o.wepItem) && !aLoosed) {
     // the hand at the end of the tool arm: the same shoulder, length and angle
     const th = F * aThrow
-    const hx7 = X + (F > 0 ? 26.5 : 13.5) - 7.4 * Math.sin(th), hy7 = Y + 18 + 7.4 * Math.cos(th)
+    const hx7 = X + 20 + F * 6.5 - 7.4 * Math.sin(th), hy7 = Y + 18 + 7.4 * Math.cos(th)
     cx.save(); cx.translate(hx7, hy7); cx.rotate(F * (Math.PI / 2 - 0.2))
     heldWeapon(cx, o.wepItem, F, o.now, 12, true)
     cx.restore()
@@ -19155,7 +19163,10 @@ function drawScene(now) {
     const attacker = s._pinnedBy?.[id]
     if (attacker) mobFacing[id] = attacker.x !== m.x ? Math.sign(attacker.x - m.x) : (mobFacing[id] ?? -1)
     else if (mo && m.x !== mo.x) mobFacing[id] = Math.sign(m.x - mo.x)
-    const { f: MF, k: _turnK } = turnOf(id, mobFacing[id] ?? 1, now)
+    // a beast is long and is drawn side on, so it does shorten as it comes
+    // round, though never to an edge
+    const _round = turnOf(id, mobFacing[id] ?? 1, now)
+    const MF = _round < 0 ? -1 : 1, _turnK = Math.max(0.62, Math.abs(_round))
     const stride = Math.sin(now / 95) * 2.2 * Math.min(1, _mp.v * 1.5)   // for whatever has legs
     if ((m.stilledUntil ?? 0) > (s.tick ?? 0)) layer.push({ z: Z(miy, 4), draw: () => { // the truce made visible, above the sprite
       const X = px(mix), Y = py(miy)
@@ -20560,10 +20571,8 @@ function drawScene(now) {
         return
       }
       if (!awake) cx.globalAlpha = 0.55
-      const tn = turnOf(pid, facing[pid] ?? 1, now)
-      if (tn.k < 1) { cx.save(); cx.translate(px(ix) + 20, 0); cx.scale(tn.k, 1); cx.translate(-px(ix) - 20, 0) }
       drawCitizen(px(ix), py(iy), {
-        now, pid, player: p, face: tn.f, gait, anim, tool, toolItem, mine: pid === myId,
+        now, pid, player: p, face: turnOf(pid, facing[pid] ?? 1, now), gait, anim, tool, toolItem, mine: pid === myId,
       // a blow is drawn on the intervals the weapon actually swings, read from
       // its own cadence. This named the old chain alone, so the gold chain,
       // which swings every interval exactly as the old one does, was drawn
@@ -20666,7 +20675,6 @@ function drawScene(now) {
       hp: p.hp, maxHp: maxHpOf(p),   // §5j
         hitAt: hitFlash[pid],
       })
-      if (tn.k < 1) cx.restore()
       if ((p.rootedUntil ?? 0) > s.tick) rootBind(px(ix), py(iy))
       if (!awake) { // dreaming: a little z drifts up and away
         const zt = (now / 1400 + p.x) % 1

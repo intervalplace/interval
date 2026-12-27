@@ -976,6 +976,14 @@ or a stoop goes from the last deed to this one, a felled tree goes over and
 leaves its stump, one that has grown back comes up, and a thing put down drops
 the last few inches. All of it is drawing and none of it delays a deed.
 
+A PERSON TURNING KEEPS THEIR WIDTH. The turn was once drawn by narrowing the
+whole figure to an edge and opening it the other way, and everybody looked cut
+out of paper. `face` runs from 1 to -1 through the turn instead: the eye, the
+arms, the cape and whatever is in the hands travel round a body that stays as
+wide as it was. So a part's place is worked out from `face` and never picked by
+asking which side of nought it is on. A beast is long and drawn side on, so it
+does shorten as it comes round, though never to an edge.
+
 A BLOW IS ONE EVENT. The arm, the number, the flinch, the bar and the fall are
 all timed to the moment the weapon lands. That includes the last one: the
 engine clears the action in the interval the beast dies, so the window swings
