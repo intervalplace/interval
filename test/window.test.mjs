@@ -758,8 +758,12 @@ test('no live line asks whether an action is `prowess`, which it never is', () =
       + live.map(([n, l]) => n + ': ' + l.trim().slice(0, 60)).join(' | '))
 
   // and the two that decide whether a fight is DRAWN must accept both kinds
+  // asked of the living citizen in the world: the worn tab's figure comes first
+  // in the file and says `shooting: false`, because it only stands
+  const living = win.indexOf('mine: pid === myId,')
+  assert.ok(living > 0, 'the living citizen is drawn some other way now')
   for (const name of ['exchange:', 'shooting:']) {
-    const i = win.indexOf(name)
+    const i = win.indexOf(name, living)
     assert.ok(i > 0, name + ' is gone or renamed')
     const seg = win.slice(i, i + 260)
     assert.ok(/inAFight\(/.test(seg),
@@ -3028,4 +3032,13 @@ test('a citizen has two hands, and the shield is over the mantle', () => {
   const at = (s) => { const i = win.indexOf(s); assert.ok(i > 0, 'no ' + s); return i }
   assert.ok(at("o.anim !== 'fight' && o.anim !== 'cast' && !o.shooting && !busy9"), 'a busy arm carries as well')
   assert.ok(at('mantle9(true); offHand9()') > at('if (!o.cape) offHand9()'), 'the mantle covers the shield')
+})
+
+test('the citizen in the worn tab only stands', () => {
+  // it is drawn from what the world last drew of you, so whatever of that is a
+  // deed and not a thing worn has to be put down first
+  const fig = win.slice(win.indexOf('function drawWornFigure('), win.indexOf('THE PANEL SPEAKS IN PICTURES TOO'))
+  for (const put of ["anim: 'idle'", 'shooting: false', 'gambit: null', 'gambitUp: null',
+    'hitAt: null', 'burning: false', 'mounted: false', 'hauling: false'])
+    assert.ok(fig.includes(put), 'the worn figure still takes ' + put.split(':')[0] + ' from the world')
 })

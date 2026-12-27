@@ -1014,3 +1014,14 @@ shield, or whatever else the off arm carries, lies over the mantle.
 A CITIZEN HAS TWO HANDS. An arm that is raised to cast is holding the staff it
 casts with, and an arm that is wanted for work has put its weapon on its back,
 unless the weapon is the tool of that work.
+
+THE INTERFACE IS DRAWN LIKE THE THINGS IN IT. A board is flat and dark with one
+line of ink round it and turned corners; one that floats over the world (the
+door, a menu, the map, a banner) has a gold edge as well. No grain, no bevel.
+What a thing lies in is lighter than the board (`--cell`), or the ink edge of
+the thing is lost against it. The bar of health in the panel is the bar over a
+head, drawn large. The door carries the tally and the name in the letter the
+book and the front page use.
+
+THE CITIZEN IN THE WORN TAB ONLY STANDS. They breathe, and do nothing else, while
+the one in the world walks, works or fights: it is a picture of what is worn.

@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Interval reference window v0.9: layer 3.
-     Aesthetic brief: early RuneScape / early-internet low-poly. Chunky
-     oblique tiles, polygon trees, stone-bevel UI chrome, gold-on-brown
+     The look: things drawn flat, each with one line of ink round it, and an
+     interface of dark rounded boards with that same ink and one gold edge
      text, a 4x7 inventory grid. This is ONE window among many possible:
      the protocol has no authoritative aesthetic; every client is a reskin.
      Click ground to walk, click tree/rock/water to gather, click a
@@ -29,9 +29,12 @@
        looks like a pack. An empty slot was #191108 sitting on a #14100a
        page: five units out of 255, invisible on a phone and reported as
        "pack slots are not showing up on mobile". They were all there. */
-    --edge: #3d3220; --board: #241b10;
+    --edge: #4a3b25; --board: #241b10;
+    /* what a thing is laid in, light enough for its ink edge to show, and the
+       ink itself: the line round everything drawn in the world */
+    --cell: #372b1b; --ink: #120c06;
     --gold: #c6941e; --gold-hi: #e2b63e; --parch: #d6c49c; --dim: #94805a;
-    --hp: #c0392b; --hpbg: #4a1008;
+    --hp: #b23327; --hpbg: #4a1008;
   }
   * { box-sizing: border-box; margin: 0; }
   body {
@@ -74,7 +77,7 @@
      numbers now, said on purpose: the panel a steady width that its contents
      cannot push. */
   :root { --frame-w: 100%; --panel-w: clamp(330px, 30vw, 460px); }
-  #frame { display: flex; gap: 0; border: 3px solid var(--stone-dk); width: var(--frame-w); }
+  #frame { display: flex; gap: 0; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; width: var(--frame-w); }
   #view { flex: 1 1 auto; min-width: 0; align-self: flex-start; }
   /* the rest of the world (v0.80): a citizen inside /play had no way to
      learn that the chart, the manual, the hiscores and the board exist.
@@ -85,7 +88,7 @@
     padding: 5px 10px; font-size: 12px; letter-spacing: .04em; }
   #topnav a { color: var(--gold); text-decoration: none; }
   #topnav a:hover { text-decoration: underline; }
-  #topnav .nhome { font-weight: bold; letter-spacing: .18em; display: inline-flex;
+  #topnav .nhome { font: 400 15px/1 "Iowan Old Style", Palatino, Georgia, serif; color: #ecd9b0; letter-spacing: .2em; display: inline-flex;
     align-items: center; gap: 7px; }
   /* the mark above the door (v0.80): a split tally, two halves that prove
      each other, which is what the island is named for. A middot said these
@@ -113,13 +116,12 @@
   canvas { display: block; background: #253a17; cursor: crosshair;
            width: 100%; height: auto; }
   #lookcv { image-rendering: pixelated; }
-  /* the classic stone bevel: light top-left, dark bottom-right */
-  .stone {
-    background-color: var(--stone);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='150' height='150' filter='url(%23g)' opacity='0.10'/%3E%3C/svg%3E");
-    border-top: 2px solid var(--stone-lt); border-left: 2px solid var(--stone-lt);
-    border-bottom: 2px solid var(--stone-dk); border-right: 2px solid var(--stone-dk);
-  }
+  /* A BOARD: flat, rounded, with one line of ink round it, as everything in
+     the world is drawn. It was stone with a lit edge and a shaded one and a
+     grain over it. What floats over the world has the gold edge as well. */
+  .stone { background: var(--board); border: 2px solid var(--ink); border-radius: 10px; }
+  .floats, #gatebox { border: 1.5px solid var(--gold); border-radius: 10px;
+    box-shadow: 0 0 0 2px var(--ink), 0 8px 26px rgba(0,0,0,.45); }
   /* the panel is the thing that scrolls, and only the panel. `min-height: 0`
      is what lets a flex child be SHORTER than its content -- without it the
      box grows to fit and pushes the page tall again, which is the whole bug. */
@@ -130,7 +132,7 @@
      have all along. */
   #panel { width: var(--panel-w); flex: 0 0 var(--panel-w); min-width: 0; padding: 8px; display: flex; flex-direction: column; gap: 8px;
     min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-    background: var(--board); }
+    background: var(--board); border: 0; border-left: 2px solid var(--ink); border-radius: 0; }
   #frame { max-height: 100%; }
   #view { max-height: 100%; }
   @media (max-width: 900px) {
@@ -139,7 +141,7 @@
        rest, scrolling inside itself rather than lengthening the page. */
     #frame { flex-direction: column; max-height: 100%; }
     #view { flex: 0 0 auto; }
-    #panel { width: 100%; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+    #panel { width: 100%; border-left: 0; border-top: 2px solid var(--ink); flex: 1 1 auto; min-height: 0; overflow-y: auto; }
     #skills { grid-template-columns: repeat(4, 1fr); }
     /* §7f: the pack's columns are not set here: six on every screen, in the
        base rule below, so there is no override to get out of order. */
@@ -155,9 +157,12 @@
      since the panel started scrolling, and nothing looked wrong.
      The table had the same fault and the same fix; everything in this column
      with a height of its own now says so. */
-  #hpbar { height: 14px; flex: none; background: var(--hpbg); position: relative; }
-  #hpfill { height: 100%; background: var(--hp); width: 100%; transition: width .3s; }
-  #hptext { position: absolute; inset: 0; text-align: center; font-size: 10px; color: #fff; line-height: 14px; }
+  /* the bar over a head, drawn large: ink, a gold edge, madder in it */
+  #hpbar { height: 16px; flex: none; background: #17110a; position: relative;
+    border: 1px solid var(--gold); border-radius: 8px; padding: 2px; overflow: hidden; }
+  #hpfill { height: 100%; border-radius: 5px; background: linear-gradient(180deg, #cf6a58 0 28%, var(--hp) 28%); width: 100%; transition: width .3s; }
+  #hptext { position: absolute; inset: 0; text-align: center; font-size: 10px; color: #f6ead0; line-height: 14px;
+    text-shadow: 0 1px 1px rgba(0,0,0,.7); }
   #skills { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; font-size: 11px; }
   @media (min-width: 1500px) { #skills { font-size: 12px; gap: 4px; } #panel { gap: 10px; } }
   /* ONE LEVEL DOWN, NOT EVERY LEVEL. This was `#skills div`, so the progress
@@ -165,8 +170,8 @@
      narrower than ten pixels, which drew every skill's progress as the same
      little stub whether it was nought or nearly a level. */
   #skills > div { padding: 3px 5px 4px; background: var(--stone-dk); }
-  #skills .skbar { flex: 0 0 100%; display: block; height: 2px; margin-top: 3px; background: #1c1710; }
-  #skills .skbar > i { display: block; height: 100%; background: #8a7a4a; }
+  #skills .skbar { flex: 0 0 100%; display: block; height: 2px; margin-top: 3px; background: var(--ink); }
+  #skills .skbar > i { display: block; height: 100%; background: var(--gold); }
   /* v0.80: the level belongs on the same line as the skill. With an icon
      added the three parts no longer fit and the number wrapped under the
      name. The name shrinks (and clips if it must); the number never does. */
@@ -195,15 +200,15 @@
   #worn { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
           justify-items: stretch; margin-bottom: 4px;
           max-width: 156px; margin-left: auto; margin-right: auto; }
-  .wslot { aspect-ratio: 1; width: 100%; min-width: 34px; min-height: 34px; background: var(--stone-dk);
-           border: 1px solid var(--stone-lt); border-radius: 2px; position: relative;
+  .wslot { aspect-ratio: 1; width: 100%; min-width: 34px; min-height: 34px; background: var(--cell);
+           border: 1.5px solid var(--ink); border-radius: 7px; position: relative;
            display: flex; align-items: center; justify-content: center; }
   /* An empty slot is a slot with nothing in it, not a slot that is barely
      there. This faded the whole box to 38%, which took the outline with it,
      so the five places gear goes could not be found when they were empty:
      exactly when a citizen needs to find them. The box keeps its edge and
      the LABEL does the fading. */
-  .wslot.empty { background: var(--stone-dk); border-color: var(--edge); }
+  .wslot.empty { background: #2c2215; }
   /* §0h: THE KIT, in the one palette this interface has. A pack slot and a
      worn slot are the two things a citizen already knows how to read, so a
      kit cell is a pack slot with its name under it rather than a new idea. */
@@ -213,8 +218,8 @@
              letter-spacing: .18em; text-transform: uppercase; }
   .kitgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
              gap: 3px; padding: 0 5px 6px; }
-  .kititem { aspect-ratio: 1; background: var(--stone-dk); border: 1px solid var(--stone-lt);
-             border-radius: 2px; position: relative; cursor: pointer;
+  .kititem { aspect-ratio: 1; background: var(--cell); border: 1.5px solid var(--ink);
+             border-radius: 7px; position: relative; cursor: pointer;
              display: flex; align-items: center; justify-content: center; }
   .kititem:hover { border-color: var(--gold); }
   .kitname { position: absolute; bottom: 0; left: 0; right: 0; font-size: 5.6px; line-height: 1.25;
@@ -232,10 +237,11 @@
   #itemname { min-height: 26px; font-size: 11px; color: var(--gold); padding: 3px 2px 0;
               line-height: 1.25; }
   #itemname .stat { color: var(--dim); font-size: 10px; display: block; }
-  .slot { aspect-ratio: 1; background: var(--stone-dk); display: flex; align-items: center;
+  .slot { aspect-ratio: 1; background: var(--cell); display: flex; align-items: center;
           justify-content: center; font-size: 17px; cursor: pointer; user-select: none;
           position: relative; overflow: hidden;
-          border: 1px solid var(--edge); border-radius: 2px; }
+          border: 1.5px solid var(--ink); border-radius: 7px; }
+  .slot img { width: 64% !important; height: 64% !important; }
   .slot:hover { outline: 1px solid var(--gold); }
   /* §5c-ii: THE TABLE. One board, one gold rule, the same item pictures the
      pack draws, and both sides of the bargain visible at once on a phone. */
@@ -293,6 +299,8 @@
      remaining height and keeps a floor of its own, so the pack shrinks before
      the log does. */
   #feed { flex: 1 1 auto; min-height: 84px; overflow-y: auto; overflow-wrap: anywhere; font-size: 10px; color: var(--parch); padding: 4px 6px; overscroll-behavior: contain; }
+  #feed.stone { background: #1b130a; border-radius: 7px; }
+  #say, #scopeBtn { border-radius: 7px !important; }
   /* and the two things that must always be reachable sit at the bottom and do
      not shrink: what just happened, and the box you answer in. */
   #say, #sndtoggle { flex: 0 0 auto; }
@@ -361,71 +369,45 @@
     width: 100vw !important; height: 100vh !important; height: 100dvh !important;
     max-width: none !important; object-fit: cover !important;
   }
-  #gatebox { position: relative; background-color: rgba(41, 31, 18, .82);
-    backdrop-filter: blur(3px) saturate(.85);
-    box-shadow: 0 0 60px rgba(0,0,0,.55), 0 0 24px rgba(230,126,34,.06); }
-  /* A TORCH ON A SHORT IRON POST either side of the board. It stood on a
-     bracket at the board's own edge, and at midwinter the snow and the
-     garland lay over it and left a flicker showing; now it stands clear of
-     both, and the garland hangs from the posts. The flame moves and the
-     iron does not. */
-  .torch { position: absolute; top: -52px; width: 16px; height: 52px; z-index: 4; pointer-events: none; }
-  .torch.l { left: 16px; } .torch.r { right: 16px; }
-  .torch::before { /* the flame */
-    content: ''; position: absolute; left: 0; top: 0; width: 16px; height: 24px;
-    background: radial-gradient(ellipse at 50% 85%, #fff1b8 0%, #f4d03f 22%, #e67e22 52%, transparent 74%);
-    filter: drop-shadow(0 0 9px rgba(230,126,34,.7)); transform-origin: 50% 100%;
-    animation: flick .6s infinite alternate ease-in-out;
-  }
-  .torch.r::before { animation-delay: .27s; }
-  .torch::after { /* the cup and the post under it */
-    content: ''; position: absolute; left: 6px; top: 22px; width: 4px; height: 30px;
-    background: linear-gradient(90deg, #2e2820, #6a5a48 50%, #2e2820);
-    border-top: 5px solid #3d3329; border-radius: 1px;
-  }
+  #gatebox { position: relative; background: rgba(36, 27, 16, .94); }
   /* the garland's little lights breathe, each on its own beat */
   #doorwinter .dwl { animation: dwl 2.2s infinite alternate ease-in-out; filter: drop-shadow(0 0 3px rgba(255,190,90,.9)); }
   @keyframes dwl { from { opacity: .55 } to { opacity: 1 } }
-  @keyframes flick {
-    from { transform: scaleY(1) skewX(-3deg); opacity: .85; }
-    to { transform: scaleY(1.22) skewX(4deg); opacity: 1; }
-  }
-  #gatebox h1 {
-    filter: drop-shadow(0 0 11px rgba(198,148,30,.4)) drop-shadow(0 1px 0 rgba(0,0,0,.6));
-  }
-  #gatebox { width: min(92vw, 380px); padding: 26px 28px; text-align: center; }
-  #gatebox h1 { font-size: 30px; letter-spacing: 4px; margin-bottom: 2px;
-    background: linear-gradient(180deg, #f2d574 0%, #c6941e 50%, #855c10 100%);
-    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
+  #gatebox { width: min(92vw, 380px); padding: 24px 28px 22px; text-align: center; }
+  /* the name as the front page and the book print it, under the split tally */
+  #gatebox .gmark { display: block; width: 24px; height: 32px; margin: 0 auto 10px;
+    color: var(--gold); shape-rendering: crispEdges; }
+  #gatebox h1 { font: 400 32px/1.15 "Iowan Old Style", Palatino, Georgia, serif; letter-spacing: 7px;
+    margin: 0 -7px 4px 0; color: #ecd9b0; }
+  /* the wreath's bow hangs where the tally stands */
+  #gatebox:has(#doorwinter) { padding-top: 40px; }
   #gatebox .sub { color: var(--dim); font-size: 11px; margin-bottom: 18px; }
   #gateinfo { color: var(--parch); font-size: 12px; min-height: 18px; margin-bottom: 14px; }
   #gatekey { color: var(--dim); font-size: 10px; margin-top: 14px; }
   #gatename {
     display: none; width: 100%; margin-bottom: 10px;
-    background: var(--stone-dk); border: 1px solid var(--stone-lt); color: var(--gold);
+    background: #1b130a; border: 1.5px solid var(--ink); border-radius: 8px; color: var(--parch);
     font: 14px Verdana; padding: 9px 10px; outline: none; text-align: center;
   }
   button {
-    background: #3a3126; color: #e8d9a0;
-    border: 1px solid #6e5433; border-radius: 2px;
+    background: #4a3a24; color: #ecd9b0;
+    border: 1.5px solid var(--ink); border-radius: 6px;
     padding: 5px 9px; font-family: inherit; font-size: 11px;
     cursor: pointer; transition: background .12s, border-color .12s, color .12s;
   }
-  button:hover { background: #4a3f30; border-color: #8a6c43; color: #ffe08a; }
-  button:active { background: #2c261d; }
+  button:hover { background: #5b482d; color: #f6ead0; }
+  button:active { background: #33281a; }
   button:disabled { opacity: .5; cursor: default; }
   #gatebtn {
-    width: 100%; padding: 11px; cursor: pointer;
-    background: var(--stone-dk); color: var(--gold);
-    border-top: 2px solid var(--stone-lt); border-left: 2px solid var(--stone-lt);
-    border-bottom: 2px solid #1c1710; border-right: 2px solid #1c1710;
-    font: bold 14px Verdana; letter-spacing: 1px;
+    width: 100%; padding: 12px; cursor: pointer; border-radius: 8px;
+    background: var(--gold); color: #1a120a; border: 2px solid var(--ink);
+    font: bold 14px Verdana; letter-spacing: .5px;
   }
-  #gatebtn:disabled { color: var(--dim); cursor: wait; }
-  #gatebtn:active { border-top-color: #1c1710; border-left-color: #1c1710;
-    border-bottom-color: var(--stone-lt); border-right-color: var(--stone-lt); }
+  #gatebtn:hover { background: #d8a732; color: #1a120a; }
+  #gatebtn:active { background: #a97c17; }
+  #gatebtn:disabled { background: var(--cell); color: var(--dim); opacity: 1; cursor: wait; }
 /* one row: three buttons on two lines left one of them stranded */
-.keyrow{margin-top:8px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.keybtn{min-height:30px;padding:4px 9px;margin:0;border-radius:4px;border:1px solid #55483a;background:#17120b;color:#8a7a5c;font:600 10px Verdana,Geneva,sans-serif;letter-spacing:.06em}
+.keyrow{margin-top:8px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.keybtn{min-height:30px;padding:4px 9px;margin:0;border-radius:6px;border:1.5px solid var(--ink);background:var(--cell);color:var(--parch);font:600 10px Verdana,Geneva,sans-serif;letter-spacing:.06em}
 
 /* THE PHONE IS ONE SCREEN (see phoneLayout). Upright and in the world only:
    the door keeps its own full-bleed layout, and a phone on its side keeps the
@@ -437,14 +419,16 @@
    whatever height is left. */
 body:not(.at-door) #vitals { display: flex; align-items: center; gap: 10px; flex: none; order: -3; }
 #vitals #whoami { flex: none; margin: 0; }
-#vitals #hpbar { flex: 1 1 auto; height: 16px; }
-#vitals #hptext { line-height: 16px; font-size: 11px; }
+#vitals #hpbar { flex: 1 1 auto; height: 20px; }
+#vitals #hptext { line-height: 18px; font-size: 11px; }
 body:not(.at-door) #tabbar { display: flex; gap: 4px; flex: none; order: -2; }
-#tabbar button { flex: 1 1 0; margin: 0; padding: 4px 4px; border-radius: 3px; line-height: 0; cursor: pointer;
-  background: var(--stone-dk); border: 1px solid var(--edge); }
-#tabbar button:hover { border-color: var(--stone-lt); }
-#tabbar button[aria-pressed="true"] { border-color: var(--gold); background: #3a2a12; }
-#tabbar button[aria-pressed="false"] img { opacity: .62; }
+#tabbar button { flex: 1 1 0; margin: 0; padding: 4px 4px; border-radius: 7px; line-height: 0; cursor: pointer;
+  transition: none; /* a page turns at once, and so does its tab */
+  background: #2c2215; border: 1.5px solid var(--ink); }
+#tabbar button:hover { background: var(--cell); }
+#tabbar button[aria-pressed="true"] { border-color: var(--gold); background: #4a3719; }
+#tabbar button img { width: 28px; height: 28px; }
+#tabbar button[aria-pressed="false"] img { opacity: .8; }
 /* ONE BOX FOR EVERY TAB, the size of a full pack, so switching tabs does not
    move the talk up and down; the talk takes whatever height is over. Given
    all the spare height, a tab trailed into empty board below whatever it
@@ -470,20 +454,20 @@ body:not(.at-door) #feed { flex: 1 1 0; min-height: 110px; }
 #tabbody #worn { max-width: 440px; width: 100%; margin: 4px auto 6px; gap: 8px;
   grid-template-columns: 1fr 1.5fr 1fr; grid-template-rows: repeat(3, auto); }
 #tabbody .wfig { grid-column: 2; grid-row: 1 / 4; position: relative; border-radius: 4px;
-  background: radial-gradient(ellipse at 50% 62%, #3a3022 0%, var(--stone-dk) 70%); border: 1px solid var(--edge); }
+  background: radial-gradient(ellipse at 50% 62%, #3a3022 0%, #2c2215 70%); border: 1.5px solid var(--ink); }
 #tabbody #wornfig { position: absolute; inset: 0; width: 100%; height: 100%; background: none; cursor: default; }
 #tabbody .w-head { grid-column: 1; grid-row: 1; }
 #tabbody .w-body { grid-column: 1; grid-row: 2; }
 #tabbody .w-legs { grid-column: 1; grid-row: 3; }
 #tabbody .w-weapon { grid-column: 3; grid-row: 1; }
 #tabbody .w-offhand { grid-column: 3; grid-row: 2; }
-#tabbody .wslot { border-radius: 4px; cursor: pointer; }
+#tabbody .wslot { cursor: pointer; }
 #tabbody .wslot:hover { border-color: var(--gold); }
 #tabbody .wslot img { width: 66% !important; height: 66% !important; }
 #tabbody .wslot .wlabel { font-size: 9px; bottom: 3px; letter-spacing: .06em; }
 #tabbody #wornname { font-size: 11.5px; color: var(--gold); line-height: 1.4; padding: 2px; }
 #tabbody #skills { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5px; font-size: 12.5px; }
-#tabbody #skills > div { padding: 5px 8px; min-width: 0; border-radius: 3px; border: 1px solid var(--edge); gap: 0 7px; }
+#tabbody #skills > div { padding: 5px 8px; min-width: 0; border-radius: 7px; border: 1.5px solid var(--ink); background: var(--cell); gap: 0 7px; }
 #tabbody #skills .skico { width: 24px; height: 24px; }
 #tabbody #skills > div > b { font-size: 14px; font-weight: bold; }
 #tabbody #skills .skbar { height: 3px; margin-top: 5px; border-radius: 2px; }
@@ -505,6 +489,8 @@ body:not(.at-door) #feed { flex: 1 1 0; min-height: 110px; }
   body:not(.at-door) #vitals { order: 0; }
   body:not(.at-door) #feed { flex: none; height: 78px; min-height: 0; font-size: 11px; }
   body:not(.at-door) #tabbar { order: 0; }
+  /* on a phone the frame is the screen, and a screen has its own corners */
+  body:not(.at-door) #frame { border-width: 0; border-radius: 0; }
   #tabbody #worn { max-width: 300px; }
   #tabbody #skills > div { padding: 5px 7px; }
   body:not(.at-door) #tabbody:not([hidden]) { order: 0; flex: none; height: auto; min-height: 0; max-height: 36dvh;
@@ -518,7 +504,11 @@ body:not(.at-door) #feed { flex: 1 1 0; min-height: 110px; }
 <body>
 <div id="gate">
   <div id="gatebox" class="stone">
-    <div class="torch l"></div><div class="torch r"></div>
+    <svg class="gmark" viewBox="0 0 9 12" aria-hidden="true"><g fill="currentColor">
+      <rect x="1" y="1" width="2" height="10"/><rect x="6" y="1" width="2" height="10"/>
+      <rect x="0" y="4" width="4" height="1"/><rect x="5" y="4" width="4" height="1"/>
+      <rect x="0" y="7" width="4" height="1"/><rect x="5" y="7" width="4" height="1"/>
+    </g></svg>
     <h1>INTERVAL</h1>
     <div class="sub">a world nobody owns</div>
     <div id="gateinfo">waking the world&hellip;</div>
@@ -3513,8 +3503,8 @@ window.addEventListener('resize', () => { fitCanvas() })
 // moved into the tabs and moved home again when the phone turns sideways.
 // YOUR CITIZEN, LARGE, IN THE MIDDLE OF WHAT THEY WEAR. The Worn tab was five
 // small boxes in a cross and a panel of empty board round them. Now the
-// citizen stands between the slots as the world last drew them, in the same
-// hand and the same gear, breathing and holding what they hold, so what you
+// citizen stands between the slots in the same hand and the same gear,
+// breathing and holding what they hold, so what you
 // have on is a picture of you rather than a diagram. Drawn only while the
 // tab is open.
 let _meLook = null
@@ -3532,7 +3522,11 @@ function drawWornFigure(now) {
   g.setTransform(k, 0, 0, k, w / 2 - 20 * k, h / 2 - 22 * k)
   const keep = cx
   cx = g
-  try { drawCitizen(0, 0, { ..._meLook, now, face: 1, portrait: true, mine: false, name: '' }) }
+  // THEY STAND, whatever they are at in the world: this is a picture of what is
+  // worn, and it did every stride and every blow along with them. They breathe.
+  try { drawCitizen(0, 0, { ..._meLook, now, face: 1, portrait: true, mine: false, name: '',
+    anim: 'idle', shooting: false, gambit: null, gambitUp: null, hitAt: null,
+    burning: false, mounted: false, hauling: false, holdProp: null }) }
   finally { cx = keep }
 }
 
@@ -8119,7 +8113,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b207'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b208'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8479,7 +8473,7 @@ function lootTick(s, me) {
     _lootEl = document.createElement('div')
     _lootEl.id = 'loot'
     _lootEl.style.cssText = 'position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:60;'
-      + 'min-width:220px;max-width:300px;background:#2a2419;border:1px solid #6e5433;border-radius:4px;'
+      + 'min-width:220px;max-width:300px;background:var(--board);border:1.5px solid var(--gold);border-radius:8px;'
       + 'box-shadow:0 4px 14px rgba(0,0,0,.6);font:12px Verdana,Geneva,sans-serif;color:#e8d9a0;padding:2px'
     cv.parentNode.appendChild(_lootEl)
     _lootEl.addEventListener('pointerdown', (e) => e.stopPropagation())
@@ -9371,7 +9365,7 @@ function showNode (found) {
     el.style.cssText = bar
       ? 'font-size:11px;color:#c9a227;cursor:pointer;user-select:none;white-space:nowrap'
       : 'position:fixed;right:6px;bottom:6px;z-index:60;font:11px Verdana,sans-serif;'
-        + 'background:rgba(20,17,11,.82);color:#c9a227;border:1px solid #6e5433;'
+        + 'background:rgba(20,17,11,.82);color:#c9a227;border:1px solid var(--gold);border-radius:7px;'
         + 'padding:3px 7px;cursor:pointer;user-select:none'
     el.title = 'The node this window is reading the world from. Click to change it.'
     el.onclick = () => {
@@ -9906,7 +9900,7 @@ function worthRank(item) {
   if (item === 'forage') return -1
   return PRICES[item] ?? WORTH_UNPRICED
 }
-const BTN = 'margin:1px;background:#3a3126;color:#e8d9a0;border:1px solid #6e5433;'
+const BTN = 'margin:1px;background:#4a3a24;color:#ecd9b0;border:1.5px solid var(--ink);border-radius:6px;'
   + 'padding:3px 6px;font-family:inherit;font-size:10px;cursor:pointer'
 const layerArr = []   // reused render layer (perf)
 // §7ek: THE BOX IS RED WHEN THE PRESS DID SOMETHING.
@@ -10303,7 +10297,7 @@ function chooseAction(opts, at) {
     }
     const b = document.createElement('button')
     b.textContent = o.label
-    b.style.cssText = 'flex:1;background:#3a3126;color:#e8d9a0;border:1px solid #6e5433;padding:4px;font-family:inherit;font-size:11px;cursor:pointer'
+    b.style.cssText = 'flex:1;background:#4a3a24;color:#ecd9b0;border:1.5px solid var(--ink);border-radius:6px;padding:4px;font-family:inherit;font-size:11px;cursor:pointer'
     b.onclick = () => { bar.innerHTML = ''; o.act() }
     bar.appendChild(b)
   }
@@ -10317,8 +10311,8 @@ function floatMenu(opts, at) {
   if (!opts?.length) return
   const d = document.createElement('div')
   d.id = 'ctxmenu'
-  d.style.cssText = 'position:fixed;z-index:9999;min-width:150px;background:#2a2419;'
-    + 'border:1px solid #6e5433;box-shadow:0 4px 14px rgba(0,0,0,.6);'
+  d.style.cssText = 'position:fixed;z-index:9999;min-width:150px;background:var(--board);'
+    + 'border:1.5px solid var(--gold);border-radius:8px;box-shadow:0 0 0 2px var(--ink),0 6px 18px rgba(0,0,0,.5);'
     + 'font-family:inherit;font-size:12px;padding:2px'
   for (const o of opts) {
     // §5t-iv: A MENU SAYS WHAT IT IS ABOUT. A heading is not a choice -- it
@@ -10335,9 +10329,9 @@ function floatMenu(opts, at) {
     }
     const b = document.createElement('button')
     b.textContent = o.label
-    b.style.cssText = 'display:block;width:100%;text-align:left;background:none;'
-      + 'color:' + (o.dim ? '#897f68' : '#e8d9a0') + ';border:0;padding:5px 9px;font:inherit;cursor:pointer'
-    b.onmouseenter = () => { b.style.background = '#3a3126' }
+    b.style.cssText = 'display:block;width:100%;text-align:left;background:none;border-radius:5px;'
+      + 'color:' + (o.dim ? '#897f68' : '#ecd9b0') + ';border:0;padding:5px 9px;font:inherit;cursor:pointer'
+    b.onmouseenter = () => { b.style.background = '#4a3719' }
     b.onmouseleave = () => { b.style.background = 'none' }
     b.onclick = (ev) => { ev.stopPropagation(); closeMenu(); o.act() }
     d.appendChild(b)
@@ -10646,7 +10640,7 @@ document.getElementById('keyopen')?.addEventListener('click', (e) => {
   showKeyParts(document.getElementById('keyparts').hidden)
 })
 // THE DOOR AT MIDWINTER. Snow on the top of the board, a pine garland swagged
-// between the two torches with berries and small warm lights in it, a wreath
+// between its two corners with berries and small warm lights in it, a wreath
 // hung at the top, and icicles along the bottom. One picture laid over the
 // board, drawn to its width, put up when the season turns and taken down
 // when it ends. Something to remember the winter by.
@@ -10666,15 +10660,15 @@ function dressDoor() {
   let out = ''
   // the snow lying along the top edge, with a lip over the front
   let d = 'M -3 2'
-  for (let x = 0; x <= W + 3; x += 14) d += ' Q ' + (x + 7) + ' ' + (-5 - h(x, 1) * 5) + ' ' + (x + 14) + ' ' + (-1 - h(x, 2) * 2)
+  for (let x = 0; x <= W - 10; x += 14) d += ' Q ' + (x + 7) + ' ' + (-5 - h(x, 1) * 5) + ' ' + (x + 14) + ' ' + (-1 - h(x, 2) * 2)
   d += ' L ' + (W + 3) + ' 5 L -3 5 Z'
   out += '<path d="' + d + '" fill="#eef3f7"/><path d="M -3 5 L ' + (W + 3) + ' 5" stroke="#c9d6e2" stroke-width="1.5"/>'
   for (let i = 0; i < 6; i++) {                       // a few soft drips of snow down the face
     const x = 30 + h(i, 3) * (W - 60)
     out += '<ellipse cx="' + x.toFixed(1) + '" cy="6.5" rx="' + (4 + h(i, 4) * 5).toFixed(1) + '" ry="2.6" fill="#eef3f7"/>'
   }
-  // the garland: two swags from torch to wreath to torch
-  const ends = [[24, -14], [W / 2, -2], [W - 24, -14]]   // from the torch posts
+  // the garland: two swags from corner to wreath to corner
+  const ends = [[7, 3], [W / 2, -2], [W - 7, 3]]
   const sag = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + Math.sin(Math.PI * t) * 22]
   const along = []
   for (let k = 0; k < 2; k++) for (let i = 0; i <= 24; i++) along.push(sag(ends[k], ends[k + 1], i / 24))
@@ -14506,7 +14500,7 @@ function drawCitizen(X, Y, o) {
   // in the future until then, and a bare `< 320` is true of every moment
   // before it: the citizen staggered first and was hit afterwards, and
   // `striking` is switched off while hurt, so the swing went with it.
-  const _hitAge = o.now - (hitFlash[o.pid] ?? -9999)
+  const _hitAge = o.portrait ? 9999 : o.now - (hitFlash[o.pid] ?? -9999)
   const hurt = _hitAge >= 0 && _hitAge < 320
   // an arm or a stoop on its way from the last deed to this one
   const eased = (part, want) => o.portrait || !o.pid ? want : poseEase(o.pid, part, o.anim + !!o.exchange + hurt, want, now)
@@ -22039,7 +22033,7 @@ function panel(s) {
   // the counter they have already left, so it stands under the skills.
   const hb = document.getElementById('haulbar') ?? (() => {
     const d = document.createElement('div'); d.id = 'haulbar'
-    d.style.cssText = 'margin:4px 0;padding:4px 6px;border:1px solid #6e5433;background:#2a2418;'
+    d.style.cssText = 'margin:4px 0;padding:4px 6px;border:1.5px solid var(--ink);border-radius:7px;background:var(--cell);'
       + 'color:#e2b63e;font-size:11px;line-height:1.5'
     document.getElementById('sellbar').parentNode.insertBefore(d, document.getElementById('sellbar'))
     return d
@@ -22572,7 +22566,8 @@ if (HD) try {
 // enemies as dots, framed like the level-up banner. Throttled (a map needs no
 // 60fps) and it yields to the level-up banner so the banner reads in front.
 const sunCv = document.createElement("canvas")
-sunCv.style.cssText = "position:absolute;right:8px;top:8px;pointer-events:auto;cursor:pointer"
+sunCv.style.cssText = "position:absolute;right:12px;top:12px;pointer-events:auto;cursor:pointer;border-radius:8px;"
+  + "box-shadow:0 0 0 1.5px var(--gold),0 0 0 3.5px var(--ink)"
 cv.parentNode.appendChild(sunCv)
 const sunCtx = sunCv.getContext("2d")
 // the minimap walks (v0.78): tap the little map and your citizen goes
@@ -22610,7 +22605,7 @@ sunCv.addEventListener('pointerup', (e2) => {
 // the GL layer and the minimap, no more banner trapped behind the map.
 const bannerCv = document.createElement("canvas")
 bannerCv.width = 1120; bannerCv.height = 800
-bannerCv.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;background:transparent;image-rendering:pixelated"
+bannerCv.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;background:transparent"
 cv.parentNode.appendChild(bannerCv)
 const bannerCtx = bannerCv.getContext("2d")
 // §9f: THE MARK OF THE SKILL, ON THE BANNER.
@@ -22624,31 +22619,24 @@ const _skIco = new Map()
 function skillIcon(name) {
   if (_skIco.has(name)) return _skIco.get(name)
   let out = null
-  // the sheet is `display:none`, and a <symbol> is never rendered in any
-  // case, so this reads the rects as DATA rather than as laid-out geometry.
-  // getAttribute works on an unrendered element; getBBox and getComputedStyle
-  // do not, which is the trap here.
+  // the marks were squares once and this read the squares; they are drawn in
+  // lines now, so the drawing itself is painted, whatever it is made of
   const sym = document.getElementById('sk-' + name)
   if (sym) {
-    const S = 4                                   // 10x10 glyph at 4x
-    const c = document.createElement('canvas')
-    c.width = 40; c.height = 40
-    const g2 = c.getContext('2d')
-    let painted = 0
-    for (const r of sym.querySelectorAll('rect')) {
-      g2.fillStyle = r.getAttribute('fill') || '#fff'
-      g2.fillRect(+r.getAttribute('x') * S, +r.getAttribute('y') * S,
-                  +r.getAttribute('width') * S, +r.getAttribute('height') * S)
-      painted++
-    }
-    // if the sheet was not there, or held no rects, keep null rather than
-    // caching a blank canvas -- a blank icon drawn every frame is harder to
-    // notice than no icon at all
-    out = painted > 0 ? c : null
-    if (!painted) console.warn('[interval] no glyph rects for sk-' + name)
+    const im = new Image()
+    im.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="'
+      + (sym.getAttribute('viewBox') || '0 0 32 32') + '">' + sym.innerHTML + '</svg>')
+    out = im
   }
   _skIco.set(name, out)
   return out
+}
+// a board over the world: ink, a gold edge, round corners
+function boardOn(g, x, y, w, h, r, line) {
+  const way = () => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r)
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath() }
+  way(); g.strokeStyle = '#120c06'; g.lineWidth = line * 3; g.stroke()
+  g.fillStyle = '#241b10'; g.fill(); g.strokeStyle = '#c6941e'; g.lineWidth = line; g.stroke()
 }
 function drawBanner(now) {
   const g = bannerCtx
@@ -22673,13 +22661,8 @@ function drawBanner(now) {
     const grand = /FIRST/.test(announceShow.text)
     const bw = grand ? 760 : 620, bh = 78, bx2 = (1120 - bw) / 2, by2 = 16
     g.globalAlpha = a < 0.9 ? 1 : (1 - a) / 0.1
-    g.fillStyle = grand ? "#2a1c10" : "#332a1c"; g.fillRect(bx2, by2, bw, bh)
-    g.strokeStyle = grand ? "#ffd24a" : "#c9a24a"; g.lineWidth = grand ? 5 : 3; g.strokeRect(bx2, by2, bw, bh)
-    if (grand) { // a shimmering inner rule for the great honors
-      g.strokeStyle = "rgba(255,210,74," + (0.4 + 0.3 * Math.sin(now / 200)) + ")"; g.lineWidth = 1.5
-      g.strokeRect(bx2 + 5, by2 + 5, bw - 10, bh - 10)
-    }
-    g.fillStyle = grand ? "#ffe08a" : "#e2b63e"
+    boardOn(g, bx2, by2, bw, bh, 18, grand ? 4 : 3)
+    g.fillStyle = grand ? "#ffe08a" : "#ecd9b0"
     g.font = "bold " + (grand ? 30 : 24) + "px Verdana"; g.textAlign = "center"
     const ico = announceShow.skill ? skillIcon(announceShow.skill) : null
     const shift = ico ? 22 : 0                    // make room, keep it centred
@@ -22696,9 +22679,8 @@ function drawBanner(now) {
   const age = (now - celebrate.at) / 2400
   const bw = 440, bh = 68, bx2 = (1120 - bw) / 2, by2 = 18
   g.globalAlpha = age < 0.85 ? 1 : (1 - age) / 0.15
-  g.fillStyle = "#494034"; g.fillRect(bx2, by2, bw, bh)
-  g.strokeStyle = "#e2b63e"; g.lineWidth = 4; g.strokeRect(bx2, by2, bw, bh)
-  g.fillStyle = "#e2b63e"; g.font = "bold 28px Verdana"; g.textAlign = "center"
+  boardOn(g, bx2, by2, bw, bh, 18, 3)
+  g.fillStyle = '#ecd9b0'; g.font = "bold 28px Verdana"; g.textAlign = "center"
   // and the mark of the skill that rose, beside its name
   const cIco = celebrate.skill ? skillIcon(celebrate.skill) : null
   const cShift = cIco ? 20 : 0
@@ -22753,7 +22735,7 @@ function drawSunMap(s, now) {
   g.setTransform(SS, 0, 0, SS, 0, 0)
   g.imageSmoothingEnabled = false
   g.clearRect(0, 0, MW, MH)
-  g.fillStyle = "#494034"; g.fillRect(0, 0, MW, MH)
+  g.fillStyle = "#241b10"; g.fillRect(0, 0, MW, MH)
   g.clearRect(0, MH, MW, NAMEH)
   // the country, named. Geography is law (spec 9d): every window reads the
   // same boundary from the same founding record, so "meet me at the fens edge"
@@ -22762,9 +22744,8 @@ function drawSunMap(s, now) {
     const rn = regionNameAt(Math.round(pxr), Math.round(pyr))
     musicFollowsRegion(rn)   // the country, heard
     if (rn) { // an empty strip is worse than no strip
-      g.fillStyle = "#181209"; g.fillRect(0, MH, MW, NAMEH)
-      g.fillStyle = "#55462d"; g.fillRect(0, MH, MW, 1)
-      g.font = "bold 8px Verdana"; g.textAlign = "center"; g.textBaseline = "middle"
+      g.fillStyle = "#241b10"; g.fillRect(0, MH, MW, NAMEH)
+            g.font = "bold 8px Verdana"; g.textAlign = "center"; g.textBaseline = "middle"
       g.fillStyle = "#c6941e"
       g.fillText(rn, MW / 2, MH + NAMEH / 2 + 0.5)
       g.textAlign = "left"; g.textBaseline = "alphabetic"
@@ -22870,15 +22851,8 @@ function drawSunMap(s, now) {
   drawSunMark(g, me, CX, CY, scale, pad, MW, MH)
   g.fillStyle = "#e2b63e"; g.fillRect(CX - 1.5, CY - 1.5, 3, 3)  // YOU, centre
   g.restore()
-  // the frame: bevel, gold border, inset dark line, corner brackets
-  g.strokeStyle = "rgba(255,255,255,.10)"; g.lineWidth = 1; g.strokeRect(1.5, 1.5, MW - 3, MH - 3)
-  g.strokeStyle = "#e2b63e"; g.lineWidth = 2; g.strokeRect(pad - 1.5, pad - 1.5, MW - (pad - 1.5) * 2, MH - (pad - 1.5) * 2)
-  g.strokeStyle = "rgba(20,16,10,.7)"; g.lineWidth = 1; g.strokeRect(pad + 0.5, pad + 0.5, MW - (pad + 0.5) * 2, MH - (pad + 0.5) * 2)
-  g.strokeStyle = "#ffe08a"; g.lineWidth = 2; g.lineCap = "round"
-  const cl = 7, cp = pad - 1.5
-  for (const [ax, ay, sx2, sy2] of [[cp, cp, 1, 1], [MW - cp, cp, -1, 1], [cp, MH - cp, 1, -1], [MW - cp, MH - cp, -1, -1]]) {
-    g.beginPath(); g.moveTo(ax + sx2 * cl, ay); g.lineTo(ax, ay); g.lineTo(ax, ay + sy2 * cl); g.stroke()
-  }
+  // the frame: a gold line and a line of ink inside it, the corners turned
+  g.strokeStyle = '#120c06'; g.lineWidth = 1; g.strokeRect(pad - .5, pad - .5, MW - pad * 2 + 1, MH - pad * 2 + 1)
 }
 
 // the tiles that are water, round the view: told by the world where it has
@@ -23629,9 +23603,9 @@ function drawBook() {
       const why = castable(sp, me, world)
       const on = spellHeld && spellHeld.v === sp.v
       return '<div data-sp="' + i + '"' + (why ? ' data-dim="1"' : '') + ' role="button" aria-label="' + sp.name + '" title="' + sp.name + '" '
-        + 'style="padding:5px 4px;text-align:center;cursor:pointer;border-radius:3px;'
-        + 'background:' + (on ? '#3a2a12' : 'var(--stone-dk)') + ';'
-        + 'border:1px solid ' + (on ? 'var(--gold)' : 'var(--edge)') + '">'
+        + 'style="padding:5px 4px;text-align:center;cursor:pointer;border-radius:7px;'
+        + 'background:' + (on ? '#4a3719' : 'var(--cell)') + ';'
+        + 'border:1.5px solid ' + (on ? 'var(--gold)' : 'var(--ink)') + '">'
         + glyphImg(sp.v, 30, !!why) + '</div>'
     }).join('')
     + '</div>'

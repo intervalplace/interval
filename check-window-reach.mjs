@@ -124,7 +124,7 @@ const ctx = {
   navigator: { userAgent: 'node' }, crypto: globalThis.crypto,
   performance: { now: () => CLOCK },
   addEventListener: (t, f) => { (win[t] ||= []).push(f) },
-  Image: function () { return el() },
+  Image: function () { return { src: '', complete: false, naturalWidth: 0, addEventListener: noop } },
   matchMedia: () => ({ matches: false, addEventListener: noop }),
   innerWidth: 960, innerHeight: 720, devicePixelRatio: 1,
   AudioContext: FakeAC,
