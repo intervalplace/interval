@@ -6323,6 +6323,21 @@ wolf (5)                74        69      88         0
 Any bow clears a goblin. A wolf outranges the common bows. **Not *hold a bow
 and be safe* but *hold enough bow, and know what is looking at you*.**
 
+### A harmless beast does not hold a corner
+
+A **shut corner** lies between two bodies on diagonal tiles when both of the
+tiles they share a side with are blocked, by a node or by the ground. A sword
+does not reach across one. A `harmless` beast takes no target across a shut
+corner, and never steps, in closing, onto a tile that would put one between
+itself and its target.
+
+Played as somebody who cooked their catch in a hut on the Downs. A shore crab
+came into the gap in the wall and stood there swinging. It could not be passed,
+because a beast holds its tile, nor struck, because a sword wants a side.
+
+Harmless beasts only. A wolf that kept off a corner would be shot at for
+nothing by anybody who stood behind one.
+
 ### Nothing sets about a sleeping citizen
 
 Death drops everything, and somebody whose connection dropped should not lose
@@ -12551,10 +12566,17 @@ take a name (§5a).
   coin for banker; flags for merchant; goblins for watchman, mourner, arms, armour and
   bows. A mourner adds, after their line, ` Bones can be laid to rest beside an
   ossuary, and that is mourning: <where O>.` for the nearest `ossuary` O, when
-  there is one. If that line has nothing to name, or the keeper's kind has no line, or
+  there is one. A keeper whose line is trees, iron or fish says, to a citizen
+  who holds or carries a tool for it (any hatchet, any pickaxe, any rod), the
+  next of those three in that order, round again to the first, whose tool they
+  neither hold nor carry and which has something to name; and when there is
+  none, their own line. If that line has nothing to name, or the keeper's kind has no line, or
   the citizen is not a newcomer, the keeper says entry
   `(tick + node.x + node.y) mod 3` of: `Keep well.`, `Mind the step.`,
   `Been here since the founding, and I will be here after you.`
+
+Any trees, iron or fish line said to a citizen who has a tool for it leaves out
+the tool sentence, and `It wants a pickaxe.` or `It wants a rod.` before it.
 
 The lines, where `<where X>` is defined in 63b and `<tool K>` names the first
 item on stall kind K's shelf: `The axe man` / `The delver` / `The fisher`

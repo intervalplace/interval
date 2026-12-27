@@ -182,3 +182,20 @@ test('the pack: what stacks is picked up onto what is carried, full pack or not'
   t = E.nextState(t, [sign(a, { tick: t.tick, type: 'pickup', groundId: 'g2', confirm: false })])
   assert.ok(t.ground.g2, 'bones do not stack, so a full pack still refuses them')
 })
+
+// A crab stood in the one gap of a hut for the length of a fire's cooking, and
+// the citizen inside could neither pass it nor strike it.
+test('the corner: a harmless beast does not hold the only way out', () => {
+  let s = E.newWorld(G)
+  const a = E.generateIdentity()
+  E.addPlayer(s, a.playerId, 20, 25)
+  const shut = [[19, 24], [20, 24], [21, 24], [19, 25], [21, 25], [19, 26], [20, 26]]
+  shut.forEach(([x, y], i) => E.addNode(s, 'w' + i, 'wall', x, y))
+  E.addMob(s, 'c', 'shore-crab', 22, 26)
+  let held = 0
+  for (let i = 0; i < 60; i++) {
+    s = E.nextState(s, [sign(a, { tick: s.tick, type: 'stop' })])   // awake: nothing hunts a sleeper
+    if (s.mobs.c.x === 21 && s.mobs.c.y === 26) held++
+  }
+  assert.equal(held, 0, `the crab held the gap for ${held} intervals of 60`)
+})

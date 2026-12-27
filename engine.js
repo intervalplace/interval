@@ -1535,8 +1535,26 @@ const talkLogStaff = (s, p) => s.genesis.transmuteWhere && !talkHasStaff(p)
 // of it, and only to somebody who has not got it.
 const talkCoalWants = (p) => effLevel(p.skills?.earthcraft) >= NODE_GATE['coal-rock'].level ? ''
   : ' Coal wants an earthcraft of ' + NODE_GATE['coal-rock'].level + ', and iron ore will teach you that much.';
+// THE NEXT TRADE. A stranger with a hatchet in the pack asked a shepherd what
+// to do, and was sent to the axe man for a hatchet. Somebody who has the tool
+// hears the next line round whose tool they lack.
+const TALK_TRADES = ['trees', 'iron', 'fish'];
+const talkHasTool = (p, what) => {
+  const tools = what === 'trees' ? AXES : what === 'iron' ? PICKS : RODS;
+  return tools.includes(p.equipment?.weapon?.item) || (p.inventory ?? []).some((q) => q && tools.includes(q.item));
+};
+function talkTrade(s, p, from, what) {
+  const i = TALK_TRADES.indexOf(what);
+  if (i >= 0 && talkHasTool(p, what)) for (let k = 1; k < 3; k++) {
+    const next = TALK_TRADES[(i + k) % 3];
+    const said = !talkHasTool(p, next) && talkPoint(s, p, from, next);
+    if (said) return said;
+  }
+  return talkPoint(s, p, from, what);
+}
 // `own`: said by the keeper of that very stall, who has just named the price
 function talkPoint(s, p, from, what, own = false) {
+  own = own || (TALK_TRADES.includes(what) && talkHasTool(p, what));
   const g = s.genesis, N = Object.entries(s.nodes);
   if (what === 'trees') {
     const t = talkNearest(N, from, (n) => n.type === 'tree');
@@ -1627,7 +1645,7 @@ function talkLine(s, p, n) {
       + (more ? ' ' + more : '');
   }
   if (newcomer && TALK_POINTS[n.kind]) {
-    const said = talkPoint(s, p, n, TALK_POINTS[n.kind]);
+    const said = talkTrade(s, p, n, TALK_POINTS[n.kind]);
     // THE MOURNER NAMES THEIR OWN CRAFT. They pointed at goblins and never said
     // a word of mourning, and the nearest ossuary is a long walk nobody guesses.
     const o = said && n.kind === 'mourner' && talkNearest(Object.entries(s.nodes), n, (q) => q.type === 'ossuary');
@@ -3999,6 +4017,15 @@ const hitOf = (p, t) => {
     + (w?.desperate === true ? desperateBonus(p.health, maxHealth(p)) : 0);
 };
 const accOf = (p, t) => (weaponOf(p)?.acc ?? 0) + (clubbed(p, t) ? CLUB_ACC : 0);
+// §6aa: A SHUT CORNER. Two bodies diagonal to one another with a wall on both
+// tiles between. A crab came into the one gap of a hut and held it, and the
+// citizen inside could neither pass it, strike it nor wait it out. Harmless
+// beasts only: a wolf kept off a corner would stand there to be shot at.
+const cornerShut = (s, ctx, x, y, t) => {
+  if (Math.abs(x - t.x) !== 1 || Math.abs(y - t.y) !== 1) return false;
+  const shut = (ax, ay) => nodeExistsAt(s, ctx, ax, ay) || terrainBlocked(s.genesis, ax, ay);
+  return shut(x, t.y) && shut(t.x, y);
+};
 const inReach = (p, t) => {
   // melee geometry (v0.79): movement is cardinal, so a reach-1 weapon
   // strikes only along lines you can step, the four faced tiles, the
@@ -14906,6 +14933,7 @@ function nextState(state, inputs, _legacyBeacon) {
                 && d <= (m.heard !== undefined ? Math.max(senses, GUN_NOISE) : senses))
               || (st.aggro && d <= st.aggro && mayStart)));
           if (!wants) continue;
+          if (d === 1 && st.harmless && cornerShut(s, _ctx, m.x, m.y, p)) continue;
           // §21c: only the CHOSEN target is written to (damage, death, the
           // defence it learns), so ownership is taken once here rather than on
           // every citizen the beast merely considered.
@@ -15204,6 +15232,7 @@ function nextState(state, inputs, _legacyBeacon) {
         if (Math.max(Math.abs(nx - m.hx), Math.abs(ny - m.hy)) > leashLimit) continue;
         if (nodeExistsAt(s, _ctx, nx, ny)) continue;
         if (terrainBlocked(s.genesis, nx, ny)) continue;
+        if (st.harmless && cornerShut(s, _ctx, nx, ny, target)) continue;
         m.x = nx; m.y = ny; break;
       }
     }

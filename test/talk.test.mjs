@@ -71,6 +71,21 @@ test('a newcomer sent for an axe is told the first log can be the staff', () => 
   }
 })
 
+// Played as somebody with a hatchet in the pack, sent to the axe man for one.
+test('a newcomer who has the tool hears of the next trade, not where to buy it again', () => {
+  const [id] = nodeOf((q) => q.type === 'keeper' && q.kind === 'shepherd')
+  const { s, who } = beside(id)
+  const inv = s.players[who.playerId].inventory
+  const said = () => ask(s, who, id).players[who.playerId].heard.said
+  assert.match(said(), /^Trees an axe will take/)
+  inv[5] = { item: 'iron-hatchet', qty: 1 }
+  assert.match(said(), /^There is iron .+ It wants a pickaxe\. The delver sells/)
+  inv[6] = { item: 'steel-pickaxe', qty: 1 }
+  assert.match(said(), /^The fish rise .+ It wants a rod\. The fisher sells/)
+  inv[7] = { item: 'rod', qty: 1 }
+  assert.match(said(), /^Trees an axe will take: [^.]+\. A log can be shaped/)
+})
+
 test('a keeper answers, and the answer is in the asker\'s record', () => {
   const [id] = nodeOf((n) => n.type === 'keeper' && n.kind === 'banker')
   const { s, who } = beside(id)

@@ -8491,7 +8491,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b200'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b201'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8964,7 +8964,7 @@ let _stuckKey = '', _stuckN = 0   // the same step from the same tile, how many 
 // fails if they part
 const NAME_STANDING_W = 50
 let _nameToldFor = ''
-function nextStep(s, me, goals) {
+function nextStep(s, me, goals, pastBeasts = false) {
   const key = (x, y) => x + ',' + y
   if (goals.has(key(me.x, me.y))) return 'arrived'
   // A BEAST HOLDS ITS TILE, and the engine says so ("you do not walk through
@@ -8974,7 +8974,7 @@ function nextStep(s, me, goals) {
   // the yard's gateway with the dummy framed and nothing said. Every living
   // beast's tile is closed to the route, as it is to the feet.
   const beast = new Set()
-  for (const m of Object.values(s.mobs ?? {})) if ((m.hp ?? m.health ?? 1) > 0) beast.add(key(m.x, m.y))
+  if (!pastBeasts) for (const m of Object.values(s.mobs ?? {})) if ((m.hp ?? m.health ?? 1) > 0) beast.add(key(m.x, m.y))
   const prev = new Map([[key(me.x, me.y), null]])
   const q = [[me.x, me.y]]
   while (q.length) {
@@ -9016,12 +9016,22 @@ function nextStep(s, me, goals) {
           if (nx2 - px !== dx || ny2 - py !== dy) break
           px = nx2; py = ny2; run++
         }
-        return { dx, dy, run }
+        return { dx, dy, run, chain }
       }
       q.push([nx, ny])
     }
   }
   return null
+}
+
+// A CRAB IN THE DOORWAY. It sat in the one way out of a hut, and every press on
+// the open grass beyond was answered "You can't reach that." If the road is
+// there but for a beast, the beast is what to say.
+function inTheWay(s, me, goals) {
+  const chain = nextStep(s, me, goals, true)?.chain
+  if (!chain) return null
+  const m = Object.values(s.mobs ?? {}).find((m) => (m.hp ?? m.health ?? 1) > 0 && chain.includes(m.x + ',' + m.y))
+  return m ? 'The ' + say1(m.type) + ' stands in the only way through.' : null
 }
 
 // The tile you can walk to that lies nearest (gx, gy): a breadth-first walk
@@ -9130,7 +9140,7 @@ function stepToward(s, me, goal, reach, stampTick) {
   // talk was a developer's trace in front of a player. It is still said, once
   // per reason, where somebody mending the walk will look.
   const why = (m) => { if (window._walkWhy !== m) { window._walkWhy = m; try { console.debug('walk: ' + m) } catch {} } }
-  if (step === null) { why('no path to that tile'); feed("You can't reach that."); intent = null; travelMark = null; return }
+  if (step === null) { why('no path to that tile'); feed(inTheWay(s, me, goals) ?? "You can't reach that."); intent = null; travelMark = null; return }
   if (step === 'arrived') { why('already standing there'); return }
   // §0: WHICH WORLD IS THIS STEP FOR? A footstep in Nought goes to the LOCAL
   // island and never touches Tallyholm, so allocating it out of Tallyholm's
