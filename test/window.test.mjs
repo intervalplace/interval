@@ -2219,7 +2219,7 @@ test('a creature shows it when it is struck', () => {
 // standing still is what it does, and it flinches when struck like everything
 // else now.
 test('every creature moves between ticks', () => {
-  const at = win.indexOf('const hop = engaged ?')
+  const at = win.indexOf('const hop = Math.sin(')
   assert.ok(at > 0, 'the creature chain no longer starts where this expects')
   const lines = win.slice(at).split('\n')
   const still = []
@@ -2684,10 +2684,10 @@ test('a window that cannot be told the island admits it', () => {
     'a single transient failure condemns the whole session to a guessed island')
   assert.match(win, /_groundIsTold = true/, 'nothing records that the island arrived')
   // said once in the feed...
-  assert.match(win, /has not been told the island/,
+  assert.match(win, /Part of the island has not loaded/,
     'a window drawing a guessed island says nothing about it')
   // ...and still said afterwards, because a feed line scrolls away
-  assert.match(win, /GROUND GUESSED/,
+  assert.match(win, /', island not loaded'/,
     'the warning scrolls out of the feed and the citizen never knows again')
   // and the derived path is NOT quietly corrected into looking right
   assert.ok(!/_groundIsTold = true[\s\S]{0,400}derived/.test(win),
@@ -3041,4 +3041,33 @@ test('the citizen in the worn tab only stands', () => {
   for (const put of ["anim: 'idle'", 'shooting: false', 'gambit: null', 'gambitUp: null',
     'hitAt: null', 'burning: false', 'mounted: false', 'hauling: false'])
     assert.ok(fig.includes(put), 'the worn figure still takes ' + put.split(':')[0] + ' from the world')
+})
+
+// A skeleton knight sawed its sword back and forth on the frame clock for as
+// long as a fight lasted, while the citizen in front of it swung only when they
+// struck. A beast's arm answers to `lastSwing` and to nothing else.
+test('a beast swings when it swings, and only then', () => {
+  const chain = win.slice(win.indexOf('CREATURE CHAIN BEGINS'), win.indexOf('CREATURE CHAIN ENDS'))
+  assert.ok(chain.length > 1000, 'the creature chain moved')
+  assert.ok(!/engaged \? [^:]*Math\.sin\(now/.test(chain), 'a beast is waving on the clock through a fight')
+  const at = win.indexOf('const BLOW_BACK = '), end = win.indexOf('const splats = []', at)
+  const from = win.indexOf('const mobSwung = {}'), to = win.indexOf('\n}\n', from) + 3
+  const { mobSwung, beastBlow, BLOW_ANSWER } = new Function('const TICK_MS = 1000\n' + win.slice(at, end)
+    + win.slice(from, to) + 'return { mobSwung, beastBlow, BLOW_ANSWER }')()
+  assert.equal(beastBlow('k', 5000), 0, 'one that never swung stands at its guard')
+  mobSwung.k = 5000
+  assert.equal(beastBlow('k', 5000), 0)
+  assert.ok(Math.abs(beastBlow('k', 5000 + BLOW_ANSWER * 1000) - 1) < 0.02, 'and the blow arrives when its wound does')
+  assert.ok(beastBlow('k', 5400) < 0, 'after a wind-up')
+  assert.ok(Math.abs(beastBlow('k', 5999)) < 0.02, 'home before it could swing again')
+  assert.equal(beastBlow('k', 6500), 0)
+})
+
+test('a player is never told about the machinery', () => {
+  const said = [...win.matchAll(/feed\(([^\n]*)/g)].map((m) => m[1]).filter((l) => !/ERR_RAW/.test(l))
+  assert.ok(said.length > 200, 'the feed lines moved')
+  const bad = said.filter((l) => (l.match(/'[^']*'|"[^"]*"/g) ?? [])
+    .some((q) => /\b(node|pillar|peer|server|socket|malformed|worldId)\b/i.test(q) && / /.test(q)))
+  assert.deepEqual(bad, [], 'a line in the log names a part of the machine')
+  assert.match(win, /Connection lost\. Please wait/)
 })

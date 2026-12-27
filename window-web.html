@@ -8118,7 +8118,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b212'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b213'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9224,19 +9224,16 @@ function onMessage (ev) {
     // WHAT THIS SOCKET IS ACTUALLY SAYING, shown at the door until the world
     // speaks. A `hello` and then silence looks identical to a broken window
     // from out here, and the door said "waking the world..." for both -- so
-    // the door now names the frames it has had. If this reads `hello 1` and
+    // `window._frames` counts the frames it has had. If that reads `hello 1` and
     // nothing else, the window is fine and the pillar is not talking.
     if (!curState) {
       window._frames = window._frames || {}
       window._frames[m.type ?? '?'] = (window._frames[m.type ?? '?'] ?? 0) + 1
-      const gi = document.getElementById('gateinfo')
-      if (gi) gi.innerHTML = 'waking the world&hellip;<br><span style="font-size:10px;opacity:.75">heard: '
-        + Object.entries(window._frames).map(([k, v]) => v + ' ' + k).join(', ') + '</span>'
     }
   }
   catch (e) {
     _badFrames++
-    if (_badFrames === 1) feed('a message from the world arrived malformed (' + e.message + '); ignoring it')
+    if (_badFrames === 1) console.warn('a message from the world arrived malformed (' + e.message + '); ignoring it')
     return
   }
   if (m.type === 'hello') {
@@ -9288,10 +9285,11 @@ function onMessage (ev) {
     //
     // Non-consensus, like chat: the world does not remember that anyone was
     // refused.
-    const transient = /occupied|blocked|adjacent|reach|tick/i.test(m.why ?? '')
-    feed('<span style="color:#c98b5a">refused</span> '
-      + (m.of ?? '?') + (m.why ? ': ' + String(m.why).replace(/</g, '&lt;') : '')
-      + (transient ? ' <span style="color:#8a8170">(try again)</span>' : ''))
+    //
+    // The reason is the rules' own wording, about fields and intervals, so it
+    // goes to the console. The player is told what they can use.
+    console.warn('refused ' + (m.of ?? '?') + ': ' + (m.why ?? ''))
+    if (performance.now() - saidNo > 4000) { saidNo = performance.now(); feed('That did not go through. Try again.') }
     return
   }
   if (m.type === 'chat') {
@@ -9372,12 +9370,9 @@ function showNode (found) {
       : 'position:fixed;right:6px;bottom:6px;z-index:60;font:11px Verdana,sans-serif;'
         + 'background:rgba(20,17,11,.82);color:#c9a227;border:1px solid var(--gold);border-radius:7px;'
         + 'padding:3px 7px;cursor:pointer;user-select:none'
-    el.title = 'The node this window is reading the world from. Click to change it.'
     el.onclick = () => {
       const cur = NODE
-      const next = prompt('Read the world from which node?\n\n'
-        + 'Any peer of this world will do: a pillar, or a door you run yourself\n'
-        + '(node door.mjs, then http://localhost:8788).', cur)
+      const next = prompt('Play from which address?', cur)
       if (!next || next === cur) return
       try { localStorage.setItem('interval-node', next.replace(/\/$/, '')) } catch {}
       // A fresh choice must not be filtered out by a remembered world: a
@@ -9387,12 +9382,16 @@ function showNode (found) {
     }
     if (bar) bar.appendChild(el); else document.body.appendChild(el)
   }
-  const host = NODE.replace(/^https?:\/\//, '')
-  // on a phone the bar has room for the dot and not the name; the name is in
-  // the tooltip and one tap away
-  el.innerHTML = (found ? '\u25cf' : '\u25cb') + '<span class="nchost"> ' + (found ? host : 'searching\u2026') + '</span>'
+  // A DOT, AND NO MACHINERY. The address and the build are in the tooltip and
+  // one tap away, for whoever goes looking; nobody else is asked to read them.
+  el.innerHTML = found ? '\u25cf' : '\u25cb<span class="nchost"> connecting\u2026</span>'
+  el.title = (found ? 'Connected' : 'Connecting') + ' (' + NODE.replace(/^https?:\/\//, '') + ', ' + BUILD + '). Click to change it.'
   el.style.color = found ? '#c9a227' : '#8a7a55'
 }
+
+// said once for each time it goes, however many tries it takes to come back
+let saidLost = false, saidNo = -9999
+const sayLost = () => { if (!saidLost) { saidLost = true; feed('Connection lost. Please wait, trying to reconnect\u2026') } }
 
 async function connect (reason) {
   const gen = ++wsGen
@@ -9426,15 +9425,12 @@ async function connect (reason) {
       // between worlds quietly is the one thing this client must never do, and
       // a successor is still a different world even though it is checked to be
       // the same rules and the same island.
-      feed('The world you were a citizen of has stopped. A world that continues it '
-         + 'is running at ' + heir.node.replace(/^https?:\/\//, '') + ', under the same '
-         + 'rules on the same island. Going there, and your own record is what '
-         + 'will let you back in.')
+      feed('The world you played has ended. Another carries on from it, with the '
+         + 'same rules on the same island. Taking you there.')
       const g0 = document.getElementById('gateinfo')
       if (g0) g0.innerHTML = 'the world you played has ended.<br>'
-        + '<span style="font-size:11px;opacity:.8">A world continuing it was found at '
-        + heir.node.replace(/^https?:\/\//, '') + ': same rules, same island, checked '
-        + 'against the founding your own file carries. Entering it now.</span>'
+        + '<span style="font-size:11px;opacity:.8">Another carries on from it, '
+        + 'with the same rules on the same island. Taking you there.</span>'
       try {
         localStorage.setItem('interval-node', heir.node)
         localStorage.setItem('interval-world', heir.worldId)
@@ -9455,8 +9451,8 @@ async function connect (reason) {
       const g0 = document.getElementById('gateinfo')
       if (g0) {
         g0.innerHTML = 'the world this browser played is not here any more.<br>'
-          + '<span style="font-size:11px;opacity:.8">' + other.node.replace(/^https?:\/\//, '')
-          + ' is running a different world now. What you had belongs to the old one; '
+          + '<span style="font-size:11px;opacity:.8">There is a new one in its place. '
+          + 'What you had belongs to the old one; '
           + 'in this one you arrive as a newcomer.</span><br>'
           + '<button id="gonew" style="margin-top:8px">enter the new world</button>'
         document.getElementById('gonew').onclick = () => {
@@ -9466,12 +9462,11 @@ async function connect (reason) {
         }
       }
     }
-    if (!(other && known && other.worldId !== known)) feed('No node is answering for this world. Retrying\u2026')
+    if (!(other && known && other.worldId !== known)) sayLost()
     setTimeout(() => { if (gen === wsGen) connect('retry') }, 5000)
     return
   }
   showNode(found)
-  if (reason === 'reconnect') feed('Reconnected by way of ' + NODE.replace(/^https?:\/\//, '') + '.')
 
   const sock = new WebSocket(wsUrl())
   ws = sock
@@ -9492,21 +9487,24 @@ async function connect (reason) {
       if (said || curState) return
       said = true
       const g = document.getElementById('gateinfo')
-      if (g && !curState) g.innerHTML = 'connected, but this world has not spoken yet.<br>'
-        + '<span style="font-size:11px;opacity:.8">A node that is founding stops answering while it builds. '
-        + 'This can take a few minutes the first time after the rules change.</span>'
+      if (g && !curState) g.innerHTML = 'the world is still waking. Please wait.<br>'
+        + '<span style="font-size:11px;opacity:.8">This can take a few minutes.</span>'
     }, 12000)
     sock.addEventListener('close', () => clearTimeout(waited))
     sock.addEventListener('message', () => { clearTimeout(waited) }, { once: true })
   }
-  sock.onopen = () => { reconnectAt = 0; onOpen() }
+  sock.onopen = () => {
+    reconnectAt = 0
+    if (saidLost) { saidLost = false; feed('Connected again.') }
+    onOpen()
+  }
   sock.onmessage = onMessage
   const drop = () => {
     if (gen !== wsGen) return                      // an old socket, already replaced
     // Backs off to fifteen seconds. A window left open overnight against a
     // dead pillar must not become a load generator against it.
     reconnectAt = Math.min(15000, (reconnectAt || 1000) * 2)
-    feed('Connection lost. Looking for a node\u2026')
+    sayLost()
     setTimeout(() => { if (gen === wsGen) connect('reconnect') }, reconnectAt)
   }
   sock.onclose = drop
@@ -9581,6 +9579,18 @@ function healthBar(mx, my, w, id, hp, max, now) {
   if (lit > 0) { cx.fillStyle = 'rgba(255,214,190,.35)'; cx.fillRect(x + 1.8, y + 1.2, lit, 0.7) }
 }
 const mobStruck = {}  // §7ej: mobId -> ms of the last blow it LANDED
+const mobSwung = {}   // mobId -> ms of the interval it last SWUNG in, landed or not
+// WHERE A BEAST'S ARM IS: nought at the guard, back below it on the wind-up, one
+// when the blow arrives. A weapon that swung on the clock the whole time the
+// fight lasted said nothing about when it was being used, and the beast swings
+// every other interval at most. The curve is the citizen's own, begun late
+// enough to arrive at BLOW_ANSWER, and home before the next interval.
+const beastBlow = (id, now) => {
+  const b = (now - (mobSwung[id] ?? -9e9)) / TICK_MS - (BLOW_ANSWER - BLOW_LANDS)
+  if (b <= 0 || b >= 1) return 0
+  const left = 1 - BLOW_LANDS, room = 1 - BLOW_ANSWER
+  return b < BLOW_LANDS ? blowAt(b, 0) : blowAt(Math.min(1, BLOW_LANDS + (b - BLOW_LANDS) * left / room), 0)
+}
 let celebrate = null  // { text, at }: level-up banner + sparks
 let announceShow = null, announceQueue = [], _lastAnnounceTick = null // global milestone cries
 // WHAT IS SAID IS ONE COLOUR, over the head and in the box beside it: the
@@ -10651,7 +10661,6 @@ function noughtLine(s) {
   if (crossSentAt >= 0) return 'At the fountain. One soul is born each interval; waiting your turn\u2026'
   return 'Your wait is kept. The fountain in Anchor will take you.'
 }
-let gateWorld = ''
 function showKeyParts(open) {
   const kp = document.getElementById('keyparts'), ko = document.getElementById('keyopen')
   if (!kp || !ko) return
@@ -10744,7 +10753,6 @@ function updateGate(s, worldId) {
     : awakeN > 0
       ? (awakeN === 1 ? 'One citizen' : awakeN + ' citizens') + ' awake in Tallyholm now, of ' + souls + '.'
       : souls + ' citizen' + (souls === 1 ? '' : 's') + ' in Tallyholm, none awake just now.'
-  gateWorld = worldId ?? ''
   const btn = document.getElementById('gatebtn')
   keepAttending(s)
   const w = myWait(s)
@@ -10821,7 +10829,6 @@ function updateGate(s, worldId) {
   if (keyEl) keyEl.textContent = (ownKey
     ? 'You live in this browser. Save a copy of yourself, or losing the browser loses you.':
     myId ? 'This world is keeping you for now. Save a copy of yourself to keep yourself.' : '')
-    + (gateWorld ? ' World ' + gateWorld.slice(0, 12) + '\u2026' : '')
   // the crossing will not go until the key is out, so then the key is shown
   if (/^Save a copy of yourself/.test(btn.textContent)) showKeyParts(true)
   validateGateName(s)
@@ -11053,7 +11060,7 @@ async function ensureNought(live) {
       }).catch(no)
     })
   } catch (e) {
-    feed('This window could not build the practice island (' + e.message + '). You are watching Tallyholm from outside it: you cannot act there yet, but your wait is running and you can still cross.')
+    feed('The practice island could not be made ready. You are watching Tallyholm from outside it: you cannot act there yet, but your wait is running and you can still cross.')
   } finally { noughtLoading = false }
 }
 function noughtBorn(me, state, home) {
@@ -11152,7 +11159,7 @@ function noughtHud(s) {
   hudEl.style.display = ''
   hudEl.innerHTML =
     '<b style="color:#e8c06a">You are not in Tallyholm yet.</b> '
-    + who + ' there now, at interval ' + (s.tick ?? 0).toLocaleString() + '.'
+    + who + ' there now.'
     + '<br><span style="color:#9a8f78">'
     + (left === null ? 'Asking the world to expect you\u2026':
       left === 0 ? 'You can cross now, the fountain in Anchor.':
@@ -11936,9 +11943,8 @@ function _onState(s, worldId, local) {
         if (tries > 0) { setTimeout(() => askGround(tries - 1), (4 - tries) * 2500); return }
         if (!_groundIsTold && !_groundGaveUp) {
           _groundGaveUp = true
-          feed('This window has not been told the island, so the ground under you is '
-             + 'a guess and some of it is wrong. The world is unaffected; what you '
-             + 'see may not be what you walk on.')
+          feed('Part of the island has not loaded, so some of the ground you see may '
+             + 'be wrong. Reload the page to try again.')
         }
       })
     }
@@ -12060,6 +12066,10 @@ function _onState(s, worldId, local) {
   // which is the same two facts the engine used to decide it. A beast that is
   // merely NEARBY when somebody takes a wound does not lunge: `mad` is the id
   // of whoever it is coming for, so it has to be coming for THIS citizen.
+  if (prevState) for (const mid in s.mobs) {
+    const was = prevState.mobs[mid]
+    if (was && s.mobs[mid].lastSwing === s.tick && was.lastSwing !== s.tick) mobSwung[mid] = performance.now()
+  }
   if (prevState) for (const pid in s.players) {
     const o = prevState.players[pid]
     if (!o || s.players[pid].hp >= o.hp) continue
@@ -19321,9 +19331,10 @@ function drawScene(now) {
       // broken rather than that their armour is working.
       //
       // `lastSwing` is in the state. Draw the arc whether or not it landed.
-      if ((m.lastSwing ?? -9) >= s.tick - 1 && m.hp > 0) {
-        const sw = 1 - ((s.tick - m.lastSwing) + Math.min(1, t)) / 2
-        if (sw > 0) {
+      // It comes when the blow does, not when the interval opens.
+      if (mobSwung[id] !== undefined && m.hp > 0) {
+        const sw = 1 - (now - mobSwung[id] - (BLOW_ANSWER - 0.08) * TICK_MS) / 420
+        if (sw > 0 && sw <= 1) {
           cx.strokeStyle = 'rgba(255,226,180,' + (0.55 * sw) + ')'
           cx.lineWidth = 2.2
           cx.beginPath()
@@ -19419,7 +19430,9 @@ function drawScene(now) {
         cx.fillStyle = 'rgba(0,0,0,.45)'; cx.fillText(plate, X + 20.7, Y + nameY + 0.7)
         cx.fillStyle = '#ffe08a'; cx.fillText(plate, X + 20, Y + nameY)
       }
-      const hop = engaged ? Math.abs(Math.sin(now / 160)) * 2 : Math.sin(now / 700 + m.x) * 0.7
+      // the arm of whatever has one, and how it stands: up, if it is fighting
+      const blow = beastBlow(id, now), up = engaged || !!m.mad
+      const hop = Math.sin(now / (up ? 420 : 700) + m.x) * 0.7 + Math.max(0, blow) * 1.6
       shadow(X, Y, 9)
       if ((m.rootedUntil ?? 0) > s.tick) rootBind(X, Y)
       // ---- CREATURE CHAIN BEGINS ---- (sprite-svg.mjs lifts to the END
@@ -20121,7 +20134,7 @@ function drawScene(now) {
         cx.fillStyle = '#c9302c'
         cx.fillRect(X + 15 + MF * 1.5, Y + 15 + heave, 2.8, 2.8); cx.fillRect(X + 22 + MF * 1.5, Y + 15 + heave, 2.8, 2.8)
         cx.save(); cx.translate(X + (MF > 0 ? 33 : 7), Y + 22 + heave)
-        cx.rotate(MF * (engaged ? Math.sin(now / 200) * 0.6 : 0.3))
+        cx.rotate(MF * ((up ? 0 : 0.3) + blow * 1.3))
         cx.fillStyle = '#4a3a26'; cx.fillRect(-2, -14, 4, 16)
         cx.fillStyle = '#5c4a32'; cx.beginPath(); cx.arc(0, -14, 4.4, 0, 7); cx.fill()
         cx.restore()
@@ -20134,7 +20147,7 @@ function drawScene(now) {
         // a heap. Four heavy legs, the shoulder hump, a head with a muzzle,
         // and the same dark edge the citizen and the boar have.
         const lum = Math.sin(now / 500 + m.x) * 0.8
-        const pad = engaged ? Math.sin(now / 180) * 1.2 : 0
+        const pad = blow * 1.8
         cx.save()
         if (MF < 0) { cx.translate(X + 20, 0); cx.scale(-1, 1); cx.translate(-(X + 20), 0) }
         for (const [lx, d] of [[10, 1], [16, -1], [24, -1], [29.5, 1]]) {
@@ -20159,7 +20172,7 @@ function drawScene(now) {
         // with a wedge for a head. Now it stands: four legs that lope, a deep
         // chest, a head held up with an ear and a long muzzle, a brush tail.
         const lope = Math.sin(now / 300 + m.x) * 0.8
-        const gait = engaged ? Math.sin(now / 120) * 1.4 : Math.sin(now / 300 + m.x) * 0.6
+        const gait = Math.sin(now / 300 + m.x) * 0.6 + blow * 2
         cx.save()
         if (MF < 0) { cx.translate(X + 20, 0); cx.scale(-1, 1); cx.translate(-(X + 20), 0) }
         cx.strokeStyle = CIT_INK; cx.lineWidth = 4.4; cx.lineCap = 'round'                  // the tail
@@ -20185,7 +20198,7 @@ function drawScene(now) {
         return
       }
       if (m.type === 'skeleton-knight') {
-        const march = engaged ? Math.abs(Math.sin(now / 150)) * 2 : Math.sin(now / 650 + m.x) * 0.7
+        const march = Math.sin(now / (up ? 420 : 650) + m.x) * 0.7 + Math.max(0, blow) * 1.2
         // legs (bone)
         const _kl = X + 16 + stride * 0.9, _kr = X + 21 - stride * 0.9
         cx.fillStyle = '#c9c2ae'; cx.fillRect(_kl, Y + 27, 3, 7); cx.fillRect(_kr, Y + 27, 3, 7)
@@ -20211,9 +20224,9 @@ function drawScene(now) {
         cx.fillStyle = '#6b6660'; cx.fillRect(X + 15.3, Y + 4.4 - march, 9.4, 3.6)
         poly([[X+15.5,Y+6-march],[X+9,Y+1.5-march],[X+13,Y+7.5-march]], '#d9c9a0', '#3a3226') // left horn
         poly([[X+24.5,Y+6-march],[X+31,Y+1.5-march],[X+27,Y+7.5-march]], '#d9c9a0', '#3a3226') // right horn
-        // the longsword, raised and swinging when engaged
+        // the longsword: low at rest, up in a fight, and down when it strikes
         cx.save(); cx.translate(X + (MF > 0 ? 27 : 13), Y + 20 - march)
-        cx.rotate(MF * (engaged ? -0.4 + Math.sin(now / 150) * 0.7 : 0.35))
+        cx.rotate(MF * ((up ? -0.05 : 0.35) + blow * 1.5))
         cx.fillStyle = '#6a5433'; cx.fillRect(-1.2, 0, 2.4, 5)   // hilt
         cx.fillStyle = '#4a3a26'; cx.fillRect(-3.6, -1, 7.2, 2)  // crossguard
         poly([[-1.6,-1],[1.6,-1],[1.6,-16],[0,-19],[-1.6,-16]], '#cfd2cc', '#7a7d78') // blade
@@ -20237,7 +20250,7 @@ function drawScene(now) {
           haunt:        { body: '#6a6a72', dark: '#3e3e46', hi: '#8e8e98', eye: '#d0d0e0', mote: '#8a8a94' },
         }
         const f = FACE[m.face] || FACE.haunt
-        const sway = engaged ? Math.sin(now / 130 + m.x) * 1.6 : Math.sin(now / 620 + m.x) * 1.0
+        const sway = Math.sin(now / 620 + m.x) + blow * 5
         const hover = Math.sin(now / 780 + m.y) * 1.4       // it drifts; it has no feet
         const lean = MF * 2.2
         // a faint seep on the ground instead of a solid shadow -- nothing stands here
@@ -20294,7 +20307,7 @@ function drawScene(now) {
       // weak alone. Kin to him but rough and small: a lurching corpse, grave-
       // stained, that crumbles when he falls.
       if (m.type === 'risen') {
-        const lurch = engaged ? Math.abs(Math.sin(now / 170 + m.x)) * 2.4 : Math.sin(now / 560 + m.x) * 1.2
+        const lurch = Math.sin(now / 560 + m.x) * 1.2
         cx.fillStyle = 'rgba(0,0,0,0.25)'; cx.beginPath(); cx.ellipse(X + 20, Y + 33, 7, 2.4, 0, 0, 7); cx.fill()
         // legs, dragging
         rbox(X + 16 + stride, Y + 27, 3, 7, 1); inked('#4a4038', 0.6)
@@ -20306,7 +20319,7 @@ function drawScene(now) {
         cx.lineCap = 'round'
         for (const [c9, w9] of [[CIT_INK, 3.8], ['#4a4038', 2.6]]) {
           cx.strokeStyle = c9; cx.lineWidth = w9
-          cx.beginPath(); cx.moveTo(X + 20, Y + 17 - lurch); cx.lineTo(X + 20 + MF * 9, Y + 24 + (engaged ? lurch : 0)); cx.stroke()
+          cx.beginPath(); cx.moveTo(X + 20, Y + 17 - lurch); cx.lineTo(X + 20 + MF * (9 + Math.max(0, blow) * 4), Y + 24 - blow * 7); cx.stroke()
         }
         cx.lineCap = 'butt' 
         // gaunt head, hollow eyes, ember spark of the King's will
@@ -20370,7 +20383,7 @@ function drawScene(now) {
         // silent one. The quencher was the only word still taking it, so a
         // citizen met a green imp with a club where the world had put a
         // slime. The Unreal window draws it off `Slime`; this is that.
-        const squash = Math.sin(now / 520 + m.x) * 0.16 + (engaged ? Math.abs(Math.sin(now / 150)) * 0.14 : 0)
+        const squash = Math.sin(now / 520 + m.x) * 0.16 + blow * 0.2
         const w = 13 * (1 + squash), h = 11 * (1 - squash * 0.8)
         const cxm = X + 20, cym = Y + 30 - h
         cx.save()
@@ -20420,7 +20433,7 @@ function drawScene(now) {
       cx.fillStyle = '#1e2a10'; cx.fillRect(X + 17.4 + MF * 1.2, Y + 18 - hop, 5, 0.9)        // the mouth
       cx.fillStyle = '#e8e0c8'; cx.fillRect(X + 18.4 + MF * 1.2, Y + 17.4 - hop, 1, 1.2)      // and a tooth
       cx.save(); cx.translate(X + (MF > 0 ? 25.6 : 14.4), Y + 21.6 - hop)
-      cx.rotate(MF * (engaged ? Math.sin(now / 160) * 0.5 : 0.4))
+      cx.rotate(MF * ((up ? 0.1 : 0.4) + blow * 1.4))
       rbox(-1.3, -0.6, 2.6, 4.6, 1.2); inked('#4e7d2a', 0.6)                                    // the arm
       cx.translate(0, 2.4)
       rbox(-1.2, -8, 2.4, 10, 0.8); inked('#5c4023', 0.6)
@@ -21626,11 +21639,13 @@ function drawScene(now) {
   // §7ec-iv: and it stays said. A line in the feed scrolls away; a citizen
   // who looked down at the wrong moment would never know the ground they are
   // looking at is a guess.
-  const _guess = (_groundGaveUp && !_groundIsTold) ? ', GROUND GUESSED' : ''
+  const _guess = (_groundGaveUp && !_groundIsTold) ? ', island not loaded' : ''
   const _torch = _tLeft > 0
     ? ', torch ' + (_tLeft >= 60 ? Math.round(_tLeft / 60) + 'm' : Math.round(_tLeft) + 's')
     : ''
-  cx.fillText('world ' + curWorldId.slice(0, 12) + '\u2026' + ', tick ' + s.tick + ', ' + phase + _torch + _guess + ', ' + BUILD + meterText, 6, cv.height - 6)
+  // the world's id, the interval and the build are for whoever is mending this
+  const _mend = ERR_RAW ? 'world ' + curWorldId.slice(0, 12) + '\u2026, tick ' + s.tick + ', ' + BUILD + meterText + ', ' : ''
+  cx.fillText(_mend + phase + _torch + _guess, 6, cv.height - 6)
 }
 fitCanvas()
 // §7ek: THE LOOP MUST NOT BE KILLABLE.
@@ -26870,9 +26885,8 @@ async function keepProofWeb () {
       ? 'Your record so far is saved in this browser. The copy of yourself you made at the '
         + 'fountain still brings you back, and a new one now and then keeps the record with it.'
       : sealed
-      ? 'You are kept, and sealed by the witnesses of this founding. '
-        + 'Save a copy of yourself at the door: it keeps you if this browser is lost, '
-        + 'and it carries you into whatever world continues this one.'
+      ? 'You are kept in this browser. Save a copy of yourself at the door: it keeps you if '
+        + 'the browser is lost, and brings you into whatever world comes after this one.'
       : 'You are kept in this browser. Save a copy of yourself at the door, '
         + 'so losing the browser does not lose you.')
   } catch { /* best effort, every ten minutes */ }
@@ -27028,7 +27042,7 @@ async function comeHomeWeb (gen) {
   if (kept.worldId !== gen.from.worldId) return
   if (kept.seal && kept.genesis && !await sealOkW(kept.genesis, kept.worldId, kept.seal,
       kept.livingRoot, kept.tick)) {
-    feed('The citizen kept in this browser does not verify. Entering as a newcomer.')
+    feed('The citizen kept in this browser could not be read. You enter as a newcomer.')
     return
   }
   let handover = null
@@ -27038,8 +27052,8 @@ async function comeHomeWeb (gen) {
   } catch { /* there was none */ }
   const notSame = await eligibleW(kept.genesis, gen, handover)
   if (notSame) {
-    feed('This world claims to continue the one your citizen came from, and it may '
-       + 'not: ' + notSame + '. Your citizen keeps. You are a newcomer here.')
+    console.warn('not a successor: ' + notSame)
+    feed('This is not the world your citizen came from. They are kept safe, and you are a newcomer here.')
     return
   }
   let way
@@ -27048,8 +27062,7 @@ async function comeHomeWeb (gen) {
     if (!r.ok) throw new Error(String(r.status))
     way = await r.json()
   } catch {
-    feed('This world continues the one your citizen came from, but this node cannot '
-       + 'hand you the way in yet. Your citizen keeps.')
+    feed('Your citizen cannot be brought across just yet. They are kept safe. Try again later.')
     return
   }
   const tk = allocTick()
@@ -27059,8 +27072,7 @@ async function comeHomeWeb (gen) {
   const sig = toHex(await crypto.subtle.sign('Ed25519', ownKey.priv,
     new TextEncoder().encode(DOMAIN_INPUT + canonicalJS(input))))
   ws.send(JSON.stringify({ type: 'raw', input: { ...input, sig } }))
-  feed('You are coming home. This world continues the one you were a citizen of, '
-     + 'and your own record is what lets you back in.')
+  feed('You are coming home. This world carries on from the one you played.')
 }
 
 // §1c: ten minutes, the same cadence the desktop bridge keeps, and one soon

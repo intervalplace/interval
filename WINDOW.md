@@ -1001,6 +1001,17 @@ engine clears the action in the interval the beast dies, so the window swings
 the blow that ended the fight from the state before it. A beast stays on its
 feet until then, and what it leaves lies there after it goes down.
 
+A BEAST SWINGS WHEN IT SWINGS. Its weapon is held at a guard through a fight
+and moves once for each `lastSwing`, landed or missed, arriving at the moment
+its blow does. Nothing with an arm waves it on the clock.
+
+A PLAYER IS NEVER SHOWN THE MACHINERY. No line in the log, at the door or on
+the ground names a node, an address, an interval's number, a hash or the
+rules' own wording for a refusal. A dropped connection is said once: that it
+is lost, to please wait, and when it is back. What a mender needs goes to the
+console, or on screen with `?debug`; the address and the build are in the
+tooltip of the dot in the top bar, which is still where another is chosen.
+
 A HEALTH BAR is an inked pill with a gold edge, and what was just lost drains
 away pale behind it. Every bar is drawn by one function. A name is set above
 its bar and never under it, and no creature carries a name of its own besides.

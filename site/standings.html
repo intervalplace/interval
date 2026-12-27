@@ -52,10 +52,10 @@ async function readJson(url) {
   try { r = await intervalApi(url) }
   catch { document.body.classList.add('world-away'); throw new Error(WORLD_AWAY) }
   document.body.classList.remove('world-away')
-  if (r.status === 404) throw new Error('This node does not serve ' + url + ' yet. Update the node to the current release.')
-  if (!r.ok) throw new Error('The node answered ' + r.status + ' for ' + url + '.')
+  if (r.status === 404) throw new Error('This is not available yet.')
+  if (!r.ok) throw new Error('This could not be loaded just now. Try again in a little while.')
   try { return await r.json() }
-  catch { throw new Error('The node answered ' + url + ' with something that was not JSON.') }
+  catch { throw new Error('This could not be loaded just now. Try again in a little while.') }
 }
 let SKILLS = [], VIEW = 'standing', LAST = null, FILTER = '', MINE = null
 // §7dk: THE UNAIDED BOARD IS A FILTER, NOT A SECOND TABLE.

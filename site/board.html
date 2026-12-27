@@ -107,10 +107,10 @@ async function send() {
       new TextEncoder().encode(signedBytes(post))))
     const r = await intervalApi('/api/board', { method: 'POST', body: JSON.stringify(post) })
     const j = await r.json().catch(() => ({}))
-    if (r.ok) { $('bbody').value = ''; note.textContent = 'posted'; load() }
-    else note.textContent = j.error ?? 'the board did not take it'
+    if (r.ok) { $('bbody').value = ''; note.textContent = 'Posted.'; load() }
+    else note.textContent = j.error ?? 'The board did not take it.'
   } catch (e) {
-    note.textContent = 'this window could not sign that (' + (e.message ?? e) + ')'
+    note.textContent = 'That could not be posted. Try again in a little while.'
   }
   $('bsend').disabled = false
 }

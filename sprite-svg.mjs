@@ -540,7 +540,7 @@ const beastReady = () => {
       const cx = new Pen(40)
       cx.skipText = true     // "THE DRAGON", "taken", "3 left": the window's HUD
       ${poly.replace('function poly(pts, fill, stroke) {', 'function poly(pts, fill, stroke) {')}
-      const X = 0, Y = 0, MF = 1, now = 0, engaged = false, hop = 0, myId = ''
+      const X = 0, Y = 0, MF = 1, now = 0, engaged = false, up = false, blow = 0, hop = 0, myId = ''
       // Five of them read the world's own tick instead of the wall clock,
       // which is the same stopped clock by another route: the crow's
       // wingbeat, the lamprey's drift, the barrow-wight's bob.
