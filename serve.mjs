@@ -1642,6 +1642,7 @@ const server = http.createServer((req, res) => {
       return sendFile(VENDOR[leaf], 'text/javascript')
     }
     if (path === '/engine-browser.mjs') return sendFile('./engine-browser.mjs', 'text/javascript')
+    if (path === '/nought-run.mjs') return sendFile('./nought-run.mjs', 'text/javascript')
     // §7dv/§7dw: the dial. A window imports it; a window that cannot simply
     // has no clock, which is why the import is wrapped rather than assumed.
     if (path === '/dial.mjs') return sendFile('./dial.mjs', 'text/javascript')

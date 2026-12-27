@@ -11317,7 +11317,7 @@ function updateGate(s, worldId) {
 // path, camera and panel goes on working without being told any of this.
 let inNought = false, realId = null, lastLive = null
 let _badFrames = 0
-let nought = null           // { E, state, key, inputs, timer }
+let nought = null           // { state, tell, stop }: the engine itself is in nought-run.mjs
 let noughtLoading = false
 const NOUGHT_ALLOWED = new Set(['attend', 'spawn'])
 
@@ -11348,17 +11348,6 @@ const NOUGHT_KIT = [
   ['arrows', 500], ['seeds', 25],            // both stack: one slot each
 ]
 const NOUGHT_GOLD = 10000
-function furnish(E2, st, pid) {
-  const p = st.players[pid]
-  if (!p) return
-  let slot = 0
-  for (const [item, qty] of NOUGHT_KIT) { if (slot < p.inventory.length) p.inventory[slot++] = { item, qty } }
-  p.gold = NOUGHT_GOLD
-  for (const [where, item] of Object.entries(NOUGHT_WORN)) {
-    if (where in p.equipment) p.equipment[where] = { item, qty: 1 }
-  }
-}
-
 
 // §0h: THE KIT, AND IT EXISTS IN NOUGHT AND NOWHERE ELSE.
 //
@@ -11417,9 +11406,9 @@ function drawKit() {
     + rest.map((i) => kitCell(i, 'take')).join('') + '</div>'
   pan.innerHTML = h
 }
-// THE HAND THAT GIVES, and it refuses anywhere but Nought. Written straight
-// into the practice state, because Nought is a world this window runs by
-// itself: there is no pillar to ask and nobody to agree with.
+// THE HAND THAT GIVES, and it refuses anywhere but Nought. The practice world
+// lays the thing on the body and answers with the body as it now stands: there
+// is no pillar to ask and nobody to agree with.
 function kitGive(item, how) {
   if (!nought) { feed('There is no kit in the world itself.'); return }
   const p = nought.state.players[myId]
@@ -11436,37 +11425,25 @@ function kitGive(item, how) {
     // horn in the weapon hand.
     let took = null
     if (slot === 'weapon' && TWO_HANDED.has(item) && p.equipment.offhand) {
-      took = say1(p.equipment.offhand.item); p.equipment.offhand = null
+      took = say1(p.equipment.offhand.item)
     }
     if (slot === 'offhand' && TWO_HANDED.has(p.equipment?.weapon?.item)) {
-      took = say1(p.equipment.weapon.item); p.equipment.weapon = null
+      took = say1(p.equipment.weapon.item)
     }
-    p.equipment[slot] = { item, qty: 1 }
+    const wear = { [slot]: { item, qty: 1 } }
+    if (took) wear[slot === 'weapon' ? 'offhand' : 'weapon'] = null
+    nought.tell({ t: 'kit', wear })
     feed('You take up the ' + nm + '.'
       + (took ? ' Both hands were on the ' + took + ', so it goes back in the pack.' : ''))
   } else {
-    const free = p.inventory.findIndex((sl) => !sl)
-    if (free === -1) { feed('Your pack is full.'); return }
+    if (p.inventory.every((sl) => sl)) { feed('Your pack is full.'); return }
     const many = STACKABLE.has(item)
-    p.inventory[free] = { item, qty: many ? 100 : 1 }
+    nought.tell({ t: 'kit', take: { item, qty: many ? 100 : 1 } })
     // "A arrows, in your pack." A stack is a plural and a hundred of them is
     // not "a". The world's names carry their own number: arrows, bones, logs.
     feed(many ? (nm.charAt(0).toUpperCase() + nm.slice(1) + ', in your pack.')
       : ('A' + (/^[aeiou]/i.test(nm) ? 'n' : '') + ' ' + nm + ', in your pack.'))
   }
-  // THROUGH `withPeers`, LIKE THE TICK. This handed `nought.state` straight to
-  // the renderer, which hangs its drawing caches on whatever object it is
-  // given -- and that object was the practice world itself. `withPeers` exists
-  // to make a copy for exactly this reason and says so in its own margin: the
-  // same fault froze Nought once before, every tenth interval, when the
-  // tideline asked a poisoned state for a hash.
-  //
-  // So the kit froze the world a few seconds after anybody used it: the next
-  // tick threw, the input queue was dropped, and the citizen stood still for
-  // ever. The caches are non-enumerable now and cannot poison anything, and
-  // this goes through the same door the tick does, because a rule kept in one
-  // place is a rule and a rule kept in two is a coincidence.
-  onLocalState(withPeers(nought.state))
 }
 function kitWire() {
   const btn = document.getElementById('kitbtn'), pan = document.getElementById('kitpanel')
@@ -11491,168 +11468,100 @@ function kitShow(on) {
   if (on) kitWire()
 }
 
+// WHERE IT RUNS. In a worker, because an interval of the real engine is several
+// frames of arithmetic and this thread has a citizen to walk and a tune to
+// play; in the page only where a worker will not start. Either way it is
+// nought-run.mjs, and the page only ever hears what changed.
+async function noughtHome(hear) {
+  try {
+    const w = new Worker('/nought-run.mjs', { type: 'module' })
+    await new Promise((yes, no) => {
+      const late = setTimeout(() => no(new Error('silent')), 8000)
+      w.onmessage = (ev) => { if (ev.data?.t === 'here') { clearTimeout(late); yes() } }
+      w.onerror = (e) => { clearTimeout(late); w.terminate(); no(e) }
+    })
+    w.onmessage = (ev) => hear(ev.data)
+    return { tell: (m) => w.postMessage(m), stop: () => w.terminate() }
+  } catch (e) {
+    // copied, as a worker's post is: the window writes its own words into what
+    // it is handed, and the engine must never find them
+    const tell = NOUGHT_RUN.runNought((m) => hear(structuredClone(m)))
+    return { tell, stop: () => tell({ t: 'close' }) }
+  }
+}
+let NOUGHT_RUN = null
 async function ensureNought(live) {
   if (nought || noughtLoading) return
   noughtLoading = true
   try {
     // ABSOLUTE, NOT RELATIVE. This window is served at /play/flat and
     // /play/lantern, and a relative specifier resolves against the PAGE:
-    // './engine-browser.mjs' asked for /play/engine-browser.mjs, which is a
+    // './nought-run.mjs' would ask for /play/nought-run.mjs, which is a
     // 404. Invisible in a repository where every file sits in one directory.
-    const mod = await import('/engine-browser.mjs')
-    const E2 = await mod.loadEngine('/engine.js')
-    // THE GROUND FIRST. The engine fails closed on an unregistered generator --
-    // every tile reads as blocked -- so a Nought without this is an island
-    // nobody can take one step on.
-    // From the node, not the page's origin: the site's copy of this window is
-    // served from a static host, which has the engine but not the island.
-    const [tRes, mRes, res] = await Promise.all([
-      fetch(api('/nought/terrain.bin'), { cache: 'no-cache' }),
-      fetch(api('/nought/terrain.json'), { cache: 'no-cache' }),
-      fetch(api('/nought/world.json'), { cache: 'no-cache' }),
-    ])
-    if (!tRes.ok || !mRes.ok || !res.ok) throw new Error('the founding was not served')
-    const tMeta = await mRes.json()
-    mod.registerTerrainTable(E2, mod.parseTerrainTable(await tRes.arrayBuffer(), tMeta))
-    // §63: AND WHAT THE PLACES ARE CALLED, so a keeper here says "at Millbrook"
-    // as one in Tallyholm does. The table carries the ground and not the names;
-    // this window was told the towns, the locales and the countries already,
-    // and answers in the generator's order (placeOf): a town, then a locale,
-    // then the country.
-    if (E2.TERRAINS?.[tMeta.generator]) E2.TERRAINS[tMeta.generator].place = (g, x, y) => {
-      for (const t of ssE()) if (t.name && Math.abs(x - t.x) <= (t.w >> 1) + 3 && Math.abs(y - t.y) <= (t.h >> 1) + 3)
-        return { name: t.name, country: false }
-      const L = localeToldAt(x, y)
-      if (L) return { name: L, country: false }
-      const r = regionNameAt(x, y)
-      return r ? { name: r, country: true } : null
-    }
-    const st = await res.json()
-    // §0: CHECK WHAT WE WERE HANDED. A practice world is a different world by
-    // id, and a pillar that served the REAL founding here would have this
-    // window quietly running a private copy of Tallyholm and calling it
-    // practice. Refuse it rather than render it.
-    if (!E2.isNought(st)) throw new Error('that pillar served the world itself, not a practice of it')
-    // §0a: THIS WINDOW writes the notice into the world, not the pillar. A
-    // pillar that served an unmarked founding cannot strip it, because it was
-    // never the pillar's to strip: every signpost on the island and every
-    // crier in every town will say where you are, in the same place a citizen
-    // already looks to find out where they are.
-    E2.markNoughtWorld(st)
-    const key = E2.generateIdentity()
-    const sp = E2.spawnOf(st.genesis)
-    E2.addPlayer(st, key.playerId, sp.x, sp.y)
-    furnish(E2, st, key.playerId)
-    E2.nameNoughtBody(st, key.playerId)   // §0a: the body says what it is, wherever a name is drawn
-    nought = { E: E2, state: st, key, inputs: [], wid: E2.worldId(st.genesis) }
-    realId = realId ?? myId
-    myId = key.playerId
-    nought.timer = setInterval(noughtTick, 1000)   // §0: the SAME interval as the world. Nought running faster than Tallyholm taught a newcomer a rhythm they would have to unlearn on arrival, which is the one thing a practice world must never do.
-    noughtBanner(true)
-    kitShow(true)   // §0h: and the wardrobe, which exists only while Nought does
-    noughtCard()
+    NOUGHT_RUN = await import('/nought-run.mjs')
+    let born = null, home = null
+    await new Promise((yes, no) => {
+      const hear = (m) => {
+        if (m.t === 'failed') no(new Error(m.text))
+        else if (m.t === 'born') born = m.me
+        else if (m.t === 'err') sayErr(m.text)
+        else if (m.t === 'state' && !nought) {
+          if (!born) return
+          noughtBorn(born, NOUGHT_RUN.hearNought(null, m.d), home)
+          yes()
+        } else if (m.t === 'state') noughtHeard(m.d)
+      }
+      noughtHome(hear).then((h) => {
+        home = h
+        // From the node, not the page's origin: the site's copy of this window
+        // is served from a static host, which has the engine but not the island.
+        h.tell({ t: 'open', at: new URL(api('/nought/'), location.href).href,
+          gold: NOUGHT_GOLD, pack: NOUGHT_KIT, worn: NOUGHT_WORN })
+      }).catch(no)
+    })
   } catch (e) {
     feed('This window could not build the practice island (' + e.message + '). You are watching Tallyholm from outside it: you cannot act there yet, but your wait is running and you can still cross.')
   } finally { noughtLoading = false }
 }
+function noughtBorn(me, state, home) {
+  nought = { state, tell: home.tell, stop: home.stop }
+  realId = realId ?? myId
+  myId = me
+  noughtBanner(true)
+  kitShow(true)   // §0h: and the wardrobe, which exists only while Nought does
+  noughtCard()
+  onLocalState(withPeers(state))
+}
 function endNought() {
   if (!nought) return
-  clearInterval(nought.timer)
+  nought.stop()
   nought = null
   if (realId) { myId = realId; realId = null }
   noughtBanner(false)
 }
-// WHAT canonical() IS CHOKING ON, named once.
-//
-// `canonical: unsupported object type` says only that SOMETHING in the state
-// has a prototype that is neither Object.prototype nor null. That message has
-// cost several rounds of guessing, so the window now walks the state it failed
-// on and says exactly which key it was and what the thing is. Once, not every
-// interval -- a message repeated a hundred times is noise, and this one only
-// needs saying the first time.
-function noughtBadPath(o, path, out, seen, d) {
-  out = out || []; seen = seen || new Set(); d = d || 0; path = path || 'state'
-  if (o === null || typeof o !== 'object' || d > 10 || out.length > 3) return out
-  if (seen.has(o)) return out
-  seen.add(o)
-  if (!Array.isArray(o)) {
-    const p = Object.getPrototypeOf(o)
-    if (p !== Object.prototype && p !== null) {
-      out.push(path + ' <' + ((o.constructor && o.constructor.name) || 'unknown') + '>')
-      return out
-    }
-  }
-  for (const k of Object.keys(o)) noughtBadPath(o[k], path + '.' + k, out, seen, d + 1)
-  return out
-}
-// one interval, privately
-function noughtTick() {
+// an interval of Nought has happened, over there
+function noughtHeard(d) {
   if (!nought) return
-  const ins = nought.inputs
-  // A state the engine ticks must be canonically encodable, and a window has
-  // several places that decorate a state for drawing.
-  //
-  // §0h-ii: THIS USED TO DELETE THREE OF THEM BY NAME, which worked for
-  // exactly as long as nobody added a fourth, and two were added in one week.
-  // `_seamLead` and `_gateAt` are Sets, `canonical` throws on anything that is
-  // not a plain object, and so every deed a resident pressed stumbled the tick
-  // and was thrown away while the window had already written the deed into the
-  // log. A list of names kept in a second place is the same fault as a copied
-  // table. The caches are non-enumerable now, so `canonical` cannot see them
-  // at all and there is nothing here to keep up to date. These three deletes
-  // stay for a state that came off the wire or out of storage before that.
-  try {
-    const next = nought.E.nextState(nought.state, ins)
-    // ONLY CLEAR THE QUEUE ON SUCCESS. This used to empty `inputs` before the
-    // call, so a tick that threw swallowed whatever the person had just done --
-    // which is why a stumbling Nought also felt like a Nought you could not
-    // move in, even though only one interval in ten was failing.
-    nought.state = next
-    nought.inputs = []
-    if (nought.held) { const h = nought.held; nought.held = null; noughtDo(h) }
-  } catch (e) {
-    if (!nought.stumbled) {
-      nought.stumbled = true
-      const bad = noughtBadPath(nought.state)
-      // kept with the window's other stumbles (see sayErr), not read out
-      let where = bad.length ? 'the offending value is at ' + bad.join(' and ') : 'nothing in the state looks wrong'
-      if (!bad.length && ins.length) {
-        const b2 = ins.map((i, n) => noughtBadPath(i, 'input[' + n + ']')).filter(x => x.length)
-        if (b2.length) where += '; it is in an input: ' + b2.map(x => x.join(', ')).join(' | ')
-      }
-      sayErr('Nought stumbled: ' + e.message + ' (' + where + ')')
-    }
-    nought.inputs = []           // a poisoned input must not be retried forever
-  }
+  const was = nought.state
+  nought.state = NOUGHT_RUN.hearNought(was, d)
   const meN = nought.state.players[myId]
-  if (meN && meN.hp <= 0 && !nought.died) {
+  const hpN = meN ? meN.health ?? meN.hp : 1
+  if (hpN <= 0 && !nought.died) {
     nought.died = true
     feed('You die in Nought. It costs you nothing, because there is nothing here to lose.')
-  } else if (meN && meN.hp > 0) nought.died = false
-  if ((nought.state.tick % 2) === 0) noughtPeerSend()
+  } else if (hpN > 0) nought.died = false
+  if (nought.state.tick !== was.tick && (nought.state.tick % 2) === 0) noughtPeerSend()
   onLocalState(withPeers(nought.state))
 }
-// a resident's input: signed with the local body's key, queued for the next
-// local interval, and never sent anywhere.
+// a resident's input, for the next local interval, and never sent anywhere
 function noughtDo(a) {
   if (!nought) return
   const f = BRIDGE_TO_INPUT(a)
   if (!f) { sayErr('Nought has no wiring for "' + a.do + '"'); return }
-  // ONE DEED AN INTERVAL, HERE AS THERE. Two signed for the same interval are a
-  // forked pair and the engine drops both, so a butt pressed and then the
-  // ground inside one second did neither. In Tallyholm the allocator spaces
-  // them out. A deed beats a step, a step never beats a deed, and the last of
-  // two deeds waits for the next interval.
-  if (nought.inputs.length) {
-    const step = (t) => t === 'move' || t === 'walk'
-    if (step(f.type)) return
-    if (!step(nought.inputs[0].type)) { nought.held = a; return }
-    nought.inputs = []
-  }
-  try {
-    nought.inputs.push(nought.E.signInput(
-      { worldId: nought.wid, playerId: myId, tick: nought.state.tick, ...f }, nought.key.privateKey))
-  } catch (e) { sayErr('Nought refused that: ' + e.message) }
+  nought.tell({ t: 'deed', f, names: f.type !== 'talk' ? undefined : {
+    towns: ssE().map((t) => ({ name: t.name, x: t.x, y: t.y, w: t.w, h: t.h })),
+    locales: (_localesTold ?? []).map((L) => ({ name: L.name, x: L.x, y: L.y, rx: L.rx, ry: L.ry })),
+    countries: REGION_NAMES } })
 }
 // THE LOCAL WORLD GOES THROUGH THE SAME DOOR AS THE REAL ONE. Everything from
 // here down -- camera, panels, pathing, drawing -- cannot tell the difference
@@ -12041,6 +11950,8 @@ function intervalOwnWords(s) {
   }
   return s
 }
+let _nodeIx = null
+const NODE_IX = ['_waterAdj', '_waterTiles', '_nodeTiles', '_grid', '_nodesE', '_nodesV', '_gateAt', '_seamLead']
 function onState(s, worldId, local) {
   intervalOwnWords(s)
   // §6dj-ii: AND IF THIS THROWS, SAY SO ON THE SCREEN.
@@ -12219,7 +12130,14 @@ function _onState(s, worldId, local) {
   // because it was never in the encoding to begin with.
   const cache = (o, k, v) => { Object.defineProperty(o, k, {
     value: v, enumerable: false, writable: true, configurable: true }); return v }
+  // WHAT STANDS, INDEXED ONCE AND NOT ONCE AN INTERVAL. Everything here is a
+  // reading of `s.nodes`, and in most intervals nothing on the island has
+  // changed: Nought hands the same object on until something does. Reading ten
+  // thousand things again to learn that cost a dropped frame every second.
+  const still = _nodeIx?.of === s.nodes ? _nodeIx : null
   // per-state caches (perf): water adjacency and who pins which mob
+  if (still) for (const k of NODE_IX) cache(s, k, still[k])
+  else {
   cache(s, '_waterAdj', {})
   cache(s, '_waterTiles', new Set())
   for (const n2 of Object.values(s.nodes)) if (n2.type === 'fishing-spot') s._waterTiles.add(n2.x + ',' + n2.y)
@@ -12232,6 +12150,7 @@ function _onState(s, worldId, local) {
     // pillar's tick, so every stamped input was stale and silently rejected.
     const has = (x, y) => s._waterTiles.has(x + ',' + y)
     s._waterAdj[n.x + ',' + n.y] = { n: has(n.x, n.y - 1), s: has(n.x, n.y + 1), e: has(n.x + 1, n.y), w: has(n.x - 1, n.y) }
+  }
   }
   cache(s, '_pinnedBy', {})
   for (const [pid2, p2] of Object.entries(s.players)) if (p2.action?.mobId) s._pinnedBy[p2.action.mobId] = p2
@@ -12246,17 +12165,17 @@ function _onState(s, worldId, local) {
   // touches four or six buckets, and the frame stops caring how big the
   // island is.
   cache(s, '_chunk', 16)
-  cache(s, '_grid', new Map())
-  for (const e of Object.entries(s.nodes)) {
+  if (!still) cache(s, '_grid', new Map())
+  if (!still) for (const e of Object.entries(s.nodes)) {
     const k = ((e[1].x / 16) | 0) + ',' + ((e[1].y / 16) | 0)
     let b = s._grid.get(k); if (!b) s._grid.set(k, b = [])
     b.push(e)
   }
-  cache(s, '_nodesE', Object.entries(s.nodes))
+  if (!still) cache(s, '_nodesE', Object.entries(s.nodes))
   cache(s, '_mobsE', Object.entries(s.mobs))
   cache(s, '_playersE', Object.entries(s.players))
   cache(s, '_groundE', Object.entries(s.ground ?? {}))
-  cache(s, '_nodesV', Object.values(s.nodes))
+  if (!still) cache(s, '_nodesV', Object.values(s.nodes))
   // §7ef: ONE LABEL TO A CLUSTER, NOT ONE TO A TILE.
   //
   // "I think it is kind of noisy with the name above the resource nodes, like
@@ -12278,9 +12197,9 @@ function _onState(s, worldId, local) {
   // §14: and where the toll bars stand, as a set of tiles, so a gate can see
   // whether it is one of a run and which way that run lies. Two lookups a
   // frame rather than a scan of every node on the island.
-  cache(s, '_gateAt', new Set())
-  for (const n of s._nodesV) if (n.type === 'tollgate') s._gateAt.add(n.x + ',' + n.y)
-  {
+  if (!still) cache(s, '_gateAt', new Set())
+  if (!still) for (const n of s._nodesV) if (n.type === 'tollgate') s._gateAt.add(n.x + ',' + n.y)
+  if (!still) {
     const lead = new Set()
     const taken = {}
     const seamy = s._nodesV.filter((n) => NODE_NAME[n.type])
@@ -12291,6 +12210,8 @@ function _onState(s, worldId, local) {
       near.push(n); lead.add(n)
     }
     cache(s, '_seamLead', lead)
+    _nodeIx = { of: s.nodes }
+    for (const k of NODE_IX) _nodeIx[k] = s[k]
   }
   cache(s, '_groundStack', {})
   for (const [gid, g2] of (s._groundE ?? [])) (s._groundStack[g2.x + ',' + g2.y] ??= []).push(gid)

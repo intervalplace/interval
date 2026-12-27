@@ -122,7 +122,7 @@ put('play/peers.json', peers)
 for (const f of fs.readdirSync(here('audio'))) {
   if (/\.(mp3|ogg|m4a|wav|opus|flac)$/i.test(f)) put('audio/' + f, fs.readFileSync(here('audio/' + f)))
 }
-for (const f of ['engine.js', 'engine-browser.mjs', 'dial.mjs']) put(f, fs.readFileSync(here(f)))
+for (const f of ['engine.js', 'engine-browser.mjs', 'nought-run.mjs', 'dial.mjs']) put(f, fs.readFileSync(here(f)))
 const vendorTable = /const VENDOR = \{([^}]*)\}/.exec(serve)
 if (!vendorTable) { console.error('serve.mjs has no VENDOR table'); process.exit(1) }
 for (const [, leaf, src] of vendorTable[1].matchAll(/'([a-z0-9_.-]+\.js)':\s*'([^']+)'/gi))

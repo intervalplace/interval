@@ -50,7 +50,7 @@ ok(up, 'the pillar answers on ' + PORT)
 if (!up) { die(); process.exit(1) }
 
 // ---------- the routes this window cannot live without ----------
-const routes = ['/play/mist', '/mist', '/engine.js', '/engine-browser.mjs',
+const routes = ['/play/mist', '/mist', '/engine.js', '/engine-browser.mjs', '/nought-run.mjs',
                 '/nought/world.json', '/nought/terrain.json', '/nought/terrain.bin']
 const got = {}
 for (const u of routes) {

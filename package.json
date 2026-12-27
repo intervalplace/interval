@@ -67,6 +67,7 @@
     "*.mjs",
     "engine.js",
     "engine-browser.mjs",
+    "nought-run.mjs",
     "SPEC.md",
     "LIFTED.md",
     "HISTORY.md",

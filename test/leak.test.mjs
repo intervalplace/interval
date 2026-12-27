@@ -129,3 +129,85 @@ test('dirty and fast clones agree byte for byte through a fight', () => {
   }
   assert.equal(run('dirty'), run('fast'), 'clone mode must never change a hash')
 })
+
+// §21c: AND THE CLOCKS NOBODY PRESSES.
+//
+// Every case above has a citizen DOING something, and the writes that were
+// still leaking were the ones the world does by itself: the second step of a
+// long walk, a meal mending, a burn, a torch, a grave giving its owner back.
+// A walker stood in two intervals at once, and the last step of every walk was
+// hashed one tile short of where the walker stood.
+//
+// So this holds the interval to the whole promise rather than to a list of
+// verbs: the state handed in reads the same afterwards, and the state handed
+// back hashes as the bytes it would be saved as.
+function holds(s, inputsAt, ticks) {
+  E._phase2Testing.setClone('dirty')
+  try {
+    E.stateHash(s)
+    for (let i = 0; i < ticks; i++) {
+      const before = JSON.stringify(s)
+      const next = E.nextState(s, inputsAt[i] ? inputsAt[i](s) : [])
+      assert.equal(JSON.stringify(s), before, 'interval ' + s.tick + ' was written into after it closed')
+      assert.equal(E.stateHash(next), E.stateHash(JSON.parse(JSON.stringify(next))),
+        'interval ' + next.tick + ' does not hash as it would be saved')
+      s = next
+    }
+    return s
+  } finally { E._phase2Testing.setClone(null) }
+}
+
+test('a long walk is one step an interval, in one interval at a time', () => {
+  const { s, ids } = world(1)
+  const x = s.players[ids[0].playerId].x
+  const end = holds(s, { 1: (w) => [sign(ids[0], { type: 'walk', dx: 1, dy: 0, steps: 9 }, w)] }, 13)
+  assert.equal(end.players[ids[0].playerId].x, x + 9)
+})
+
+test('what wears off, wears off in one interval at a time', () => {
+  const { s, ids } = world(8)
+  const at = (i) => s.players[ids[i].playerId]
+  at(0).health = 5; at(0).fedLeft = 6; at(0).fedRate = 1
+  at(1).burnUntil = s.tick + 8
+  at(2).rottingUntil = s.tick + 12; at(2).rotBy = ids[3].playerId
+  at(4).stillAt = s.tick + 3
+  at(5).health = 0; at(5).deadUntil = s.tick + 4
+  at(6).crops = { p1: s.tick - 1 }
+  at(7).blows = undefined; delete at(7).blows
+  const end = holds(s, {}, 20)
+  assert.ok(end.players[ids[0].playerId].health > 5, 'the meal mended nobody')
+  assert.ok(end.players[ids[5].playerId].health > 0, 'the grave gave nobody back')
+})
+
+test('a furnace that is fed is fed in one interval at a time', () => {
+  const { s, ids } = world(1)
+  const p = s.players[ids[0].playerId]
+  p.skills.earthcraft = E.XP_TABLE[60]; p.skills.woodcraft = E.XP_TABLE[60]
+  p.inventory[1] = { item: 'coal', qty: 5 }
+  E.addNode(s, 'furn', 'furnace', p.x + 1, p.y)
+  let fed = 0
+  const end = holds(s, { 1: (w) => [sign(ids[0], { type: 'stoke', nodeId: 'furn', slot: 1 }, w)] }, 6)
+  fed = end.nodes.furn.fuelUntil ?? 0
+  assert.ok(fed > 0, 'the furnace was never fed, so this proved nothing')
+})
+
+// §21d: the snapshot is taken the first time a citizen is written to, and the
+// first write of an interval is often the clearing of the last one's deed.
+test('somebody who strikes every interval still crosses the floor', () => {
+  const { s, ids } = world(1)
+  const p = s.players[ids[0].playerId]
+  p.skills.prowess = E.XP_TABLE[50] - 1
+  p.blows = [1]   // last interval's, so this one opens by clearing them
+  E.addMob(s, 'gob', 'goblin', p.x + 1, p.y)
+  // swung at until something lands, with a fresh set of last blows each time,
+  // which is what an interval in the middle of a fight looks like
+  let w = s
+  for (let i = 0; i < 40 && w.players[ids[0].playerId].skills.prowess < E.XP_TABLE[50]; i++) {
+    w = JSON.parse(JSON.stringify(w))
+    w.players[ids[0].playerId].blows = [1]
+    w = holds(w, { 0: (v) => [sign(ids[0], { type: 'attack', mobId: 'gob' }, v)] }, 1)
+  }
+  const q = w.players[ids[0].playerId]
+  assert.ok(q.skills.prowess >= E.XP_TABLE[50], 'never crossed, so this proved nothing')
+  assert.ok(q.began?.prowess !== undefined, 'the crossing went unseen')
+})

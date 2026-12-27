@@ -28,6 +28,7 @@
 import { readFileSync } from 'fs'
 import vm from 'vm'
 import E from './engine.js'
+import * as RUN from './nought-run.mjs'
 import { makeDocument, penSaid, penInk, penRect } from './window-dom.mjs'
 
 if (E.initCrypto) await E.initCrypto()
@@ -224,16 +225,21 @@ vm.runInContext(body + `
   // §0h: STAND IN THE PRACTICE WORLD. The window routes every deed to
   // noughtDo while it is in Nought, so a check that presses from outside is
   // not pressing the path a resident presses. This builds the real thing:
-  // the engine the harness already has, a signing key, and a queue the tick
-  // drains. NO BACKTICKS IN THIS BLOCK.
-  enterNought: (st, E2, key) => {
-    nought = { E: E2, state: st, key, inputs: [], wid: E2.worldId(st.genesis) }
+  // nought-run.mjs itself with the engine the harness already has, told and
+  // answered on the spot instead of through a worker, and copied on the way in
+  // as a worker's post is. NO BACKTICKS IN THIS BLOCK.
+  enterNought: (st, E2, key, run2, copy2) => {
+    NOUGHT_RUN = run2
+    const run = run2.makeNought({ E: E2, state: st, key, post: (m) => {
+      if (m.t === 'err') sayErr(m.text); else noughtHeard(m.d) } })
+    nought = { run, state: st, stop: () => {}, tell: (m0) => { const m = copy2(m0)
+      if (m.t === 'deed') run.deed(m.f); else run.kit(m) } }
     inNought = true; world = st; curState = st
   },
-  noughtQueue: () => (nought ? nought.inputs.map((i) => i.type) : []),
-  noughtRun: () => { const n9 = nought.inputs.length
-    noughtTick(); return n9 },
-  noughtState: () => nought && nought.state,
+  noughtQueue: () => (nought ? nought.run.queue.map((i) => i.type) : []),
+  noughtRun: () => { const n9 = nought.run.queue.length
+    nought.run.tick(); return n9 },
+  noughtState: () => nought && nought.run.state,
   leaveNought: () => { nought = null; inNought = false },
   // POINT THE WORLD AT THE WINDOW'S OWN PREPARED STATE. set() hands the
   // window the raw object this file built, and onState works on a JSON COPY:
@@ -1991,7 +1997,7 @@ console.log('\n--- 8s. a deed pressed in Nought actually lands ---')
   p9.inventory[1] = { item: 'cooked-deep-fish', qty: 1 }
   p9.inventory[2] = { item: 'logs', qty: 1 }
   p9.hp = 10
-  ctx.__h.enterNought(st, E, me)
+  ctx.__h.enterNought(st, E, me, RUN, structuredClone)
   const before = () => JSON.stringify(ctx.__h.noughtState().players[ID].inventory)
   // the window reads the citizen out of `world`, which the tick has replaced
   const world9hurt = () => ctx.__h.set(ctx.__h.noughtState(), ID)
@@ -2040,7 +2046,7 @@ console.log('\n--- 8s. a deed pressed in Nought actually lands ---')
     const full = fresh()
     full.players[ID].inventory[0] = { item: 'cooked-deep-fish', qty: 1 }
     full.players[ID].hp = E.maxHealth(full.players[ID])
-    ctx.__h.enterNought(full, E, me)
+    ctx.__h.enterNought(full, E, me, RUN, structuredClone)
     ctx.__h.hush()
     row9('0', /^eat/)()
     ctx.__h.noughtRun()
@@ -2056,7 +2062,7 @@ console.log('\n--- 8s. a deed pressed in Nought actually lands ---')
   // in the pack must be exactly as real as a thing a citizen picked up.
   {
     const k9 = fresh()
-    ctx.__h.enterNought(k9, E, me)
+    ctx.__h.enterNought(k9, E, me, RUN, structuredClone)
     ctx.__h.kitGive('dragon-bones', 'take')
     ctx.__h.kitGive('logs', 'take')
     // WALK IT AND NAME THE OFFENDER. "the offending value is at state
@@ -2118,7 +2124,7 @@ console.log('\n--- 8s. a deed pressed in Nought actually lands ---')
     run.nodes.t8 = { type: 'tree', x: 13, y: 10 }
     run.nodes.g9 = { type: 'tollgate', x: 10, y: 13 }
     run.nodes.g8 = { type: 'tollgate', x: 10, y: 14 }
-    ctx.__h.enterNought(run, E, me)
+    ctx.__h.enterNought(run, E, me, RUN, structuredClone)
     // the renderer runs over this state the way the tick runs it
     ctx.__h.set(run, ID); ctx.__h.useCur(); ctx.__h.draw()
     ctx.__h.hush()
@@ -2190,7 +2196,7 @@ console.log('\n--- 8t. a gambit can be spent in the training yard ---')
   // it is spent on is four tiles away: the whole point of a yard butt.
   {
     const st = yard()
-    ctx.__h.enterNought(st, E, me)
+    ctx.__h.enterNought(st, E, me, RUN, structuredClone)
     ctx.__h.hush(); sent.length = 0
     const armed = arm()
     const was = ctx.__h.noughtState().mobs['b'.repeat(64)].health
@@ -2228,7 +2234,7 @@ console.log('\n--- 8t. a gambit can be spent in the training yard ---')
   {
     const st = yard()
     st.players[ID].equipment.weapon = { item: 'quick-dagger', qty: 1 }
-    ctx.__h.enterNought(st, E, me)
+    ctx.__h.enterNought(st, E, me, RUN, structuredClone)
     ctx.__h.hush(); ctx.__h.clearIntent()
     armTo(true)
     const was = ctx.__h.noughtState().mobs['b'.repeat(64)].health
@@ -2254,7 +2260,7 @@ console.log('\n--- 8t. a gambit can be spent in the training yard ---')
   // THE PELL, which the world's own log used to call a butt.
   {
     const st = yard()
-    ctx.__h.enterNought(st, E, me)
+    ctx.__h.enterNought(st, E, me, RUN, structuredClone)
     ctx.__h.hush(); sent.length = 0
     arm()
     ctx.__h.press(11, 10, false)
@@ -2270,7 +2276,7 @@ console.log('\n--- 8t. a gambit can be spent in the training yard ---')
   // it, and the goblin feels it on the next exchange.
   {
     const st = yard()
-    ctx.__h.enterNought(st, E, me)
+    ctx.__h.enterNought(st, E, me, RUN, structuredClone)
     ctx.__h.hush(); sent.length = 0
     arm()
     const gid9 = 'g'.repeat(64)

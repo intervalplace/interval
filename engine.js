@@ -7365,8 +7365,9 @@ const HOOD_STANDING = 600;
 // silently evaporates against a full pack is a founding gift nobody can
 // rely on.
 function grantHoods(s) {
-  for (const [pid, p] of Object.entries(s.players)) {
-    if (p.hooded !== undefined || standingOf(p) < HOOD_STANDING) continue;
+  for (const [pid, was] of Object.entries(s.players)) {
+    if (was.hooded !== undefined || standingOf(was) < HOOD_STANDING) continue;
+    const p = ownPlayer(s, pid);
     p.hooded = s.tick;
     const item = hoodFor(pid, s.tick);
     const slot = firstFreeSlot(p.inventory);
@@ -12878,6 +12879,11 @@ const _masterySnap = new WeakMap();
 // smaller than the citizens' was -- a seam depletes, a plot is planted, a
 // furnace is fed -- and `detect` finds any that are missed.
 const _ownedNodesThisTick = new WeakMap();
+// What a tick never writes to, bar the one name a graver cuts into a stone,
+// which goes through `ownNode`. A word missing from here costs a copy; a word
+// wrongly in here is a leak, and `detect` throws on it.
+const SCENERY = new Set(['wall', 'landmark', 'plot', 'hedge', 'palisade', 'fence', 'railing',
+  'banner', 'signpost', 'keeper', 'guard', 'hearth']);
 function ownNode(s, id) {
   const cur = s.nodes[id];
   if (cur === undefined) return cur;
@@ -12932,7 +12938,26 @@ function _cloneForTick(state) {
     // the engine; outside it, nothing can but a person.
     const shallow = cloneStateForTick({ ...state, players: {}, nodes: {} });
     shallow.players = { ...state.players };
-    shallow.nodes = { ...state.nodes };   // §21e
+    // §21e: SCENERY IS SHARED, AND EVERYTHING ELSE IS COPIED UP FRONT.
+    //
+    // Every node was shared and each write was trusted to go through `ownNode`.
+    // Five did. Feeding a furnace, brewing, smoking an eel, stocking a market
+    // and breaking a boulder all wrote straight through, into the caller's
+    // state and past the memoised bytes, so a node that had been running
+    // hashed the furnace as it was before it was fed and a node that had just
+    // restarted hashed it as it is. Two honest nodes, one history, two roots.
+    //
+    // Most of the island is walls and hedges that nothing ever writes to, and
+    // those are what sharing was for. The few hundred that DO things are copied
+    // every interval, so no handler has to remember to.
+    shallow.nodes = {};
+    const owned = new Set();
+    for (const id of Object.keys(state.nodes)) {
+      const n = state.nodes[id];
+      if (n && SCENERY.has(n.type)) { shallow.nodes[id] = n; continue; }
+      shallow.nodes[id] = cloneStateForTick({ n }).n; owned.add(id);
+    }
+    _ownedNodesThisTick.set(shallow, owned);
     return shallow;
   }
   if (m === 'detect') {
@@ -12943,7 +12968,13 @@ function _cloneForTick(state) {
     // scenery is where a missed write would be quietest -- a wall nobody looks
     // at, mutated once, wrong in every state that shares it thereafter.
     shallow.nodes = {};
-    for (const k of Object.keys(state.nodes)) shallow.nodes[k] = _detectNode(state.nodes[k], k);
+    const owned = new Set();
+    for (const k of Object.keys(state.nodes)) {
+      const n = state.nodes[k];
+      if (n && SCENERY.has(n.type)) { shallow.nodes[k] = _detectNode(n, k); continue; }
+      shallow.nodes[k] = cloneStateForTick({ n }).n; owned.add(k);
+    }
+    _ownedNodesThisTick.set(shallow, owned);
     return shallow;
   }
   if (m === 'cow') {
@@ -13840,10 +13871,8 @@ function scrubSkills(s) {
     if (!p || !p.skills) continue;
     for (const sk of SKILLS) {
       const v = p.skills[sk];
-      if (!Number.isFinite(v)) p.skills[sk] = 0;
-      else if (v < 0) p.skills[sk] = 0;
-      else if (v > MAX_XP) p.skills[sk] = MAX_XP;
-      else if (!Number.isInteger(v)) p.skills[sk] = Math.floor(v);
+      const fit = !Number.isFinite(v) || v < 0 ? 0 : Math.floor(Math.min(v, MAX_XP));
+      if (fit !== v) ownPlayer(s, pid).skills[sk] = fit;
     }
   }
 }
@@ -14001,6 +14030,11 @@ function nextState(state, inputs, _legacyBeacon) {
   if (_p2on) { _p2sections = {}; _p2cur = null; }
   _p2mark('clone');
   const s = _cloneForTick(state); // pure: never mutate caller's state (Phase 2B)
+  // §21d: BEFORE THE FIRST WRITE, because `ownPlayer` only looks once. This was
+  // made after the loop that clears last interval's deed, so anybody who had
+  // done one was already owned and never photographed, and a smith who mastered
+  // the anvil by working it every interval crossed the line unseen.
+  _masterySnap.set(s, new Map());
   // §5i-iii: THE OPENING STEP IS TAKEN ONCE. A walk input takes its first step
   // in the input phase (below) and sets an ongoing action; the ongoing-walk
   // resolver later in THIS SAME tick would then step that fresh action a second
@@ -14015,7 +14049,7 @@ function nextState(state, inputs, _legacyBeacon) {
   // §7ca: last interval's blows are last interval's. Cleared at the top, so the
   // list only ever holds what happened THIS tick and cannot accumulate into
   // state that grows without bound.
-  for (const _p of Object.values(s.players)) if (_p.blows !== undefined) delete _p.blows;
+  for (const [_pid, _p] of Object.entries(s.players)) if (_p.blows !== undefined) delete ownPlayer(s, _pid).blows;
   // §63: a reply is heard and then it is gone, counted from the interval this
   // step produces (s.tick is still the old one here). Written through
   // ownPlayer, because the record may still be shared with the state before.
@@ -14031,16 +14065,17 @@ function nextState(state, inputs, _legacyBeacon) {
   // spell that pays late still teaches, and the mark is cleared on death so it
   // cannot follow anybody back.
   for (const bag of [s.players, s.mobs]) {
-    for (const [_oid, _o] of Object.entries(bag)) {
+    for (let [_oid, _o] of Object.entries(bag)) {
       if (!_o || _o.health <= 0 || (_o.rottingUntil ?? 0) <= s.tick) continue;
       if (s.tick % ROT_EVERY !== 0) continue;
+      if (bag === s.players) _o = ownPlayer(s, _oid);
       // §6bw-ii: the rot gets the same answer as a blow when it is eating a
       // citizen, and plain arithmetic when it is eating a beast. It almost
       // never fires: a bite of three only reaches nothing from a citizen who
       // is already far below half, and such a citizen is not held.
       if (bag === s.players) woundCitizen(s, _o, ROT_BITE);
       else _o.health -= ROT_BITE;
-      const _caster = s.players[_o.rotBy];
+      const _caster = ownPlayer(s, _o.rotBy);
       if (_caster) gainXp(_caster, 'sorcery', ROT_BITE);
       if (_o.health <= 0) { delete _o.rottingUntil; delete _o.rotBy; }
     }
@@ -14387,7 +14422,7 @@ function nextState(state, inputs, _legacyBeacon) {
     if (_q.health <= 0) continue;
     if (!countItem(_q.inventory, 'torch') && _q.equipment?.weapon?.item !== 'torch') continue;
     if (!atFire(s, _ctx, _q)) continue;
-    _q.torchUntil = s.tick + TORCH_TICKS;
+    ownPlayer(s, _pid).torchUntil = s.tick + TORCH_TICKS;
   }
   const _preMaster = {};
   // §7dk: ...and who had already crossed the RECORD FLOOR, for the same
@@ -14397,7 +14432,6 @@ function nextState(state, inputs, _legacyBeacon) {
   // this interval writes to them, and only a citizen who was written to can
   // have crossed one. What was two passes over every citizen times every skill
   // is now one small map, built only for whoever actually did something.
-  _masterySnap.set(s, new Map());
   // the world marks its own years (deterministic: a pure function of the tick)
   if (s.tick > 0 && s.tick % TICKS_PER_YEAR === 0) {
     const _yr = s.tick / TICKS_PER_YEAR;
@@ -14508,7 +14542,7 @@ function nextState(state, inputs, _legacyBeacon) {
         const _f = s.players[_n.stokedBy];
         if (_f && _f.health > 0 && Math.max(Math.abs(_f.x - _n.x), Math.abs(_f.y - _n.y)) <= WATCH_TEND_RANGE
             && _tending(s, _n.stokedBy, _f))
-          awardXp(_f, 'earthcraft', FURNACE_BURN_XP, 'smith');
+          awardXp(ownPlayer(s, _n.stokedBy), 'earthcraft', FURNACE_BURN_XP, 'smith');
       }
       continue;
     }
@@ -14534,7 +14568,7 @@ function nextState(state, inputs, _legacyBeacon) {
       const _k = _n.by === undefined ? null : s.players[_n.by];
       if (_k && _k.health > 0 && Math.max(Math.abs(_k.x - _n.x), Math.abs(_k.y - _n.y)) <= WATCH_TEND_RANGE
           && _tending(s, _n.by, _k))
-        awardXp(_k, 'woodcraft', _wt.burnXp, 'firekeeper');
+        awardXp(ownPlayer(s, _n.by), 'woodcraft', _wt.burnXp, 'firekeeper');
     }
     // ...and it does not rot away when it goes out. A citizen's fire that has
     // been cold for five days is abandoned and the world tidies it up; the
@@ -14545,8 +14579,9 @@ function nextState(state, inputs, _legacyBeacon) {
   }
 
   // the dead return (spec §6c, v0.41): processed at tick start
-  for (const pl2 of Object.values(s.players)) {
-    if (pl2.health <= 0 && pl2.deadUntil !== undefined && s.tick >= pl2.deadUntil) {
+  for (const [pid2, was2] of Object.entries(s.players)) {
+    if (was2.health <= 0 && was2.deadUntil !== undefined && s.tick >= was2.deadUntil) {
+      const pl2 = ownPlayer(s, pid2);
       const sp2 = spawnOf(s.genesis);
       pl2.x = sp2.x; pl2.y = sp2.y;
       pl2.health = maxHealth(pl2);
@@ -14648,7 +14683,8 @@ function nextState(state, inputs, _legacyBeacon) {
         s.bowOut = false;
         let taken = false;
         for (const pid2 of Object.keys(s.players).sort()) {
-          const q = s.players[pid2];
+          if (!_carriesBow(s.players[pid2])) continue;
+          const q = ownPlayer(s, pid2);
           if (q.equipment?.weapon?.item === 'dragonbow') { q.equipment.weapon = null; taken = true; }
           for (let i = 0; i < (q.inventory?.length ?? 0); i++)
             if (q.inventory[i]?.item === 'dragonbow') { q.inventory[i] = null; taken = true; }
@@ -15257,8 +15293,10 @@ function nextState(state, inputs, _legacyBeacon) {
   // is the citizen's own -- but it must still clear, or a citizen who plants
   // and forgets fills their own thirty-two and can never sow again.
   for (const pid2 of Object.keys(s.players)) {
-    const p2 = s.players[pid2];
-    if (!p2?.crops) continue;
+    const was2 = s.players[pid2];
+    if (!was2?.crops || (Object.keys(was2.crops).length > 0
+      && !Object.values(was2.crops).some((at) => s.tick - at > CROP_ROTS_AFTER))) continue;
+    const p2 = ownPlayer(s, pid2);
     for (const k of Object.keys(p2.crops))
       if (s.tick - p2.crops[k] > CROP_ROTS_AFTER) delete p2.crops[k];
     if (Object.keys(p2.crops).length === 0) delete p2.crops;
@@ -15267,8 +15305,9 @@ function nextState(state, inputs, _legacyBeacon) {
   // whoever lit it did anything. This is the only damage in the world that
   // arrives without somebody having acted, which is exactly why it is capped
   // at a point every four intervals and why it cannot land the last blow.
-  for (const q2 of Object.values(s.players)) {
-    if (!q2.burnUntil) continue;
+  for (const [qid2, was2] of Object.entries(s.players)) {
+    if (!was2.burnUntil) continue;
+    const q2 = ownPlayer(s, qid2);
     if (s.tick >= q2.burnUntil) { delete q2.burnUntil; continue; }
     if (q2.health > 1 && s.tick % BURN_EVERY === 0) q2.health = Math.max(1, q2.health - 1);
   }
@@ -15455,7 +15494,7 @@ function nextState(state, inputs, _legacyBeacon) {
     if (inp.type === 'archive') {
       // out of the tick, into the root. The record itself is kept by every
       // node on disk; the world keeps only the proof that it was so.
-      const subj = s.players[inp.subject];
+      const subj = ownPlayer(s, inp.subject);
       if (!subj) continue;
       // §6w: THE BOW DOES NOT GO ON THE SHELF WITH THEM.
       //
@@ -15565,9 +15604,10 @@ function nextState(state, inputs, _legacyBeacon) {
       // the apprentice promised nothing, and the master consented to teach,
       // not to be owed, but it used to leave the master's slot held by
       // somebody who could never be taught again until the lapse ran out.
-      for (const other of Object.values(s.players)) {
-        if (!other.apprentices) continue;
-        if (other.apprentices[inp.playerId] === undefined) continue;
+      for (const [oid, was] of Object.entries(s.players)) {
+        if (!was.apprentices) continue;
+        if (was.apprentices[inp.playerId] === undefined) continue;
+        const other = ownPlayer(s, oid);
         delete other.apprentices[inp.playerId];
         if (Object.keys(other.apprentices).length === 0) delete other.apprentices;
       }
@@ -15578,7 +15618,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // in the same breath: it does not end so much as turn into the
       // permanent thing.
       if (inp.attester) {
-        const m = s.players[inp.attester];
+        const m = ownPlayer(s, inp.attester);
         if (m) {
           // the CALLING, not the person: it survives a change of name, and it
           // says what was actually passed on
@@ -15596,7 +15636,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // apprenticeship is one that has not lapsed.
       (p.apprentices ??= {})[inp.to] = s.tick;
     } else if (inp.type === 'part') {
-      const other = s.players[inp.who];
+      const other = ownPlayer(s, inp.who);
       if (p.apprentices) { delete p.apprentices[inp.who]
         if (Object.keys(p.apprentices).length === 0) delete p.apprentices; }
       if (other && other.apprentices) { delete other.apprentices[inp.playerId]
@@ -15804,7 +15844,7 @@ function nextState(state, inputs, _legacyBeacon) {
           && !st.name && atOrBeside(p, st) && atOrBeside(q, st)
           && inp.target !== pid && q.health > 0 && q.name) {
         p.inventory[gi] = null;                        // the chisel is spent
-        st.name = q.name;
+        ownNode(s, inp.nodeId).name = q.name;
         // BOTH NAMES IN THE TELLING, ONE ON THE STONE. The giver is announced
         // and then never recorded anywhere again, which is the correct shape
         // for a gift: the stone is about who received it.
@@ -15993,7 +16033,7 @@ function nextState(state, inputs, _legacyBeacon) {
       }
     } else if (inp.type === 'mendp') {
       const si = p.inventory.findIndex((sl) => sl?.item === 'sigil');
-      const t = s.players[inp.target];
+      const t = ownPlayer(s, inp.target);
       if (si !== -1 && t && t.health > 0) {
         p.inventory[si] = null;
         t.health = Math.min(maxHealth(t), t.health + 20);
@@ -16827,7 +16867,7 @@ function nextState(state, inputs, _legacyBeacon) {
       let burned = 0;
       for (let i2 = 0; i2 < p.inventory.length && burned < STILL_SIGILS; i2++)   // 6bp: the constant, not a fourth copy of 3
         if (p.inventory[i2]?.item === 'sigil') { p.inventory[i2] = null; burned++; }
-      const t9 = s.mobs[inp.target] ?? s.players[inp.target];
+      const t9 = s.mobs[inp.target] ?? ownPlayer(s, inp.target);
       if (t9) {
         // WITH A WAND IT IS SENT, NOT STRUCK. It arrives three intervals from
         // now and holds ten; bare-handed it takes hold at once and holds six.
@@ -17654,7 +17694,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // no other reason. This is what makes "fire plz" a thing somebody
         // WANTS to hear.
         if (_wfHere && _wfHere.by !== undefined && _wfHere.by !== pid) {
-          const _own = s.players[_wfHere.by];
+          const _own = ownPlayer(s, _wfHere.by);
           if (_own) awardXp(_own, 'woodcraft', COOK_FIRE_FEE, 'firekeeper');   // §5n: the fire is woodcraft now
         }
         const cooked = deep ? 'cooked-deep-fish' : mid ? 'cooked-eel' : 'cooked-fish';
@@ -17757,7 +17797,7 @@ function nextState(state, inputs, _legacyBeacon) {
       if (claimFirst(s, 'barrow-book', pid))
         announce(s, callName(p, pid) + ' is the FIRST to read what the dead kept.');
     } else if (inp.type === 'withering') {
-      const wt = s.players[inp.targetId] ?? s.mobs[inp.targetId];
+      const wt = ownPlayer(s, inp.targetId) ?? s.mobs[inp.targetId];
       if (wt && wt.health > 0 && (wt.witheredUntil ?? 0) <= s.tick) {
         consumeItem(p.inventory, 'sigil', WITHER_SIGILS);
         wt.witheredUntil = s.tick + WITHER_TICKS;
@@ -17769,7 +17809,7 @@ function nextState(state, inputs, _legacyBeacon) {
           announce(s, callName(p, pid) + ' is the FIRST to shut the door on somebody.');
       }
     } else if (inp.type === 'taking') {
-      const kt = s.players[inp.targetId] ?? s.mobs[inp.targetId];
+      const kt = ownPlayer(s, inp.targetId) ?? s.mobs[inp.targetId];
       const cap = maxHealth(p);
       // §7ck: a withered caster cannot be filled by a taking either -- the
       // spell still costs them and still hurts the target, because the life
@@ -17788,7 +17828,7 @@ function nextState(state, inputs, _legacyBeacon) {
           + ' the better for somebody else being ' + moved + ' the worse.');
       }
     } else if (inp.type === 'rot') {
-      const rt = s.players[inp.targetId] ?? s.mobs[inp.targetId];
+      const rt = ownPlayer(s, inp.targetId) ?? s.mobs[inp.targetId];
       if (rt && rt.health > 0 && (rt.rottingUntil ?? 0) <= s.tick) {
         consumeItem(p.inventory, 'sigil', ROT_SIGILS);
         rt.rottingUntil = s.tick + ROT_TICKS;
@@ -17801,7 +17841,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // it -- which is the one thing no other spell, arrow or blade in this
       // world does. A band that can hold a group still and hit all of them at
       // once is the whole reason to walk to an ossuary.
-      const tgt = s.players[inp.targetId] ?? s.mobs[inp.targetId];
+      const tgt = ownPlayer(s, inp.targetId) ?? s.mobs[inp.targetId];
       if (tgt && tgt.health > 0) {
         consumeItem(p.inventory, 'sigil', WAKING_SIGILS);
         const lvlw = effLevel(p.skills.sorcery);
@@ -17814,7 +17854,7 @@ function nextState(state, inputs, _legacyBeacon) {
           if (oid === pid) return;                       // never yourself
           const dmg = Math.max(0, spreadRoll(roll(beacon, pid, 'wake' + oid), WAKING_HIT));
           // §6bw-ii: a citizen caught by the waking is held like any other
-          if (s.players[oid]) woundCitizen(s, o, dmg); else o.health -= dmg;
+          if (s.players[oid]) woundCitizen(s, ownPlayer(s, oid), dmg); else o.health -= dmg;
           struck++;
           gainXp(p, 'sorcery', dmg);
         };
@@ -17963,11 +18003,17 @@ function nextState(state, inputs, _legacyBeacon) {
   // owed to a citizen who is no longer walking; the action simply clears, as a
   // gather clears on a dry seam.
   for (const pid of Object.keys(s.players).sort()) {
-    const p = s.players[pid];
-    if (p.action?.type !== 'walk') continue;
+    if (s.players[pid].action?.type !== 'walk') continue;
     // §5i-iii: they already took this interval's step in the input phase; a
     // second here is the two-tile opening jump that read as a teleport.
     if (_walkedThisTick.has(pid)) continue;
+    // §21c: THE STEP IS A WRITE. It was taken on the record the interval before
+    // still held, so a citizen on a long walk moved in two states at once. A
+    // window drawing between the two had nothing to draw between, and on the
+    // last step of the walk the state hashed them one tile short of where they
+    // stood: a node that had been running and one that had just loaded the same
+    // state would not have agreed about it.
+    const p = ownPlayer(s, pid);
     if (p.health <= 0 || (p.stilledUntil ?? 0) > s.tick) { p.action = null; continue; }
     // the rooted keep their journey but spend the interval standing: being
     // held in place by the quick-dagger is not the same as being turned back.
@@ -18869,7 +18915,7 @@ function nextState(state, inputs, _legacyBeacon) {
         if (n.struck >= ROCKFALL_STRIKES) {
           const _rid = p.action.nodeId;
           const _won = n.claim ?? pid;
-          const _wp = s.players[_won];
+          const _wp = ownPlayer(s, _won);
           // the stone goes to the reservoir holder whether they are here to
           // take it or not -- a citizen who dug for a week and logged off
           // before the last swing has still earned it
@@ -18933,9 +18979,9 @@ function nextState(state, inputs, _legacyBeacon) {
   // lands whether or not the caster is still alive, still holding the wand, or
   // still in the world. A thing let go of is let go of.
   for (const pid of Object.keys(s.players).sort()) {
-    const q = s.players[pid];
-    if (q.stillAt === undefined) continue;
-    if (s.tick < q.stillAt) continue;
+    const was = s.players[pid];
+    if (was.stillAt === undefined || s.tick < was.stillAt) continue;
+    const q = ownPlayer(s, pid);
     delete q.stillAt;
     if ((q.deadUntil ?? 0) > s.tick) continue;
     q.stilledUntil = s.tick + STILL_WAND_TICKS;
@@ -18945,7 +18991,8 @@ function nextState(state, inputs, _legacyBeacon) {
   // is open. Sorted, like every other pass here: the order two nodes apply this
   // in must be the same order or they compute different worlds.
   for (const pid of Object.keys(s.players).sort()) {
-    const q = s.players[pid];
+    if (s.players[pid].fedLeft === undefined) continue;
+    const q = ownPlayer(s, pid);
     if (!(q.fedLeft > 0)) { if (q.fedLeft !== undefined) { delete q.fedLeft; delete q.fedRate; } continue; }
     // §7ck: the withered door is shut to this too. It was shut to the burst,
     // and a rate that ignored it would be the same healing through a gap. The
@@ -19107,9 +19154,10 @@ function nextState(state, inputs, _legacyBeacon) {
       // sit in an absent pack for the rest of the window.
       if (_carriesBow(p) && everWasSomebody(p, s.genesis)) {
         s.bowOut = false;
-        if (p.equipment?.weapon?.item === 'dragonbow') p.equipment.weapon = null;
-        for (let i = 0; i < p.inventory.length; i++)
-          if (p.inventory[i]?.item === 'dragonbow') p.inventory[i] = null;
+        const own = ownPlayer(s, pid);
+        if (own.equipment?.weapon?.item === 'dragonbow') own.equipment.weapon = null;
+        for (let i = 0; i < own.inventory.length; i++)
+          if (own.inventory[i]?.item === 'dragonbow') own.inventory[i] = null;
         announce(s, 'The DRAGONBOW has gone back to the Wilds; its bearer did not come back.');
       }
       if (!everWasSomebody(p, s.genesis)) {   // a key that was never anybody
