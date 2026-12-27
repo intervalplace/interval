@@ -1079,7 +1079,10 @@ that is shared without being contested.
 ## 6n. The quiver
 
 Arrows **stack without limit** in a single slot: fletching and pickup
-merge into any arrows already carried. And an archer whose quiver
+merge into any arrows already carried. **Everything that stacks is picked
+up the same way**: seeds, grain, shot, javelins and the rest join what the
+pack already holds of them, and a full pack is no bar to it. And an archer
+whose quiver
 runs dry mid-fight does not lower the bow in confusion: if the target
 stands adjacent, the fight continues bare-handed (or with whatever
 the melee math says of a bow used as a club: nothing good). At range

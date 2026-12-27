@@ -165,3 +165,20 @@ test('the boats: every landing leads somewhere', () => {
     assert.ok(q.length >= 60, `a citizen stepping off at ${id} can reach ${q.length} tiles`)
   }
 })
+
+// Five goblins dropped five seeds and they stood in five slots: picking up
+// pooled arrows and nothing else that stacks.
+test('the pack: what stacks is picked up onto what is carried, full pack or not', () => {
+  const s = E.newWorld(G)
+  const a = E.generateIdentity()
+  E.addPlayer(s, a.playerId, 5, 5)
+  const inv = s.players[a.playerId].inventory
+  for (let i = 0; i < inv.length; i++) inv[i] = { item: i === 0 ? 'seeds' : 'logs', qty: 1 }
+  s.ground.g1 = { item: 'seeds', qty: 2, x: 5, y: 5, expiresAt: s.tick + 100 }
+  s.ground.g2 = { item: 'bones', qty: 1, x: 5, y: 5, expiresAt: s.tick + 100 }
+  let t = E.nextState(s, [sign(a, { tick: s.tick, type: 'pickup', groundId: 'g1', confirm: false })])
+  assert.deepEqual(t.players[a.playerId].inventory[0], { item: 'seeds', qty: 3 })
+  assert.equal(t.ground.g1, undefined, 'and nothing is left lying')
+  t = E.nextState(t, [sign(a, { tick: t.tick, type: 'pickup', groundId: 'g2', confirm: false })])
+  assert.ok(t.ground.g2, 'bones do not stack, so a full pack still refuses them')
+})

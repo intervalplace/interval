@@ -8491,7 +8491,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b199'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b200'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8735,6 +8735,9 @@ const dropperName = (by) => (typeof by === 'string' ? callName(world?.players?.[
 // Said when it is in the pack and not when it was reached for: two at one goblin
 // both read "You pick up the bones", and one of them had none.
 let reaching = null
+// a thing that stacks needs no slot if some of it is carried already, and
+// forage is eaten where it lies
+const roomFor = (me, item) => item === 'forage' || me.inventory.some((sl) => !sl || (STACKABLE.has(item) && sl.item === item))
 function takeGround(gid, g3) {
   if (g3.sealedBy && g3.by !== myId) { feed('That is sealed for whoever lost it.'); return }
   const theirs = typeof g3.by === 'string' && g3.by !== myId
@@ -8831,9 +8834,11 @@ function lootTick(s, me) {
   // take the next thing in the queue, one an interval
   lootQueue = lootQueue.filter((q) => s.ground?.[q.gid])
   if (lootQueue.length && !_askBox) {
-    if (!me.inventory.some((sl) => sl === null)) { feed('Your pack is full.'); lootQueue = [] }
+    // what will still fit goes in, past whatever will not
+    const at = lootQueue.findIndex((q) => roomFor(me, s.ground[q.gid].item))
+    if (at === -1) { feed('Your pack is full.'); lootQueue = [] }
     else {
-      const q = lootQueue.shift(), g = s.ground[q.gid]
+      const [q] = lootQueue.splice(at, 1), g = s.ground[q.gid]
       send({ do: 'pickup', groundId: q.gid, confirm: q.confirm })
       reaching = { gid: q.gid, item: g.item, at: s.tick,
         said: (q.confirm ? 'You take the ' : 'You pick up the ') + ((g.qty ?? 1) > 1 ? g.qty + ' ' : '') + say1(g.item) + '.' }
@@ -8857,7 +8862,7 @@ function lootTick(s, me) {
       if (t.dataset.act === 'all') { takeAllLoot(); return }
       const g = world?.ground?.[t.dataset.act]; if (!g) return
       const meNow = world.players[myId]
-      if (!meNow.inventory.some((sl) => sl === null)) { feed('Your pack is full.'); return }
+      if (!roomFor(meNow, g.item)) { feed('Your pack is full.'); return }
       takeGround(t.dataset.act, g)
     })
   }
@@ -11569,7 +11574,7 @@ function noughtHud(s) {
   // it has people in it, it is running right now, and you are not in it yet.
   const w = myWait(s)
   const live = theSouls?.awake ?? Object.keys(s.players ?? {}).length
-  const who = live === 1 ? '1 person is' : live + ' people are'
+  const who = live === 0 ? 'Nobody is' : live === 1 ? '1 person is' : live + ' people are'
   const left = !w || w.stale ? null : w.ripe ? 0 : VIGIL_TICKS - w.age
   hudEl.style.display = ''
   hudEl.innerHTML =
@@ -16258,8 +16263,10 @@ function drawScene(now) {
   for (const [id, n] of nodesNear(s, cam.x - 2, cam.y - 2, cam.x + _vw, cam.y + _vh)) {
     const X = px(n.x), Y = py(n.y), dep = n.depletedUntil > s.tick
     if (famOf(n.type) === 'fishing-spot') {
-      // ponds paint flat on the ground, below every standing thing
-      layer.push({ kind: n.type, z: Z(n.y, 0), draw: () => {
+      // ponds paint flat on the ground, below every standing thing, and by row
+      // that was only the things in their own: a boat moored from the row
+      // above had a square of water lying on its deck
+      layer.push({ kind: n.type, z: -1, draw: () => {
         // one body of water, organic banks: exposed corners round off with
         // hash-jittered radii, shared edges run flush into the neighbor
         const adj2 = s._waterAdj?.[n.x + ',' + n.y] ?? { n: false, s: false, e: false, w: false }
@@ -22128,6 +22135,7 @@ function panel(s) {
     if (st.every) bits.push('swings every ' + st.every + (st.every === 1 ? ' interval' : ' intervals'))
     if (st.reach) bits.push('reach ' + st.reach)
     if (st.pierces) bits.push('goes round armour')
+    if (SHIELD_W[name]) bits.push('takes ' + SHIELD_W[name] + ' off a blow')
     // no "worth": nobody buys at that price. A staff pays the same for
     // everything, so bones said "worth 2 gold" and paid four, and a sword said
     // fifteen and would have paid four as well.
@@ -24302,6 +24310,12 @@ const usedFor = (item) => USED_FOR[item]
   ?? (/-hatchet$/.test(item) ? 'Take it in hand, then click a tree.'
     : /-pickaxe$/.test(item) ? 'Take it in hand, then click a seam in the rock.'
       : /(^|-)rod$/.test(item) ? 'Take it in hand, then click where the fish rise.' : null)
+// engine.js SHIELD_DIV, in words
+const SHIELD_W = { 'iron-shield': 'an eighth', 'steel-shield': 'a fifth', 'quick-shield': 'a quarter' }
+// the engine counts everything a recipe makes as a thing to hold, so a click on
+// a bar of iron put the sword away and took the bar in hand
+const BARS_W = new Set(['iron', 'steel', 'gold-bar', 'quick-grit', 'quick-alloy', 'quick-ingot'])
+const STUFF_W = /(^|\s)(water|ore|coal|charcoal|iron|steel|wool|grain|flour|bread|fish|saltpetre|gunpowder|brimstone|silver|grit|alloy|ale|broth|rubble|forage|shot|heartwood|ironbark)$/
 function lookAtItem(item) {
   if (!item) return
   const w = say1(item)
@@ -24311,16 +24325,23 @@ function lookAtItem(item) {
   if (st.acc) bits.push((st.acc > 0 ? '+' : '') + st.acc + ' accuracy')
   if (st.armour) bits.push('+' + st.armour + ' armour')
   if (st.every) bits.push('swings every ' + st.every + (st.every === 1 ? ' interval' : ' intervals'))
+  if (st.reach) bits.push('reach ' + st.reach)
   if (st.pierces) bits.push('goes round armour')
-  // a thing that is many (logs, arrows, bones) takes no article
-  const say = [(/[^s]s$/.test(w) ? w[0].toUpperCase() + w.slice(1) : (/^[aeiou]/i.test(w) ? 'An ' : 'A ') + w) + '.']
+  // a thing that is many (logs, arrows, bones) takes no article, and nor does
+  // stuff: "A holy water. It is what lets a blow land"
+  const say = [(/[^s]s$/.test(w) || STUFF_W.test(w) ? w[0].toUpperCase() + w.slice(1) : (/^[aeiou]/i.test(w) ? 'An ' : 'A ') + w) + '.']
   if (bits.length) say.push(bits.join(', ') + '.')
+  if (SHIELD_W[item]) say.push('It takes ' + SHIELD_W[item] + ' off the blows that land on you.')
   const use9 = usedFor(item)
   if (use9) say.push(use9)
   if (HEALS[item]) say.push('Eaten, it mends you.')
   else if (isRawFoodW(item)) say.push('Cooked at a fire or a hearth, it mends you.')
-  if (EQUIPPABLE.has(item)) say.push(TWO_HANDED.has(item)
-    ? 'Two hands: nothing else may be held with it.' : 'It can be worn.')
+  if (EQUIPPABLE.has(item) && !BARS_W.has(item)) {
+    if (TWO_HANDED.has(item)) say.push('Two hands: nothing else may be held with it.')
+    else if (wearWord(item) === 'wear') say.push('It can be worn.')
+    // a rod or a hatchet has just said it goes in the hand
+    else if (!/\bin hand\b/i.test(use9 ?? '')) say.push('It is held in one hand.')
+  }
   // no keeper buys anything any more, so a price is what a thing is worth to
   // the world: whether alchemy can unmake it, and what prayer keeps of it
   const them9 = /[^s]s$/.test(w)
@@ -24643,7 +24664,7 @@ function invOptions(i) {
     return { name, opts: [...opts, ...tail] }
   }
 
-  if (EQUIPPABLE.has(it.item)) return { name, opts: [
+  if (EQUIPPABLE.has(it.item) && !BARS_W.has(it.item)) return { name, opts: [
     { label: wearWord(it.item) + ' the ' + name, act: () => wieldFrom(i, it) },
     look,
     ...tail,
@@ -25398,13 +25419,13 @@ function worldPress(e, asLeft) {
       if (rightPress) {
         chooseAction([
           { label: 'take the ' + say1(g2.item), act: () => {
-            if (!me.inventory.some(sl => sl === null)) { feed('Your pack is full: no room to pick that up.'); return }
+            if (!roomFor(me, g2.item)) { feed('Your pack is full: no room to pick that up.'); return }
             intent = { kind: 'pickup', id: gid } } },
           { label: 'look at the ' + say1(g2.item), act: () => lookAtItem(g2.item) },
         ])
         return
       }
-      if (!me.inventory.some(sl => sl === null)) { feed('Your pack is full: no room to pick that up.'); return }
+      if (!roomFor(me, g2.item)) { feed('Your pack is full: no room to pick that up.'); return }
       intent = { kind: 'pickup', id: gid }; return
     }
   }

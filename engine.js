@@ -12510,8 +12510,10 @@ function validInput(state, input, ctx) {
       // enters a pack, and a full pack is no reason to be unable to eat.
       if (g2.item === 'forage') return p.health > 0;
       // 7.4: execution merges arrows into an existing quiver, so validation
-      // must accept that path too, a full pack still has room in the quiver
-      if (g2.item === 'arrows' && p.inventory.some(sl => sl?.item === 'arrows')) return true;
+      // must accept that path too, a full pack still has room in the quiver.
+      // And in the seed bag: this named arrows alone, so five seeds off five
+      // goblins stood in five slots and a fighter lost half a pack to them.
+      if (STACKABLE.has(g2.item) && p.inventory.some(sl => sl?.item === g2.item)) return true;
       return firstFreeSlot(p.inventory) !== -1;
     }
     case 'eat': {
@@ -17392,7 +17394,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // finger at a crowded furnace is one tap, and one tap must not be able
       // to end a run that has cost somebody nine hundred hours.
       const _fromAnother = onTile && typeof g2.by === 'string' && g2.by !== pid;
-      const ex = onTile && g2.item === 'arrows' ? p.inventory.findIndex(s2 => s2?.item === 'arrows') : -1;
+      const ex = onTile && STACKABLE.has(g2.item) ? p.inventory.findIndex(s2 => s2?.item === g2.item) : -1;
       const slot = firstFreeSlot(p.inventory);
       if (onTile && g2.item === 'forage') {
         // eaten where it lies. No slot, no gullet cooldown -- its worth is the
@@ -17410,7 +17412,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // is the only point at which the world knows which of the three
         // branches above it took.
         p.deed = 'forage';
-      } else if (onTile && ex !== -1) {                // the quiver (6n): arrows pool
+      } else if (onTile && ex !== -1) {                // the quiver (6n), and all that stacks
         p.inventory[ex].qty += g2.qty ?? 1;
         if (_fromAnother) p.aided = true;
         delete s.ground[inp.groundId];
