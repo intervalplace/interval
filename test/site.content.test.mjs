@@ -236,14 +236,12 @@ test('the lineage section names names', () => {
   assert.match(r, /not affiliated with any of their makers/)
 })
 
-// ---- AND HOW LONG THE BOOK IS, WHICH THE SITE SELLS ----
+// ---- AND HOW LONG THE BOOK IS, WHICH THE SITE STATES ----
 //
-// `shop.html` said the handbook was twenty pages. It is forty-four. The number
+// A page here once said the handbook was twenty pages when it was forty-four. The number
 // was right when it was written and the book kept growing, which is the exact
 // failure this file exists to catch: a page of prose quietly describing a thing
-// that has moved on without it. `manual.html` had the right figure the whole
-// time, so the site was also contradicting itself, on two pages one click
-// apart, about an object somebody is being asked to pay for.
+// that has moved on without it.
 //
 // Read from the generator rather than from a constant. The book's length is not
 // a number anybody chooses: it falls out of how much the world has in it once
@@ -263,9 +261,6 @@ test('every page that states the handbook\'s length states the real one', () => 
     for (const m of s.matchAll(/([A-Za-z-]+|\d+)\s+pages\b/g)) {
       const said = /^\d+$/.test(m[1]) ? Number(m[1]) : WORDS[m[1].toLowerCase()]
       if (said === undefined) continue          // "the pages that follow", and the like
-      // The blank ledger is a different object with its own length, and it is
-      // the only other thing on the site counted in pages.
-      if (/ledger/i.test(s.slice(Math.max(0, m.index - 220), m.index))) continue
       assert.equal(said, built,
         `${f} says the handbook is ${said} pages; the generator builds ${built}`)
     }
@@ -399,7 +394,7 @@ test('every page the router offers loads only assets that are on disk', () => {
   const src = fs.readFileSync(path.join(root, 'serve.mjs'), 'utf8')
   const block = src.slice(src.indexOf('const PAGES = {'), src.indexOf('const MIME'))
   const pages = [...block.matchAll(/'([a-z-]+\.html)'/g)].map((m) => m[1])
-  assert.ok(pages.length >= 7, `found ${pages.length} routed pages`)
+  assert.ok(pages.length >= 6, `found ${pages.length} routed pages`)
   const missing = []
   for (const f of new Set(pages)) {
     const p = path.join(root, 'site', f)

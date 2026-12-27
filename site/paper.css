@@ -514,8 +514,7 @@ h2, h3 {
  *
  * A ruled ledger does it with one line under the heading and hairlines between
  * the rows, light enough that the eye reads the column rather than the grid.
- * The site already ships `ledger-endpaper.svg` for the blank book sold in the
- * shop, and this is the same object: ruled paper with numbers written on it.
+ * It is ruled paper with numbers written on it.
  */
 table { font-size: 15px; }
 th {
@@ -685,3 +684,43 @@ tr.mine td:nth-child(2) { color: var(--bk-brown); }
  * would have filled are put away instead of standing there empty. */
 body.world-away .cover .tick, body.world-away .cover .stats, body.world-away .cover .worldid,
 body.world-away #finder, body.world-away #picker, body.world-away #board ~ * { display: none; }
+
+/* ---- THE WINTER EDITION ----
+ *
+ * The same book, printed for midwinter: a colder paper, headings in pine and
+ * the door in berry red. The brass rules stay, because they are the frame. The
+ * snow and the garland are drawn by nav.js, which also says when it is winter. */
+.inwinter { display: none; }
+html.winter .inwinter { display: block; }
+html.winter .notwinter { display: none; }
+html.winter {
+  --bk-paper: #f0f2ef;
+  --bk-ink: #26292a;
+  --bk-brown: #2b5230;
+  --bk-quiet: #59646a;
+  --bk-foxing: rgba(150, 178, 198, .24);
+  --bk-berry: #9c2530;
+}
+html.winter body {
+  background-image:
+    radial-gradient(60vmin 46vmin at 14% 8%, var(--bk-foxing), transparent 70%),
+    radial-gradient(52vmin 40vmin at 88% 72%, rgba(150, 178, 198, .2), transparent 70%),
+    radial-gradient(40vmin 34vmin at 58% 40%, rgba(255, 255, 255, .5), transparent 70%);
+}
+html.winter .playbtn { background: var(--bk-berry); }
+html.winter .playbtn:hover { background: #7d1b25; }
+html.winter .thesis + .lede::first-letter,
+html.winter h1 + .lede::first-letter { color: var(--bk-berry); }
+/* the standings' sticky column, flattened onto this paper as it is on the other */
+html.winter #board tr:nth-child(even) td:nth-child(2) { background: #eaebe4; }
+html.winter #board tr:hover td:nth-child(2) { background: #e6e4da; }
+html.winter nav.stone { margin-bottom: 38px; }
+html.winter main.cover { padding-top: 66px; }
+#pagewinter { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 2; }
+#pagewinter .lit { animation: pagelit 4s ease-in-out infinite; }
+@keyframes pagelit { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { #pagewinter .lit { animation: none; } }
+
+/* THE FOOT LINK was still the dark page's bright gold, which is close to
+ * nothing on paper of either colour. */
+p.footlink, p.footlink a { color: var(--bk-brown); }

@@ -22,13 +22,23 @@
   <div class="early">
     <a class="playbtn" href="/play/flat">PLAY IN BROWSER</a>
     <div class="playsub">Nothing to install and no account.</div>
+    <div class="playsub inwinter">It is midwinter on the island until the tenth of
+      January, and the fire is lit in Anchor's square.</div>
   </div>
-  <figure class="plate">
-    <img src="/site/scene.jpg" width="1400" height="735"
+  <!-- one plate for each half of the year. The hidden one is never fetched. -->
+  <figure class="plate notwinter">
+    <img loading="lazy" src="/site/scene.jpg" width="1400" height="735"
          alt="A crossroads on the island at evening. Citizens stand round a campfire
               between two oaks: one in steel with a shield, one with a staff, one
               with a bow, one with a spear, and one cutting wood beside a ploughed field.">
     <figcaption>The crossroads at Downend, as the browser window draws it.</figcaption>
+  </figure>
+  <figure class="plate inwinter">
+    <img loading="lazy" src="/site/scene-winter.jpg" width="1400" height="735"
+         alt="The same crossroads under snow. Citizens stand round a campfire between
+              snow-covered oaks: one in a green winter cloak, one in a red wool cap,
+              and one in a knitted jumper cutting wood.">
+    <figcaption>The crossroads at Downend in midwinter, as the browser window draws it.</figcaption>
   </figure>
 
   <div class="tick" id="tick">·····</div>

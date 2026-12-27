@@ -998,12 +998,12 @@ function hiscores() {
 const PAGES = { '/': 'index.html',
                 '/manual': 'manual.html', '/standings': 'standings.html',
                 '/board': 'board.html',
-                '/windows': 'windows.html', '/shop': 'shop.html',
+                '/windows': 'windows.html',
                 '/map': 'map.html' }
 const MIME = { html: 'text/html', css: 'text/css', js: 'text/javascript',
                png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp',
                svg: 'image/svg+xml', ico: 'image/x-icon',
-               // the handbook, which the manual and shop pages both link. It
+               // the handbook, which the manual page links. It
                // was falling through to text/plain, so a browser rendered four
                // megabytes of PDF as characters instead of opening it.
                pdf: 'application/pdf' }
