@@ -1279,15 +1279,15 @@ PRACTICE is whatever a citizen can gather most of. A woodcutter can
 learn magic from logs, and nobody burns a quick-plate to learn a
 spell.
 
-The pittance is the design. It is four for everything, so unmaking a
+The pittance is the design. It is four for everything but an arrow, so unmaking a
 star plate is never worth doing and unmaking a log always is -- and
 what keeps that from being a statement that a log and a star plate are
 worth the same is HARDNESS (§6db), which prices the ladder in
 intervals rather than in coin. Four is the world's whole monetary
 policy, and there is nothing else to tune. See §6dc.
 
-An arrow pays four like everything else and is unmade for the
-practice, which is the honest worth of unmaking an arrow. Alchemy has no purse -- there is no keeper in the
+An arrow pays ONE, since a bone makes five of them (§6dc), and is
+unmade for the practice, which is the honest worth of unmaking an arrow. Alchemy has no purse -- there is no keeper in the
 Wilds -- so a payment that followed the item's price would be the one
 uncapped mint in the world, and one that grew with what it was fed:
 a sorcerer unmaking star plates would coin three hundred and
@@ -3169,9 +3169,9 @@ A player need not exist in genesis to join a world.
 
 **No quiver.** Every soul used to wake with twenty-five arrows (v0.78), so
 that an archer need not first be a brawler. It was priced at one gold an
-arrow, and an arrow unmade pays four (§6dc): the gift was a hundred gold,
-three times the purse beside it, to anybody who bought a staff and never a
-bow. A pack is empty at the start now. An archer's first arrows come from
+arrow, and an arrow unmade then paid four (it pays one now, §6dc): the gift
+was a hundred gold, three times the purse beside it, to anybody who bought a
+staff and never a bow. A pack is empty at the start now. An archer's first arrows come from
 bones, five to a bone, and a goblin fought bare-handed leaves bones.
 
 ## 5h. Spawning is not an action
@@ -3823,7 +3823,8 @@ where it has to live in a world with no keeper (§6l).
 
 ### 6dc. Alchemy is flat, and this time the other half is fitted
 
-**`alch` pays four coins for whatever came apart.** Unpriced things:
+**`alch` pays four coins for whatever came apart, and one for an
+arrow.** Unpriced things:
 the dragonbow, the old chain, the goo staff, the cinder-crown, are
 refused at the door: a thing no keeper ever priced is not a thing the
 constitution values at all.
@@ -3848,6 +3849,13 @@ Flat closes it by construction and permanently: a product pays `F` and
 its parts pay at least `F` each, so `F − nF ≤ 0` for every recipe that
 exists or will ever be written. No list of alchable goods, no audit of
 new recipes, nothing for a future hand to get wrong.
+
+**Except an arrow, which pays one.** That sum is about a recipe that
+makes one thing, and a bone makes five arrows, or eight in a master's
+hands: a bone worth four came apart as twenty, or thirty-two. A fire
+arrow is an arrow dipped and pays one as well, or dipping would be the
+way round it. Planks, shot and javelins are also made several at a time
+and still pay four each.
 
 What a flat four lacked the first time was any statement of relative
 worth, and the keeper was standing in for it badly. **Hardness (§6db)

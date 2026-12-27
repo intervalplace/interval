@@ -4924,8 +4924,16 @@ const TRANSMUTE_PAYS = 4;
 // THE SAME FOUR FOR WHATEVER CAME APART. Unpriced things -- the dragonbow, the
 // old chain, the goo staff, the cinder-crown -- are still refused at the door,
 // because a thing no keeper ever priced is not a thing the constitution values
-// at all. Everything else is four.
-const transmuteValue = (item) => (PRICES[item] ? TRANSMUTE_PAYS : 0);
+// at all. Everything else is four, except an arrow.
+//
+// AN ARROW PAYS ONE. "Its parts pay at least F each" holds for a recipe that
+// makes one thing, and a bone makes five arrows (eight for a master): four coins
+// of bone came apart as twenty, or thirty-two. A fire arrow is an arrow dipped,
+// so it pays the same, or dipping would be the way round this.
+const TRANSMUTE_PAYS_ARROW = 1;
+const isArrow = (item) => item === 'arrows' || item === 'fire-arrows';
+const transmuteValue = (item) => (!PRICES[item] ? 0
+  : isArrow(item) ? TRANSMUTE_PAYS_ARROW : TRANSMUTE_PAYS);
 // §6o: A CROP LEFT IN THE GROUND GOES TO SEED.
 //
 // A plot was released in exactly one place -- the harvest branch -- so a
@@ -12154,11 +12162,9 @@ function validInput(state, input, ctx) {
       const slot = p.inventory?.[input.slot];
       // A PRICED GOOD, NOT A PAYING ONE.
       //
-      // This asked `transmuteValue(...)` and took nought for no -- so the two goods
-      // that pay nothing, an arrow and a charred fish, could not be transmuted at
-      // all. The constitution says the opposite in as many words: an arrow "is
-      // unmade for the practice, which is the honest worth of unmaking an
-      // arrow". Whether a thing has a price is the question; what that price
+      // This asked `transmuteValue(...)` and took nought for no, back when an arrow
+      // and a charred fish paid nothing, so neither could be transmuted at all.
+      // Whether a thing has a price is the question; what that price
       // comes to is the answer.
       if (!slot || !(slot.item in PRICES)) return false;
       if (state.tick - (p.lastTransmute ?? -99) < transmuteEveryFor(p)) return false;
@@ -15493,7 +15499,7 @@ function nextState(state, inputs, _legacyBeacon) {
       if (s.attend && s.attend.length === 0) delete s.attend;
       const sp = spawnOf(s.genesis); addPlayer(s, pid, sp.x, sp.y);
       // NOTHING IN THE PACK (§5b). Every soul used to wake with twenty-five
-      // arrows, and at four coins an arrow unmade that was a hundred gold,
+      // arrows, and at the four coins an arrow then paid unmade that was a hundred gold,
       // three times the purse, for nothing. A goblin's bones make five.
       continue;
     }

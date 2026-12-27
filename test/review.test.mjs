@@ -167,7 +167,7 @@ test('the boats: every landing leads somewhere', () => {
   }
 })
 
-// Everyone used to wake with twenty-five arrows: a hundred gold, unmade.
+// Everyone used to wake with twenty-five arrows: a hundred gold, unmade, at the time.
 test('the newcomer: an empty pack, a tool and a staff in coin, and forgotten if untouched', () => {
   const g = { ...G, newcomerGold: 34 }
   const a = E.generateIdentity(), b = E.generateIdentity()
@@ -218,4 +218,19 @@ test('the corner: a harmless beast does not hold the only way out', () => {
     if (s.mobs.c.x === 21 && s.mobs.c.y === 26) held++
   }
   assert.equal(held, 0, `the crab held the gap for ${held} intervals of 60`)
+})
+
+// A bone is four gold unmade and makes five arrows, which paid four each.
+test('transmuting: an arrow pays one, dipped or not, and anything else pays four', () => {
+  for (const [item, pays] of [['arrows', 1], ['fire-arrows', 1], ['bones', 4], ['logs', 4], ['quick-sword', 4]]) {
+    const s = E.newWorld(G)
+    const a = E.generateIdentity()
+    E.addPlayer(s, a.playerId, 5, 5)
+    const p = s.players[a.playerId]
+    p.inventory[0] = { item, qty: 2 }
+    const before = p.gold ?? 0
+    const q = E.nextState(s, [sign(a, { tick: s.tick, type: 'transmute', slot: 0 })]).players[a.playerId]
+    assert.equal((q.gold ?? 0) - before, pays, item)
+    assert.equal(q.inventory[0].qty, 1, `one of the ${item}, never the stack`)
+  }
 })
