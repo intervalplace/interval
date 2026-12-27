@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 793 tests across:
+`node --test test/*.test.mjs`, 795 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes

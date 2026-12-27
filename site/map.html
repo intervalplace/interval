@@ -2836,6 +2836,12 @@ let FIND_MARK = null, FIND_NAME = null, findCentred = false
   // the node the page is reading from, which on a static host is not the
   // machine that served the page
   const nodeBase = await intervalNode()
+  // somebody who has not chosen a name is called by the one their key gives,
+  // which the node works out for the standings
+  let given = null
+  if (FIND_ID) {
+    try { given = (await (await intervalApi('/api/hiscores')).json()).players.find(p => p.playerId === FIND_ID)?.name ?? null } catch {}
+  }
   try {
     const ws2 = new WebSocket(nodeBase.replace(/^http/, 'ws'))
     ws2.onmessage = (ev) => {
@@ -2848,7 +2854,7 @@ let FIND_MARK = null, FIND_NAME = null, findCentred = false
         if (FIND_ID) {
           const f2 = m2.state.players?.[FIND_ID]
           FIND_MARK = f2 ? { x: f2.x, y: f2.y, hp: f2.hp } : null
-          FIND_NAME = f2?.name ?? null
+          FIND_NAME = f2?.name ?? given
           const note = document.getElementById('findnote')
           if (note) note.textContent = f2
             ? 'showing ' + (FIND_NAME ?? String(FIND_ID).slice(0, 8) + '\u2026') + ' where they stand'

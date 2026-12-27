@@ -939,7 +939,9 @@ function hiscores() {
     const levels = Object.fromEntries(Object.entries(p.skills).map(([k, xp]) => [k, lvl(xp)]))
     // standing and calling come from the ENGINE, never recomputed on the page:
     // there is one definition of who a citizen is and it lives in the rules
-    return { playerId: pid, name: p.name ?? pid.slice(0, 8) + '…',
+    // called what the game calls them: the name they chose, or the one their
+    // key gives them. A piece of a key is nobody's name.
+    return { playerId: pid, name: E.callName(p, pid),
              levels, skillXp: { ...p.skills },
              calling: E.callingOf(p),
              // §5k: THE SWORN WORD, SEPARATE FROM THE COMPUTED ONE.
@@ -1469,7 +1471,10 @@ const server = http.createServer((req, res) => {
     // hierarchy.
     if (path === '/api/board') {
       if (req.method === 'GET') {
-        return json({ posts: board.latest(),
+        // a post keeps the name its writer had chosen when they wrote it, and
+        // one from somebody who had not chosen yet is signed as the game calls them
+        return json({ posts: board.latest().map((p) => ({ ...p,
+                        name: p.name ?? E.callName(node.state.players[p.key], p.key) })),
                       minStanding: board.config.minStanding, perDay: board.config.perDay,
                       keepers: board.config.moderators })
       }
@@ -1511,7 +1516,7 @@ const server = http.createServer((req, res) => {
       // One row per skill: a race that is over names its winner forever, and a
       // race still running names whoever is closest and how far they have come.
       const firsts = node.state.firsts ?? {}
-      const nameOf = (pid) => node.state.players[pid]?.name ?? pid.slice(0, 12) + '\u2026'
+      const nameOf = (pid) => E.callName(node.state.players[pid], pid)
       // §9b-iv: and whether the winner won it HERE or carried it in. The
       // genesis is the only thing that knows, and it is the thing that cannot
       // be edited: an import either listed that race at the founding or it did
@@ -1569,13 +1574,11 @@ const server = http.createServer((req, res) => {
     if (path === '/api/firsts') {
       // The world already remembers these forever (engine claimFirst): they are
       // hashed into state like everything else. They were simply never shown.
-      const names = {}
-      for (const [pid, p] of Object.entries(node.state.players)) names[pid] = p.name ?? null
       return json({
         tick: node.state.tick,
         worldId: node.worldId,
         firsts: Object.entries(node.state.firsts ?? {}).map(([key, pid]) => ({
-          key, playerId: pid, name: names[pid] ?? null,
+          key, playerId: pid, name: E.callName(node.state.players[pid], pid),
         })),
       })
     }

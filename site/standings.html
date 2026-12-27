@@ -431,7 +431,7 @@ document.head.appendChild(_bandCss)
 const esc = (t) => String(t ?? '').replace(/[<>&"]/g, (c) =>
   ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]))
 function nameCell(p) {
-  return '<button class="nameb" data-pid="' + esc(p.playerId) + '">'
+  return '<button class="nameb" data-pid="' + esc(p.playerId) + '" title="' + esc(p.playerId) + '">'
     + esc(p.name ?? '') + '</button>'
 }
 
