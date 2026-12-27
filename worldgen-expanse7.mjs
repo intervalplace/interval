@@ -7727,7 +7727,11 @@ export function buildWorld(genesis) {
     // dangerous thing in the safe country and it works by being UNEXPECTED,
     // not by being crowded: three or four standing among the stones is more
     // frightening than forty, because forty is obviously a farm.
-    for (let i = 0; i < A(12); i++) {
+    //
+    // NINE, AND COUNTED RATHER THAN SCALED. The number of tries went down with
+    // the island's area, but the mound did not get smaller, so the smaller
+    // island left three of its dead standing. It tries until nine have a place.
+    for (let i = 0; bs < 9 && i < 200; i++) {
       const hh = H32('barrowdead', i)
       const ang = (hh.readUInt16BE(0) / 65536) * Math.PI * 2
       const rad = 1.04 + (hh[2] / 255) * 0.28              // just outside the mound
