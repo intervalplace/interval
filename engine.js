@@ -1398,11 +1398,18 @@ const CALLING_NAMES = {
 // Two lists for one fact was the fault. They are checked against each other in
 // the founding sweep now, so a shelf without a keeper cannot ship again.
 const STALL_KINDS = ['lumber', 'delve', 'arms', 'armour', 'bows', 'seed', 'fisher'];
+//
+// AND ONE DEAR THING ON FIVE OF THE SHELVES, to save up for. The dearest good
+// at a stall was thirty gold, and a stranger had ten times that within the hour
+// and nothing to want. Steel at five to ten times its worth: a smith makes the
+// same sword out of one bar and undercuts the stall with ease, so the stall is
+// the price that is always there and never the best one. Nothing above steel, no
+// plate, and no second place to buy any of it.
 const STALL_SELLS = {
-  lumber: { 'iron-hatchet': 20 },
-  delve:  { 'iron-pickaxe': 20 },
-  arms:   { 'iron-dagger': 16, 'iron-sword': 30, 'iron-spear': 28 },
-  armour: { 'iron-helm': 24 },
+  lumber: { 'iron-hatchet': 20, 'steel-hatchet': 250 },
+  delve:  { 'iron-pickaxe': 20, 'steel-pickaxe': 250 },
+  arms:   { 'iron-dagger': 16, 'iron-sword': 30, 'iron-spear': 28, 'steel-sword': 600 },
+  armour: { 'iron-helm': 24, 'steel-helm': 450 },
   // A BOW AND NO ARROWS, on purpose. Arrows are meant to be hard to come by,
   // and a stall selling them from nothing at any price undoes that in an
   // afternoon: there is no stock to run out and no cooldown that would not be
@@ -1418,7 +1425,7 @@ const STALL_SELLS = {
   seed:   { seeds: 22 },
   // 6be: and the fisher, who was the one trade with a keeper's NAME in
   // KEEPER_KINDS and no stall to stand in. A rod for the price of an axe.
-  fisher: { rod: 20 },
+  fisher: { rod: 20, 'oak-rod': 200 },
 };
 // 6cf: the two lists must name the same trades, or a shop exists on paper only.
 for (const k of STALL_KINDS) if (!STALL_SELLS[k]) throw new Error('stall kind with nothing to sell: ' + k);

@@ -9354,13 +9354,13 @@ let pickLook = 0
 // §7f-vii: THE TABLES THE SHEETS READ. Copied from the engine, and
 // test/tables.test.mjs holds every one of them to it on every run.
 const STALL_SELLS = {
-  lumber: { 'iron-hatchet': 20 },
-  delve:  { 'iron-pickaxe': 20 },
-  arms:   { 'iron-dagger': 16, 'iron-sword': 30, 'iron-spear': 28 },
-  armour: { 'iron-helm': 24 },
+  lumber: { 'iron-hatchet': 20, 'steel-hatchet': 250 },
+  delve:  { 'iron-pickaxe': 20, 'steel-pickaxe': 250 },
+  arms:   { 'iron-dagger': 16, 'iron-sword': 30, 'iron-spear': 28, 'steel-sword': 600 },
+  armour: { 'iron-helm': 24, 'steel-helm': 450 },
   bows:   { 'wooden-bow': 16, 'staff': 12, 'wand': 12 },
   seed:   { seeds: 22 },
-  fisher: { rod: 20 },
+  fisher: { rod: 20, 'oak-rod': 200 },
 }
 // Seven stalls on the whole island, one of each kind, and they are world
 // institutions rather than shops: the arms of Millbrook, the fishmonger of

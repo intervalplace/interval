@@ -2119,8 +2119,8 @@ Hollybarrow is for. Nothing in the rules compels anyone to gather
 there; the geography does it, which is the better way.
 
 **A town has stalls, and they are dear.** A `stall` node bears a
-`kind` -- `lumber`, `delve`, `arms`, `armour` or `bows` -- and sells
-that trade's basic gear from nothing, adjacent, at roughly twice what
+`kind` -- `lumber`, `delve`, `arms`, `armour`, `bows`, `seed` or
+`fisher` -- and sells that trade's basic gear from nothing, adjacent, at roughly twice what
 the same thing costs elsewhere. It buys nothing: a stall is where a
 thing comes FROM, and with the keeper out of the goods trade it is the
 only place in the world that sells from nothing at all.
@@ -2132,6 +2132,15 @@ within a month; that is intended. Its purpose is to make a building
 worth knowing, so that "the axe man in Greenhollow" becomes a fact
 somebody carries around, and a fact you carry is worth more than the
 coin it costs.
+
+**Five of them keep one dear thing as well.** A steel hatchet or a
+steel pickaxe at 250, an oak rod at 200, a steel helm at 450 and a
+steel sword at 600. The dearest good at a stall used to be thirty
+gold, and a stranger had ten times that within the hour and nothing to
+want. This is something to save for. It is priced at five to ten times
+what the thing is worth, so a smith with one bar of steel undercuts it
+easily: the stall is the price that is always there, never the best
+one. There is still one stall of each kind, so the walk is the same.
 
 Nothing rare is sold at a stall, ever: no star gear, no bow-strings of
 heartwood, and no ARROWS. Arrows are meant to be hard to come by, and

@@ -8510,7 +8510,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b202'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b203'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -10238,13 +10238,13 @@ const effects = []    // { kind, x, y, at } rites and works made visible
 // §6dj: generated from engine.js STALL_SELLS. The FISHER was missing entirely,
 // so the one stall that sells a rod could be walked up to and not used.
 const STALL_SELLS = {
-  lumber: { 'iron-hatchet': 20 },
-  delve:  { 'iron-pickaxe': 20 },
-  arms:   { 'iron-dagger': 16, 'iron-sword': 30, 'iron-spear': 28 },
-  armour: { 'iron-helm': 24 },
+  lumber: { 'iron-hatchet': 20, 'steel-hatchet': 250 },
+  delve:  { 'iron-pickaxe': 20, 'steel-pickaxe': 250 },
+  arms:   { 'iron-dagger': 16, 'iron-sword': 30, 'iron-spear': 28, 'steel-sword': 600 },
+  armour: { 'iron-helm': 24, 'steel-helm': 450 },
   bows:   { 'wooden-bow': 16, 'staff': 12, 'wand': 12 },
   seed:   { seeds: 22 },
-  fisher: { rod: 20 },
+  fisher: { rod: 20, 'oak-rod': 200 },
 }
 const STALL_NAME = {
   lumber: 'the axe man', delve: 'the delver', arms: 'the arms-master',
@@ -26378,7 +26378,6 @@ function worldPress(e, asLeft) {
               if (purse < pr) { feed('The ' + say1(it) + ' is ' + pr + ' gold and you have ' + purse + '.'); return }
               buyIt(it, pr)
             } })),
-          { label: 'just looking', act: () => {} },
         ])
         return
       }

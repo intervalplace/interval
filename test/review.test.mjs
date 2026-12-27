@@ -234,3 +234,23 @@ test('transmuting: an arrow pays one, dipped or not, and anything else pays four
     assert.equal(q.inventory[0].qty, 1, `one of the ${item}, never the stack`)
   }
 })
+
+// The dearest thing at a stall was thirty gold, and there was nothing to save for.
+test('the stalls: five keep one dear thing, dearer than a smith need ask', () => {
+  const dear = { lumber: ['steel-hatchet', 250], delve: ['steel-pickaxe', 250], fisher: ['oak-rod', 200],
+    armour: ['steel-helm', 450], arms: ['steel-sword', 600] }
+  for (const [kind, [item, price]] of Object.entries(dear)) {
+    assert.ok(price >= 5 * E.PRICES[item], `the ${kind} stall undercuts whoever makes a ${item}`)
+    for (const [purse, had] of [[price - 1, false], [price, true]]) {
+      const s = E.newWorld(G)
+      const a = E.generateIdentity()
+      E.addPlayer(s, a.playerId, 5, 5)
+      E.addNode(s, 'st', 'stall', 6, 5)
+      s.nodes.st.kind = kind
+      s.players[a.playerId].gold = purse
+      const q = E.nextState(s, [sign(a, { tick: s.tick, type: 'buy', item })]).players[a.playerId]
+      assert.equal(q.inventory.some((i) => i?.item === item), had, `${item} for ${purse}`)
+      assert.equal(q.gold, had ? 0 : purse)
+    }
+  }
+})

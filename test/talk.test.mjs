@@ -136,7 +136,7 @@ test('the keeper of the axe stall does not tell you where the axe man is', () =>
     && Math.max(Math.abs(n.x - st.x), Math.abs(n.y - st.y)) <= 3)
   const { s, who } = beside(id)
   const said = ask(s, who, id).players[who.playerId].heard.said
-  assert.ok(said.startsWith('An iron hatchet for 20 gold. Trees an axe will take: '), said)
+  assert.ok(said.startsWith('An iron hatchet for 20 gold, a steel hatchet for 250 gold. Trees an axe will take: '), said)
   assert.ok(!said.includes('The axe man sells'), said)
   assert.ok(sid)
 })

@@ -1580,9 +1580,9 @@ page('', `
     }).join('')}
   </table>
   ${orn}
-  ${p(`<i>Everything on this page is the first rung of its line. A stall is
-      where a trade begins, and nothing past the beginning is for sale
-      anywhere: the rest of it is made, or it changes hands between
+  ${p(`<i>The first thing named is where its trade begins. Steel and oak are
+      the next step and cost a good deal more, and nothing past them is for
+      sale at any stall: the rest is made, or it changes hands between
       people.</i>`)}`)
 
 // ---- AND THE CALLINGS, WHICH SELL NOTHING ----
