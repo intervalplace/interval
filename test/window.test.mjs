@@ -1943,11 +1943,11 @@ test('a creature only says what it is when asked, or when it is in a fight', () 
   assert.ok(at > 0, 'the creature plate no longer asks whether it is hovered')
   const seg = win.slice(at, at + 3200)   // the comments between the two grew
   // the gate itself
-  assert.match(seg, /if \(_hov \|\| engaged \|\| _hurt\) \{/,
+  assert.match(seg, /if \(\(_hov \|\| engaged \|\| _hurt\) && !_dying\) \{/,
     'the plate must be gated on pointed-at, fighting or wounded')
   // and the text may only be painted INSIDE it: find the gate's braces and
   // check every fillText between here and the end of the creature falls in
-  const gate = seg.indexOf('if (_hov || engaged || _hurt) {')
+  const gate = seg.indexOf('if ((_hov || engaged || _hurt) && !_dying) {')
   let depth = 0, end = gate
   for (let i = seg.indexOf('{', gate); i < seg.length; i++) {
     if (seg[i] === '{') depth++
@@ -2049,12 +2049,15 @@ test('no creature draws a health bar outside the one gate', () => {
   const at = win.indexOf('const _showHp = (_hov || engaged || _hurt) && !_dying')
   assert.ok(at > 0, 'the creature health bars no longer share one decision')
   assert.ok(win.includes('_barWanted = _showHp'), 'and the plain bar does not read it')
-  // every bar: a fillRect scaled by m.hp. Each must sit inside an if (_showHp)
+  // every bar: a call of the one shared drawing. Each must sit inside an if (_showHp)
   const lines = win.split('\n')
   const bad = []
+  let bars = 0
   for (let i = 0; i < lines.length; i++) {
-    if (!/m\.hp \/|m\.hp \//.test(lines[i])) continue
-    if (!/fillRect\(/.test(lines[i])) continue
+    assert.ok(!(/m\.hp \//.test(lines[i]) && /fillRect\(/.test(lines[i])),
+      'a creature paints its own bar again on line ' + (i + 1) + ' rather than using healthBar')
+    if (!/healthBar\([^)]*m\.hp/.test(lines[i])) continue
+    bars++
     // walk back a few lines for the gate
     let ok = false
     // the plain bar put up for a drawing that has none of its own reads the
@@ -2063,6 +2066,7 @@ test('no creature draws a health bar outside the one gate', () => {
       || lines[k].includes('if (_barWanted && !_barDone) {')) { ok = true; break }
     if (!ok) bad.push((i + 1) + ': ' + lines[i].trim().slice(0, 80))
   }
+  assert.ok(bars >= 14, 'only ' + bars + ' creatures have a health bar at all')
   assert.deepEqual(bad, [],
     'these health bars are drawn whatever is happening:\n  ' + bad.join('\n  '))
 })
@@ -2996,4 +3000,14 @@ test('any errand at all ends a follow', () => {
   const win = fs.readFileSync(path.join(root, 'window-web.html'), 'utf8')
   const step = win.slice(win.indexOf('function stepToward('))
   assert.match(step.slice(0, 1200), /if \(me\.following\) \{[\s\S]*do: 'unfollow'/)
+})
+
+test('the blow that kills has a number, and somebody swings it', () => {
+  assert.ok(!/m\.hp >= 0\) splats\.push/.test(win), 'a beast struck below nought must still show the hit')
+  assert.ok(/const lastBlow = /.test(win) && /exchange: lastBlow \|\|/.test(win),
+    'the action is cleared in the interval the beast dies, so the last blow is read from the state before')
+})
+
+test('no creature paints its own name over the plate that says it', () => {
+  assert.ok(!/fillText\('THE (DRAGON|SPIDER)'/.test(win))
 })

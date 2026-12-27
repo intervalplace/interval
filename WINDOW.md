@@ -962,3 +962,33 @@ at the stall may be either, so a keeper's line is written without the word.
 
 TALK CARRIES TWO TILES, SO A PRESS ON A KEEPER WALKS TO WITHIN TWO TILES. It
 does not ask for a tile beside them: a keeper behind a stall may have none.
+
+## 7ep-xi. The interval is one second, and it should not look it
+
+THE WORLD MOVES ONCE A SECOND AND THE WINDOW DRAWS THE WAY BETWEEN. A citizen
+who is walking on does not stop at each tile: the pace is carried from one
+interval into the next, pushes off at the start of a walk and settles at the
+end. Every thing that asks where a citizen is standing asks the same function,
+so the camera, the talk over a head and the press of a mouse agree.
+
+NOTHING CHANGES SHAPE ON ONE FRAME. A turn takes a seventh of a second, an arm
+or a stoop goes from the last deed to this one, a felled tree goes over and
+leaves its stump, one that has grown back comes up, and a thing put down drops
+the last few inches. All of it is drawing and none of it delays a deed.
+
+A BLOW IS ONE EVENT. The arm, the number, the flinch, the bar and the fall are
+all timed to the moment the weapon lands. That includes the last one: the
+engine clears the action in the interval the beast dies, so the window swings
+the blow that ended the fight from the state before it. A beast stays on its
+feet until then, and what it leaves lies there after it goes down.
+
+A HEALTH BAR is an inked pill with a gold edge, and what was just lost drains
+away pale behind it. Every bar is drawn by one function. A name is set above
+its bar and never under it, and no creature carries a name of its own besides.
+
+A NUMBER IS CREAM WHEN YOU GAVE IT AND MADDER WHEN YOU TOOK IT, over the stroke
+of the cut. A blow that takes more than was left still says what it was.
+
+THE PRACTICE WORLD IS RUN BESIDE THE PAGE, NOT ON IT. Nought is worked out in
+this browser rather than by a node, and working out an interval on the page's
+own thread stopped the drawing and the music once a second while it was done.

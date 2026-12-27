@@ -8631,7 +8631,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b205'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b206'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -10048,6 +10048,7 @@ const mobHit = {}     // §7ej: and the same for everything the world sends at y
 // for a moment longer: it falls over on its side, lies there, and goes into
 // the ground in a little dust. When the killing blow lands, not before.
 const mobDied = {}
+const fellAt = {}   // the tile -> the same moment, for what it leaves there
 const DEATH_MS = 1500
 // §7ef: HOW LONG A WOUND IS NEWS.
 //
@@ -10064,6 +10065,34 @@ const DEATH_MS = 1500
 // long enough that no fight can gap it and short enough that walking away
 // clears it. A wound is an event with a tail, not a state.
 const HURT_SHOWS_MS = 8000
+// THE HEALTH BAR, AND THERE IS ONE. Every creature painted its own, fourteen
+// flat red strips on a darker strip in five sizes and six colours, and the
+// citizen painted a fifteenth. It is a small ink board with a gold edge and
+// madder in it now, the look every other board in this window has.
+//
+// It also changed when the state arrived, which is most of half a second
+// before the blow that did it. It holds until the weapon is there, then the
+// madder drops and what was lost stays behind it, pale, and runs down.
+const barFell = {}   // id -> { hp: what it stood at, at: when the blow lands }
+// the creatures tall enough that the bar sits where the name would
+const BAR_HIGH = { siren: -8.5, 'shore-crab': -8.5, troll: -8.5, 'skeleton-knight': -8.5, incursion: -8.5,
+  risen: -8.5, 'great-spider': -15, 'gibbet-king': -17.5, dragon: -41 }
+function healthBar(mx, my, w, id, hp, max, now) {
+  const f = barFell[id], age = f ? now - f.at : 9e9
+  const was = f && f.hp > hp ? f.hp : hp
+  const full = age < 0 ? was : hp
+  const left = age < 0 ? was : was + (hp - was) * Math.max(0, Math.min(1, (age - 160) / 420))
+  const part = (v) => Math.max(0, Math.min(1, v / max)) * (w - 2)
+  const x = mx - w / 2, y = my - 2.2
+  rbox(x, y, w, 4.4, 2.1); cx.fillStyle = '#17110a'; cx.fill()
+  cx.strokeStyle = '#c6941e'; cx.lineWidth = 0.7; cx.stroke()
+  const strip = (v, col) => { const l = part(v); if (l <= 0) return
+    rbox(x + 1, y + 1, l, 2.4, Math.min(1.1, l / 2)); cx.fillStyle = col; cx.fill() }
+  if (left > full) strip(left, '#ecd9b0')
+  strip(full, '#b23327')
+  const lit = part(full) - 1.6
+  if (lit > 0) { cx.fillStyle = 'rgba(255,214,190,.35)'; cx.fillRect(x + 1.8, y + 1.2, lit, 0.7) }
+}
 const mobStruck = {}  // §7ej: mobId -> ms of the last blow it LANDED
 let celebrate = null  // { text, at }: level-up banner + sparks
 let announceShow = null, announceQueue = [], _lastAnnounceTick = null // global milestone cries
@@ -12226,7 +12255,9 @@ function _onState(s, worldId, local) {
     const lands = performance.now() + BLOW_LANDS * TICK_MS
     for (const [mid, m] of Object.entries(s.mobs)) {
       const o2 = prev.mobs?.[mid]
-      if (o2 && o2.hp > m.hp && m.hp >= 0) splats.push({ x: m.x, y: m.y, amount: o2.hp - m.hp, at: lands })
+      // `m.hp >= 0` stood here, and a blow that takes more than is left puts a
+      // beast below nought: the hit that killed it was the one with no number.
+      if (o2 && o2.hp > 0 && o2.hp > m.hp) splats.push({ x: m.x, y: m.y, amount: o2.hp - m.hp, at: lands })
     }
     for (const [pid2, p2] of Object.entries(s.players)) {
       const o2 = prev.players?.[pid2]
@@ -12246,10 +12277,10 @@ function _onState(s, worldId, local) {
       const sum = bl ? bl.reduce((t, b) => t + b, 0) : 0
       if (bl && bl.length > 1 && sum === o2.hp - p2.hp) {
         bl.forEach((b, i) => splats.push({
-          x: p2.x, y: p2.y, amount: b, at: lands + i * 70,
+          x: p2.x, y: p2.y, me: pid2 === myId, amount: b, at: lands + i * 70,
           fan: (i - (bl.length - 1) / 2) * 11, burst: true }))
       } else {
-        splats.push({ x: p2.x, y: p2.y, amount: o2.hp - p2.hp, at: lands })
+        splats.push({ x: p2.x, y: p2.y, me: pid2 === myId, amount: o2.hp - p2.hp, at: lands })
       }
     }
     // §6af: A GAMBIT LOOKS LIKE ONE.
@@ -12314,7 +12345,7 @@ function _onState(s, worldId, local) {
         if (!m || m.hp <= 0 || m.mad !== myId) continue
         if ((m.lastSwing ?? -9) !== s.tick) continue
         if ((prev.mobs?.[mid]?.lastSwing ?? -9) === s.tick) continue
-        splats.push({ x: me2.x, y: me2.y, amount: 0, at: performance.now() })
+        splats.push({ x: me2.x, y: me2.y, me: true, amount: 0, at: performance.now() + BLOW_ANSWER * TICK_MS })
       }
     }
   }
@@ -12411,6 +12442,7 @@ function _onState(s, worldId, local) {
     }).catch(() => { /* offline: the placeholder stands */ })
   }
   prevState = curState; curState = s; curWorldId = worldId
+  layGlide(prevState, s)
   // queue any milestone cries that happened since we last looked, but never
   // replay history from before we joined (first state sets the watermark)
   if (_lastAnnounceTick === null) _lastAnnounceTick = s.tick
@@ -12460,6 +12492,7 @@ function _onState(s, worldId, local) {
     // flinch waits for your sword.
     if (o && s.players[pid].hp < o.hp)
       hitFlash[pid] = performance.now() + BLOW_ANSWER * TICK_MS
+    if (o && s.players[pid].hp < o.hp) barFell[pid] = { hp: o.hp, at: performance.now() + BLOW_ANSWER * TICK_MS }
   }
   // §7ej: AND SO DOES EVERYTHING ELSE. A citizen struck recoils -- 320ms,
   // `drawCitizen` has done it for a long time -- and nothing in the world
@@ -12473,8 +12506,12 @@ function _onState(s, worldId, local) {
   // needed; nothing new goes on the wire.
   if (prevState) for (const mid in s.mobs) {
     const o = prevState.mobs?.[mid]
-    if (o && o.hp > 0 && s.mobs[mid].hp <= 0) mobDied[mid] = performance.now() + BLOW_LANDS * TICK_MS
+    if (o && o.hp > 0 && s.mobs[mid].hp <= 0) {
+      mobDied[mid] = performance.now() + BLOW_LANDS * TICK_MS
+      fellAt[s.mobs[mid].x + ',' + s.mobs[mid].y] = mobDied[mid]
+    }
     if (o && s.mobs[mid].hp < o.hp) {
+      barFell[mid] = { hp: o.hp, at: performance.now() + BLOW_LANDS * TICK_MS }
       // §7ep: THE FLINCH AND THE NOISE WAIT FOR THE WEAPON TOO. Both fired on
       // the state's arrival, so a creature jerked backwards and the sword rang
       // four hundred milliseconds before the sword got there. All three parts
@@ -13177,8 +13214,90 @@ const lerp = (a, b, t) => a + (b - a) * t
 // One tile of slack in each axis: real movement is orthogonal and single-step,
 // and anything wider is a cut, not a slide.
 const teleported = (a, b) => Math.abs(a.x - b.x) > 1 || Math.abs(a.y - b.y) > 1
-const lerpPos = (o, n, t) => (!o || teleported(o, n))
-  ? { x: n.x, y: n.y } : { x: lerp(o.x, n.x, t), y: lerp(o.y, n.y, t) }
+// A TILE A SECOND, AND THE WALK HAS WEIGHT. A body went from tile to tile at
+// one flat speed: it was at full pace the instant it set off, stopped dead on
+// the last tile, and turned a corner like a chess piece. The world only says
+// where everybody stood on each interval, and that is enough: whether a body
+// moved in the last interval says how fast it is going when this one opens,
+// and whether it has further to go says how fast it should be going at the
+// close. A curve is laid through the two, so somebody pushes off, holds their
+// pace across the tiles without a seam, and settles.
+//
+// Keyed by the body itself in each state, so there is nothing to clean up and
+// a body that did not move is simply not in here.
+const PUSH_OFF = 0.35            // the pace a body leaves a standstill at
+let _glide = new Map()
+function layGlide(was, s) {
+  const next = new Map()
+  if (was && was !== s) for (const kind of ['players', 'mobs']) for (const id in s[kind] ?? {}) {
+    const n = s[kind][id], o = was[kind]?.[id]
+    if (!o || o === n || (o.x === n.x && o.y === n.y) || teleported(o, n)) continue
+    const dx = n.x - o.x, dy = n.y - o.y, b = _glide.get(o)
+    const along = b ? b.wx * dx + b.wy * dy : 0
+    const turning = b && (b.wx || b.wy) && along === 0
+    const on = goesOn(s, kind, id, n)
+    next.set(n, { ux: along > 0 ? dx : turning ? b.wx * 0.5 : dx * PUSH_OFF,
+                  uy: along > 0 ? dy : turning ? b.wy * 0.5 : dy * PUSH_OFF,
+                  wx: on ? dx : 0, wy: on ? dy : 0 })
+  }
+  _glide = next
+}
+// has this body further to go? A guess for the picture only, and a cheap one
+// to get wrong: it settles where it need not have, or coasts a hair.
+function goesOn(s, kind, id, n) {
+  const off = (q) => q ? Math.abs(q.x - n.x) + Math.abs(q.y - n.y) : 0
+  if (kind === 'mobs') return !!n.mad && off(s.players[n.mad]) > 1
+  if (n.action?.type === 'walk') return true
+  if (n.following) return off(s.players[n.following]) > 1
+  return id === myId && !!intent && off(intentSpot(s)) > (intent.kind === 'walk' ? 0 : 1)
+}
+// where the thing you last asked for is
+const intentSpot = (s) => !intent ? null : intent.kind === 'walk' ? intent
+  : intent.kind === 'pickup' ? s.ground?.[intent.id]
+  : intent.kind === 'meet' || intent.kind === 'pvpattack' ? s.players[intent.id]
+  : (s.nodes[intent.id] ?? s.mobs[intent.id])
+// where a body is at this point of the interval, and `v`, how fast it is going
+// there in tiles an interval, which is what the legs go by
+function lerpPos(o, n, t) {
+  if (!o || o === n || (o.x === n.x && o.y === n.y) || teleported(o, n)) return { x: n.x, y: n.y, v: 0 }
+  const g = _glide.get(n), dx = n.x - o.x, dy = n.y - o.y
+  if (!g) return { x: lerp(o.x, n.x, t), y: lerp(o.y, n.y, t), v: 1 }
+  // a state that is late: keep walking if there is somewhere to walk to
+  if (t >= 1) return { x: n.x + g.wx * (t - 1), y: n.y + g.wy * (t - 1), v: Math.abs(g.wx + g.wy) }
+  const t2 = t * t, t3 = t2 * t
+  const a = t3 - 2 * t2 + t, b = 3 * t2 - 2 * t3, c = t3 - t2
+  const a1 = 3 * t2 - 4 * t + 1, b1 = 6 * t - 6 * t2, c1 = 3 * t2 - 2 * t
+  return { x: o.x + g.ux * a + dx * b + g.wx * c, y: o.y + g.uy * a + dy * b + g.wy * c,
+    v: Math.hypot(g.ux * a1 + dx * b1 + g.wx * c1, g.uy * a1 + dy * b1 + g.wy * c1) }
+}
+// TURNING ROUND TAKES A MOMENT. A figure drawn facing left was drawn facing
+// right on the very next frame. It narrows to an edge and opens again the
+// other way, in the time it takes to notice. `k` is how wide to draw it.
+const TURN_MS = 140
+const _turns = {}
+function turnOf(id, face, now) {
+  const w = _turns[id] ??= { f: face, at: -9e9 }
+  if (w.f !== face) { w.f = face; w.at = now }
+  const q = (now - w.at) / TURN_MS
+  if (q < 0 || q >= 1) return { f: face, k: 1 }
+  return { f: q < 0.5 ? -face : face, k: Math.max(0.28, Math.abs(Math.cos(q * Math.PI))) }
+}
+// AND SO DOES CHANGING WHAT YOU ARE DOING. An arm at the side was over the
+// head on the next frame. This remembers where the arm was and carries it to
+// where it should be, for a moment after the deed changes and not otherwise.
+const POSE_MS = 170
+const _poses = {}
+function poseEase(pid, part, doing, want, now) {
+  const key = pid + part, w = _poses[key]
+  // nothing to ease from: first seen, not lately seen, or drawn twice at once
+  if (!w || now - w.t > 250 || now <= w.t) { _poses[key] = { t: now, doing, last: want, from: want, at: -9e9 }; return want }
+  if (w.doing !== doing) { w.doing = doing; w.from = w.last; w.at = now }
+  const q = Math.min(1, (now - w.at) / POSE_MS)
+  w.t = now
+  return (w.last = w.from + (want - w.from) * (1 - (1 - q) * (1 - q)))
+}
+// how far through this interval a thing that changed in it is, or 1 if it did not
+const freshly = (changed, t) => changed ? Math.min(1, t) : 1
 
 // ---- ONE DRAWING OF A WEAPON, USED WHEREVER IT IS HELD ----
 //
@@ -14403,7 +14522,21 @@ function drawTreeLM(X, Y, K, n, now) {
 // lit, a tile and a half tall, and still each wood its own colour (NODE_TINT)
 // and its own shape, so the timber you want can be told from across a
 // clearing. Felled, a stump.
-function drawChopTree(X, Y, n, now, dep, shape) {
+//
+// AND IT FALLS. A tree was a tree on one frame and a stump on the next. `k`
+// is how far through that moment it is, 1 when it is not in one: a felled tree
+// goes over and is gone, and one that has grown back comes up.
+function drawChopTree(X, Y, n, now, dep, shape, k = 1, vis = 1) {
+  if (k < 0.8) {
+    const q = k / 0.8, over = tileHash(n.x, n.y, 23) % 2 ? 1 : -1
+    if (dep) drawChopTree(X, Y, n, now, true, shape)
+    cx.save(); cx.translate(X + 20, Y + 33)
+    if (dep) cx.rotate(over * 1.45 * q * q)
+    else cx.scale(0.3 + 0.7 * q * (2 - q), 0.3 + 0.7 * q * (2 - q))
+    cx.translate(-X - 20, -Y - 33)
+    drawChopTree(X, Y, n, now, false, shape, 1, dep ? Math.min(1, (1 - q) * 2.4) : 1)
+    cx.restore(); return
+  }
   // (drawScene's own shadow is local to it; this is the same ellipse)
   const shadow = (X, Y, rx) => {
     cx.fillStyle = 'rgba(0,0,0,.25)'
@@ -14418,7 +14551,8 @@ function drawChopTree(X, Y, n, now, dep, shape) {
   }
   const sw = Math.sin(now / 1300 + n.x * 1.1 + n.y) * 0.9
   const s9 = 0.92 + (tileHash(n.x, n.y, 11) % 4) * 0.05
-  const fade = crownFade(n)
+  const fade = crownFade(n) * vis
+  cx.globalAlpha = vis
   shadow(X, Y, 13)
   const trunk = (w, top, col) => {
     rbox(X + 20 - w / 2, Y + top, w, 37 - top, w * 0.3); inked(col, 0.9)
@@ -14451,12 +14585,12 @@ function drawChopTree(X, Y, n, now, dep, shape) {
       cx.lineTo(rx - w * s9 * 0.22, by - 2.6); cx.quadraticCurveTo(X + 20, by - 1.2, lx + w * s9 * 0.22, by - 2.6)
       cx.closePath(); cx.fill()
     })
-    cx.globalAlpha = 1; cx.lineJoin = 'miter'
+    cx.globalAlpha = vis; cx.lineJoin = 'miter'
   }
   const crown = (cxp, cyp, list, cols) => {
     cx.globalAlpha = fade
     blobCrown(list.map(([dx, dy, r]) => [cxp + dx * s9 + sw * (1 - dy / 40), cyp + dy * s9, r * s9]), ...cols)
-    cx.globalAlpha = 1
+    cx.globalAlpha = vis
   }
   if (shape === 'heartwood-tree') {
     trunk(5, 18, '#6e5330')
@@ -14496,6 +14630,7 @@ function drawChopTree(X, Y, n, now, dep, shape) {
     cx.fillStyle = '#ecd8a6'; cx.fill(); cx.strokeStyle = 'rgba(40,24,10,.8)'; cx.lineWidth = 0.7; cx.stroke()
     cx.fillStyle = 'rgba(150,104,52,.55)'; cx.fillRect(bx - bw / 4, by - 0.35, bw / 2, 0.7)
   }
+  cx.globalAlpha = 1
 }
 // THE SEAM IS ONE LINE, AND IT WANDERS.
 //
@@ -14714,7 +14849,7 @@ function drawCitizen(X, Y, o) {
   // one a victim could miss entirely, and a fight they do not know they are
   // losing is not a fight they can decide about.
   if (o.rotting) {
-    const t2 = (world?.tick ?? 0)
+    const t2 = now / TICK_MS
     cx.fillStyle = 'rgba(96,132,72,.5)'
     cx.beginPath(); cx.ellipse(X + 16, Y + 22, 11, 13, 0, 0, 7); cx.fill()
     cx.fillStyle = 'rgba(140,170,96,.75)'
@@ -14865,18 +15000,28 @@ function drawCitizen(X, Y, o) {
     cx.fillStyle = 'rgba(255,190,90,' + (0.16 + 0.08 * b).toFixed(2) + ')'
     cx.beginPath(); cx.ellipse(X + 20, Y + 33, 4, 1.6, 0, 0, 7); cx.fill()
   }
-  const bob = o.anim === 'idle' ? Math.sin(now / 600) * 0.8 : 0
-  // A STOOP, because an arm alone does not read as work. Kneeling drops the
-  // whole body; tending and crafting lean it; hauling settles it under the
-  // weight. Nothing here moves the feet, so it composes with the walk.
-  const STOOP = { kneel: 5.5, dig: 6.5, tend: 2.2, craft: 1.4, haul: 1.8 }[o.anim] ?? 0
-  let step = o.anim === 'walk' ? Math.sin(now / 110) : 0
+  // THE WALK. The two feet slid from side to side under a body that never
+  // rose, at the same rate whether the citizen was setting off or stopping.
+  // Each leg swings from the hip now and lifts as it comes through, the body
+  // rises as the legs pass each other, and all of it goes by the pace the body
+  // is really making over the ground.
+  const walking = o.anim === 'walk', gait = walking ? (o.gait ?? 1) : 0
+  const stepAt = now / 110
+  const rise = Math.abs(Math.cos(stepAt)) * 0.9 * gait
+  const bob = o.anim === 'idle' ? Math.sin(now / 600) * 0.8 : -rise
   // §7ep: and not before it happens. A flash timed to the answering blow is
   // in the future until then, and a bare `< 320` is true of every moment
   // before it: the citizen staggered first and was hit afterwards, and
   // `striking` is switched off while hurt, so the swing went with it.
   const _hitAge = o.now - (hitFlash[o.pid] ?? -9999)
   const hurt = _hitAge >= 0 && _hitAge < 320
+  // an arm or a stoop on its way from the last deed to this one
+  const eased = (part, want) => o.portrait || !o.pid ? want : poseEase(o.pid, part, o.anim + !!o.exchange + hurt, want, now)
+  // A STOOP, because an arm alone does not read as work. Kneeling drops the
+  // whole body; tending and crafting lean it; hauling settles it under the
+  // weight. Nothing here moves the feet, so it composes with the walk.
+  const STOOP = eased('stoop', { kneel: 5.5, dig: 6.5, tend: 2.2, craft: 1.4, haul: 1.8 }[o.anim] ?? 0)
+  let step = Math.sin(stepAt) * gait
   const recoil = hurt ? (1 - _hitAge / 320) : 0
   if (hurt) { X -= (o.face ?? 1) * recoil * 7; Y += recoil * 2.5 } // struck: thrown back
   // combat breathes (spec 6m), and so does the body: a full strike on the
@@ -15037,8 +15182,8 @@ function drawCitizen(X, Y, o) {
   // shadow: in high detail it leans away from the sun and stretches at the golden hours
   cx.fillStyle = 'rgba(0,0,0,.28)'
   cx.beginPath()
-  if (HD && shadowLen > 0.5) cx.ellipse(X + 20 + sunDirX * (4 + shadowLen) * 0.7, Y + 35, 8 + shadowLen, 2.6, 0, 0, 7)
-  else cx.ellipse(X + 20, Y + 35, 8, 2.6, 0, 0, 7)
+  if (HD && shadowLen > 0.5) cx.ellipse(X + 20 + sunDirX * (4 + shadowLen) * 0.7, Y + 35 + rise, 8 + shadowLen, 2.6, 0, 0, 7)
+  else cx.ellipse(X + 20, Y + 35 + rise, 8, 2.6, 0, 0, 7)
   cx.fill()
   // quickmetal hums: a soft cyan breath around whoever wears the sky
   if (o.starHelm || o.starPlate || o.starSword) {
@@ -15167,15 +15312,26 @@ function drawCitizen(X, Y, o) {
     cx.fillStyle = o.legs === 'felt-boots' ? '#8c8a86' : '#2b2016'
     cx.fillRect(kneeX - 2.3, Y + 38.4, 4.6, 2.2)          // boot, in the stirrup
   } else {
+  // a leg, drawn for each: where it hangs and how long it is. Walking, the
+  // canvas is leaned from the hip so the whole leg swings with what is on it;
+  // standing or braced it is a plain offset
+  const eachLeg = (xl, xr, draw) => {
+    for (const [x0, d] of [[xl, 1], [xr, -1]]) {
+      if (!walking) { draw(X + x0 + d * step * 1.5, 7 - Math.abs(step)); continue }
+      const k = F * d * step * 0.42
+      const lift = Math.max(0, d * Math.cos(stepAt)) * 1.9 * gait
+      cx.save(); cx.transform(1, 0, k, 1, -k * (Y + 27), 0)
+      draw(X + x0, 7 + rise - lift); cx.restore()
+    }
+  }
   // breeches with a boot at the foot of each, tucked up under the hem
-  for (const lx of [X + 16 + step * 1.5, X + 21 - step * 1.5]) {
-    const lh = 7 - Math.abs(step)
+  eachLeg(16, 21, (lx, lh) => {
     // the fill stays the plain rect check-window-reach.mjs measures the
     // stance by; the rounded edge is laid over it
     cx.fillStyle = '#4a3a26'; cx.fillRect(lx, Y + 28, 3.4, lh)
     rbox(lx, Y + 27, 3.4, lh + 1, 0.9); cx.strokeStyle = CIT_INK; cx.lineWidth = 0.7; cx.stroke()
     rbox(lx - 0.3, Y + 27 + lh - 1.2, 4, 2.2, 0.8); inked('#241a10', 0.6)
-  }
+  })
   // 6ce: GOLD LEGS. Painted over the breeches and under the tunic hem, so the
   // silhouette reads as a citizen in greaves rather than a citizen in trousers
   // the wrong colour. They defend nothing -- the whole of what they do is be
@@ -15183,21 +15339,19 @@ function drawCitizen(X, Y, o) {
   // made four hundred hours of the gold seam buy an invisible thing.
   if (o.legs === 'felt-boots') {
     // §64: red and white stockings to the knee, and grey felt over the feet
-    for (const lx of [X + 15 + step * 1.5, X + 20.9 - step * 1.5]) {
-      const lh = 7 - Math.abs(step)
+    eachLeg(15, 20.9, (lx, lh) => {
       cx.fillStyle = '#f3efe6'; cx.fillRect(lx, Y + 28, 3.6, lh)
       cx.fillStyle = '#b8282a'
       for (let yy = 0; yy < lh - 2.6; yy += 1.8) cx.fillRect(lx, Y + 28 + yy, 3.6, 0.9)
       rbox(lx - 0.4, Y + 28 + lh - 2.8, 4.4, 3.2, 1); inked('#8c8a86', 0.6)
-    }
+    })
   } else if (o.legs) {
-    for (const lx of [X + 16 + step * 1.5, X + 21 - step * 1.5]) {
-      const lh = 7 - Math.abs(step)
+    eachLeg(16, 21, (lx, lh) => {
       rbox(lx - 0.4, Y + 27, 4.2, lh, 0.9); inked('#eabd3c', 0.7)
       cx.fillStyle = 'rgba(255,244,190,.7)'; cx.fillRect(lx + 0.4, Y + 28.4, 0.9, lh - 2)
       rbox(lx - 0.7, Y + 29.2, 4.8, 1.9, 0.9); inked('#c08c22', 0.6)           // the knee
       rbox(lx - 0.7, Y + 27 + lh - 1.2, 4.9, 2.3, 0.9); inked('#c08c22', 0.6)  // and the foot
-    }
+    })
     }
   }
   // tunic (trapezoid, slight lean while working)
@@ -15287,9 +15441,12 @@ function drawCitizen(X, Y, o) {
   if (!heavy && !drawingBow9) {
     const rax = X + (F > 0 ? 12 : 25.6)
     const ray = Y + 17, rl = 7 + swing * 2
+    // against the leg on its own side, as an arm goes
+    cx.save(); cx.translate(rax + 1.7, ray); cx.rotate(step * (walking ? 0.2 : 0)); cx.translate(-rax - 1.7, -ray)
     rbox(rax, ray - 0.4, 3.4, rl + 0.6, 1.5); inked(sleeveDk, 0.7)
     armour9('cuff', rax + 1.7, ray + rl - 3, 0.85); armour9('pauldron', rax + 1.7, ray + 0.8, 0.9)
     cx.beginPath(); cx.arc(rax + 1.7, ray + rl + 0.7, 1.8, 0, 7); inked(skin, 0.6)
+    cx.restore()
   }
   // 6ce: THE SHIELD, ON THE OFF ARM. Drawn on the REAR side and before the
   // tool arm, so it reads as held behind the body and can never cover the axe,
@@ -15388,7 +15545,7 @@ function drawCitizen(X, Y, o) {
   const workSwing = WORK
     ? WORK[0] + (WORK[1] - WORK[0]) * (0.5 + 0.5 * Math.sin(o.now / WORK[2]))
     : 0
-  cx.rotate(F * (WORK ? workSwing
+  cx.rotate(F * eased('arm', WORK ? workSwing
     : heavy ? heavyA
     : o.anim === 'gather' ? -0.6 + swing * 0.9
     // §7er: THE BOW ARM IS HELD OUT, not hanging at the hip. Measured from
@@ -15402,7 +15559,7 @@ function drawCitizen(X, Y, o) {
     : archer ? (THROWN_ITEMS.has(o.wepItem) ? aThrow : -1.30 + aPull * 0.06)
     : (o.anim === 'fight' && !o.shooting)
       ? ARC9[0] * (gam9 ? 1.25 : 1) + swing * ARC9[1] * (gam9 ? 1.3 : 1)
-    : 0.15))
+    : 0.15 - F * step * (walking ? 0.2 : 0)))
   // §7f: AN ARM, SO THE WEAPON IS HELD RATHER THAN FLOATING.
   //
   // This was three pixels of skin, nine long, hanging against a tunic of
@@ -15979,8 +16136,7 @@ function drawCitizen(X, Y, o) {
   // Eight seconds from the last wound, or while they are in a fight.
   if (((o.now - (o.hitAt ?? -9e9)) >= 0 && (o.now - (o.hitAt ?? -9e9)) < HURT_SHOWS_MS)
       || o.anim === 'fight') {
-    cx.fillStyle = '#4a1008'; cx.fillRect(X + 12, Y - 3, 16, 2.4)
-    cx.fillStyle = '#c0392b'; cx.fillRect(X + 12, Y - 3, 16 * (o.hp / o.maxHp), 2.4)
+    healthBar(X + 20, Y - 2.4, 18, o.pid, o.hp, o.maxHp, now)
   }
 }
 
@@ -16308,6 +16464,8 @@ function drawScene(now) {
   const _vw = Math.ceil(cv.width / (TILE * ZR)) + 2, _vh = Math.ceil(cv.height / (TILE * ZR)) + 2
   for (const [id, n] of nodesNear(s, cam.x - 2, cam.y - 2, cam.x + _vw, cam.y + _vh)) {
     const X = px(n.x), Y = py(n.y), dep = n.depletedUntil > s.tick
+    const _nw = prevState && prevState !== s ? prevState.nodes?.[id] : null
+    const fk = freshly(_nw && (_nw.depletedUntil > prevState.tick) !== dep, t)
     if (famOf(n.type) === 'fishing-spot') {
       // ponds paint flat on the ground, below every standing thing, and by row
       // that was only the things in their own: a boat moored from the row
@@ -18001,7 +18159,7 @@ function drawScene(now) {
       const _plainTree = (n.type === 'tree' || n.type === 'oak-tree')
       if (famOf(n.type) === 'tree' && _plainTree && tileHash(n.x, n.y, 7) % 3 === 0) {
         // the deciduous cousin: a round crown (plain woods only)
-        drawChopTree(X, Y, n, now, dep, 'round')
+        drawChopTree(X, Y, n, now, dep, 'round', fk)
       }
       else if (famOf(n.type) === 'tree' && _plainTree && HD && tileHash(n.x, n.y, 13) % 4 === 0 && (() => {
         const lt = ((now / 5200) + (n.x * 7 + n.y * 13) % 10 / 10) % 1
@@ -18020,15 +18178,15 @@ function drawScene(now) {
         // that are more than a colour get their own shape below.
         const t = tintOf(n.type)
         const v = tileHash(n.x, n.y, 9) % 3
-        if (!dep && (n.type === 'heartwood-tree' || n.type === 'gallows-oak' || n.type === 'ironbark-tree')) {
+        if ((!dep || fk < 0.8) && (n.type === 'heartwood-tree' || n.type === 'gallows-oak' || n.type === 'ironbark-tree')) {
           // the heartwood a tall golden spire, the ironbark dense and blue,
           // the gallows-oak black with a noose on a limb: see drawChopTree
-          drawChopTree(X, Y, n, now, dep, n.type)
-        } else if (biomeAtE4(n.x, n.y) === 'wilds' && !(n.type === 'gallows-oak')) {
+          drawChopTree(X, Y, n, now, dep, n.type, fk)
+        } else if (!dep && biomeAtE4(n.x, n.y) === 'wilds' && !(n.type === 'gallows-oak')) {
           // A TREE IN THE WILDS IS A DEAD TREE (unchanged for the plain wilds tree).
           const vv = tileHash(n.x, n.y, 9) % 3
           const lean = ((tileHash(n.x, n.y, 17) % 5) - 2) * 0.5
-          if (!dep) shadow(X, Y, 9)
+          shadow(X, Y, 9)
           cx.save(); cx.translate(X + 20, Y + 34); cx.rotate(lean * 0.06); cx.translate(-X - 20, -Y - 34)
           cx.fillStyle = ['#4a4038', '#443a33', '#514740'][vv]
           cx.beginPath(); cx.moveTo(X + 17, Y + 34); cx.lineTo(X + 18.5, Y + 12); cx.lineTo(X + 22, Y + 11); cx.lineTo(X + 23, Y + 34); cx.closePath(); cx.fill()
@@ -18041,7 +18199,7 @@ function drawScene(now) {
         } else {
           // the ordinary Greenwood tree (oak / plain): its own leaf tint if it
           // has one, else the default greens
-          drawChopTree(X, Y, n, now, dep, 'cone')
+          drawChopTree(X, Y, n, now, dep, 'cone', biomeAtE4(n.x, n.y) === 'wilds' ? 1 : fk)
         }
       }
       if (famOf(n.type) === 'quick-rock') {
@@ -18355,7 +18513,7 @@ function drawScene(now) {
         // crossing in the world. Five tiles of hull, a mast above the roofline,
         // and the plank standing proud of the quay so you can see where to
         // stand.
-        const sway = Math.sin((world?.tick ?? 0) * 0.05 + n.x) * 2.5
+        const sway = Math.sin(now / 20000 + n.x) * 2.5
         const B = boatBerth(n), mid = B.dx <= 0 && B.dx + 4 >= 0, west = B.dx < 0 && !mid
         cx.save(); cx.translate(X + 20, Y + 20)                     // the gangplank, laid toward her
         if (mid) cx.rotate(B.dy < 0 ? -Math.PI / 2 : Math.PI / 2); else if (west) cx.scale(-1, 1)
@@ -19338,6 +19496,19 @@ function drawScene(now) {
   for (const [gid, g2] of (s._groundE ?? Object.entries(s.ground ?? {}))) {
     const stack = s._groundStack?.[g2.x + ',' + g2.y] ?? [gid]
     const sIdx = stack.indexOf(gid)
+    // PUT DOWN IN THIS INTERVAL: it drops the last few inches and settles.
+    // What a beast leaves waits for the beast to go down. The state has both
+    // at once, so the sack stood behind a creature still on its feet.
+    const from = Math.max(now - t * TICK_MS, (fellAt[g2.x + ',' + g2.y] ?? 0) + 200)
+    const fresh = now - from < 300 && prevState && prevState !== s && !stack.some((k) => prevState.ground?.[k])
+    const set = (draw) => !fresh ? draw : () => {
+      const q = (now - from) / 300, gx = px(g2.x) + 20, gy = py(g2.y) + 34
+      if (q < 0) return
+      const big = 0.6 + 0.4 * Math.min(1, q * 2)
+      cx.save(); cx.translate(gx, gy - Math.abs(Math.cos(q * Math.PI * 1.5)) * (1 - q) * 9)
+      cx.scale(big, big); cx.translate(-gx, -gy)
+      draw(); cx.restore()
+    }
     // TWO OR MORE ON ONE TILE ARE ONE BUNDLE, drawn once: a sack where a
     // beast fell, a pack with its strap where a citizen did. What is in it is
     // read by opening it, not off a stack of labels on the grass.
@@ -19347,7 +19518,7 @@ function drawScene(now) {
       const pack = all.some((q) => typeof q.by === 'string')
       const sealed = all.some((q) => q.sealedBy)
       const fading = all.every((q) => q.expiresAt - s.tick < 16)
-      layer.push({ kind: 'pile', z: Z(g2.y, 1), draw: () => {
+      layer.push({ kind: 'pile', z: Z(g2.y, 1), draw: set(() => {
         const X = px(g2.x), Y = py(g2.y)
         if (sealed) {
           const pulse = .55 + Math.sin(now / 420) * .18
@@ -19378,10 +19549,10 @@ function drawScene(now) {
           cx.fillRect(X + 26, Y + 20, 2.2, 2.2); cx.fillRect(X + 26.6, Y + 18.6, 1, 5); cx.fillRect(X + 24.6, Y + 20.6, 5, 1)
         }
         cx.globalAlpha = 1
-      }})
+      }) })
       continue
     }
-    layer.push({ kind: 'pile', z: Z(g2.y, 1), draw: () => {
+    layer.push({ kind: 'pile', z: Z(g2.y, 1), draw: set(() => {
       cx.drawImage(itemSprite(g2.item), px(g2.x) + 10, py(g2.y) + 12, 20, 20)
       cx.font = '6.5px Verdana'; cx.textAlign = 'center'
       const ly = py(g2.y) + 38 + sIdx * 7
@@ -19425,7 +19596,7 @@ function drawScene(now) {
         cx.fillRect(X + 6.6, Y + 26.6, 5, 1)
       }
       cx.globalAlpha = 1
-    }})
+    }) })
   }
 
   // §7eo: AND A BEAST OFF THE EDGE OF THE SCREEN IS NOT DRAWN.
@@ -19445,8 +19616,9 @@ function drawScene(now) {
   const _mvx0 = cam.x - 3, _mvy0 = cam.y - 3
   const _mvx1 = cam.x + _vw + 3, _mvy1 = cam.y + _vh + 3
   for (const [id, m] of (s._mobsE ?? Object.entries(s.mobs))) {
-    const _died = mobDied[id], _dying = m.hp <= 0 && _died !== undefined && now - _died < DEATH_MS
-    if (m.hp <= 0 && !_dying) continue
+    const _died = mobDied[id], _due = m.hp <= 0 && _died !== undefined && now - _died < DEATH_MS
+    const _dying = _due && now >= _died   // the blow that did it has landed
+    if (m.hp <= 0 && !_due) continue
     if (m.x < _mvx0 || m.x > _mvx1 || m.y < _mvy0 || m.y > _mvy1) continue
     const mo = prevState?.mobs?.[id]
     // §3.3: a respawn REUSES THE ID, so the old body and the new one are the
@@ -19455,9 +19627,10 @@ function drawScene(now) {
     const mix = _mp.x, miy = _mp.y
     // mobs square off: face whoever is hitting them, else face travel
     const attacker = s._pinnedBy?.[id]
-    if (attacker) mobFacing[id] = attacker.x !== m.x ? Math.sign(attacker.x - m.x) : -1
+    if (attacker) mobFacing[id] = attacker.x !== m.x ? Math.sign(attacker.x - m.x) : (mobFacing[id] ?? -1)
     else if (mo && m.x !== mo.x) mobFacing[id] = Math.sign(m.x - mo.x)
-    const MF = mobFacing[id] ?? 1
+    const { f: MF, k: _turnK } = turnOf(id, mobFacing[id] ?? 1, now)
+    const stride = Math.sin(now / 95) * 2.2 * Math.min(1, _mp.v * 1.5)   // for whatever has legs
     if ((m.stilledUntil ?? 0) > (s.tick ?? 0)) layer.push({ z: Z(miy, 4), draw: () => { // the truce made visible, above the sprite
       const X = px(mix), Y = py(miy)
       cx.fillStyle = 'rgba(215,222,230,.30)'
@@ -19539,6 +19712,7 @@ function drawScene(now) {
       // A finally runs on the way out of a return. That is the whole fix.
       cx.save()
       cx.translate(-MF * _mhurt * 7 + MF * _lunge + (engaged ? MF * 2 : 0), _mhurt * 2.5)
+      if (_turnK < 1) { cx.translate(px(mix) + 20, 0); cx.scale(_turnK, 1); cx.translate(-px(mix) - 20, 0) }
       // the fall: over onto its side away from the blow, about its feet, then
       // still, then down into the ground. Drawn on the whole beast here, once,
       // for the same reason the flinch is.
@@ -19574,7 +19748,7 @@ function drawScene(now) {
       //
       // `lastSwing` is in the state. Draw the arc whether or not it landed.
       if ((m.lastSwing ?? -9) >= s.tick - 1 && m.hp > 0) {
-        const sw = 1 - ((s.tick - m.lastSwing) + ((now / 600) % 1)) / 2
+        const sw = 1 - ((s.tick - m.lastSwing) + Math.min(1, t)) / 2
         if (sw > 0) {
           cx.strokeStyle = 'rgba(255,226,180,' + (0.55 * sw) + ')'
           cx.lineWidth = 2.2
@@ -19652,7 +19826,7 @@ function drawScene(now) {
       // made once here and every one of them reads it.
       const _showHp = (_hov || engaged || _hurt) && !_dying
       _barWanted = _showHp
-      if (_hov || engaged || _hurt) {
+      if ((_hov || engaged || _hurt) && !_dying) {
         cx.font = 'bold 7px Verdana'; cx.textAlign = 'center'
         // and only the hovered one says the whole sentence. A wounded beast
         // in a fight wants its health, not a lecture about its maximum hit.
@@ -19667,8 +19841,9 @@ function drawScene(now) {
         // §5s: with spaces. This printed `m.type` raw, so a scree-imp wore
         // its hyphen in the only place the world ever says its name.
         const plate = say1(m.type)
-        cx.fillStyle = 'rgba(0,0,0,.45)'; cx.fillText(plate, X + 20.7, Y - 2.3)
-        cx.fillStyle = '#ffe08a'; cx.fillText(plate, X + 20, Y - 3)
+        const nameY = BAR_HIGH[m.type] ?? -3   // clear of its own bar
+        cx.fillStyle = 'rgba(0,0,0,.45)'; cx.fillText(plate, X + 20.7, Y + nameY + 0.7)
+        cx.fillStyle = '#ffe08a'; cx.fillText(plate, X + 20, Y + nameY)
       }
       const hop = engaged ? Math.abs(Math.sin(now / 160)) * 2 : Math.sin(now / 700 + m.x) * 0.7
       shadow(X, Y, 9)
@@ -19834,15 +20009,7 @@ function drawScene(now) {
           }
         }
 
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#4a1008'; cx.fillRect(X + 2, Y - 34, 36, 4.4)
-            cx.fillStyle = '#c0392b'; cx.fillRect(X + 2, Y - 34, 36 * Math.max(0, m.hp / 420), 4.4)
-          cx.restore()
-        }
-        cx.fillStyle = 'rgba(226,182,62,.9)'
-        cx.font = '600 8px ui-monospace,monospace'; cx.textAlign = 'center'
-        cx.fillText('THE DRAGON', X + 20, Y - 37); cx.textAlign = 'left'
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y - 36.8, 36, id, m.hp, 420, now) }
         return
       }
       if (m.type === 'siren') {
@@ -19915,13 +20082,7 @@ function drawScene(now) {
           cx.font = '600 7px ui-monospace,monospace'; cx.textAlign = 'center'
           cx.fillText('taken', X + 20, Y - 4); cx.textAlign = 'left'
         }
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#1c3038'; cx.fillRect(X + 6, Y - 1, 28, 3.4)
-            cx.fillStyle = mine2 ? '#7fd4e8' : '#4a8a9c'
-            cx.fillRect(X + 6, Y - 1, 28 * Math.max(0, m.hp / 60), 3.4)
-          cx.restore()
-        }
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y - 4.3, 28, id, m.hp, 60, now) }
         return
       }
       if (m.type === 'great-spider') {
@@ -19982,15 +20143,7 @@ function drawScene(now) {
         cx.strokeStyle = 'rgba(226,232,240,.22)'; cx.lineWidth = 1
         cx.beginPath(); cx.moveTo(X + 20, Y + 7); cx.lineTo(X + 20, Y - 20); cx.stroke()
         cx.restore()
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#2b1a20'; cx.fillRect(X + 2, Y - 8, 36, 4.4)
-            cx.fillStyle = '#a8446a'; cx.fillRect(X + 2, Y - 8, 36 * Math.max(0, m.hp / 300), 4.4)
-          cx.restore()
-        }
-        cx.fillStyle = 'rgba(226,182,62,.9)'
-        cx.font = '600 8px ui-monospace,monospace'; cx.textAlign = 'center'
-        cx.fillText('THE SPIDER', X + 20, Y - 11); cx.textAlign = 'left'
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y - 10.8, 36, id, m.hp, 300, now) }
         return
       }
       if (m.type === 'boar') {
@@ -20006,7 +20159,7 @@ function drawScene(now) {
         const _brt = Math.sin(now / 1500 + m.y * 0.6) * 2.2   // the snout, working
         // §7h: legs first, rounded and edged like everything else now, so the
         // body stands on them instead of hovering over four black bars
-        for (const bx of [12.6, 17.6, 23.6, 27.6]) { rbox(X + bx, Y + 28, 3.4, 8.6, 1.3); inked('#2e2218', 0.6) }
+        for (const [bx, d] of [[12.6, 1], [17.6, -1], [23.6, 1], [27.6, -1]]) { rbox(X + bx + d * stride, Y + 28, 3.4, 8.6, 1.3); inked('#2e2218', 0.6) }
         cx.beginPath(); cx.ellipse(X + 20, Y + 25, 13, 8 + _bbr, 0, 0, 7); inked('#4a3a2c')
         cx.fillStyle = '#5a4836'; cx.beginPath(); cx.ellipse(X + 18, Y + 21.6, 8.4, 3, 0, 0, 7); cx.fill()   // light on the back
         cx.beginPath(); cx.ellipse(X + 30, Y + 22 + _brt, 7, 6, 0, 0, 7); inked('#3a2c20')
@@ -20030,7 +20183,7 @@ function drawScene(now) {
         // §7ej: THE HEAD DIPS. The sheep has grazed since it was drawn and the
         // goat on the same hill did not move at all.
         const _gz = Math.sin(now / 1200 + m.x * 0.8) * 1.8
-        for (const bx of [12.4, 16.6, 22, 25.4]) { rbox(X + bx, Y + 27, 2.4, 9.4, 1); inked('#8a7f6c', 0.6) }
+        for (const [bx, d] of [[12.4, 1], [16.6, -1], [22, 1], [25.4, -1]]) { rbox(X + bx + d * stride, Y + 27, 2.4, 9.4, 1); inked('#8a7f6c', 0.6) }
         cx.beginPath(); cx.ellipse(X + 19, Y + 24, 11, 7, 0, 0, 7); inked('#cdc3b0')
         cx.save(); cx.translate(0, _gz)
         cx.beginPath(); cx.arc(X + 29, Y + 20, 6, 0, 7); inked('#e4dcc9')
@@ -20079,7 +20232,6 @@ function drawScene(now) {
         cx.save()
         if (MF < 0) { cx.translate(X + 20, 0); cx.scale(-1, 1); cx.translate(-(X + 20), 0) }
         const spent = (m.spent ?? 0) === 1
-        const t9 = (world?.tick ?? 0)
         const rise = spent ? 0 : Math.sin(now / 900 + m.x) * 2.4
         shadow(X, Y, 11)
         // the water it stands in, always
@@ -20137,13 +20289,7 @@ function drawScene(now) {
         // has left of the sixty-four it was born with. It is the only number
         // in this world that only ever goes down.
         const left = 64 - (m.slain ?? 0)
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#22301e'; cx.fillRect(X + 6, Y - 1, 28, 3.4)
-            cx.fillStyle = '#8fbf6a'
-            cx.fillRect(X + 6, Y - 1, 28 * Math.max(0, m.hp / 44), 3.4)
-          cx.restore()
-        }
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y + 1.2, 28, id, m.hp, 44, now) }
         // §7ef: AND THE TALLY KEEPS THE SAME RULE AS EVERY OTHER NUMBER.
         //
         // The hitpoint bar above is behind `_showHp` -- pointed at, fighting,
@@ -20156,16 +20302,16 @@ function drawScene(now) {
         // still shown; it is shown when you are looking at the thing, like
         // everything else.
         if (_showHp) { _barDone = true
-          cx.fillStyle = '#4a5a3a'; cx.fillRect(X + 6, Y + 3, 28, 2)
-          cx.fillStyle = left <= 8 ? '#d8a03a' : '#7a9a5a'
-          cx.fillRect(X + 6, Y + 3, 28 * Math.max(0, left / 64), 2)
+          rbox(X + 6, Y + 4.1, 28, 3, 1.4); cx.fillStyle = '#17110a'; cx.fill()
+          rbox(X + 6.8, Y + 4.8, 26.4 * Math.max(0.04, left / 64), 1.6, 0.8)
+          cx.fillStyle = left <= 8 ? '#d8a03a' : '#7a9a5a'; cx.fill()
           cx.fillStyle = left <= 8 ? '#e8c060' : 'rgba(180,200,160,.8)'
           cx.font = '600 7px ui-monospace,monospace'; cx.textAlign = 'center'
           // AND IT SAYS WHAT IT IS COUNTING. "It said 64 left above its head"
           // and then another lamprey said 64 too, which is correct and reads
           // as a stuck number: each of the seven has its own sixty-four lives.
           // The bare number could not say that; the word does.
-          cx.fillText(left + ' lives', X + 20, Y - 4); cx.textAlign = 'left'
+          cx.fillText(left + ' lives', X + 20, Y - 10.5); cx.textAlign = 'left'
         }
         return
       }
@@ -20208,7 +20354,10 @@ function drawScene(now) {
         if (MF < 0) { cx.translate(X + 20, 0); cx.scale(-1, 1); cx.translate(-(X + 20), 0) }
         const t7 = (world?.tick ?? 0)
         const phase = ((t7 % 4) + 4) % 4              // matches MOB_STATS.every
-        const wind = phase === 3 ? 1 : phase === 0 ? -0.6 : 0
+        // it comes back through its interval and is let go fast, rather than
+        // being in one place and then another
+        const _wa = [-0.6, 0, 0, 1], _wq = Math.min(1, t / (phase === 0 ? 0.16 : 0.6))
+        const wind = _wa[(phase + 3) % 4] + (_wa[phase] - _wa[(phase + 3) % 4]) * _wq * _wq * (3 - 2 * _wq)
         // §7ej: THE SWAY RUNS ON THE FRAME CLOCK, the wind-back above does not.
         // `wind` is tick-aligned deliberately -- it matches MOB_STATS.every, so
         // the arm comes back exactly when the thing strikes. The SWAY is not
@@ -20270,7 +20419,7 @@ function drawScene(now) {
         cx.lineTo(X + 19, Y + 18 + bob); cx.closePath(); inked('#6e6b61', 0.7)
         cx.beginPath(); cx.moveTo(X + 21, Y + 18 + bob); cx.lineTo(X + 25, Y + 10 + bob)
         cx.lineTo(X + 27, Y + 19 + bob); cx.closePath(); inked('#6e6b61', 0.7)
-        for (const fx of [15, 22.4]) { rbox(X + fx, Y + 29 + bob, 2.6, 4.6, 1); inked('#4c4a43', 0.6) }   // feet
+        for (const [fx, d] of [[15, 1], [22.4, -1]]) { rbox(X + fx + d * stride, Y + 29 + bob, 2.6, 4.6, 1); inked('#4c4a43', 0.6) }   // feet
         cx.beginPath(); cx.arc(X + 20, Y + 24 + bob, 8, 0, 7); inked('#5d5a52')
         cx.fillStyle = '#6e6b61'; cx.beginPath(); cx.ellipse(X + 18.4, Y + 21 + bob, 4.4, 2.6, 0, 0, 7); cx.fill()
         cx.fillStyle = '#d8963c'
@@ -20298,12 +20447,12 @@ function drawScene(now) {
           cx.strokeStyle = 'rgba(90,70,40,.6)'
           for (let i = 0; i < 3; i++) { cx.beginPath()
             cx.moveTo(X + 13 + i * 5, Y + 9); cx.lineTo(X + 13 + i * 5, Y + 19); cx.stroke() }
+          cx.restore()
         } else {
           cx.fillStyle = '#6b5334'; cx.fillRect(X + 18, Y + 28, 4, 11)
           const rings = [[13, '#d8c07a'], [10, '#b8983f'], [6.5, '#8a6f2a'], [3, '#c4561a']]
           for (const [r, col] of rings) { cx.fillStyle = col
             cx.beginPath(); cx.arc(X + 20, Y + 18, r, 0, 7); cx.fill() }
-          cx.restore()
         }
         return
       }
@@ -20317,7 +20466,7 @@ function drawScene(now) {
         const graze = Math.sin(now / 1300 + m.x * 0.7) * 1.6      // the head dips
         const drift = Math.sin(now / 1900 + m.y * 0.5) * 0.8
         shadow(X, Y, 11)
-        for (const lx of [-6, -2, 3, 7]) { rbox(X + 19.1 + lx, Y + 24, 2, 7, 0.9); inked('#4a443a', 0.5) }   // four legs
+        for (const [lx, d] of [[-6, 1], [-2, -1], [3, 1], [7, -1]]) { rbox(X + 19.1 + lx + d * stride * 0.8, Y + 24, 2, 7, 0.9); inked('#4a443a', 0.5) }   // four legs
         cx.fillStyle = '#e8e4d8'                                  // the fleece
         cx.beginPath(); cx.ellipse(X + 19 + drift, Y + 20, 12, 8.5, 0, 0, 7); cx.fill()
         cx.fillStyle = '#d4cfc0'                                  // clumps of it
@@ -20350,7 +20499,7 @@ function drawScene(now) {
         for (const side of [-1, 1]) {                       // legs, four a side
           cx.strokeStyle = '#7a3b2a'; cx.lineWidth = 1.8; cx.lineCap = 'round'
           for (let k = 0; k < 4; k++) {
-            const ly = Y + 19 + k * 3
+            const ly = Y + 19 + k * 3 + (k % 2 ? 1 : -1) * side * stride * 0.7
             cx.beginPath(); cx.moveTo(X + 20 + side * 7, ly)
             cx.quadraticCurveTo(X + 20 + side * (13 + k), ly + 2, X + 20 + side * (15 + k * 0.6), ly + 6)
             cx.stroke()
@@ -20385,18 +20534,13 @@ function drawScene(now) {
           cx.beginPath(); cx.moveTo(X + 20 + side * 9, Y + 18); cx.lineTo(cxp, cyp + 1); cx.stroke()
         }
         cx.restore()
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#4a1008'; cx.fillRect(X + 8, Y + 2, 24, 3)
-            cx.fillStyle = '#c0392b'; cx.fillRect(X + 8, Y + 2, 24 * Math.max(0, m.hp / 45), 3)
-          cx.restore()
-        }
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y - 1.5, 24, id, m.hp, 45, now) }
         return
       }
       if (m.type === 'troll') {
         const heave = Math.sin(now / 800 + m.x) * 1
         // §7h: on two thick legs, so it is a body standing and not a mound
-        for (const lx of [11, 23.6]) { rbox(X + lx, Y + 28, 5.4, 8, 2); inked('#4c5a43', 0.8) }
+        for (const [lx, d] of [[11, 1], [23.6, -1]]) { rbox(X + lx + d * stride, Y + 28 - Math.max(0, d * stride) * 0.6, 5.4, 8, 2); inked('#4c5a43', 0.8) }
         poly([[X+6,Y+31],[X+8,Y+12+heave],[X+20,Y+6+heave],[X+32,Y+12+heave],[X+34,Y+31]], '#5c6b52', CIT_INK)
         poly([[X+10,Y+30],[X+12,Y+14+heave],[X+20,Y+10+heave],[X+28,Y+14+heave],[X+30,Y+30]], '#6b7a5e')
         cx.fillStyle = 'rgba(0,0,0,.2)'; cx.fillRect(X + 12, Y + 20 + heave, 16, 2)
@@ -20407,12 +20551,7 @@ function drawScene(now) {
         cx.fillStyle = '#4a3a26'; cx.fillRect(-2, -14, 4, 16)
         cx.fillStyle = '#5c4a32'; cx.beginPath(); cx.arc(0, -14, 4.4, 0, 7); cx.fill()
         cx.restore()
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#4a1008'; cx.fillRect(X + 10, Y + 1, 20, 3.4)
-            cx.fillStyle = '#c0392b'; cx.fillRect(X + 10, Y + 1, 20 * (m.hp / 20), 3.4)
-          cx.restore()
-        }
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y - 2.3, 20, id, m.hp, 20, now) }
         return
       }
       if (m.type === 'bear') {
@@ -20425,7 +20564,7 @@ function drawScene(now) {
         cx.save()
         if (MF < 0) { cx.translate(X + 20, 0); cx.scale(-1, 1); cx.translate(-(X + 20), 0) }
         for (const [lx, d] of [[10, 1], [16, -1], [24, -1], [29.5, 1]]) {
-          rbox(X + lx + d * pad, Y + 26, 4, 9.4, 1.6); inked('#4a321c', 0.7)
+          rbox(X + lx + d * (pad + stride), Y + 26, 4, 9.4, 1.6); inked('#4a321c', 0.7)
         }
         cx.beginPath(); cx.ellipse(X + 15, Y + 16 + lum, 7, 5, 0, 0, 7); inked('#6b4a2e')     // the hump
         cx.beginPath(); cx.ellipse(X + 19, Y + 23 + lum, 13.5, 8.4, 0, 0, 7); inked('#6b4a2e')
@@ -20438,12 +20577,7 @@ function drawScene(now) {
         cx.fillStyle = '#1c130b'; cx.beginPath(); cx.arc(X + 39, Y + 21.4 + lum, 1.1, 0, 7); cx.fill()
         cx.fillStyle = '#c9302c'; cx.fillRect(X + 33.4, Y + 18.4 + lum, 1.9, 1.9)
         cx.restore()
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#4a1008'; cx.fillRect(X + 11, Y + 4, 18, 3)
-            cx.fillStyle = '#c0392b'; cx.fillRect(X + 11, Y + 4, 18 * (m.hp / 14), 3)
-          cx.restore()
-        }
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y + 0.5, 18, id, m.hp, 14, now) }
         return
       }
       if (m.type === 'wolf') {
@@ -20462,7 +20596,7 @@ function drawScene(now) {
         cx.quadraticCurveTo(X + 4, Y + 22, X + 3, Y + 17 + Math.sin(now / 250) * 1.5); cx.stroke()
         cx.lineCap = 'butt'
         for (const [lx, d] of [[11, 1], [15, -1], [24.5, -1], [28.5, 1]]) {
-          rbox(X + lx + d * gait, Y + 26, 2.6, 9, 1.1); inked('#55555b', 0.6)
+          rbox(X + lx + d * (gait + stride), Y + 26, 2.6, 9, 1.1); inked('#55555b', 0.6)
         }
         cx.beginPath(); cx.ellipse(X + 19.5, Y + 24 + lope, 11, 5.6, 0, 0, 7); inked('#6e6e74')
         cx.fillStyle = '#8a8a90'; cx.beginPath(); cx.ellipse(X + 21, Y + 26.6 + lope, 7.6, 2.2, 0, 0, 7); cx.fill()
@@ -20473,19 +20607,15 @@ function drawScene(now) {
         cx.fillStyle = '#161619'; cx.beginPath(); cx.arc(X + 39, Y + 21.6 + lope, 1, 0, 7); cx.fill()
         cx.fillStyle = '#c9302c'; cx.fillRect(X + 32.3, Y + 18.6 + lope, 1.7, 1.7)
         cx.restore()
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#4a1008'; cx.fillRect(X + 13, Y + 14, 14, 3)
-            cx.fillStyle = '#c0392b'; cx.fillRect(X + 13, Y + 14, 14 * (m.hp / 8), 3)
-          cx.restore()
-        }
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y + 10.5, 14, id, m.hp, 8, now) }
         return
       }
       if (m.type === 'skeleton-knight') {
         const march = engaged ? Math.abs(Math.sin(now / 150)) * 2 : Math.sin(now / 650 + m.x) * 0.7
         // legs (bone)
-        cx.fillStyle = '#c9c2ae'; cx.fillRect(X + 16, Y + 27, 3, 7); cx.fillRect(X + 21, Y + 27, 3, 7)
-        cx.fillStyle = '#8a8371'; cx.fillRect(X + 16, Y + 33, 3, 1.4); cx.fillRect(X + 21, Y + 33, 3, 1.4)
+        const _kl = X + 16 + stride * 0.9, _kr = X + 21 - stride * 0.9
+        cx.fillStyle = '#c9c2ae'; cx.fillRect(_kl, Y + 27, 3, 7); cx.fillRect(_kr, Y + 27, 3, 7)
+        cx.fillStyle = '#8a8371'; cx.fillRect(_kl, Y + 33, 3, 1.4); cx.fillRect(_kr, Y + 33, 3, 1.4)
         // torso: ribcage, two-tone with a spine and ribs
         poly([[X+15,Y+14-march],[X+25,Y+14-march],[X+24,Y+28],[X+16,Y+28]], '#d8d2c0', '#5a5348')
         poly([[X+17,Y+15-march],[X+23,Y+15-march],[X+22,Y+27],[X+18,Y+27]], '#e6e0d0')
@@ -20515,12 +20645,7 @@ function drawScene(now) {
         poly([[-1.6,-1],[1.6,-1],[1.6,-16],[0,-19],[-1.6,-16]], '#cfd2cc', '#7a7d78') // blade
         cx.restore()
         // hp bar
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#4a1008'; cx.fillRect(X + 11, Y, 18, 3)
-            cx.fillStyle = '#c0392b'; cx.fillRect(X + 11, Y, 18 * (m.hp / 18), 3)
-          cx.restore()
-        }
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y - 3.5, 18, id, m.hp, 18, now) }
         return
       }
       // §6cz: THE INCURSION. One silhouette -- a tall, hunched, hooded thing
@@ -20588,12 +20713,7 @@ function drawScene(now) {
         }
         // hp bar (scaled body: bar tracks hp against m.maxHp)
         const mh = m.maxHp || 120
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#4a1008'; cx.fillRect(X + 10, Y - 1, 20, 3)
-            cx.fillStyle = '#b83a86'; cx.fillRect(X + 10, Y - 1, 20 * Math.max(0, m.hp / mh), 3)
-          cx.restore()
-        }
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y - 4.5, 20, id, m.hp, mh, now) }
         return
       }
       // §6cz: THE RISEN. What the Gibbet King calls up -- shambling moor-dead,
@@ -20603,8 +20723,8 @@ function drawScene(now) {
         const lurch = engaged ? Math.abs(Math.sin(now / 170 + m.x)) * 2.4 : Math.sin(now / 560 + m.x) * 1.2
         cx.fillStyle = 'rgba(0,0,0,0.25)'; cx.beginPath(); cx.ellipse(X + 20, Y + 33, 7, 2.4, 0, 0, 7); cx.fill()
         // legs, dragging
-        rbox(X + 16, Y + 27, 3, 7, 1); inked('#4a4038', 0.6)
-        rbox(X + 21, Y + 27 - lurch * 0.3, 3, 7, 1); inked('#4a4038', 0.6)
+        rbox(X + 16 + stride, Y + 27, 3, 7, 1); inked('#4a4038', 0.6)
+        rbox(X + 21 - stride, Y + 27 - lurch * 0.3, 3, 7, 1); inked('#4a4038', 0.6)
         // hunched torso, grave-green grey
         poly([[X+15, Y+14-lurch], [X+25, Y+15-lurch], [X+24, Y+28], [X+16, Y+28]], '#5a6150', CIT_INK)
         poly([[X+17, Y+16-lurch], [X+23, Y+16-lurch], [X+22, Y+27], [X+18, Y+27]], '#6e755f')
@@ -20619,12 +20739,7 @@ function drawScene(now) {
         cx.beginPath(); cx.arc(X + 20, Y + 9 - lurch, 4.6, 0, 7); inked('#7a7a68')
         cx.fillStyle = '#20221c'; cx.fillRect(X + 17.6, Y + 8 - lurch, 1.9, 2); cx.fillRect(X + 20.5, Y + 8 - lurch, 1.9, 2)
         cx.fillStyle = '#b060c0'; cx.fillRect(X + 18 + MF * 0.4, Y + 8.3 - lurch, 0.9, 0.9); cx.fillRect(X + 20.9 + MF * 0.4, Y + 8.3 - lurch, 0.9, 0.9)
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#3a1010'; cx.fillRect(X + 13, Y + 2, 14, 2.4)
-            cx.fillStyle = '#8a4a9a'; cx.fillRect(X + 13, Y + 2, 14 * Math.max(0, m.hp / 12), 2.4)
-          cx.restore()
-        }
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y - 1.8, 14, id, m.hp, 12, now) }
         return
       }
       // §6cz: THE GIBBET KING. One of him, like the dragon -- a crowned dead
@@ -20671,12 +20786,7 @@ function drawScene(now) {
         poly([[X+21, Y+3+breathe], [X+22.5, Y-2+breathe], [X+24, Y+3+breathe]], '#e8c84a')
         // hp bar (his 200)
         cx.restore()
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#2a0820'; cx.fillRect(X + 6, Y - 10, 28, 3.4)
-            cx.fillStyle = '#a040c0'; cx.fillRect(X + 6, Y - 10, 28 * Math.max(0, m.hp / (m.maxHp || 200)), 3.4)
-          cx.restore()
-        }
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y - 13.3, 28, id, m.hp, m.maxHp || 200, now) }
         return
       }
       if (m.type === 'quencher') {
@@ -20711,13 +20821,7 @@ function drawScene(now) {
         cx.beginPath(); cx.arc(cxm - 3.6 + MF * 1.2, cym - h * 0.1, 1.6, 0, 7); cx.fill()
         cx.beginPath(); cx.arc(cxm + 3.6 + MF * 1.2, cym - h * 0.1, 1.6, 0, 7); cx.fill()
         cx.restore()
-        if (_showHp) { _barDone = true
-          cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-            cx.fillStyle = '#4a1008'; cx.fillRect(X + 13, Y + 14, 14, 3)
-            cx.fillStyle = '#c0392b'
-            cx.fillRect(X + 13, Y + 14, 14 * Math.max(0, m.hp / (MOB_STATS.quencher?.maxHp ?? 12)), 3)
-          cx.restore()
-        }
+        if (_showHp) { _barDone = true; healthBar(X + 20, Y + 10.5, 14, id, m.hp, MOB_STATS.quencher?.maxHp ?? 12, now) }
         return
       }
       // THE GOBLIN IS ALSO THE FALLBACK. Anything that reaches here has no
@@ -20726,7 +20830,8 @@ function drawScene(now) {
       // the goblin: a big head with long ears on a small pot-bellied body,
       // bowed legs, and a club. §7h: it was one green kite, the body and the
       // head the same shape, and read as a leaf with eyes.
-      for (const lx of [16, 21.4]) {
+      for (const [l0, d] of [[16, 1], [21.4, -1]]) {
+        const lx = l0 + d * stride * 0.9
         rbox(X + lx, Y + 28.5, 2.8, 5.4, 1.1); inked('#3e6322', 0.6)
         cx.beginPath(); cx.ellipse(X + lx + 1.4 + MF * 0.8, Y + 34, 2.4, 1.2, 0, 0, 7); inked('#3e6322', 0.6)
       }
@@ -20747,12 +20852,7 @@ function drawScene(now) {
       rbox(-1.2, -8, 2.4, 10, 0.8); inked('#5c4023', 0.6)
       cx.beginPath(); cx.arc(0, -9, 3, 0, 7); inked('#6e5433', 0.7)
       cx.restore()
-      if (_showHp) { _barDone = true
-        cx.save(); cx.translate(0, -5)   // §7ef: air between a creature and its bar
-          cx.fillStyle = '#4a1008'; cx.fillRect(X + 13, Y + 4, 14, 3)
-          cx.fillStyle = '#c0392b'; cx.fillRect(X + 13, Y + 4, 14 * Math.max(0, m.hp / (m.maxHp || 5)), 3)
-        cx.restore()
-      }
+      if (_showHp) { _barDone = true; healthBar(X + 20, Y + 0.5, 14, id, m.hp, m.maxHp || 5, now) }
       // ---- CREATURE CHAIN ENDS ----
       } finally {
         cx.restore()
@@ -20763,8 +20863,7 @@ function drawScene(now) {
         }
         if (_barWanted && !_barDone) {
           const bx = px(mix), by = py(miy), mh = m.maxHp || mobMaxHp(m.type)
-          cx.fillStyle = '#4a1008'; cx.fillRect(bx + 10, by + 1, 20, 3)
-          cx.fillStyle = '#c0392b'; cx.fillRect(bx + 10, by + 1, 20 * Math.max(0, Math.min(1, m.hp / mh)), 3)
+          healthBar(bx + 20, by - 1, 20, id, m.hp, mh, now)
         }
       }
 
@@ -20777,7 +20876,7 @@ function drawScene(now) {
     const o = prevState?.players[pid]
     const _pp = lerpPos(o, p, t)   // §3.3: a death moves a body; it does not walk it
     const ix = _pp.x
-    const iy = o ? lerp(o.y, p.y, t) : p.y
+    const iy = _pp.y
     if (p.action) {
       // you face what you fight (and what you work)
       const tgt = s.nodes[p.action.nodeId] ?? s.mobs[p.action.mobId]
@@ -20791,20 +20890,27 @@ function drawScene(now) {
       // §feel: turn the instant a target is chosen, not a tick later when the
       // first step lands. The body still moves on the world's clock, but a click
       // reads as heard the moment you make it -- which is most of the felt lag.
-      const _fg = intent.kind === 'walk' ? intent:
-        intent.kind === 'pickup' ? s.ground[intent.id]:
-        intent.kind === 'meet' || intent.kind === 'pvpattack' ? s.players[intent.id]:
-        (s.nodes[intent.id] ?? s.mobs[intent.id])
+      const _fg = intentSpot(s)
       if (_fg && _fg.x !== p.x) facing[pid] = Math.sign(_fg.x - p.x)
     }
-    const moving = o && (p.x !== o.x || p.y !== o.y) && t < 1
+    const moving = o && _pp.v > 0.02
+    const gait = Math.min(1, _pp.v * 1.5)
     // raising a stall reads as work, not as standing still: a builder who
       // looked idle would be indistinguishable from somebody asleep
       // §7e: `attack` and `attackp` are what the engine sets; `prowess` is
       // this window's outgoing word and never comes back in a state, so the
       // test that used to be here could not be true and the fight animation
       // never ran once.
-      const act = p.action?.type
+      //
+      // §7ep: AND THE BLOW THAT ENDS IT IS A BLOW. The engine clears the action
+      // in the same interval the beast dies, so the state that says it is dead
+      // says nobody is fighting, and the best blow of the fight was the one
+      // nobody swung: arms down, and the creature fell over by itself.
+      const was9 = prevState && prevState !== s ? prevState.players?.[pid]?.action : null
+      const lastBlow = !inAFight(p.action) && onACreature(was9) && t < 0.85
+        && (prevState.mobs?.[was9.mobId]?.hp ?? 0) > 0 && (s.mobs[was9.mobId]?.hp ?? 1) <= 0
+      const fight = lastBlow ? was9 : p.action
+      const act = fight?.type
       const anim = act === 'attack' || act === 'attackp' ? 'fight':
         moving ? 'walk':
         act === 'gather' || act === 'raise' ? 'gather':
@@ -20928,13 +21034,15 @@ function drawScene(now) {
         return
       }
       if (!awake) cx.globalAlpha = 0.55
+      const tn = turnOf(pid, facing[pid] ?? 1, now)
+      if (tn.k < 1) { cx.save(); cx.translate(px(ix) + 20, 0); cx.scale(tn.k, 1); cx.translate(-px(ix) - 20, 0) }
       drawCitizen(px(ix), py(iy), {
-        now, pid, player: p, face: facing[pid] ?? 1, anim, tool, toolItem, mine: pid === myId,
+        now, pid, player: p, face: tn.f, gait, anim, tool, toolItem, mine: pid === myId,
       // a blow is drawn on the intervals the weapon actually swings, read from
       // its own cadence. This named the old chain alone, so the gold chain,
       // which swings every interval exactly as the old one does, was drawn
       // swinging every other one and looked half as fast.
-      exchange: inAFight(p.action)
+      exchange: lastBlow || inAFight(p.action)
         && (s.tick - (p.action.since ?? 0)) % (WEAPON_EVERY[p.equipment?.weapon?.item] ?? 2) === 0,
       // §7f: AND WHETHER THIS BLOW IS A GAMBIT. The same thing the ring is
       // thrown for: an arm spent PAST the clock, which no ordinary swing
@@ -20961,9 +21069,9 @@ function drawScene(now) {
       // §6dg: and what is in the quiver, so a fire arrow is alight on the
       // string. The tracer learned this the same way (see nockedIsFire).
       fireNocked: nockedIsFire(p),
-      shooting: RANGED_ITEMS.has(p.equipment?.weapon?.item) && p.action
-        && inAFight(p.action)
-        && (() => { const t2 = p.action.mobId ? s.mobs[p.action.mobId] : s.players[p.action.targetId]
+      shooting: RANGED_ITEMS.has(p.equipment?.weapon?.item)
+        && inAFight(fight)
+        && (() => { const t2 = fight.mobId ? s.mobs[fight.mobId] : s.players[fight.targetId]
           return t2 && Math.abs(p.x - t2.x) + Math.abs(p.y - t2.y) > 1 })(),
       helm: !!p.equipment?.head && p.equipment?.head?.item !== 'cinder-crown', plate: !!p.equipment?.body,
       starHelm: p.equipment?.head?.item === 'quick-helm',
@@ -21032,6 +21140,7 @@ function drawScene(now) {
       hp: p.hp, maxHp: maxHpOf(p),   // §5j
         hitAt: hitFlash[pid],
       })
+      if (tn.k < 1) cx.restore()
       if ((p.rootedUntil ?? 0) > s.tick) rootBind(px(ix), py(iy))
       if (!awake) { // dreaming: a little z drifts up and away
         const zt = (now / 1400 + p.x) % 1
@@ -21165,29 +21274,39 @@ function drawScene(now) {
       of > 1 ? ((n - (of - 1) / 2) * 13) : 0
     const lift = sp.burst ? Math.abs(sp.fan ?? 0) * 0.5 + 3:
       of > 1 ? Math.abs(n - (of - 1) / 2) * 4 : 0
-    const SX = px(sp.x) + 20 + spread, SY = py(sp.y) + 18 - lift - age / 90
-    cx.globalAlpha = age > life - 200 ? (life - age) / 200 : 1
-    // a MISS is a pale ring, not a red star: the shape says at a glance
-    // whether anything got through, without reading the number
+    const up = 1 - Math.min(1, age / 600)
+    const SX = px(sp.x) + 20 + spread, SY = py(sp.y) + 19 - lift - (1 - up * up) * 9
+    // THE CUT, THEN THE NUMBER. A white figure on a red star is another game's
+    // picture of being hit. This is a stroke across the body, tapered like a
+    // graver's, there for a third of a second, and the figure itself is what
+    // stays: the handbook's own numerals, inked round. What you take is in
+    // madder and what you give is in cream, so nobody has to work out whose.
+    const gone = age > life - 200 ? (life - age) / 200 : 1
+    const cut = 1 - age / 320
+    if (cut > 0) {
+      const L = (sp.amount ? 13 : 9) * Math.min(1, 0.4 + age / 70), W = (sp.amount ? 2.3 : 1.1) * cut
+      cx.save(); cx.translate(px(sp.x) + 20 + spread, py(sp.y) + 19 - lift)
+      cx.rotate(sp.me ? 0.75 : -0.75); cx.globalAlpha = Math.min(1, cut * 1.6)
+      cx.beginPath(); cx.moveTo(-L, 0); cx.quadraticCurveTo(0, -W - 1.4, L, 0); cx.quadraticCurveTo(0, W - 1.4, -L, 0)
+      cx.closePath(); cx.lineJoin = 'round'
+      cx.strokeStyle = 'rgba(28,18,10,.7)'; cx.lineWidth = 1.4; cx.stroke()
+      cx.fillStyle = sp.amount ? (sp.me ? '#d8432f' : '#fff3d2') : '#d9dccf'; cx.fill()
+      cx.restore()
+    }
+    cx.globalAlpha = gone
+    const big = 1 + 0.55 * Math.max(0, 1 - age / 130) ** 2
+    cx.save(); cx.translate(SX, SY); cx.scale(big, big)
+    cx.textAlign = 'center'; cx.lineJoin = 'round'
+    cx.strokeStyle = '#1c120a'
     if (sp.amount === 0) {
-      cx.strokeStyle = 'rgba(190,205,220,.75)'; cx.lineWidth = 1.6
-      cx.beginPath(); cx.arc(SX, SY, 7, 0, 7); cx.stroke()
-      cx.fillStyle = 'rgba(220,232,244,.9)'
-      cx.font = 'bold 9px Verdana'; cx.textAlign = 'center'
-      cx.fillText('0', SX, SY + 3.2); cx.textAlign = 'left'
-      cx.globalAlpha = 1
-      continue
+      cx.font = 'italic 9.5px Georgia, serif'; cx.lineWidth = 2.4
+      cx.strokeText('miss', 0, 3); cx.fillStyle = '#d9dccf'; cx.fillText('miss', 0, 3)
+    } else {
+      cx.font = 'bold ' + (sp.amount >= 20 ? 17 : 13) + 'px Georgia, serif'; cx.lineWidth = 3.4
+      cx.strokeText(sp.amount, 0, 4.6)
+      cx.fillStyle = sp.me ? '#ff8069' : '#fff0cc'; cx.fillText(sp.amount, 0, 4.6)
     }
-    cx.fillStyle = '#a11212'
-    cx.beginPath()
-    for (let k = 0; k < 8; k++) {
-      const r2 = k % 2 ? 5.5 : 9, ang = k * Math.PI / 4 + 0.4
-      cx[k ? 'lineTo' : 'moveTo'](SX + Math.cos(ang) * r2, SY + Math.sin(ang) * r2)
-    }
-    cx.closePath(); cx.fill()
-    cx.fillStyle = '#fff'; cx.font = 'bold 9px Verdana'; cx.textAlign = 'center'
-    cx.fillText(sp.amount, SX, SY + 3.4)
-    cx.globalAlpha = 1
+    cx.restore(); cx.globalAlpha = 1
   }
 
   // rites: brief particle truths
@@ -21423,8 +21542,9 @@ function drawScene(now) {
     if (now - b.at > stay) { delete bubbles[pid]; continue }
     const p = s.players[pid]; if (!p) continue
     const o = prevState?.players[pid]
-    const bx2 = px(lerpPos(o, p, t).x) + 20
-    const by2 = py(o ? lerp(o.y, p.y, t) : p.y) - 12
+    const at2 = lerpPos(o, p, t)
+    const bx2 = px(at2.x) + 20
+    const by2 = py(at2.y) - 12
     cx.globalAlpha = now - b.at > stay - 600 ? (stay - (now - b.at)) / 600 : 1
     cx.fillStyle = SPOKEN; cx.font = 'bold 11px Verdana'; cx.textAlign = 'center'
     const lines = b.lines ??= speechLines(b.text)
@@ -23110,8 +23230,7 @@ function drawSunMap(s, now) {
   if (sunCv.width !== MW * SS) { sunCv.width = MW * SS; sunCv.height = (MH + NAMEH) * SS; sunCv.style.width = MW + "px"; sunCv.style.height = (MH + NAMEH) + "px" }
   const me = s.players[myId]; if (!me) return
   const o = prevState?.players[myId], tt = renderT(now)
-  const pxr = o ? lerp(o.x, me.x, tt) : me.x
-  const pyr = o ? lerp(o.y, me.y, tt) : me.y
+  const { x: pxr, y: pyr } = lerpPos(o, me, tt)
   const scale = (CX - pad) / 16     // ~16 tiles left/right of you
   g.setTransform(SS, 0, 0, SS, 0, 0)
   g.imageSmoothingEnabled = false
@@ -25152,14 +25271,13 @@ function worldPress(e, asLeft) {
   // where its body is, not where the grid will say it is in 300ms
   const fxT = sx / TILE + cam.x, fyT = sy / TILE + cam.y
   const tc = renderT(performance.now())
-  const lp = (a, b) => a + (b - a) * tc
   let best = null
   // §7ek: a menu option re-running this press names the node it was opened
   // on, and nothing standing on that tile may answer instead.
   for (const [id, m] of Object.entries(_onlyNode ? {} : world.mobs)) {
     if (m.hp <= 0) continue
     const o = prevState?.mobs?.[id]
-    const ix = o ? lp(o.x, m.x) : m.x, iy = o ? lp(o.y, m.y) : m.y
+    const { x: ix, y: iy } = lerpPos(o, m, tc)
     const d = Math.hypot(ix + 0.5 - fxT, iy + 0.5 - fyT)
     if (d < 0.8 && (!best || d < best.d)) best = { d, kind: 'mob', id, m }
   }
@@ -25171,14 +25289,13 @@ function worldPress(e, asLeft) {
   if (!best) {
     const meSelf = world.players[myId]
     const oS = prevState?.players?.[myId]
-    const sxS = (!oS || teleported(oS, meSelf)) ? { x: meSelf.x, y: meSelf.y }
-      : { x: lp(oS.x, meSelf.x), y: lp(oS.y, meSelf.y) }
+    const sxS = lerpPos(oS, meSelf, tc)
     if (Math.hypot(sxS.x + 0.5 - fxT, sxS.y + 0.5 - fyT) < 0.8) best = { d: 0, kind: 'self' }
   }
   for (const [pid, p] of Object.entries(_onlyNode ? {} : world.players)) {
     if (pid === myId) continue
     const o = prevState?.players?.[pid]
-    const _hp2 = (!o || teleported(o, p)) ? { x: p.x, y: p.y } : { x: lp(o.x, p.x), y: lp(o.y, p.y) }
+    const _hp2 = lerpPos(o, p, tc)
     const ix = _hp2.x, iy = _hp2.y
     const d = Math.hypot(ix + 0.5 - fxT, iy + 0.5 - fyT)
     if (d < 0.8 && (!best || d < best.d)) best = { d, kind: 'citizen', id: pid, p }
