@@ -2458,6 +2458,90 @@ function spillDrops(s, beacon, pid, p, m, mid, stats) {
       expiresAt: s.tick + (d.item === 'forage' ? FORAGE_ROTS : 100) };
   }
 }
+// A BEAST'S DEATH, in one place, whatever killed it. This stood inside the
+// citizen's swing, so a beast the rot, the taking or the waking killed was given
+// no time to stay down: it rose at the next look, whole, and left nothing.
+function fellBeast(s, beacon, pid, p, m, mid, stats) {
+  // §7cn: A FINITE BEAST COUNTS ITS OWN DEATHS. The tally lives on the
+  // body, not in a global -- so it survives a checkpoint, it is visible
+  // to every mirror that can already read a mob, and seven lampreys wear
+  // down independently instead of sharing one bar.
+  if (MOB_STATS[m.type]?.finite !== undefined && (m.spent ?? 0) === 0) {
+    m.slain = (m.slain ?? 0) + 1;
+    // §7cn: THE RESERVOIR, borrowed whole from §18b. `slain` is public
+    // and the FINAL kill of a thing that never returns is the most
+    // valuable interval in the world's history -- far more snipeable
+    // than a thousandth swing at a boulder, because there is exactly one
+    // of it and everybody can see it coming.
+    //
+    // So it is not the last blow that is recorded. Each kill replaces
+    // the holder with probability 1/n, uniform over everyone who ever
+    // fought a lamprey, and `n` counts across the whole species rather
+    // than per body. Whoever `lasts` finally names may have killed one
+    // lamprey in the first week and never come back, which is better
+    // than naming whoever happened to be awake at the end: it makes the
+    // record a memorial of the campaign instead of a prize for timing.
+    s.lampreyN = (s.lampreyN ?? 0) + 1;
+    if (roll(beacon, pid, 'reservoir') % s.lampreyN === 0)
+      claimLast(s, 'lamprey', pid);
+    const left = MOB_STATS[m.type].finite - m.slain;
+    if (left === 8 || left === 4 || left === 1)
+      announce(s, 'Something in the mere is failing. It has ' + left
+        + (left === 1 ? ' life left.' : ' lives left.'));
+  }
+  if (m.type === 'skeleton-knight' && claimFirst(s, 'knightslayer', pid))
+    announce(s, callName(p, pid) + ' is the FIRST to fell a skeleton-knight.');
+  // §6ac: THE STRAND KEEPS SCORE QUIETLY.
+  //
+  // She gives nothing. A creature that does not want to fight, farmed
+  // for parts, would be the one outcome that undoes her -- so the only
+  // reward is that it happened, and the world marks it the way it marks
+  // any first: once, ever, for whoever managed it before anybody else.
+  //
+  // After that it is private. `slain` is a tally the citizen already
+  // carries, so each keeps their own count and nothing is broadcast.
+  // At a twenty-minute respawn an announcement per kill would be a
+  // hundred and twenty a day, and noise devalues exactly the thing the
+  // announcement was for.
+  if (m.type === 'siren') {
+    if (claimFirst(s, 'strandwalker', pid))
+      announce(s, callName(p, pid) + ' is the FIRST to walk away from the strand.');
+    if (!p.slain) p.slain = {};
+    p.slain.siren = (p.slain.siren ?? 0) + 1;
+    delete m.bound; delete m.quiver;
+  }
+  // drops lie where they fall (spec §6e): loot belongs to whoever takes it
+  // The Reading Rule (v0.39) reaches loot too (v0.64). A drop judged by
+  // the tick's beacon could be TIMED: fight the beast to its last point
+  // of life, read the public beacon, and withhold the killing blow until
+  // a kind tick comes round. That turns a one-in-thirty-two drop into a
+  // certainty for anyone willing to wait twenty seconds, which is not a
+  // rare drop at all. Loot is therefore COUNTED, exactly as cooking and
+  // kindling are: the tally is per citizen and per drop, so the rate is
+  // the promised rate and no timing can bend it.
+  // §6cz: an incursion's drops are chosen by the FACE it wore, and the
+  // tally key carries the face so each face's rate is counted on its own.
+  spillDrops(s, beacon, pid, p, m, mid, stats);   // §7cn-iii
+  // §6w: THE BOW GOES WITH WHOEVER TAKES THE DRAGON, IF THE DRAGON
+  // STILL HAS IT.
+  //
+  // There is one dragonbow and there will only ever be one. It is not a
+  // drop that accumulates: it is a THING THE DRAGON HAS, and it changes
+  // hands rather than multiplying. Kill the dragon while it holds the
+  // bow and the bow is yours. Kill it afterwards and you get scales and
+  // bones, because somebody already has it.
+  //
+  // `bowOut` is the world remembering that the bow is loose. Nothing
+  // else needs to track WHO holds it: the item is in somebody's pack
+  // and packs are already the world's record of who has what.
+  if (m.type === 'dragon' && !s.bowOut) {
+    const bid = 'g' + s.tick + '-dragonbow';
+    s.ground[bid] = { item: 'dragonbow', x: m.x, y: m.y, expiresAt: s.tick + 100 };
+    s.bowOut = true;
+    announce(s, callName(p, pid) + ' has felled the DRAGON. Its bow lies loose.');
+  }
+  m.respawnAt = s.tick + stats.respawn;
+}
 
 // §6bw-ii: A CITIZEN WHO WAS WHOLE WHEN THE INTERVAL BEGAN IS NOT DEAD WHEN
 // IT ENDS.
@@ -14070,6 +14154,7 @@ function nextState(state, inputs, _legacyBeacon) {
   // not enter into it -- plate does not stop decay. The caster is credited so a
   // spell that pays late still teaches, and the mark is cleared on death so it
   // cannot follow anybody back.
+  const _rotted = [];   // the beasts it killed, settled once the beacon has turned
   for (const bag of [s.players, s.mobs]) {
     for (let [_oid, _o] of Object.entries(bag)) {
       if (!_o || _o.health <= 0 || (_o.rottingUntil ?? 0) <= s.tick) continue;
@@ -14083,7 +14168,10 @@ function nextState(state, inputs, _legacyBeacon) {
       else _o.health -= ROT_BITE;
       const _caster = ownPlayer(s, _o.rotBy);
       if (_caster) gainXp(_caster, 'sorcery', ROT_BITE);
-      if (_o.health <= 0) { delete _o.rottingUntil; delete _o.rotBy; }
+      if (_o.health <= 0) {
+        if (bag === s.mobs) _rotted.push([_oid, _o.rotBy]);
+        delete _o.rottingUntil; delete _o.rotBy;
+      }
     }
   }
   const _ctx = buildTickContext(s);
@@ -14401,6 +14489,13 @@ function nextState(state, inputs, _legacyBeacon) {
   // place, and only a founding may change where.
   const beacon = delayChain(Buffer.from(s.beacon, 'hex'), inputsDigest(inputs));
   s.beacon = beacon.toString('hex');
+
+  // §7cg: a caster who has left the world since is owed nothing, and the body
+  // still falls and still leaves what it carried
+  for (const [_mid, _by] of _rotted) {
+    const _m = s.mobs[_mid];
+    if (_m) fellBeast(s, beacon, _by, ownPlayer(s, _by) ?? {}, _m, _mid, MOB_STATS[_m.type]);
+  }
 
   // snapshot who has already mastered what, so the end-of-tick pass can tell who
   // CROSSED a threshold this tick, regardless of which of the 18 XP sites paid it
@@ -17831,6 +17926,8 @@ function nextState(state, inputs, _legacyBeacon) {
         const moved = Math.min(TAKING_BITE, kt.health, cap - p.health);
         kt.health -= moved;
         if (!withered) p.health += moved;
+        if (kt.health <= 0 && s.mobs[inp.targetId] === kt)
+          fellBeast(s, beacon, pid, p, kt, inp.targetId, MOB_STATS[kt.type]);
         gainXp(p, 'sorcery', moved * 2);
         p.lastTaking = s.tick;   // §7cl
         p.action = null;
@@ -17864,7 +17961,10 @@ function nextState(state, inputs, _legacyBeacon) {
           if (oid === pid) return;                       // never yourself
           const dmg = Math.max(0, spreadRoll(roll(beacon, pid, 'wake' + oid), WAKING_HIT));
           // §6bw-ii: a citizen caught by the waking is held like any other
-          if (s.players[oid]) woundCitizen(s, ownPlayer(s, oid), dmg); else o.health -= dmg;
+          if (s.players[oid]) woundCitizen(s, ownPlayer(s, oid), dmg); else {
+            o.health -= dmg;
+            if (o.health <= 0) fellBeast(s, beacon, pid, p, o, oid, MOB_STATS[o.type]);
+          }
           struck++;
           gainXp(p, 'sorcery', dmg);
         };
@@ -18567,85 +18667,7 @@ function nextState(state, inputs, _legacyBeacon) {
       }   // armReady
 
       if (m.health <= 0) {
-        // §7cn: A FINITE BEAST COUNTS ITS OWN DEATHS. The tally lives on the
-        // body, not in a global -- so it survives a checkpoint, it is visible
-        // to every mirror that can already read a mob, and seven lampreys wear
-        // down independently instead of sharing one bar.
-        if (MOB_STATS[m.type]?.finite !== undefined && (m.spent ?? 0) === 0) {
-          m.slain = (m.slain ?? 0) + 1;
-          // §7cn: THE RESERVOIR, borrowed whole from §18b. `slain` is public
-          // and the FINAL kill of a thing that never returns is the most
-          // valuable interval in the world's history -- far more snipeable
-          // than a thousandth swing at a boulder, because there is exactly one
-          // of it and everybody can see it coming.
-          //
-          // So it is not the last blow that is recorded. Each kill replaces
-          // the holder with probability 1/n, uniform over everyone who ever
-          // fought a lamprey, and `n` counts across the whole species rather
-          // than per body. Whoever `lasts` finally names may have killed one
-          // lamprey in the first week and never come back, which is better
-          // than naming whoever happened to be awake at the end: it makes the
-          // record a memorial of the campaign instead of a prize for timing.
-          s.lampreyN = (s.lampreyN ?? 0) + 1;
-          if (roll(beacon, pid, 'reservoir') % s.lampreyN === 0)
-            claimLast(s, 'lamprey', pid);
-          const left = MOB_STATS[m.type].finite - m.slain;
-          if (left === 8 || left === 4 || left === 1)
-            announce(s, 'Something in the mere is failing. It has ' + left
-              + (left === 1 ? ' life left.' : ' lives left.'));
-        }
-        if (m.type === 'skeleton-knight' && claimFirst(s, 'knightslayer', pid))
-          announce(s, callName(p, pid) + ' is the FIRST to fell a skeleton-knight.');
-        // §6ac: THE STRAND KEEPS SCORE QUIETLY.
-        //
-        // She gives nothing. A creature that does not want to fight, farmed
-        // for parts, would be the one outcome that undoes her -- so the only
-        // reward is that it happened, and the world marks it the way it marks
-        // any first: once, ever, for whoever managed it before anybody else.
-        //
-        // After that it is private. `slain` is a tally the citizen already
-        // carries, so each keeps their own count and nothing is broadcast.
-        // At a twenty-minute respawn an announcement per kill would be a
-        // hundred and twenty a day, and noise devalues exactly the thing the
-        // announcement was for.
-        if (m.type === 'siren') {
-          if (claimFirst(s, 'strandwalker', pid))
-            announce(s, callName(p, pid) + ' is the FIRST to walk away from the strand.');
-          if (!p.slain) p.slain = {};
-          p.slain.siren = (p.slain.siren ?? 0) + 1;
-          delete m.bound; delete m.quiver;
-        }
-        // drops lie where they fall (spec §6e): loot belongs to whoever takes it
-        // The Reading Rule (v0.39) reaches loot too (v0.64). A drop judged by
-        // the tick's beacon could be TIMED: fight the beast to its last point
-        // of life, read the public beacon, and withhold the killing blow until
-        // a kind tick comes round. That turns a one-in-thirty-two drop into a
-        // certainty for anyone willing to wait twenty seconds, which is not a
-        // rare drop at all. Loot is therefore COUNTED, exactly as cooking and
-        // kindling are: the tally is per citizen and per drop, so the rate is
-        // the promised rate and no timing can bend it.
-        // §6cz: an incursion's drops are chosen by the FACE it wore, and the
-        // tally key carries the face so each face's rate is counted on its own.
-        spillDrops(s, beacon, pid, p, m, p.action.mobId, stats);   // §7cn-iii
-        // §6w: THE BOW GOES WITH WHOEVER TAKES THE DRAGON, IF THE DRAGON
-        // STILL HAS IT.
-        //
-        // There is one dragonbow and there will only ever be one. It is not a
-        // drop that accumulates: it is a THING THE DRAGON HAS, and it changes
-        // hands rather than multiplying. Kill the dragon while it holds the
-        // bow and the bow is yours. Kill it afterwards and you get scales and
-        // bones, because somebody already has it.
-        //
-        // `bowOut` is the world remembering that the bow is loose. Nothing
-        // else needs to track WHO holds it: the item is in somebody's pack
-        // and packs are already the world's record of who has what.
-        if (m.type === 'dragon' && !s.bowOut) {
-          const bid = 'g' + s.tick + '-dragonbow';
-          s.ground[bid] = { item: 'dragonbow', x: m.x, y: m.y, expiresAt: s.tick + 100 };
-          s.bowOut = true;
-          announce(s, callName(p, pid) + ' has felled the DRAGON. Its bow lies loose.');
-        }
-        m.respawnAt = s.tick + stats.respawn;
+        fellBeast(s, beacon, pid, p, m, p.action.mobId, stats);
         p.action = null;
       } else {
         // §6aa: THE BEAST SWINGS IN ITS OWN PHASE NOW, not inside this one.

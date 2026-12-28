@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 830 tests across:
+`node --test test/*.test.mjs`, 832 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes
@@ -22,7 +22,9 @@ possible executions.
   in behind another walks round a post in the way.
 - `rot.test.mjs`, §41d and §41f: the rot and the withering cast on a beast
   leave a world `validateState` accepts, a nonsense mark is refused, and a
-  beast that rises comes back without either.
+  beast that rises comes back without either. And that a beast killed by the
+  rot, the taking or the waking stays down its own time, leaves its drops,
+  spends a life if its lives are counted, and gives up the dragon's bow.
 - `midwinter.test.mjs`, §64: the midwinter fire gives the first winter's
   keepsake and writes the winter down, once a winter, never to a key without
   standing, nothing outside 1 December to 10 January or after ten winters, a
