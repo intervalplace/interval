@@ -276,6 +276,14 @@ things a citizen can hold, and reads what comes back. It asks four things:
 4. every verb that goes out has a noise and a posture, or is named as
    deliberately silent or deliberately instant.
 
+**And whether the deed is DONE is a third question.** A row can be offered, and
+file something the engine accepts, and still leave a citizen with nothing.
+`check-every-deed.mjs` sits a citizen on the founded island with what each deed
+asks for, presses the window's own rows, and reads the world afterwards. Its
+first run found a field whose inner rows could not be walked to, stall ground
+refused on nine good tiles in ten, and powder with no row to mill it. A new
+deed gets a case there.
+
 **A right press must never do the left press's work.** Thirty-one node types
 had no entry in §7ei's table and no branch of their own, so they fell through
 everything to the gathering fallback: right-clicking a tree swung the axe, and

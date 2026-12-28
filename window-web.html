@@ -2378,12 +2378,17 @@ function roadSet4() {
 // The Set stays: it is what the router fills and what everything else reads.
 // This is only a second view of it, one byte a tile, built once the first time
 // anyone asks and thrown away with the world.
-let _roadBmp = null, _roadBmpFor = null
+//
+// AND THE WORLD'S OWN ROADS WHEN IT HAS SAID THEM. The router here is a guess
+// at an older island and agrees with the world on one road tile in ten, so a
+// stall was refused on good ground beside a road and offered on ground the
+// world would not have.
+let _roadBmp = null, _roadBmpFor = null, _roadsTold = null
 const onRoad4 = (x, y) => {
-  if (x < 0 || y < 0 || x >= W || y >= H) return roadSet4().has(x + ',' + y)
+  if (x < 0 || y < 0 || x >= W || y >= H) return (_roadsTold ?? roadSet4()).has(x + ',' + y)
   const k = GSEED + ':' + W + 'x' + H
   if (_roadBmpFor !== k) {
-    const set = roadSet4()
+    const set = _roadsTold ?? roadSet4()
     _roadBmp = new Uint8Array(W * H)
     for (const key of set) {
       const c = key.indexOf(',')
@@ -3375,6 +3380,8 @@ function transmutePlace (me) {
 const mayStrikeC = (a, b) => {
   if (!a || !b) return false
   if (a.consignment && b.consignment) return true
+  // §49: and the Lists, where anybody may strike anybody
+  if (inListsW(world, a.x, a.y) && inListsW(world, b.x, b.y)) return true
   return inWildsC(a.x, a.y) && inWildsC(b.x, b.y)
 }
 function riverXC(y) { const cx2 = Math.floor(W / 2)
@@ -5792,7 +5799,7 @@ let FERRY_PAIR_W = null, LISTS_FERRY_W = null, SAIL_AFTER_BLOW_W = 8
     if (t.smokeTicks) SMOKE_TICKS = t.smokeTicks
     if (t.smokeWindow) SMOKE_WINDOW = t.smokeWindow
     swapSet(GRAVABLE, t.gravable)
-    swap(FORGE, t.recipes); swap(FORGE_REQ, t.smithReqs)
+    swap(FORGE, t.recipes); swap(FORGE_REQ, t.smithReqs); swap(WIELD_REQ, t.wieldReqs)
     swap(PRICES, t.prices); swap(STALL_SELLS, t.stalls)
     swapSet(SMELTED, t.smelted); swapSet(EQUIPPABLE, t.equippable)
     swapSet(TWO_HANDED, t.twoHanded); swapSet(STACKABLE, t.stackable)
@@ -8159,7 +8166,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b219'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b221'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8668,8 +8675,22 @@ function nodesNear(s, x0, y0, x1, y1) {
 // nodes, and walks into walls as it always did.
 const groundWalled = (x, y) => !!_blockedTold && x >= 0 && y >= 0 && x < W && y < H
   && _blockedTold[y * W + x] === 1
-const blockedAt = (s, x, y) => groundWalled(x, y)
-  || (s._nodeTiles ? s._nodeTiles.has(x + ',' + y) : Object.values(s.nodes).some(n => n.x === x && n.y === y))
+// What stands on a tile without barring it: a copy of the engine's
+// _WALKABLE_BUILT. This listed four of the nine, so a field was a solid block
+// and only its outer rows could be reached, sown or pulled.
+const WALK_OVER = new Set(['smokerack', 'brewpot', 'watchfire', 'fire', 'market', 'cart', 'dedication', 'span', 'plot'])
+const spanDeck = (s, x, y) => s._spanAt ? s._spanAt.has(x + ',' + y)
+  : Object.values(s.nodes).some((n) => n.type === 'span' && n.x === x && n.y === y)
+// `me` is whoever is walking: the toll bars lift for a citizen who has paid
+const blockedAt = (s, x, y, me) => (groundWalled(x, y) && !spanDeck(s, x, y))
+  || ((s._nodeTiles ? s._nodeTiles.has(x + ',' + y) : Object.values(s.nodes).some(n => n.x === x && n.y === y && !WALK_OVER.has(n.type)))
+    && !(me && (me.paidUntil ?? 0) > s.tick && s._gateAt?.has(x + ',' + y)))
+// A crossing nobody has begun may be stood on from its near bank, and left only
+// back to it, exactly as the engine's canStep has it.
+const bareSite = (s, x, y) => {
+  const site = spanSiteAt4(x, y)
+  return site && !Object.values(s.nodes).some((n) => n.x === x && n.y === y) ? site : null
+}
 const DIRS8 = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]
 
 // BFS over the whole grid: returns the first step of a shortest path to
@@ -8692,8 +8713,10 @@ function nextStep(s, me, goals, pastBeasts = false) {
   if (!pastBeasts) for (const m of Object.values(s.mobs ?? {})) if ((m.hp ?? m.health ?? 1) > 0) beast.add(key(m.x, m.y))
   const prev = new Map([[key(me.x, me.y), null]])
   const q = [[me.x, me.y]]
+  const stood = bareSite(s, me.x, me.y)
   while (q.length) {
     const [cx2, cy2] = q.shift()
+    const off = stood && cx2 === me.x && cy2 === me.y ? stood : null
     // EIGHT directions, because the mover walks eight.
     //
     // This said FOUR, and gave a reason: that diagonal plans produced steps
@@ -8709,7 +8732,12 @@ function nextStep(s, me, goals, pastBeasts = false) {
     for (const [mx, my] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const nx = cx2 + mx, ny = cy2 + my
       const k = key(nx, ny)
-      if (nx < 0 || nx >= W || ny < 0 || ny >= H || prev.has(k) || blockedAt(s, nx, ny) || beast.has(k)) continue
+      if (nx < 0 || nx >= W || ny < 0 || ny >= H || prev.has(k) || beast.has(k)) continue
+      if (off && (mx !== off.from.dx || my !== off.from.dy)) continue
+      if (blockedAt(s, nx, ny, me)) {
+        const on = goals.has(k) && bareSite(s, nx, ny)
+        if (!on || mx !== -on.from.dx || my !== -on.from.dy) continue
+      }
       prev.set(k, key(cx2, cy2))
       if (goals.has(k)) {
         // §5i: walk back the WHOLE chain, then measure the leading straight
@@ -8767,7 +8795,7 @@ function nearestReachable(s, me, gx, gy) {
     for (const [mx, my] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const nx = x + mx, ny = y + my, k = key(nx, ny)
       if (nx < 0 || nx >= W || ny < 0 || ny >= H || seen.has(k)) continue
-      if (Math.abs(nx - me.x) > R || Math.abs(ny - me.y) > R || blockedAt(s, nx, ny)) continue
+      if (Math.abs(nx - me.x) > R || Math.abs(ny - me.y) > R || blockedAt(s, nx, ny, me)) continue
       seen.add(k); q.push([nx, ny])
     }
   }
@@ -9109,6 +9137,71 @@ const FORGE_REQ = {
   "steel-spear": {"earthcraft":28},
   "steel-sword": {"earthcraft":32},
 }
+// AND WHAT EACH THING ASKS OF WHOEVER TAKES IT UP. The window said "You wield
+// the steel sword" to anybody, and the world refuses one below the level, so
+// the sword stayed in the pack with nothing to say why.
+// A founding may set its own levels, and Tallyholm does for the whole quick
+// line: a quick sword is eighty prowess there and fifty in the engine's table.
+// The engine asks the founding first, so the window does.
+const wieldReq = (item) => world?.genesis?.gearReqs?.wield?.[item] ?? WIELD_REQ[item] ?? {}
+const smithReq = (item) => world?.genesis?.gearReqs?.smith?.[item] ?? FORGE_REQ[item] ?? {}
+const WIELD_REQ = {
+  "barb": {"prowess":45},
+  "bare-blade": {"prowess":30},
+  "bone-spear": {"prowess":50},
+  "bone-staff": {"sorcery":40},
+  "crossbow": {"marksmanship":25},
+  "dragonbow": {"marksmanship":40},
+  "fire-siphon": {"prowess":60},
+  "gold-chain": {"prowess":90},
+  "gold-helm": {"prowess":45},
+  "gold-legs": {"prowess":45},
+  "gold-plate": {"prowess":50},
+  "goo-staff": {"sorcery":70},
+  "great-crossbow": {"marksmanship":70},
+  "great-hatchet": {"woodcraft":70},
+  "great-helm": {"prowess":80},
+  "great-mell": {"prowess":70},
+  "great-pickaxe": {"earthcraft":70},
+  "great-plate": {"prowess":80},
+  "great-sword": {"prowess":70},
+  "handgonne": {"marksmanship":90},
+  "heartwood-bow": {"marksmanship":40},
+  "heartwood-rod": {"shorecraft":70},
+  "heartwood-staff": {"sorcery":70},
+  "hollow-bow": {"marksmanship":1},
+  "horn-bow": {"marksmanship":20},
+  "iron-javelin": {"marksmanship":1},
+  "iron-shield": {"prowess":1},
+  "ironbark-rod": {"shorecraft":30},
+  "king-shroud": {"prowess":40},
+  "oak-rod": {"shorecraft":10},
+  "old-chain": {"prowess":90},
+  "quick-dagger": {"prowess":50},
+  "quick-flail": {"prowess":55},
+  "quick-hatchet": {"woodcraft":30},
+  "quick-helm": {"prowess":45},
+  "quick-javelin": {"marksmanship":50},
+  "quick-mell": {"prowess":55},
+  "quick-pickaxe": {"earthcraft":30},
+  "quick-plate": {"prowess":50},
+  "quick-shield": {"prowess":48},
+  "quick-spear": {"prowess":50},
+  "quick-sword": {"prowess":50},
+  "shell-helm": {"prowess":15},
+  "shell-plate": {"prowess":15},
+  "sigil-bow": {"marksmanship":30,"sorcery":20},
+  "steel-dagger": {"prowess":35},
+  "steel-hatchet": {"woodcraft":10},
+  "steel-helm": {"prowess":32},
+  "steel-javelin": {"marksmanship":15},
+  "steel-mell": {"prowess":38},
+  "steel-pickaxe": {"earthcraft":10},
+  "steel-plate": {"prowess":38},
+  "steel-shield": {"prowess":30},
+  "steel-spear": {"prowess":35},
+  "steel-sword": {"prowess":35},
+}
 // §7p: which of them belong to the FURNACE rather than the anvil, and the
 // one that belongs to the crushing floor. The engine refuses a `smith` for any
 // of these and a `smelt` for anything that is not in SMELTED, so a window that
@@ -9116,12 +9209,14 @@ const FORGE_REQ = {
 const SMELTED = new Set(["iron", "steel", "quick-ingot", "quick-alloy", "gold-bar"])
 const STAMPED = new Set(['quick-grit'])
 const SMELT_FIRST = new Set(['iron-ore', 'gold-ore'])
-// a log is a log (§6ad), so heartwood pays for anything logs pay for
+// charcoal pays for coal, and nothing else pays for anything but itself. This
+// let heartwood stand for logs, which the anvil refuses, and did not let
+// charcoal stand for coal, which it takes.
 function forgeHave(me, item) {
   return me.inventory.reduce((a, sl) => {
     if (!sl) return a
     if (sl.item === item) return a + (sl.qty ?? 1)
-    if (item === 'logs' && sl.item === 'heartwood') return a + (sl.qty ?? 1)
+    if (item === 'coal' && sl.item === 'charcoal') return a + (sl.qty ?? 1)
     return a
   }, 0)
 }
@@ -9132,7 +9227,7 @@ function forgeBlockers(me, recipe) {
     const has = forgeHave(me, item)
     if (has < n) out.push({ kind: 'need', text: n + ' ' + say1(item) + ' (you have ' + has + ')' })
   }
-  for (const [sk, n] of Object.entries(FORGE_REQ[recipe] ?? {})) {
+  for (const [sk, n] of Object.entries(smithReq(recipe))) {
     const lv = XP_TO_LVL(me.skills[sk] ?? 0)
     if (lv < n) out.push({ kind: 'skill', text: sk + ' ' + n + ' (you have ' + lv + ')' })
   }
@@ -9140,6 +9235,14 @@ function forgeBlockers(me, recipe) {
   // it makes arrives, so the room is always there. It used to say so on every
   // row, in red, to anybody who walked up with twelve ore.
   return out
+}
+// AND THE FURNACE ASKS ONE THING MORE THAN THE ANVIL: a free place in the pack
+// before the bar is drawn, whatever goes into the fire.
+const canSmelt = (me, r) => !forgeBlockers(me, r).length && roomIn(me, r)
+const smeltShort = (me, r) => {
+  const b = forgeBlockers(me, r)
+  return b.length ? 'The ' + say1(r) + ' wants ' + b.map((x) => x.text).join(' and ') + '.'
+    : 'Your pack is full. The furnace wants one free place in it before it will pour.'
 }
 let forgeOpen = false
 function closeForge() {
@@ -10501,7 +10604,7 @@ const MASKS = new Set(['hart-mask', 'wolf-mask', 'raven-mask', 'hare-mask'])   /
 // `worldgen-expanse7.mjs` by test/window.test.mjs, exactly as the water is.
 const PER_LAY = 5
 const SPAN_SITES = [
-  { x: 125, y: 209, name: 'the Drowning Span' },
+  { x: 125, y: 209, name: 'the Drowning Span', from: { dx: -1, dy: 0 } },
 ]
 const spanSiteAt4 = (x, y) => SPAN_SITES.find((s) => s.x === x && s.y === y) ?? null
 const CAPE_COLORS = {
@@ -11587,7 +11690,7 @@ function intervalOwnWords(s) {
   return s
 }
 let _nodeIx = null
-const NODE_IX = ['_waterAdj', '_waterTiles', '_nodeTiles', '_grid', '_nodesE', '_nodesV', '_gateAt', '_seamLead']
+const NODE_IX = ['_waterAdj', '_waterTiles', '_nodeTiles', '_spanAt', '_grid', '_nodesE', '_nodesV', '_gateAt', '_seamLead']
 function onState(s, worldId, local) {
   intervalOwnWords(s)
   // §6dj-ii: AND IF THIS THROWS, SAY SO ON THE SCREEN.
@@ -11778,7 +11881,11 @@ function _onState(s, worldId, local) {
   cache(s, '_waterTiles', new Set())
   for (const n2 of Object.values(s.nodes)) if (n2.type === 'fishing-spot') s._waterTiles.add(n2.x + ',' + n2.y)
   cache(s, '_nodeTiles', new Set())
-  for (const n2 of Object.values(s.nodes)) if (n2.type !== 'brewpot' && n2.type !== 'watchfire' && n2.type !== 'cart' && n2.type !== 'dedication') s._nodeTiles.add(n2.x + ',' + n2.y) // O(1) blocked checks; brewpots, carts and stones are walkable (v0.52, §6bp, §6bq)
+  cache(s, '_spanAt', new Set())
+  for (const n2 of Object.values(s.nodes)) {
+    if (!WALK_OVER.has(n2.type)) s._nodeTiles.add(n2.x + ',' + n2.y) // O(1) blocked checks
+    if (n2.type === 'span') s._spanAt.add(n2.x + ',' + n2.y)
+  }
   for (const n of Object.values(s.nodes)) {
     if (n.type !== 'fishing-spot') continue
     // O(1) Set lookups, not an O(n) scan per neighbour. On the epic world (~800
@@ -11980,7 +12087,7 @@ function _onState(s, worldId, local) {
         tag: t.tag, name: t.name ?? (t.tag ? t.tag[0].toUpperCase() + t.tag.slice(1) : ''),
         x: t.x, y: t.y, w: t.w, h: t.h }))
     }
-    _seedNumC = null; _ssE = null; _roadSet = null; _w7 = null; _groundTold = null; _biomeTold = null; _localesTold = null
+    _seedNumC = null; _ssE = null; _roadSet = null; _roadsTold = null; _roadBmpFor = null; _w7 = null; _groundTold = null; _biomeTold = null; _localesTold = null
     miniReady = false   // the minimap must redraw for the new world, not keep the old one
     buildGround()
     // THE ROADS COME FROM THE WORLD, NOT A GUESS. Fetch the tiles the founding
@@ -12047,7 +12154,8 @@ function _onState(s, worldId, local) {
     askGround(3)
     fetch(api('/api/roads'), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(rd => {
       if (rd && Array.isArray(rd.tiles) && rd.tiles.length) {
-        _roadSet = new Set(rd.tiles)
+        _roadSet = _roadsTold = new Set(rd.tiles)
+        _roadBmp = null; _roadBmpFor = null
         buildGround()   // repaint the ground with the true roads
         miniReady = false   // and the minimap, which cached the placeholder before the roads arrived
       }
@@ -12296,9 +12404,9 @@ function _onState(s, worldId, local) {
     // §6m-viii: the eel and the deep fish are raw food too, and this only
     // ever looked for the shallow catch, so a fisher stood at a fire with a
     // pack of eels and was told they had cooked everything they had.
-    const i = me.inventory.findIndex(sl => sl && isCookedW(sl.item))
-    const fire = besideFire(me, s)
-    if (i === -1) { intent = null; feed("You've cooked everything you had.") }
+    const i = me.inventory.findIndex(sl => sl && (intent.pans ? isRawFoodW : isCookedW)(sl.item))
+    const fire = intent.pans ? besidePans(me, s) : besideFire(me, s)
+    if (i === -1) { feed(intent.pans ? 'Everything you caught is in salt.' : "You've cooked everything you had."); intent = null }
     else if (!fire) { intent = null }
     else send({ do: 'cook', slot: i })
   }
@@ -12699,7 +12807,7 @@ function _onState(s, worldId, local) {
     if (pendingLight) {
       pendingLight.tries = (pendingLight.tries ?? 0) + 1
       if (me.skills.woodcraft > old.skills.woodcraft) pendingLight = null
-      else if (intent || pendingLight.tries > 6 || me.inventory[pendingLight.slot]?.item !== 'logs') {
+      else if (intent || pendingLight.tries > 6 || !WOODS.has(me.inventory[pendingLight.slot]?.item)) {
         if (pendingLight.tries > 6) feed('The wood is stubborn here. Perhaps another spot.')
         pendingLight = null
       } else if (s.tick > pendingLight.tick) {
@@ -22459,7 +22567,7 @@ function panel(s) {
   sellBar.innerHTML = !nearStore ? '' : (!myHaul
     ? '<div style="color:var(--gold);font-size:11px;margin:4px 0 2px">THE COUNTER:</div>'
       + '<div style="color:#a89a7c;font-size:10px;margin:0 0 3px">Seal a consignment and the road '
-      + 'is committed: you cannot bank it, you cannot recall, and anyone else carrying one may strike you.</div>'
+      + 'is committed: you cannot bank it, and anyone else carrying one may strike you.</div>'
       + ((me.inventory ?? []).some(Boolean)
         // The whole pack was the only offer, so a citizen with eight logs and
         // the bow they came with sealed the bow too, and goods discharged are gone.
@@ -22571,7 +22679,7 @@ function panel(s) {
               ? '<br><span style="color:#8ce08c">You are beside it.</span>':
               '<br><span style="color:#a89a7c;font-size:10px">' + d9 + ' tiles ' + bear9
                 + ', stand directly beside that counter (not on it, not corner-on).</span>'))
-      + '<br><span style="color:#a89a7c;font-size:10px">No bank, no recall. Anyone else carrying may strike you.</span>'
+      + '<br><span style="color:#a89a7c;font-size:10px">No bank. Anyone else carrying may strike you.</span>'
   }
   document.getElementById('status').textContent =
     me.action ? (WHAT_DOING[me.action.type] ?? 'busy') : stoodDown() ? 'stood down for today'
@@ -24005,12 +24113,38 @@ const spellCost = (sp) => (sp.sigils > 0
   : 'the thing itself')
 // Casting it. One place, so the book and the world press cannot drift into
 // sending two different things.
+// WHAT STOPS A SPELL THIS INTERVAL. The book tests what the caster has; the
+// world also refuses a cast made too soon, on somebody already under it, or on
+// a citizen who may not be struck here, and every one of those was answered
+// with "You cast". Each is told to the caster now instead.
+const SPELL_LAST = { mend: 'lastMend', taking: 'lastTaking', waking: 'lastWaking' }
+function spellRefused(sp, targetId, t, me) {
+  const tick = world?.tick ?? 0, on = (until) => (until ?? 0) > tick
+  if (sp.every && tick - (me[SPELL_LAST[sp.v]] ?? -sp.every) < sp.every)
+    return 'It is too soon for ' + sp.name + ' again. Give it a moment.'
+  if (sp.v === 'still' && on(me.stillCdUntil)) return 'It is too soon for the stilling again. Give it a moment.'
+  const whole = (q) => q.hp >= maxHpOf(q)
+  if ((sp.v === 'mend' || sp.v === 'taking') && whole(me)) return 'You are not hurt. There is nothing to mend.'
+  if (sp.on === 'self' || !t) return null
+  const citizen = world?.players?.[targetId], who = citizen ? callName(t, targetId) : 'It'
+  if (sp.v === 'mendp') return on(t.witheredUntil) ? 'Nothing will heal ' + who + ' while the withering holds.'
+    : whole(t) ? who + ' is not hurt. There is nothing to mend.' : null
+  if (sp.v === 'still') return on(t.stillImmuneUntil) ? who + ' was stilled a moment ago, and cannot be again so soon.'
+    : citizen && !isAwake(t, tick) ? who + ' is asleep.' : null
+  if (sp.on !== 'any') return null
+  if (citizen && !mayStrikeC(me, t)) return 'You may not strike a citizen here.'
+  if (sp.v === 'rot' && on(t.rottingUntil)) return 'The rot is in ' + (citizen ? who : 'it') + ' already.'
+  if (sp.v === 'withering' && on(t.witheredUntil)) return 'The withering is on ' + (citizen ? who : 'it') + ' already.'
+  return null
+}
 function speakAt(sp, targetId, t, me) {
   const d = t ? Math.max(Math.abs(me.x - t.x), Math.abs(me.y - t.y)) : 0
   if (sp.reach && d > sp.reach) {
     feed('They are too far off for ' + sp.name + '.')
     return
   }
+  const no = spellRefused(sp, targetId, t, me)
+  if (no) { feed(no); return }
   // a spell that lands on you goes out as a `cast`, which is the engine's own
   // shape for it: one spell, named, with no target
   if (sp.on === 'self') {
@@ -24299,11 +24433,10 @@ function lookAtCitizen(pid, p) {
 function oathOpts(me) {
   if (!me || typeof me.calling === 'string') return []
   const ready = []
-  const near = []
   for (const [skill, callings] of Object.entries(CALLINGS_OF)) {
     const lv = XP_TO_LVL(me.skills?.[skill] ?? 0)
     if (lv < SWEAR_LEVEL) continue
-    for (const c of callings) (ready.length < 8 ? ready : near).push({ c, skill, lv })
+    for (const c of callings) ready.push({ c, skill })
   }
   if (!ready.length) return []
   const walked = me.walked?.length ?? 0
@@ -24313,13 +24446,18 @@ function oathOpts(me) {
       + 'have walked ' + walked + '.') }]
   return [{
     label: 'swear a calling',
-    act: () => chooseAction([
-      { head: 'said once, and never again' },
-      ...ready.map(({ c, skill }) => ({ label: 'swear ' + say1(c) + ', on your ' + skill,
-        act: () => swearIt(c) })),
-      { label: 'not yet', act: () => feed('Your own trade loses its ceiling when you swear, '
-        + 'and every other trade stops at ' + CAP_OTHER + ' for the rest of your life.') },
-    ]),
+    act: () => {
+      const row = ({ c, skill }) => ({ label: 'swear ' + say1(c) + ', on your ' + skill, act: () => swearIt(c) })
+      const notYet = { label: 'not yet', act: () => feed('Your own trade loses its ceiling when you swear, '
+        + 'and every other trade stops at ' + CAP_OTHER + ' for the rest of your life.') }
+      const crafts = [...new Set(ready.map((r) => r.skill))]
+      // this stopped at the first eight, so a citizen good at everything was
+      // never offered fighter, archer or sorcerer. A long list goes by trade.
+      chooseAction([{ head: 'said once, and never again' },
+        ...(ready.length <= 8 ? ready.map(row) : crafts.map((k) => ({ label: 'on your ' + k,
+          act: () => chooseAction([{ head: 'on your ' + k }, ...ready.filter((r) => r.skill === k).map(row), notYet]) }))),
+        notYet])
+    },
   }]
 }
 // §5w: AN ATTESTED SWEARING, where there is somebody to attest it. Said in one
@@ -24538,6 +24676,26 @@ function lookAtItem(item) {
 // Found by pressing every item in the pack rather than by reading the source:
 // see check-window-reach.mjs.
 const lvlOf = (skill) => XP_TO_LVL(world?.players?.[myId]?.skills?.[skill] ?? 0)
+const canHold = (item) => Object.entries(wieldReq(item)).every(([sk, n]) => lvlOf(sk) >= n)
+// WHAT THE WORLD ASKS OF WHERE YOU STAND AND WHAT YOU CARRY, asked here before
+// the window says a deed is done. Every one of these was a deed announced and
+// then refused in silence.
+const besideA = (me, type) => Object.values(world.nodes).some((n) => n.type === type
+  && Math.abs(me.x - n.x) + Math.abs(me.y - n.y) === 1)
+const tileTaken = (me) => Object.values(world.nodes).some((n) => n.x === me.x && n.y === me.y)
+const TILE_TAKEN = 'Something already stands on this tile. Step off it first.'
+const carries = (me, item) => me.inventory.reduce((t, sl) => t + (sl?.item === item ? (sl.qty ?? 1) : 0), 0)
+const roomIn = (me, item, n = 1) => {
+  const free = me.inventory.filter((sl) => !sl).length
+  return STACKABLE.has(item) ? free > 0 || carries(me, item) > 0 : free >= n
+}
+// the first piece of wood in the pack, plain logs before the better kinds
+const woodSlot = (me) => { for (const w of WOODS) { const k = me.inventory.findIndex((sl) => sl?.item === w); if (k !== -1) return k } return -1 }
+// a stall lines a road, or stands in a market square (engine stallGroundOk)
+const stallGround = (x, y) => groundToldAt(x, y) === 'plaza' || (!onRoad4(x, y)
+  && (onRoad4(x + 1, y) || onRoad4(x - 1, y) || onRoad4(x, y + 1) || onRoad4(x, y - 1)))
+// the two things no bank will hold: the dragonbow, and a hood
+const vaultTakes = (item) => item !== 'dragonbow' && !item.startsWith('hood:')
 // §7ek: ONE LIST FOR THE PACK, AND THE RIGHT BUTTON IS WHAT OPENS IT.
 //
 // The pack had it the wrong way round. A LEFT click built a menu -- for logs,
@@ -24570,7 +24728,7 @@ function invOptions(i) {
     feed('You drop the ' + name + '.') } }
   const nearVault = Object.values(world.nodes).some(n => n.type === 'vault'
     && Math.abs(meNow.x - n.x) + Math.abs(meNow.y - n.y) === 1)
-  const bankOpt = nearVault ? [{ label: 'deposit in the vault', act: () => {
+  const bankOpt = nearVault && vaultTakes(it.item) && !meNow.consignment ? [{ label: 'deposit in the vault', act: () => {
     send({ do: 'deposit', slot: +i }); feed('You deposit the ' + name + '.') } }] : []
   // TRANSMUTE: any priced good, where and with what the world allows it. The
   // question is whether a thing HAS a price, not what that price comes to: an
@@ -24609,6 +24767,7 @@ function invOptions(i) {
       { label: 'look at the chart', act: () => feed('A surveyed chart. Worth something to somebody who '
         + 'would rather not walk it themselves.' + (master ? '' : ' Wayfaring 90 draws one up as a charter.')) },
       ...(master ? [{ label: 'draw it up as a charter (for the boat to the Lists)', act: () => {
+        if (!roomIn(meNow, 'charter')) { feed('Your pack is full, and the charter needs a place in it.'); return }
         send({ do: 'charter', slot: Number(i) })
         feed('You draw the crossing up. Somebody may sail who could not, and pay you for it.') } }] : []),
       ...tail,
@@ -24638,13 +24797,15 @@ function invOptions(i) {
 
   if (it.item === 'quick-stone') {
     const count = (meNow.inventory ?? []).filter(sl => sl?.item === 'quick-stone').length
-    const invoke = { label: 'press the stones into a sigil (' + count + '/3)', act: () => {
+    const atAltar = besideA(meNow, 'altar')
+    const invoke = { label: 'press the stones into a sigil (' + count + '/3)', dim: !atAltar, act: () => {
+      if (!atAltar) { feed('Stones are pressed together at an altar. Stand beside one.'); return }
       if (count < 3) { feed('Three stones make a sigil. You carry ' + count + '.'); return }
       send({ do: 'invoke' })
       feed('You press the stones together. They remember being one.') } }
     const say = { label: 'look at the magic stone', act: () => feed('A stone with the quick in it. '
-      + 'Three pressed together make a sigil. You carry ' + count + '.') }
-    return { name, opts: count >= 3 ? [invoke, say, ...tail] : [say, invoke, ...tail] }
+      + 'Three pressed together at an altar make a sigil. You carry ' + count + '.') }
+    return { name, opts: count >= 3 && atAltar ? [invoke, say, ...tail] : [say, invoke, ...tail] }
   }
 
   if (it.item === 'sigil') {
@@ -24675,18 +24836,19 @@ function invOptions(i) {
     const have = (meNow.inventory ?? []).filter(x => x?.item === 'dragon-bones').length
     const bark = (meNow.inventory ?? []).filter(x => x?.item === 'ironbark').length
     const fl = lvlOf('woodcraft')
-    const canHaft = have >= 2 && bark >= 1 && fl >= 55
+    const atAnvil = besideA(meNow, 'anvil')
+    const canHaft = have >= 2 && bark >= 1 && fl >= 55 && atAnvil
     return { name, opts: [
       { label: 'look at the dragon bones', act: () => feed('Five hundred at a counter, and a keeper who does not '
         + 'know what else they are for. Laid in an ossuary they are mourning. Hafted they are a spear '
         + 'that grows as you fail, and prayer will not save a thing that breaks in your hand.') },
       ...(besideOssuary(meNow) ? [{ label: 'lay them to rest', act: () => buryFrom(i, 'dragon') }] : []),
       { label: canHaft ? 'haft a BONE SPEAR (2 bones + 1 ironbark)':
-                       'haft a bone spear, ' + (fl < 55 ? 'fletching 55 (you have ' + fl + ')':
+                       'haft a bone spear, ' + (fl < 55 ? 'woodcraft 55 (you have ' + fl + ')':
                          have < 2 ? 'you have ' + have + ' of 2 bones':
-                         'you need an ironbark haft'),
+                         bark < 1 ? 'you need an ironbark haft' : 'at an anvil'), dim: !canHaft,
         act: () => {
-          if (!canHaft) { feed('Not yet. A bone spear is two dragon-bones, an ironbark haft and fletching 55.'); return }
+          if (!canHaft) { feed('Not yet. A bone spear is two dragon bones and an ironbark haft, put together at an anvil by somebody with woodcraft 55.'); return }
           send({ do: 'smith', recipe: 'bone-spear' })
           feed('You lash the rib to the haft. It is nothing at all until you are nearly dead, '
              + 'and then it is the largest blow in the world. It will snap, and there is no mending it.') } },
@@ -24699,7 +24861,8 @@ function invOptions(i) {
     const sp = (meNow.inventory ?? []).filter(x => x?.item === 'lamprey-spit').length
     const st = (meNow.inventory ?? []).filter(x => x?.item === 'steel').length
     const sm = lvlOf('earthcraft')
-    const canMake = sp >= 2 && st >= 1 && sm >= 40
+    const atAnvil = besideA(meNow, 'anvil')
+    const canMake = sp >= 2 && st >= 1 && sm >= 40 && atAnvil
     // §7ep-iv: AND IT DOES NOT ANNOUNCE THE END OF THE WORLD FROM A LOCAL
     // READING. This counted the lampreys in `world.mobs` and said "the meres
     // are empty. Every barb that will ever exist already exists" whenever that
@@ -24733,9 +24896,10 @@ function invOptions(i) {
     return { name, opts: [
       { label: canMake ? 'set a BARB (2 spit + 1 steel)':
                        'set a barb, ' + (sm < 40 ? 'earthcraft 40 (you have ' + sm + ')':
-                         sp < 2 ? 'you have ' + sp + ' of 2 spit' : 'you need a bar of steel'),
+                         sp < 2 ? 'you have ' + sp + ' of 2 spit' : st < 1 ? 'you need a bar of steel' : 'at an anvil'),
+        dim: !canMake,
         act: () => {
-          if (!canMake) { feed('A barb is two measures of spit, one bar of steel and earthcraft 40.'); return }
+          if (!canMake) { feed('A barb is two measures of spit and one bar of steel, set at an anvil by somebody with earthcraft 40.'); return }
           send({ do: 'smith', recipe: 'barb' })
           feed('You work the spit into the ring. It bites all round: every beast within reach, '
              + 'one swing. Worthless in a duel; the only answer anybody has to a crowd.') } },
@@ -24754,20 +24918,14 @@ function invOptions(i) {
   ] }
 
   if (it.item === 'logs') {
-    const wt = world?.genesis?.watch
-    const logs = (meNow.inventory ?? []).filter(sl => sl?.item === 'logs').length
-    const owned = Object.values(world?.nodes ?? {}).filter(n => n.type === 'watchfire' && n.by === myId).length
-    const canWatch = wt && lvlOf('woodcraft') >= wt.level && logs >= wt.kindleLogs && owned < wt.maxOwned
     const opts = [
       look,
       { label: 'light a fire', act: () => {
+        if (tileTaken(meNow)) { feed(TILE_TAKEN); return }
         intent = null // stop walking: the retry loop yields to intents, and a lingering walk was eating the flint
         send({ do: 'light', slot: +i }); feed('You strike at the kindling\u2026')
         pendingLight = { slot: +i, tick: world?.tick ?? 0 } } },
-      ...(canWatch ? [{ label: 'kindle a watchfire (' + wt.kindleLogs + ' logs)', act: () => {
-        send({ do: 'kindle' }); feed('You build the wood high and set it alight. The country will see this.')
-        tone(140, 0.5, { type: 'sawtooth', vol: 0.05 }); tone(220, 0.6, { type: 'sine', vol: 0.04, at: 0.12 })
-      } }] : []),
+      ...watchLine(meNow),
       ...fletchLine(i, it.item, meNow),
     ]
     // §7ek: AND A WILLOW BUCK, which was the one deed in the rules this
@@ -24778,7 +24936,7 @@ function invOptions(i) {
       const sc = lvlOf('shorecraft')
       const allowed = bucksAllowedW(sc)
       const out = Object.values(world?.nodes ?? {})
-        .filter((nn) => nn.type === 'eel-buck' && nn.by === myId).length
+        .filter((nn) => nn.type === 'eel-buck' && nn.setBy === myId).length
       const wet = nextToWater(meNow.x, meNow.y)
       const onNode = Object.values(world?.nodes ?? {})
         .some((nn) => nn.x === meNow.x && nn.y === meNow.y)
@@ -24798,31 +24956,6 @@ function invOptions(i) {
             : onNode ? 'Something already stands on this tile.'
             : 'A buck is set in a run. Stand beside water.') })
     }
-    // §6al: raising a stall, asked of the timber it is made of.
-    //
-    // §7ek: AND THERE WERE TWO OF THESE AND ONLY ONE WAS FIXED. The stall
-    // option was found once already counting sixteen `logs` and eight `ore`
-    // against an engine that asks for ten PLANKS and two IRON-ORE, and
-    // printing a third pair of numbers on the button. This is the other copy,
-    // word for word, with the same three disagreeing answers: it offered the
-    // deed to citizens who could not do it and hid it from the ones who
-    // could, and the thing it counted -- plain `ore` -- is a word this
-    // founding does not mine at all.
-    //
-    // Both read the pillar's numbers now, and neither prints its own.
-    const planks2 = (meNow.inventory ?? []).reduce((a9, x) =>
-      a9 + (x && x.item === 'planks' ? (x.qty ?? 1) : 0), 0)
-    const iron2 = (meNow.inventory ?? []).reduce((a9, x) =>
-      a9 + (x && x.item === 'iron-ore' ? (x.qty ?? 1) : 0), 0)
-    const already = Object.values(world.nodes).some(n => n.type === 'market' && n.by === myId)
-    const cost2 = MARKET_PLANKS + ' planks and ' + MARKET_ORE + ' iron ore'
-    if (already) opts.push({ label: 'raise a stall (you have one)', act: () => feed('One stall to a citizen.') })
-    else if (planks2 < MARKET_PLANKS || iron2 < MARKET_ORE)
-      opts.push({ label: 'raise a stall (' + cost2 + ')',
-                  act: () => feed('A stall wants ' + cost2 + '. You have '
-                    + planks2 + ' planks and ' + iron2 + ' iron-ore.') })
-    else opts.push({ label: 'raise a stall here (' + cost2 + ')', act: () => { send({ do: 'raise_market' })
-      feed('You begin raising a stall. Do not move.') } })
     return { name, opts: [...opts, ...tail] }
   }
 
@@ -24892,13 +25025,48 @@ function invOptions(i) {
   // the better woods burn and are shaped as plain logs are
   const wood = WOODS.has(it.item) ? [
     { label: 'light a fire', act: () => {
+      if (tileTaken(meNow)) { feed(TILE_TAKEN); return }
       intent = null
       send({ do: 'light', slot: +i }); feed('You strike at the kindling\u2026')
       pendingLight = { slot: +i, tick: world?.tick ?? 0 } } },
+    ...watchLine(meNow),
     ...fletchLine(i, it.item, meNow),
   ] : []
+  if (it.item === 'planks') wood.push(...stallLine(meNow))
   return { name, opts: nearVault ? [...bankOpt, look, ...wood, ...alchOpt, drop]
                                  : [look, ...wood, ...alchOpt, drop] }
+}
+// A WATCHFIRE IS KINDLED FROM ANY WOOD, as every fire is. It was offered on
+// plain logs alone and counted nothing else.
+function watchLine(me) {
+  const wt = world?.genesis?.watch
+  if (!wt || lvlOf('woodcraft') < wt.level) return []
+  const wood = [...WOODS].reduce((t, w) => t + carries(me, w), 0)
+  const owned = Object.values(world.nodes).filter((n) => n.type === 'watchfire' && n.by === myId).length
+  if (wood < wt.kindleLogs || owned >= wt.maxOwned) return []
+  return [{ label: 'kindle a watchfire (' + wt.kindleLogs + ' logs)', act: () => {
+    if (tileTaken(me)) { feed(TILE_TAKEN); return }
+    send({ do: 'kindle' }); feed('You build the wood high and set it alight. The country will see this.')
+    tone(140, 0.5, { type: 'sawtooth', vol: 0.05 }); tone(220, 0.6, { type: 'sine', vol: 0.04, at: 0.12 })
+  } }]
+}
+// §6al: RAISING A STALL, ASKED OF THE PLANKS IT IS MADE OF.
+//
+// It was asked of a log, so a citizen carrying exactly what a stall costs and
+// no log never saw it. The numbers are the pillar's, and so is the ground: a
+// stall lines a road or stands in a market square, and nowhere else.
+function stallLine(me) {
+  const planks = carries(me, 'planks'), iron = carries(me, 'iron-ore')
+  const cost = MARKET_PLANKS + ' planks and ' + MARKET_ORE + ' iron ore'
+  const mine = Object.values(world.nodes).filter((n) => n.type === 'market' && n.by === myId).length
+  const why = mine >= MARKET_OWNED ? 'One stall to a citizen, and you have yours.'
+    : planks < MARKET_PLANKS || iron < MARKET_ORE
+      ? 'A stall wants ' + cost + '. You have ' + planks + ' and ' + iron + '.'
+    : !stallGround(me.x, me.y) ? 'A stall stands at the side of a road, or in a market square.'
+    : tileTaken(me) ? TILE_TAKEN : null
+  return [{ label: 'raise a stall here (' + cost + ')', dim: !!why, act: () => {
+    if (why) { feed(why); return }
+    send({ do: 'raise_market' }); feed('You begin raising a stall. Do not move.') } }]
 }
 // WHAT A PIECE OF WOOD CAN BE SHAPED INTO, as one line that opens a list.
 //
@@ -24957,6 +25125,12 @@ function handsBarred(p, item) {
 }
 function wieldFrom(i, it) {
   const meW = world?.players?.[myId]
+  const short = Object.entries(wieldReq(it.item)).filter(([sk, n]) => lvlOf(sk) < n)
+  if (short.length) {
+    feed('The ' + say1(it.item) + ' wants ' + short.map(([sk, n]) => sk + ' ' + n).join(' and ')
+      + '. You have ' + short.map(([sk]) => lvlOf(sk)).join(' and ') + '.')
+    return false
+  }
   const bar = handsBarred(meW, it.item)
   const inTheWay = bar ? [bar] : []
   if (inTheWay.length) {
@@ -24964,7 +25138,7 @@ function wieldFrom(i, it) {
     if (free < inTheWay.length) {
       feed('Your hands are full and so is your pack: there is no room to set down the '
         + say1(meW.equipment[bar].item) + ' first.')
-      return
+      return false
     }
     // §6bz: TWO INPUTS MEANS TWO INTERVALS.
     //
@@ -24980,9 +25154,10 @@ function wieldFrom(i, it) {
       feed('You lower the ' + say1(meW.equipment[gear]?.item ?? gear) + '.')
     }
     pendingWield = { slot: +i, item: it.item }
-    return
+    return true
   }
   send({ do: 'wield', slot: +i }); feed('You ' + wearWord(it.item) + ' the ' + say1(it.item) + '.')
+  return true
 }
 // §7ek: and the two buttons. A left click does the first thing on the list; a
 // right click shows the list, headed with what you are holding.
@@ -25186,7 +25361,7 @@ const ONE_ACTION = {
   // the counter, the bank and the stalls: a right click did the left click
   // instead of offering it, so there was no way to walk up without opening
   // the ledger. Each still opens its own full menu once you are there.
-  vault: 'use the bank', stall: 'see what is for sale', store: 'use the counter', market: 'go to the stall',
+  vault: 'use the bank', stall: 'see what is for sale', store: 'use the counter',
   signpost: 'read', palisade: 'look', wall: 'look',
   // §7ek: AND THE TWENTY-ONE THINGS A CITIZEN SPENDS MOST OF THEIR LIFE ON.
   //
@@ -25210,7 +25385,7 @@ const ONE_ACTION = {
   'heartwood-tree': 'chop', 'gallows-oak': 'chop',
   rock: 'mine', 'iron-rock': 'mine', 'coal-rock': 'mine',
   'gold-rock': 'mine', 'quick-rock': 'mine', 'mother-lode': 'mine',
-  'brimstone-vent': 'cut', 'muck-heap': 'dig', 'salt-pan': 'rake',
+  'brimstone-vent': 'cut', 'muck-heap': 'dig', 'salt-pan': 'salt your catch',
   'fishing-spot': 'fish', 'eel-spot': 'fish', 'deep-fish-spot': 'fish',
   'gibbet-shoal': 'fish',
   // and the things that are scenery and nothing else. They had no verb
@@ -25234,6 +25409,21 @@ const SCENERY = {
   railing: 'An iron railing. Whatever stands behind it is meant to stay behind it.',
   banner: 'A banner on a pole, in the colours of the town.',
   span: 'The span, finished. You cross it by walking.',
+}
+
+// THE FIRST PLANK IS LAID FROM UNDER YOUR OWN FEET, and a press on your own
+// feet finds you before it finds the ground, so it was offered to nobody. It
+// is on your own menu while you stand there. So is anything the world lets you
+// use from the tile it stands on: a fire you lit is under you when it catches.
+const UNDERFOOT = new Set(['fire', 'watchfire', 'spanwork', 'market'])
+function spanFirst(me) {
+  const site = spanSiteAt4(me.x, me.y)
+  if (!site || Object.values(world.nodes).some((q) => q.x === me.x && q.y === me.y)) return []
+  const planks = me.inventory.some((sl) => sl?.item === 'planks')
+  return [{ label: 'lay the first plank of ' + site.name, dim: !planks, act: () => {
+    if (!planks) { feed('You are standing on ' + site.name + ' with no planks. It begins with one.'); return }
+    send({ do: 'found', x: me.x, y: me.y })
+    feed('You lay the first plank. The work is begun, and nothing takes it back down.') } }]
 }
 
 function worldPress(e, asLeft) {
@@ -25286,7 +25476,7 @@ function worldPress(e, asLeft) {
   // made one row of a list look different from the other five and gave the
   // panel two jobs. Every other word is spoken at its target, so this one is
   // too, and the target is where you are standing.
-  if (!best) {
+  if (!best && !_onlyNode) {
     const meSelf = world.players[myId]
     const oS = prevState?.players?.[myId]
     const sxS = lerpPos(oS, meSelf, tc)
@@ -25355,14 +25545,21 @@ function worldPress(e, asLeft) {
     // chosen: there is nothing to aim, so there is nothing to click
     flashClick(meSelf.x, meSelf.y, mine9.length > 0)
     const takeIt = ([gid, g3]) => takeGround(gid, g3)
+    const begin = spanFirst(meSelf)
+    const under = Object.entries(world.nodes)
+      .find(([, n]) => n.x === meSelf.x && n.y === meSelf.y && UNDERFOOT.has(n.type))
     if (!rightPress) {
       if (mine9.length > 1) { openLoot(meSelf.x, meSelf.y); return }
       if (mine9.length) { takeIt(mine9[0]); return }
+      if (begin.length) { chooseAction(begin); return }
+      if (under) { pressNodeNow(under[0]); return }
       lookAtCitizen(myId, meSelf); return
     }
     chooseAction([
       ...(mine9.length > 1 ? [{ label: 'search ' + bundleThe(mine9), act: () => openLoot(meSelf.x, meSelf.y) }]
         : mine9.map((row) => ({ label: 'take the ' + say1(row[1].item), act: () => takeIt(row) }))),
+      ...begin,
+      ...(under ? [{ label: 'use the ' + say1(under[1].type) + ' at your feet', act: () => pressNodeNow(under[0]) }] : []),
       // §7ek: and the way OUT of a follow, where you can find it. "fall out"
       // is on the menu of whoever you are following, which means finding
       // them first -- and they are walking away from you, which is why you
@@ -25601,19 +25798,12 @@ function worldPress(e, asLeft) {
     const site = spanSiteAt4(x, y)
     if (site && !Object.values(world.nodes).some((q) => q.x === x && q.y === y)) {
       const onIt = me.x === x && me.y === y
-      const planks = me.inventory.filter((sl) => sl?.item === 'planks').length
       if (!onIt) {
         intent = { kind: 'walk', x, y }
         feed(site.name + '. The narrows. A span begins with somebody standing in the water.')
         return
       }
-      if (!planks) { feed('You are standing on ' + site.name + ' with no planks. It begins with one.'); return }
-      chooseAction([
-        { label: 'lay the first plank of ' + site.name,
-          act: () => { send({ do: 'found', x, y })
-            feed('You lay the first plank. The work is begun, and nothing takes it back down.') } },
-        { label: 'not yet', act: () => {} },
-      ])
+      chooseAction(spanFirst(me))
       return
     }
   }
@@ -25855,7 +26045,7 @@ function worldPress(e, asLeft) {
           && ['logs', 'oak-logs', 'ironbark', 'heartwood'].includes(sl.item))
         if (planksT < TOLL_PLANKS) {
           feed(hasTimber
-            ? 'The keeper looks at what you are carrying and shakes his head. A deck is sawn boards.':
+            ? 'The keeper looks at what you are carrying and will not take it. A deck is sawn boards.':
             'The keeper wants planks for the deck. You have none.')
           return
         }
@@ -26056,9 +26246,9 @@ function worldPress(e, asLeft) {
         tone(52, 1.4, { type: 'sine', vol: 0.04, at: 0.2 })
         feed(onBarrow
           ? 'You close the barrow-work. The waking, the rot and the taking are gone; '
-            + 'the stilling, the mending, the sealing, the alching and the recall come back.':
-          'You turn to the barrow-work. The stilling, the mending, the sealing, the alching '
-            + 'and the recall are closed to you. What is left will not refuse a fight.')
+            + 'the stilling, the mending, the sealing and the rest come back.':
+          'You turn to the barrow-work. The stilling, the mending, the sealing and the rest '
+            + 'are closed to you. What is left will not refuse a fight.')
         flashClick(n.x, n.y, false)
       }
       // ---- §7f-iii: THE PLACES THE EIGHT DEEDS ARE DONE ----
@@ -26076,7 +26266,13 @@ function worldPress(e, asLeft) {
         const stones = me.inventory.filter((sl) => sl?.item === 'quick-stone').length
         const slot = me.inventory.findIndex((sl) => sl?.item === 'quick-stone')
         if (stones < 5) {
-          feed('The beam wants five quick-stone at a time. You have ' + stones + '.')
+          feed('The beam wants five magic stones at a time. You have ' + stones + '.')
+          flashClick(n.x, n.y, false); return
+        }
+        const shortS = Object.entries(smithReq('quick-grit')).filter(([sk, lv]) => lvlOf(sk) < lv)
+        if (shortS.length) {
+          feed('The crushing floor wants ' + shortS.map(([sk, lv]) => sk + ' ' + lv).join(' and ')
+            + '. You have ' + shortS.map(([sk]) => lvlOf(sk)).join(' and ') + '.')
           flashClick(n.x, n.y, false); return
         }
         send({ do: 'stamp', slot })
@@ -26151,6 +26347,7 @@ function worldPress(e, asLeft) {
           const told = !!(FERRY_PAIR_W && LISTS_FERRY_W)
           const far = told ? FERRY_PAIR_W[id] : null
           const toLists = told && (far === LISTS_FERRY_W || id === LISTS_FERRY_W)
+          if (told && !far) return 'No boat runs from this quay.'
           if (far && !world.nodes?.[far]) return 'There is no quay at the other end.'
           if (toLists) {
             const worn = ['head', 'body', 'legs', 'offhand']
@@ -26179,7 +26376,7 @@ function worldPress(e, asLeft) {
         // §14d: the pool only rises. `perLay` is the rate, and the window
         // offers the whole of it or one, because those are the two things
         // anybody means.
-        if (!adj(n)) { intent = { kind: 'use', id }
+        if (!adj(n) && !(me.x === n.x && me.y === n.y)) { intent = { kind: 'use', id }
           feed('The span, unbuilt: a pool of planks standing in the water.'); return }
         const planks = me.inventory.filter((sl) => sl?.item === 'planks').length
         const rate = Math.min(planks, PER_LAY)
@@ -26187,9 +26384,9 @@ function worldPress(e, asLeft) {
           ...(planks
             ? [{ label: 'lay ' + rate + ' plank' + (rate === 1 ? '' : 's'),
                 act: () => { send({ do: 'lay', nodeId: id, n: rate })
-                  feed('You vault ' + rate + ' onto the work. Nothing takes them off it again.') } }]
+                  feed('You lay ' + rate + ' onto the work. Nothing takes them off it again.') } }]
             : [{ label: 'lay planks', dim: true, act: () => feed('The work wants planks and you have '
-                + 'none. A plank banked is a plank kept.') }]),
+                + 'none. What is laid stays laid.') }]),
           ...(rate > 1 ? [{ label: 'lay one', act: () => { send({ do: 'lay', nodeId: id, n: 1 })
               feed('One plank onto the work.') } }] : []),
           { label: 'look at the work', act: () => lookAtNode(n) },
@@ -26256,18 +26453,18 @@ function worldPress(e, asLeft) {
         // meets most. With nothing to burn at all it fed one sentence and
         // offered nothing.
         if (rightPress) {
-          const haveR = (it) => (meF.inventory || [])
-            .reduce((t, sl) => t + (sl?.item === it ? (sl.qty ?? 1) : 0), 0)
           const smeltsR = [...SMELTED].filter((r) => FORGE[r])
-          const canR = smeltsR.filter((r) => Object.entries(FORGE[r])
-            .every(([it, q]) => haveR(it) >= q))
+          const canR = smeltsR.filter((r) => canSmelt(meF, r))
+          const lackR = smeltsR.filter((r) => forgeBlockers(meF, r).every((b) => b.kind === 'skill') && !canSmelt(meF, r))
           chooseAction([
             ...(lit
               ? canR.map((r) => ({ label: 'smelt ' + say1(r),
                   act: () => { send({ do: 'smelt', recipe: r }); feed('The fire takes it.')
                     flashClick(n.x, n.y, false) } }))
               : []),
-            ...(lit && !canR.length
+            ...(lit ? lackR.map((r) => ({ label: 'smelt ' + say1(r), dim: true,
+                act: () => feed(smeltShort(meF, r)) })) : []),
+            ...(lit && !canR.length && !lackR.length
               ? [{ label: 'smelt', dim: true, act: () => feed('The fire is in, and you carry nothing '
                   + 'it can run down.') }] : []),
             ...(ci !== -1
@@ -26319,11 +26516,11 @@ function worldPress(e, asLeft) {
         const SMELTS = [...SMELTED]
           .filter((r) => FORGE[r])
           .map((r) => ({ r, needs: FORGE[r], says: SAYS[r] ?? 'It runs.' }))
-        const can = SMELTS.filter((sm) =>
-          Object.entries(sm.needs).every(([it, q]) => have(it) >= q))
+        const can = SMELTS.filter((sm) => canSmelt(meF, sm.r))
+        const lackL = SMELTS.find((sm) => forgeBlockers(meF, sm.r).every((b) => b.kind === 'skill'))
         if (can.length > 1) {
           chooseAction([
-            ...can.map((sm) => ({ label: 'smelt ' + sm.r,
+            ...can.map((sm) => ({ label: 'smelt ' + say1(sm.r),
               act: () => { send({ do: 'smelt', recipe: sm.r }); feed(sm.says); flashClick(n.x, n.y, false) } })),
             ...(ci !== -1 ? [{ label: 'feed the fire',
               act: () => { send({ do: 'stoke', nodeId: id, slot: ci }); feed('You feed the fire.') } }] : []),
@@ -26331,6 +26528,7 @@ function worldPress(e, asLeft) {
           return
         }
         if (can.length === 1) { send({ do: 'smelt', recipe: can[0].r }); feed(can[0].says) }
+        else if (lackL) feed(smeltShort(meF, lackL.r))
         else if (ci !== -1) { send({ do: 'stoke', nodeId: id, slot: ci }); feed('You feed the fire.') }
         else {
           // §7cx: AND SAY THAT IT IS A JOB TWO PEOPLE DO.
@@ -26352,13 +26550,13 @@ function worldPress(e, asLeft) {
           const grit = have('quick-grit'), stones = have('quick-stone')
           const needGrit = FORGE['quick-ingot']?.['quick-grit'] ?? 8
           const sorc = XP_TO_LVL(meF.skills?.sorcery ?? 0)
-          const wantsSorc = FORGE_REQ['quick-ingot']?.sorcery ?? 0
+          const wantsSorc = smithReq('quick-ingot').sorcery ?? 0
           if (grit >= needGrit && (sm < 45 || sorc < wantsSorc))
             feed('You have the grit and not the craft: an ingot wants earthcraft 45 and '
               + 'sorcery ' + wantsSorc + ', and you have ' + sm + ' and ' + sorc + '. '
               + 'Somebody standing at this fire could smelt them for you.')
           else if (sm >= 45 && grit < needGrit && stones > 0)
-            feed('Quick-stone, not grit. The crushing floor turns one stone into one measure, '
+            feed('You have the stone and not the grit. The crushing floor turns five stones into one measure, '
               + 'and ' + needGrit + ' measures make an ingot.')
           else if (sm >= 45 && grit < needGrit)
             feed('You could work this fire and have nothing to put in it. ' + needGrit
@@ -26381,11 +26579,12 @@ function worldPress(e, asLeft) {
         // "Bring logs." tells a citizen what is missing and not why they would
         // want to: planks are the toll on the Millbrook bridge, and the stall,
         // and the brewpot, and nothing else in the world makes them.
-        if (!(meS.inventory || []).some(sl => sl?.item === 'logs')) {
+        if (woodSlot(meS) === -1) {
           feed('Bring logs. A log gives two boards, and boards are what the bridge-keeper '
             + 'takes as toll, and what a stall and a brewpot are built from.')
           return
         }
+        if (!roomIn(meS, 'planks', 2)) { feed('Two boards come off a log, and you have not the room for them.'); return }
         send({ do: 'saw' }); feed('Two boards off the log.')
         flashClick(n.x, n.y, false); return
       }
@@ -26430,7 +26629,8 @@ function worldPress(e, asLeft) {
           .filter(([, q]) => q > 0)
           .sort((a, b) => worthRank(b[0]) - worthRank(a[0]) || (a[0] < b[0] ? -1 : 1))
         const roomP = me.inventory.some((sl) => !sl)
-        const packed = me.inventory.filter((sl) => sl).length
+        const packed = me.inventory.filter((sl) => sl && vaultTakes(sl.item)).length
+        if (me.consignment) { feed('You have a consignment sealed for the road. Nothing goes over this counter until it is discharged.'); return }
         chooseAction([
           { head: held.length
             ? 'your vault, ' + held.length + ' kind' + (held.length === 1 ? '' : 's')
@@ -26447,8 +26647,8 @@ function worldPress(e, asLeft) {
             act: () => feed('The ledger runs on. Take something off the top first.') }] : []),
           ...(packed ? [{ label: 'put the whole pack in (' + packed + ')',
             act: () => { send({ do: 'deposit_all' }); feed('You hand the lot across the counter.') } }]
-            : [{ label: 'your pack is empty', dim: true,
-                 act: () => feed('Nothing on you to bank.') }]),
+            : [{ label: 'nothing to put in', dim: true,
+                 act: () => feed('Nothing on you the bank will hold.') }]),
           { label: 'that is all', act: () => {} },
         ])
         return
@@ -26529,7 +26729,9 @@ function worldPress(e, asLeft) {
           const wantH = bcH.buildPlanks + ' planks and ' + bcH.buildOre + ' iron ore'
           const canH = ownedH < bcH.potCap && pl >= bcH.buildPlanks && ir >= bcH.buildOre
           optsH.push(canH
-            ? { label: 'raise a brewpot (' + wantH + ')', act: () => { send({ do: 'build_brewpot' })
+            ? { label: 'raise a brewpot (' + wantH + ')', act: () => {
+                if (tileTaken(me)) { feed(TILE_TAKEN); return }
+                send({ do: 'build_brewpot' })
                 feed('You set the pot on the hearth. It is yours while it stands.') } }
             : { label: 'raise a brewpot (' + wantH + ')', dim: true, act: () => feed(
                 ownedH >= bcH.potCap ? 'You already run ' + bcH.potCap + ' brewpots.'
@@ -26605,14 +26807,14 @@ function worldPress(e, asLeft) {
         // this block inside the DRAW loop, where adj does not exist ,
         // blanking the whole viewport the moment a watchfire drew)
         if (!adj(n) && !(me.x === n.x && me.y === n.y)) { intent = { kind: 'use', id }; return }
-        const li = me.inventory.findIndex(sl => sl?.item === 'logs')
+        const li = woodSlot(me) !== -1 ? woodSlot(me) : me.inventory.findIndex(sl => sl?.item === 'coal')
         const lit = n.fuelUntil > (world?.tick ?? 0)
         const wordF = lit ? cookWord(me) : null
         const mins = Math.max(0, Math.round((n.fuelUntil - (world?.tick ?? 0)) * TICK_MS / 60000))
         const opts = []
         if (wordF) opts.push({ label: wordF,
           act: () => { intent = { kind: 'cookall' }; feed(cookSaid(me)); nudgeIntent() } })
-        if (li !== -1) opts.push({ label: 'stoke the fire (1 log)', act: () => {
+        if (li !== -1) opts.push({ label: 'stoke the fire (1 ' + (me.inventory[li].item === 'coal' ? 'coal' : 'log') + ')', act: () => {
           send({ do: 'stoke', nodeId: id, slot: li })
           feed('You feed the watchfire. It answers.')
           tone(180, 0.22, { type: 'sawtooth', vol: 0.04 })
@@ -26688,6 +26890,17 @@ function worldPress(e, asLeft) {
         }
         chooseAction(opts); return
       }
+      // A PAN SALTS FISH, and that is all it does. It fell through to the
+      // gathering below, said "You begin gathering", and the world has nothing
+      // to gather there, so it was refused every time.
+      if (n.type === 'salt-pan') {
+        flashClick(n.x, n.y, false)
+        if (!adj(n)) { intent = { kind: 'use', id }; feed('You make for the pans.'); return }
+        if (!me.inventory.some((sl) => sl && isRawFoodW(sl.item))) {
+          feed('Salt pans, raked flat and drying. Bring raw fish: laid in the salt, it keeps.'); return }
+        intent = { kind: 'cookall', pans: true }; feed('You lay your catch in the salt\u2026'); nudgeIntent()
+        return
+      }
       if (n.type === 'campfire' || n.type === 'fire') {
         if (!adj(n)) { intent = { kind: 'gatherfire', id, msg: 'You warm your hands by the fire.' }; return }
         const i = me.inventory.findIndex(s => s && isCookedW(s.item))
@@ -26708,12 +26921,24 @@ function worldPress(e, asLeft) {
         const mine = housePot ? me.brewing:
           (n.readyAt !== undefined ? { kind: n.brewKind, readyAt: n.readyAt } : undefined)
         if (mine && (world?.tick ?? 0) >= mine.readyAt) {
-          send({ do: 'collect', nodeId: id }); feed('You draw off the finished ' + (mine.kind ?? 'brew') + '.'); return }
+          if (!roomIn(me, mine.kind)) { feed('The ' + say1(mine.kind) + ' is ready, and your pack is full.'); return }
+          send({ do: 'collect', nodeId: id }); feed('You draw off the finished ' + say1(mine.kind ?? 'brew') + '.'); return }
         if (mine) { feed('Still fermenting. Come back when it is ready.'); return }
-        const gi = me.inventory.findIndex(s => s?.item === 'grain'), fi = me.inventory.findIndex(s => s?.item === 'raw-fish')
+        const gi = me.inventory.findIndex(s => s?.item === 'grain'), fi = me.inventory.findIndex(s => s && isRawFoodW(s.item))
         const opts = []
         if (gi !== -1) opts.push({ label: 'brew ale (grain)', act: () => { send({ do: 'brew', nodeId: id, slot: gi }); feed('You set grain to ferment. Ale, in time.') } })
-        if (fi !== -1) opts.push({ label: 'brew broth (fish)', act: () => { send({ do: 'brew', nodeId: id, slot: fi }); feed('You set fish to steep. Broth, in time.') } })
+        if (fi !== -1) opts.push({ label: 'brew broth (fish)', act: () => { send({ do: 'brew', nodeId: id, slot: fi }); feed('You set the fish to steep. Broth, in time.') } })
+        // §7i: AND THE POT MILLS POWDER. There was no line for it anywhere in
+        // this window, so saltpetre was dug, carried and good for nothing, and
+        // the handgonne could not be fed.
+        const ni = me.inventory.findIndex(s => s?.item === 'saltpetre')
+        if (ni !== -1) {
+          const wantP = [[3, 'saltpetre'], [1, 'charcoal'], [1, 'brimstone']]
+          const lack = wantP.filter(([q, it]) => carries(me, it) < q)
+          opts.push({ label: 'mill gunpowder (3 saltpetre, 1 charcoal, 1 brimstone)', dim: lack.length > 0, act: () => {
+            if (lack.length) { feed('Gunpowder is three of saltpetre, one of charcoal and one of brimstone. You are short of ' + lack.map(([, it]) => it).join(' and ') + '.'); return }
+            send({ do: 'brew', nodeId: id, slot: ni }); feed('You mill the three together and leave the pot to it. Gunpowder, in time.') } })
+        }
         if (!opts.length && housePot) feed('The house pot, scoured and waiting. You have nothing to put in it.')
         if (!housePot) opts.push({ label: 'dismantle brewpot', act: () => { send({ do: 'dismantle', nodeId: id }); feed('You take the brewpot apart, recovering some of its makings.') } })
         opts.push({ label: 'never mind', act: () => {} }); chooseAction(opts); return
@@ -26743,6 +26968,7 @@ function worldPress(e, asLeft) {
         chooseAction([
           canPot
             ? { label: 'build a brewpot (' + want + ')', act: () => {
+                if (tileTaken(me)) { feed(TILE_TAKEN); return }
                 send({ do: 'build_brewpot' })
                 feed('You set the pot on the hearth. It is yours while it stands.') } }
             : { label: 'build a brewpot (' + want + ')', dim: true, act: () => feed(
@@ -26811,6 +27037,17 @@ function worldPress(e, asLeft) {
         flashClick(n.x, n.y, false)
         return
       }
+      // the spring is water, and water is drunk from. What it does is still
+      // nobody's to say: this window could not drink there at all, so nobody
+      // playing in it could ever have found out.
+      if (n.type === 'landmark' && n.kind === 'wellspring' && !rightPress && adj(n)) {
+        flashClick(n.x, n.y, false)
+        chooseAction([
+          { label: 'drink', act: () => { send({ do: 'drink' }); feed('You drink. The water is very cold.') } },
+          { label: 'look at it', act: () => feed('It stands. It has always stood.') },
+        ])
+        return
+      }
       if (n.type === 'landmark') {
         // landmarks answer with their STORY, never their materials
         feed({ 'elder-tree': 'The Elder Tree. It was here before the roads, and the roads bent around it.',
@@ -26859,7 +27096,7 @@ function worldPress(e, asLeft) {
         const age = (world.tick ?? 0) - (n.setAt ?? 0)
         const ripe = age >= BUCK_FILL
         const spoiled = age > BUCK_SPOILS
-        const whose = n.by === myId ? 'yours' : 'somebody else\u2019s'
+        const whose = n.setBy === myId ? 'yours' : 'somebody else\u2019s'
         chooseAction([
           ripe
             ? { label: spoiled ? 'lift the buck (it has stood too long)' : 'lift the buck',
@@ -26885,7 +27122,9 @@ function worldPress(e, asLeft) {
         chooseAction([
           ...(hung
             ? [ready && mineR && !gone
-                ? { label: 'take the smoked eel', act: () => { send({ do: 'collect', nodeId: id })
+                ? { label: 'take the smoked eel', act: () => {
+                    if (!roomIn(me, 'smoked-eel')) { feed('It is done, and your pack is full. Make room for it before the smoke takes it.'); return }
+                    send({ do: 'collect', nodeId: id })
                     feed('You take it off the rack. Smoked, it keeps.') } }
                 : { label: 'take the smoked eel', dim: true, act: () => feed(
                     !mineR ? 'Somebody else\u2019s catch is on this rack.'
@@ -26935,10 +27174,11 @@ function worldPress(e, asLeft) {
         // ONE PRESS TAKES THE TOOL UP AND SETS IT TO WORK. This said "Wield it
         // first" and stopped, so anybody who both fought and mined opened
         // their pack twice for every seam.
-        const at9 = (me.inventory || []).findIndex(sl => sl && need9.includes(sl.item))
+        const tools9 = (me.inventory || []).map((sl, k) => sl && need9.includes(sl.item) ? k : -1).filter((k) => k >= 0)
+        const at9 = tools9.find((k) => canHold(me.inventory[k].item)) ?? tools9[0] ?? -1
         if (at9 === -1) { feed('You need ' + TOOL_WORD[sk9] + ' for that.'); flashClick(n.x, n.y, false); return }
         const took9 = me.inventory[at9].item
-        wieldFrom(at9, me.inventory[at9])
+        if (!wieldFrom(at9, me.inventory[at9])) { flashClick(n.x, n.y, false); return }
         intent = { kind: 'gather', id, needs: need9, msg: workLine(n, sk9, took9) }
         flashClick(n.x, n.y, true)
         return
@@ -26956,7 +27196,7 @@ function worldPress(e, asLeft) {
   // indistinguishable from a window that has stopped listening: it is exactly
   // what "I am just stuck and it is really bad there" feels like from the
   // inside. Now the ground answers.
-  if (blockedAt(world, x, y)) {
+  if (blockedAt(world, x, y, me)) {
     if (!rightPress && walkBeside(me, x, y)) return
     // AND IT NAMES NO COUNTRY. This said "The " + country + " rises", which
     // comes out as "The crags rises" and "The downs rises": every country on

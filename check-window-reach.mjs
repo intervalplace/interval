@@ -935,6 +935,7 @@ console.log('\n--- 8. and the panels, which nothing had ever pressed ---')
   press('the spellbook', '[data-sp]', () => {
     const st = fresh()
     st.players[ID].skills.sorcery = E.XP_TABLE[99]
+    st.players[ID].hp = 9          // the book will not mend a citizen who is whole
     for (let i = 0; i < 4; i++) st.players[ID].inventory[i] = { item: 'sigil', qty: 1 }
     st.players[ID].equipment.weapon = { item: 'wand', qty: 1 }
     ctx.__h.set(st, ID)
@@ -1345,6 +1346,7 @@ console.log('\n--- 8i. the ground a citizen cannot walk on says so ---')
       : 'the window filed a walk into a wall')
   // and from further off the press is a direction: up to it, and not into it
   st.players[ID].x = 10
+  ctx.__h.settle()             // a step still owed from an earlier press is not this one's
   sent.length = 0
   ctx.__h.press(18, 10, false)
   const toward = sent.find((a) => a && (a.do === 'walk' || a.do === 'move'))
