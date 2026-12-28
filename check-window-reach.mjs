@@ -2526,6 +2526,7 @@ console.log('\n--- 8x. a blow you land makes a noise, when it lands ---')
   const st2 = JSON.parse(JSON.stringify(st))
   st2.tick = st.tick + 1
   st2.mobs.foe.hp = 37; st2.mobs.foe.health = 37
+  st2.players[ID].lastSwing = st2.tick      // the world charges the arm for it, and the sound is asked of the arm
   st2.players[ID].blows = [7]
   built.length = 0
   ctx.__h.msg({ type: 'state', state: st2, worldId: WID })

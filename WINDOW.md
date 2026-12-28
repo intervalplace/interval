@@ -1145,3 +1145,26 @@ What it lists is read off the tables the window already plays by. Do not keep a
 list for it by hand.
 
 A deed done in Nought is heard and shown when it is pressed, as in the world.
+
+## One fight, told once
+
+Whether an arm swung is the world's to say: `lastSwing` is the tick, and
+nothing was eaten or mended on it. The arm, the number, the flinch, the noise
+and the arrow all go by that, and all of them are timed from when the interval
+BEGAN and not from when its state arrived. A state later than its own blow
+shows it at once.
+
+- **Every swing is heard.** A blow that lands sounds like the weapon, one that
+  finds nothing sounds like the air it went through, and the blow that kills is
+  a blow.
+- **You face whom you fight,** beast or citizen, and step or aim up and down as
+  well as sideways.
+- **An arrow leaves early enough to arrive with its number.**
+- **A chain and a flail are thrown.** Each link takes the direction the hand
+  had a moment ago (`LASH`), so it trails, comes over, cracks out straight on
+  `BLOW_LANDS` and falls to the ground.
+- **A gambit pressed in a fight is held** until the arm can spend it. The
+  world wants a full rest before it, and an arm that is fighting never has one,
+  so the window holds back one swing and then throws it.
+- **A press that is refused says why over the citizen's head,** because a line
+  said twice in the feed is one line. A meal given back shows as it comes.

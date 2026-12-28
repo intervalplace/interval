@@ -2220,9 +2220,11 @@ test('a creature shows it when it is struck', () => {
   assert.match(win, /if \(o && s\.mobs\[mid\]\.hp < o\.hp\)/,
     'the hp drop that marks a blow is not watched for creatures')
   // §7ep: and it records WHEN THE WEAPON GETS THERE, not when the state did.
-  // This used to be a bare `performance.now()`, which is 460ms before the arm
+  // Counted from when the interval BEGAN, which is what the arm goes by: a late
+  // state used to put the number after the blow. And it was once a bare
+  // `performance.now()`, which is 460ms before the arm
   // reaches the target: the beast jerked backwards before it had been hit.
-  assert.match(win, /mobHit\[mid\] = performance\.now\(\) \+ BLOW_LANDS \* TICK_MS/,
+  assert.match(win, /mobHit\[mid\] = due\(BLOW_LANDS\)/,
     'nothing records when the blow landed, or it records the wrong moment')
   // and the draw reads it, with the citizen's own 320ms, CLAMPED AT BOTH ENDS:
   // a mark in the future makes a bare `1 - age/320` read above one, so the
@@ -2237,7 +2239,7 @@ test('a creature shows it when it is struck', () => {
   // §7ep: and it is marked for BLOW_ANSWER, set back by the 130ms the lunge
   // takes to peak, so the beast's blow lands where the citizen's recoil is
   // rather than at the top of the interval alongside the citizen's own swing.
-  assert.match(win, /if \(s\.mobs\[mid\]\.mad === pid\) \{[\s\S]{0,400}mobStruck\[mid\] = performance\.now\(\) \+ BLOW_ANSWER \* TICK_MS - 130/,
+  assert.match(win, /if \(s\.mobs\[mid\]\.mad === pid\) \{[\s\S]{0,400}mobStruck\[mid\] = due\(BLOW_ANSWER\) - 130/,
     'a lunge must belong to the beast that is coming for THAT citizen, not to '
     + 'every beast standing near somebody who took a wound, and it must be '
     + 'timed to the blow rather than to the state arriving')
@@ -2587,8 +2589,36 @@ test('a blow sounds like the weapon that struck it', () => {
   // state that has moved on.
   assert.match(win, /const w8 = meS\.equipment\?\.weapon\?\.item/,
     'your own blow landing still makes no sound')
-  assert.match(win, /setTimeout\(\(\) => \{ try \{ strikeSound\(w8\) \} catch[\s\S]{0,80}BLOW_LANDS \* TICK_MS\)/,
+  assert.match(win, /setTimeout\(\(\) => \{ try \{ hit8 \? strikeSound\(w8\) : missSound\(w8\) \} catch[\s\S]{0,140}: BLOW_LANDS\)\)/,
     'the clang is not timed to the blow landing')
+})
+
+// Told from the sandbox: a chain drawn twice in a fight, a great sword heard on
+// some of its blows, an archer with their back to the citizen they were
+// shooting, and a gambit that went once in a fight and never again.
+test('a fight is drawn, heard and faced as one thing', () => {
+  assert.doesNotMatch(win, /o\.chain\b/, 'the chain in the fist is drawn a second time')
+  assert.match(win, /const LASH = \{/, 'a chain is swung as a stick')
+  assert.match(win, /exchange: lastBlow \|\| inAFight\(p\.action\) && swungNow\(p, s\)/, 'the arm swings by a count of its own and not by the world\'s')
+  assert.match(win, /const tgt = foe9 \?\? s\.nodes/, 'only a beast is faced')
+  assert.match(win, /function missSound\(/, 'a blow that finds nothing is silent')
+})
+test('a gambit pressed in a fight is held until the arm can spend it', () => {
+  const at = win.indexOf('function holdGambit (')
+  assert.ok(at > 0, 'the gambit is sent once and forgotten')
+  const run = new Function('state', `let gambitArmed = true, intent = null, gambitFor = { id: 'm', tries: 0, sent: -9, stopped: -9, held: 0, fought: false }
+    const sent = [], GAMBIT_OF = { d: 'flurry' }, GAMBIT_REC = { d: { every: 2 } }, feed = () => {}, dryWeapon = () => null, dryLine = () => '',
+      gambitReaches = () => true, inAFight = (a) => a?.type === 'attack', send = (a) => sent.push(a.do),
+      gambitDrop = () => { gambitFor = null }
+    ${win.slice(at, win.indexOf('\n}\n', at) + 3)}
+    return state.map((x) => { sent.length = 0; holdGambit({ tick: x.tick, mobs: { m: { hp: 5 } }, players: {} }, { lastSwing: x.last, action: x.act, equipment: { weapon: { item: 'd' } } }); return sent.join() + (gambitArmed ? '' : ' spent') })`)
+  const act = { type: 'attack', mobId: 'm' }
+  assert.deepEqual(run([
+    { tick: 10, last: 10, act },            // swung just now: wait
+    { tick: 11, last: 10, act },            // the next interval would swing: hold it back
+    { tick: 12, last: 10, act: null },      // rested: throw it
+    { tick: 13, last: 21, act },            // the world has charged the arm
+  ]), ['', 'stop', 'gambit', ' spent'])
 })
 
 test('a gambit does not sound like an ordinary blow', () => {
@@ -2612,7 +2642,7 @@ test('every creature has a voice of its own', () => {
   // and it is played only for a blow landed on YOU
   // §7ep: and heard when it bites, on BLOW_ANSWER, which is where the citizen's
   // recoil is. Both used to fire at the top of the interval.
-  assert.match(win, /if \(pid === myId\) \{ const ty8 = s\.mobs\[mid\]\.type[\s\S]{0,160}creatureVoice\(ty8\)[\s\S]{0,80}BLOW_ANSWER \* TICK_MS\)/,
+  assert.match(win, /if \(pid === myId\) \{ const ty8 = s\.mobs\[mid\]\.type[\s\S]{0,160}creatureVoice\(ty8\)[\s\S]{0,80}after\(BLOW_ANSWER\)\)/,
     'every creature in the world would be heard fighting every other')
 })
 

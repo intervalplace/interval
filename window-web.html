@@ -7756,11 +7756,13 @@ function strikeSound(item) {
   const LAND = { mell: ['woodh', 0.6], spear: ['soft', 0.55], chain: ['heavy', 0.5], staff: ['wood', 0.5],
     tool: ['wood', 0.45], bare: ['punch', 0.5], bow: ['soft', 0.45], torch: ['soft', 0.45],
     blade: [m === 'great' ? 'heavy' : m === 'quick' ? 'light' : 'blade', 0.45] }
-  const land = LAND[v] ?? LAND.blade
-  if (sample(land[0], land[1] * big, { at: v === 'bow' ? 0.16 : v === 'chain' ? 0.1 : 0.01 })) {
+  // the gun and the siphon have no landing recorded, and are not a blade
+  const land = LAND[v]
+  if (land && sample(land[0], land[1] * big, { at: v === 'bow' ? 0.16 : v === 'chain' ? 0.1 : 0.01 })) {
     if (v === 'blade' || v === 'spear') noise(0.05, 0.035, { hz: 2400, to: 1100, q: 1.6 })   // the edge
     if (v === 'spear') sample('knife', 0.25)
     if (v === 'mell') sample('punchh', 0.35, { at: 0.01 })
+    if (v === 'blade' && m === 'great') { sample('blade', 0.5, { at: 0.01, rate: 0.8 }); sample('punchh', 0.3, { at: 0.02 }); thud(0.15, 0.2, 0.01) }
     if (v === 'chain') noise(0.14, 0.04, { hz: 500, to: 1400, q: 0.9, swell: 1 })
     if (v === 'bow') { tone(240, 0.05, { type: 'square', vol: 0.04, glide: 90 }); noise(0.05, 0.035, { hz: 2600, to: 1200, q: 1.2, at: 0.01 }) }
   } else switch (v) {
@@ -7825,6 +7827,17 @@ function strikeSound(item) {
   // being hit by the best thing there is.
   if (m === 'quick') tone(2600, 0.26, { type: 'sine', vol: 0.028, glide: 3400, at: 0.04 })
   if (m === 'great') tone(48, 0.34, { type: 'sine', vol: 0.05, glide: 30, at: 0.04 })
+}
+
+// AND ONE THAT FOUND NOTHING: the air it went through, and no landing. The big
+// ones move more of it. A shot that misses is still a shot.
+function missSound(item) {
+  const v = weaponVoice(item), m = weaponMetal(item)
+  if (v === 'gonne' || v === 'siphon') return strikeSound(item)
+  if (v === 'bow') { tone(240, 0.05, { type: 'square', vol: 0.045, glide: 90 }); noise(0.18, 0.04, { hz: 2600, to: 900, q: 1.1, at: 0.02 }); return }
+  const low = m === 'great' || v === 'mell'
+  noise(low ? 0.24 : 0.15, low ? 0.11 : 0.075, { hz: low ? 380 : v === 'bare' ? 600 : 900, to: low ? 1100 : 2300, q: 0.9, swell: 1 })
+  if (v === 'chain') for (let i = 0; i < 4; i++) tone(1400 + i * 230, 0.025, { type: 'square', vol: 0.018, at: 0.03 + i * 0.03 })
 }
 
 // AND A GAMBIT IS NEVER MISTAKEN FOR A BLOW. It used to be the ordinary voice
@@ -8285,12 +8298,12 @@ let lastCancelAt = 0
 //
 // Bump it with any change a player could see. It costs nothing and it is the
 // only thing in the window that can tell you WHICH window you are looking at.
-let _ateAt = { tick: -99, wait: 0 }
+let _ateAt = -99              // the interval a mouthful was last asked for
 // from the engine's own `eatRhythm`: how soon another mouthful will be taken
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b223'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b224'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8337,6 +8350,10 @@ const BUILD = 'b223'  // stamp: if your screen says an older build, hard-refresh
 // Named, so the next person asks it in words rather than by remembering.
 const inAFight = (a) => a?.type === 'attack' || a?.type === 'attackp'
 const onACreature = (a) => a?.type === 'attack'
+// whether this citizen's arm swung in the interval this state ends. A meal and a
+// mending spend the arm too, and neither is a blow.
+const swungNow = (p, s) => (p?.lastSwing ?? -9) === s.tick && p.lastAte !== s.tick && p.lastMend !== s.tick
+const beside = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) <= 1
 const DOING_MS = 1150
 const _doings = {}            // pid -> { verb, from, at, dx, dy }
 // The world's own verb on the left; nothing here invents a word.
@@ -9092,7 +9109,7 @@ function nudgeIntent () {
   const g = intent.kind === 'walk' ? intent:
     intent.kind === 'pickup' ? curState.ground[intent.id]:
     intent.kind === 'meet' || intent.kind === 'pvpattack' ? curState.players[intent.id]:
-    (curState.nodes[intent.id] ?? curState.mobs[intent.id])
+    (curState.nodes[intent.id] ?? curState.mobs[intent.id] ?? curState.players[intent.id])
   if (!g || (meNow.x === g.x && meNow.y === g.y)) return
   stepToward(curState, meNow, g, intent.kind !== 'walk' && intent.kind !== 'pickup')
 }
@@ -10141,10 +10158,53 @@ const dryLine = (d) => 'Your ' + d.weapon + ' is dry. It burns ' + d.fuel + ', a
 // One door for both targets. A dummy and a citizen take the same input, which
 // is the whole point of 20e giving the yard's mobs 64-hex ids: one shape, one
 // sender, no second verb.
+//
+// AND IT IS HELD UNTIL THE ARM CAN SPEND IT.
+//
+// It was sent once, at the press, and forgotten. In the middle of a fight the
+// arm is nearly always spent, so the world turned it away without a word, the
+// button went dark, and the fight carried on with ordinary blows: the first
+// gambit of a fight went off and no later one ever did. And waiting is not
+// enough by itself. The world asks for a full rest BEFORE the interval it is
+// thrown in, and an arm that is fighting swings again the moment it has one, so
+// the interval never comes. So the last swing before it is held back: `stop`,
+// then the gambit, which lands when that swing would have or one after.
+let gambitFor = null           // { id, tries, sent, stopped, fought, held }
+const gambitDrop = () => { gambitFor = null; if (intent?.kind === 'gambitmob') intent = null }
 function spendGambit (tid, t) {
-  gambitArmed = false
-  send({ do: 'gambit', targetId: tid })
-  feed('You strike off the rhythm.')
+  const s = curState ?? world, me = s?.players?.[myId]; if (!me) return
+  if (gambitFor?.id === tid) return
+  gambitFor = { id: tid, tries: 0, sent: -9, stopped: -9, held: me.lastSwing, fought: me.action?.type === 'attackp' && me.action.targetId === tid }
+  holdGambit(s, me)
+  if (gambitFor && gambitFor.sent < 0) feed('Your arm is still coming back. The gambit goes as soon as it does.')
+}
+// asked once at the press and once an interval after it
+function holdGambit (s, me) {
+  const g = gambitFor; if (!g) return
+  const it = me.equipment?.weapon?.item, kind = GAMBIT_OF[it], last = me.lastSwing ?? -64
+  if (!kind || !gambitArmed || (me.deadUntil ?? 0) > s.tick) { gambitDrop(); return }
+  if (g.sent >= 0 && last > s.tick && last !== g.held) {              // it went
+    gambitArmed = false; gambitDrop()
+    feed('You strike off the rhythm.')
+    // a gambit on a beast goes on with the fight and one on a citizen does not
+    const q = s.players[g.id]
+    if (g.fought && q && q.hp > 0 && !me.action && !intent) intent = { kind: 'pvpattack', id: g.id }
+    return
+  }
+  const goal = s.mobs[g.id] ?? s.players[g.id]
+  if (!goal || !(goal.hp > 0)) { gambitDrop(); feed('It is not there any more.'); return }
+  if (intent && intent.kind !== 'gambitmob' && intent.id !== g.id) { gambitDrop(); return }   // they have gone to do something else
+  if (dryWeapon(me)) { gambitArmed = false; gambitDrop(); feed(dryLine(dryWeapon(me))); return }
+  if (!gambitReaches(me, goal)) { if (!me.action) intent = { kind: 'gambitmob', id: g.id }; return }
+  intent = null
+  const every = GAMBIT_REC[it]?.every ?? 2
+  if (s.tick - g.sent < 2) return                                     // on its way
+  if (last <= s.tick && (kind === 'now' || s.tick - last >= every)) {
+    if (g.tries++ >= 4) { gambitArmed = false; gambitDrop(); feed('The gambit will not go here.'); return }
+    g.sent = s.tick; send({ do: 'gambit', targetId: g.id })
+  } else if (inAFight(me.action) && last <= s.tick && s.tick - last >= every - 1 && s.tick - g.stopped > 1) {
+    g.stopped = s.tick; send({ do: 'stop' })
+  }
 }
 // §7ep: THE SHAPE OF A BLOW, in one place, because the arm that throws it and
 // the number it raises have to agree about when it lands.
@@ -10170,6 +10230,10 @@ const BLOW_THROUGH = 0.16     // ...and driving through
 // check written for this rule measured the curve's actual peak and said so:
 // the number was landing sixty milliseconds before the sword did.
 const BLOW_LANDS = BLOW_BACK + BLOW_THROUGH
+// when a shot leaves, so that what was shot ARRIVES at BLOW_LANDS, where its
+// number is. A bow let go two thirds of the way through and the number had been
+// up for two hundred milliseconds by then. A gun crosses the ground at once.
+const loosedAt = (it) => SHOT_WEAPONS.has(it) ? 0.42 : 0.28
 const BLOW_GUARD = 0.25       // where the arm rests between blows
 // §7ep: AND AN EXCHANGE IS TWO BLOWS, NOT ONE JOLT. The engine resolves both
 // sides of an exchange on the same tick, and the window played both at the
@@ -10201,6 +10265,9 @@ const blowAt = (b, g = BLOW_GUARD) => {
   const k = (b - BLOW_BACK - BLOW_THROUGH) / (1 - BLOW_BACK - BLOW_THROUGH)
   return 1 + (g - 1) * (k * k * (3 - 2 * k))
 }
+// the draw and the loose, laid over the interval so that `m` of the way through
+// the drawing is the moment it leaves
+const shotClock = (t, at, m) => t < at ? t / at * m : Math.min(1, m + (t - at) / (1 - at) * (1 - m))
 const splats = []     // { x, y, amount, at } damage made visible
 // what citizens swung at this interval and did not hurt, as [kind, id]. The arm
 // was spent (`lastSwing` moved) and the target's health did not fall. A meal
@@ -10219,6 +10286,13 @@ function citizensMissed(prev, s) {
     out.push([mob ? 'mob' : 'player', id])
   }
   return out
+}
+// WHY NOT, OVER THE CITIZEN WHO ASKED. The feed is a corner of the screen and a
+// line said twice in it is one line, so a press refused there reads as a press
+// nobody heard.
+const notYet = (p, word) => {
+  for (let i = splats.length - 1; i >= 0; i--) if (splats[i].word) splats.splice(i, 1)
+  splats.push({ x: p.x, y: p.y, me: true, amount: 1, word, at: performance.now() })
 }
 const effects = []    // { kind, x, y, at } rites and works made visible
 // what each deed looks like from across a clearing. Only kinds this window can
@@ -11333,9 +11407,10 @@ const nearness = (x, y) => {
   const m = world?.players?.[myId]; if (!m) return 0
   return Math.pow(Math.max(0, 1 - Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) / 15), 1.4)
 }
-function gambitSeen(pid, p, tgt) {
+function gambitSeen(pid, p, tgt, at = performance.now()) {
   const item = p.equipment?.weapon?.item; if (!GAMBIT_LOOK[item]) return
-  const at = performance.now(), F = tgt && tgt.x !== p.x ? Math.sign(tgt.x - p.x) : Math.sign(facing[pid] ?? 1) || 1
+  const F = tgt && tgt.x !== p.x ? Math.sign(tgt.x - p.x) : Math.sign(facing[pid] ?? 1) || 1
+  facing[pid] = F
   _gambitAt[pid] = at
   bigActs.push({ look: item, gambit: true, x: p.x, y: p.y, tx: tgt ? tgt.x : p.x + F, ty: tgt ? tgt.y : p.y, F, at, self: pid === myId })
   const mine = pid === myId || p.action?.targetId === myId
@@ -12014,7 +12089,7 @@ const SAND_ACT = {
   strip: () => SAND.wearer === 'mate' ? sandDo('mate', { what: 'strip' }) : sandDo('strip'),
   empty: () => sandDo('empty'),
   arm: (w) => {
-    dropSpell(); intent = null; gambitArmed = false
+    dropSpell(); intent = null; gambitArmed = false; gambitFor = null
     if (!sandDo('gambit', { weapon: w, on: SAND.foe, who: SAND.who }) || SAND.who !== 'me') return
     // armed for you, as a spell is held for you: the press left is the one
     // being tried
@@ -12027,7 +12102,7 @@ const SAND_ACT = {
   },
   spell: (a) => {
     const [book, v] = a.split(' '), sp = SPELLBOOK[book].find((q) => q.v === v); if (!sp) return
-    dropSpell(); intent = null; gambitArmed = false
+    dropSpell(); intent = null; gambitArmed = false; gambitFor = null
     if (!sandDo('spell', { sp: { ...sp, book }, on: SAND.foe, who: SAND.who }) || SAND.who !== 'me') return
     SAND.then = (me) => {
       if (!me || bookOf(me) !== book || castable(sp, me, world)) return false
@@ -12837,6 +12912,32 @@ function _onState(s, worldId, local) {
   }
   cache(s, '_groundStack', {})
   for (const [gid, g2] of (s._groundE ?? [])) (s._groundStack[g2.x + ',' + g2.y] ??= []).push(gid)
+  const arrivedAt = performance.now()
+  if (stateAt) {
+    const dt = arrivedAt - stateAt
+    if (dt > 300 && dt < 1200) statePeriod = statePeriod * 0.85 + dt * 0.15
+    worstJitter = Math.max(worstJitter, Math.abs(dt - TICK_MS))
+  }
+  stateAt = arrivedAt
+  // tick-domain clock, anchored on the FASTEST delivery ever observed:
+  // late states cannot move a minimum. It drifts up 2ms per state so a
+  // clock-skew or route change heals within a minute.
+  const impliedOffset = arrivedAt - s.tick * TICK_MS
+  tickOffset = tickOffset === null ? impliedOffset : Math.min(tickOffset + 2, impliedOffset)
+  // after a stall (device slept, network gasped), the backlog arrives in a
+  // burst. A faithful clock would REPLAY it. Nobody wants to rewatch a
+  // freeze: if we have fallen more than a tick behind the present, snap to it.
+  const prospectiveT = (arrivedAt - tickOffset) / TICK_MS - 1 - (s.tick - 1)
+  if (prospectiveT > 1.25) tickOffset = arrivedAt - s.tick * TICK_MS
+  // WHEN THIS INTERVAL BEGAN, on the clock the drawing goes by. A blow's number,
+  // its flinch and its noise were timed from when the state ARRIVED, and the arm
+  // from here, so a state that came late put the number after the mell had
+  // landed and was on its way back up.
+  const began = tickOffset + s.tick * TICK_MS
+  // (a state so late that the moment has gone shows it at once: a blow with no
+  // number is a beast that dies out of nowhere)
+  const due = (f) => Math.max(performance.now(), began + f * TICK_MS)
+  const after = (f) => due(f) - performance.now()
   if (prev) { // hit splats: damage this tick, made visible where it landed
     // §7ep: WHEN THE WEAPON GETS THERE, not when the state does.
     //
@@ -12845,7 +12946,7 @@ function _onState(s, worldId, local) {
     // hundred milliseconds before the arm reaches the target. Every hit in the
     // game was effect, then cause. The number waits for the weapon now, off
     // the same constant the arm swings by.
-    const lands = performance.now() + BLOW_LANDS * TICK_MS
+    const lands = due(BLOW_LANDS)
     for (const [mid, m] of Object.entries(s.mobs)) {
       const o2 = prev.mobs?.[mid]
       // `m.hp >= 0` stood here, and a blow that takes more than is left puts a
@@ -12854,6 +12955,11 @@ function _onState(s, worldId, local) {
     }
     for (const [pid2, p2] of Object.entries(s.players)) {
       const o2 = prev.players?.[pid2]
+      // a meal is given back a little at a time and nothing said so: the bar crept,
+      // and a mouthful that worked looked the same as one that had not
+      const up2 = o2 ? p2.hp - o2.hp : 0
+      if (up2 > 0 && o2.hp > 0 && ((o2.fedLeft ?? 0) > 0 || (p2.fedLeft ?? 0) > 0 || p2.lastMend === s.tick || up2 >= 5))
+        splats.push({ x: p2.x, y: p2.y, me: pid2 === myId, amount: up2, heal: true, at: began + 80 })
       if (!(o2 && o2.hp > p2.hp)) continue
       // §7ca: SIX BLOWS, SIX SPLATS.
       //
@@ -12889,7 +12995,7 @@ function _onState(s, worldId, local) {
       // and the beast with it, so the interval before still knows.
       const act2 = inAFight(p2.action) ? p2.action : o2?.action
       gambitSeen(pid2, p2, !act2 ? null
-        : act2.mobId ? s.mobs[act2.mobId] ?? prev.mobs?.[act2.mobId] : s.players[act2.targetId])
+        : act2.mobId ? s.mobs[act2.mobId] ?? prev.mobs?.[act2.mobId] : s.players[act2.targetId], began)
     }
     // §6aa: AND THE BLOWS THAT MISSED.
     //
@@ -12907,7 +13013,7 @@ function _onState(s, worldId, local) {
         if (!m || m.hp <= 0 || m.mad !== myId) continue
         if ((m.lastSwing ?? -9) !== s.tick) continue
         if ((prev.mobs?.[mid]?.lastSwing ?? -9) === s.tick) continue
-        splats.push({ x: me2.x, y: me2.y, me: true, amount: 0, at: performance.now() + BLOW_ANSWER * TICK_MS })
+        splats.push({ x: me2.x, y: me2.y, me: true, amount: 0, at: due(BLOW_ANSWER) })
       }
     }
     // AND A CITIZEN'S OWN, which were never said: whoever swung at a beast and
@@ -13037,30 +13143,13 @@ function _onState(s, worldId, local) {
     _lastSurveyTick = s.tick
     send({ do: 'survey' })
   }
-  const arrivedAt = performance.now()
-  if (stateAt) {
-    const dt = arrivedAt - stateAt
-    if (dt > 300 && dt < 1200) statePeriod = statePeriod * 0.85 + dt * 0.15
-    worstJitter = Math.max(worstJitter, Math.abs(dt - TICK_MS))
-  }
-  stateAt = arrivedAt
-  // tick-domain clock, anchored on the FASTEST delivery ever observed:
-  // late states cannot move a minimum. It drifts up 2ms per state so a
-  // clock-skew or route change heals within a minute.
-  const impliedOffset = arrivedAt - s.tick * TICK_MS
-  tickOffset = tickOffset === null ? impliedOffset : Math.min(tickOffset + 2, impliedOffset)
-  // after a stall (device slept, network gasped), the backlog arrives in a
-  // burst. A faithful clock would REPLAY it. Nobody wants to rewatch a
-  // freeze: if we have fallen more than a tick behind the present, snap to it.
-  const prospectiveT = (arrivedAt - tickOffset) / TICK_MS - 1 - (s.tick - 1)
-  if (prospectiveT > 1.25) tickOffset = arrivedAt - s.tick * TICK_MS
   if (prevState) for (const pid in s.players) {
     const o = prevState.players[pid]
     // §7ep: the recoil waits for whatever struck it, the same way the beast's
     // flinch waits for your sword.
     if (o && s.players[pid].hp < o.hp)
-      hitFlash[pid] = performance.now() + BLOW_ANSWER * TICK_MS
-    if (o && s.players[pid].hp < o.hp) barFell[pid] = { hp: o.hp, at: performance.now() + BLOW_ANSWER * TICK_MS }
+      hitFlash[pid] = due(BLOW_ANSWER)
+    if (o && s.players[pid].hp < o.hp) barFell[pid] = { hp: o.hp, at: due(BLOW_ANSWER) }
   }
   // §7ej: AND SO DOES EVERYTHING ELSE. A citizen struck recoils -- 320ms,
   // `drawCitizen` has done it for a long time -- and nothing in the world
@@ -13075,37 +13164,40 @@ function _onState(s, worldId, local) {
   if (prevState) for (const mid in s.mobs) {
     const o = prevState.mobs?.[mid]
     if (o && o.hp > 0 && s.mobs[mid].hp <= 0) {
-      mobDied[mid] = performance.now() + BLOW_LANDS * TICK_MS
+      mobDied[mid] = due(BLOW_LANDS)
       fellAt[s.mobs[mid].x + ',' + s.mobs[mid].y] = mobDied[mid]
     }
     if (o && s.mobs[mid].hp < o.hp) {
-      barFell[mid] = { hp: o.hp, at: performance.now() + BLOW_LANDS * TICK_MS }
+      barFell[mid] = { hp: o.hp, at: due(BLOW_LANDS) }
       // §7ep: THE FLINCH AND THE NOISE WAIT FOR THE WEAPON TOO. Both fired on
       // the state's arrival, so a creature jerked backwards and the sword rang
       // four hundred milliseconds before the sword got there. All three parts
       // of a blow -- the arm, the number and the beast -- are on one constant
       // now, and a fight reads as one event instead of three.
-      mobHit[mid] = performance.now() + BLOW_LANDS * TICK_MS
-      // §7el: AND IT MAKES A SOUND, if it was MY blow. Your own weapon
-      // landing was the one thing in a fight the window never played: the
-      // only combat sound it had went off when your OWN health fell.
-      //
-      // Whose blow it was comes from the same place the facing does -- the
-      // beast is pinned by whoever is fighting it -- so a wolf somebody else
-      // is killing across the field does not swing your sword for you.
-      try {
-        const meS = s.players[myId]
-        const mine = meS && (meS.action?.mobId === mid || s._pinnedBy?.[mid] === meS)
-        if (mine) {
-          // An arm spent PAST the clock was a gambit, and that has been heard
-          // already, in its own voice (see gambitSeen).
-          const w8 = meS.equipment?.weapon?.item
-          if ((meS.lastSwing ?? -9) <= s.tick) setTimeout(() => { try { strikeSound(w8) } catch (e) {} },
-            BLOW_LANDS * TICK_MS)
-        }
-      } catch (e) { /* a fight with no sound is still a fight */ }
+      mobHit[mid] = due(BLOW_LANDS)
     }
   }
+  // §7el: AND MY OWN BLOW IS HEARD, WHATEVER IT CAME TO. This was asked beast by
+  // beast, of the ones that lost health while the fight went on, so the blow
+  // that killed, the blow that missed and every blow at another citizen were
+  // silent: a great sword that finished things was never heard at all. It is
+  // asked of the arm now. The arm was spent this interval, so there is a sound,
+  // and what it found decides which.
+  try {
+    const meS = s.players[myId], wasS = prevState?.players?.[myId]
+    if (meS && wasS && swungNow(meS, s) && wasS.lastSwing !== s.tick) {
+      const act8 = inAFight(meS.action) ? meS.action : inAFight(wasS.action) ? wasS.action : null
+      const kin8 = act8?.type === 'attack' ? 'mobs' : 'players', id8 = act8?.mobId ?? act8?.targetId
+      const before = act8 && prevState[kin8]?.[id8], now8 = act8 && s[kin8]?.[id8]
+      if (before) {
+        const w8 = meS.equipment?.weapon?.item, hit8 = !now8 || now8.hp < before.hp
+        // An arm spent PAST the clock was a gambit, and that has been heard
+        // already, in its own voice (see gambitSeen).
+        if ((meS.lastSwing ?? -9) <= s.tick) setTimeout(() => { try { hit8 ? strikeSound(w8) : missSound(w8) } catch (e) {} },
+          after(RANGED_ITEMS.has(w8) && !beside(meS, before) ? loosedAt(w8) : BLOW_LANDS))
+      }
+    }
+  } catch (e) { /* a fight with no sound is still a fight */ }
   // §7ej: AND WHEN ONE LANDS A BLOW, which is the other half. A creature that
   // flinches but never strikes is being beaten rather than fought: all the
   // motion in an exchange belonged to the citizen.
@@ -13117,7 +13209,7 @@ function _onState(s, worldId, local) {
   // of whoever it is coming for, so it has to be coming for THIS citizen.
   if (prevState) for (const mid in s.mobs) {
     const was = prevState.mobs[mid]
-    if (was && s.mobs[mid].lastSwing === s.tick && was.lastSwing !== s.tick) mobSwung[mid] = performance.now()
+    if (was && s.mobs[mid].lastSwing === s.tick && was.lastSwing !== s.tick) mobSwung[mid] = began
   }
   if (prevState) for (const pid in s.players) {
     const o = prevState.players[pid]
@@ -13126,7 +13218,7 @@ function _onState(s, worldId, local) {
       // §7ep: the lunge PEAKS 130ms after this mark (see the sine on `_mlun`),
       // so the mark is set back by that much to put the blow itself on
       // BLOW_ANSWER, which is where the citizen's recoil is.
-      mobStruck[mid] = performance.now() + BLOW_ANSWER * TICK_MS - 130
+      mobStruck[mid] = due(BLOW_ANSWER) - 130
       // §7el: AND THE BEAST IS HEARD. Only for a blow landed on ME: a window
       // that played every creature in the world fighting every other would
       // be a field of noise, and the one this matters for is the one with
@@ -13134,7 +13226,7 @@ function _onState(s, worldId, local) {
       // and it is heard when it bites, not when the interval begins
       if (pid === myId) { const ty8 = s.mobs[mid].type
         setTimeout(() => { try { creatureVoice(ty8)() } catch (e) {} },
-          BLOW_ANSWER * TICK_MS) }
+          after(BLOW_ANSWER)) }
     }
   }
   const me = s.players[myId]
@@ -13208,6 +13300,7 @@ function _onState(s, worldId, local) {
   // did not know, so it sent the claim, was refused in silence eight times and
   // then said "the census is not answering", which was false. Now it holds the
   // name, says once how it will come, and claims it the moment it can.
+  if (me && gambitFor) holdGambit(s, me)
   const nameWaits = !inNought && me && !me.name && (loginName || pendingName)
     && standingOf(me) < NAME_STANDING_W
   if (firstThread && !inNought && me) { feed(firstThread + nearestKeeper(s, me)); firstThread = null }
@@ -13307,7 +13400,7 @@ function _onState(s, worldId, local) {
     const goal = (intent.kind === 'walk' ? intent:
       intent.kind === 'pickup' ? s.ground[intent.id]:
       intent.kind === 'meet' || intent.kind === 'pvpattack' ? s.players[intent.id]:
-      (s.nodes[intent.id] ?? s.mobs[intent.id]))
+      (s.nodes[intent.id] ?? s.mobs[intent.id] ?? s.players[intent.id]))
     if (!goal) { intent = null }
     else if (moveLock) {
       // a step is in flight: keep walking without waiting for it to land.
@@ -13565,8 +13658,8 @@ function _onState(s, worldId, local) {
 
     // loosed arrows fly: one tracer per exchange, timed by the same law
     for (const [pid2, p2] of Object.entries(s.players)) {
-      const act = p2.action
-      if (!inAFight(act)) continue
+      const act = inAFight(p2.action) ? p2.action : prev.players?.[pid2]?.action   // the shot that killed was a shot
+      if (!inAFight(act) || !swungNow(p2, s)) continue
       // §6dg: EVERY DRAWN ARM, NOT THE FIRST BOW. This read `!== 'wooden-bow'`,
       // so the horn-bow, both crossbows, the sigil-bow, the dragonbow, the
       // handgonne and the javelins loosed NOTHING a citizen could see. Being
@@ -13576,10 +13669,11 @@ function _onState(s, worldId, local) {
       // ...and when the arm says it swung, which is the weapon's own rhythm
       if ((p2.lastSwing ?? -9) === (prev.players?.[pid2]?.lastSwing ?? -9)) continue
       if ((p2.lastSwing ?? -9) > s.tick) continue   // a gambit throws its own: see GAMBIT_LOOK
-      const t2 = act.mobId ? s.mobs[act.mobId] : s.players[act.targetId]
-      if (!t2 || Math.abs(p2.x - t2.x) + Math.abs(p2.y - t2.y) <= 1) continue
-      effects.push({ kind: 'arrowshot', x: p2.x, y: p2.y, tx: t2.x, ty: t2.y, at: performance.now() })
-      thud(0.04, pid2 === myId ? 0.05 : 0.035, 0, true)   // §6dg: a loosed shaft is heard
+      const t2 = act.mobId ? s.mobs[act.mobId] ?? prev.mobs?.[act.mobId] : s.players[act.targetId]
+      if (!t2 || beside(p2, t2)) continue
+      effects.push({ kind: 'arrowshot', x: p2.x, y: p2.y, tx: t2.x, ty: t2.y,
+        at: began + loosedAt(wi2) * TICK_MS, life: (BLOW_LANDS - loosedAt(wi2)) * TICK_MS })
+      if (pid2 !== myId) thud(0.04, 0.035, after(loosedAt(wi2)) / 1000, true)   // §6dg: a loosed shaft is heard
     }
 
     // the Wilds chase: a fleeing target breaks the engagement (spec 2g),
@@ -13592,7 +13686,7 @@ function _onState(s, worldId, local) {
     // window was the one asking for it. Neither of you having died is the whole
     // of the condition; the rest was already right.
     const iDied = (me.deadUntil ?? 0) > s.tick || (prev?.players?.[myId]?.hp ?? 1) <= 0 || me.hp <= 0
-    if (old.action?.type === 'attackp' && !me.action && intent === null && !iDied) {
+    if (old.action?.type === 'attackp' && !me.action && intent === null && !gambitFor && !((me.lastSwing ?? -9) > s.tick) && !iDied) {   // a gambit ends the fight by itself
       const tid2 = old.action.targetId
       const q2 = s.players[tid2]
       const theyDied = q2 && ((q2.deadUntil ?? 0) > s.tick
@@ -13843,7 +13937,7 @@ function goesOn(s, kind, id, n, already) {
 const intentSpot = (s) => !intent ? null : intent.kind === 'walk' ? intent
   : intent.kind === 'pickup' ? s.ground?.[intent.id]
   : intent.kind === 'meet' || intent.kind === 'pvpattack' ? s.players[intent.id]
-  : (s.nodes[intent.id] ?? s.mobs[intent.id])
+  : (s.nodes[intent.id] ?? s.mobs[intent.id] ?? s.players[intent.id])
 // where a body is at this point of the interval, and `v`, how fast it is going
 // there in tiles an interval, which is what the legs go by
 function lerpPos(o, n, t) {
@@ -14001,7 +14095,47 @@ function workProp(kind, F, now, turn, into = 0, blow = 1) {
   }
 }
 
-function heldWeapon (cx, it, F, now, drop = 12, out = false) {   // drop: how far a rod's line hangs; out: the arm is swinging it
+// WHAT IS THROWN AT THE END OF AN ARM GOES ON WHEN THE ARM STOPS.
+//
+// A chain was swung as a stick: one straight line of links out along the
+// forearm, turning as the forearm turned. What makes a chain a chain is that
+// every link follows the one before it a moment late. So the hand has a
+// direction it is throwing in, `aim`, from straight down and round behind and
+// over the top, and each point along the chain takes the direction the hand had
+// a little while ago: it trails on the way up, curls over on the way down,
+// cracks out straight at BLOW_LANDS and falls. What is longer than the drop to
+// the ground lies along it, and is dragged in from there by the next one.
+//
+// A flail is the same thing with a stick in front of it: the haft goes with the
+// arm and the head is late.
+const LASH = {
+  chain: { n: 10, len: 21, lag: 0.08, from: 0,
+    aim: [[0, 0], [0.22, 2.3], [0.38, 4.72], [0.47, 4.80], [0.90, Math.PI * 2]],
+    lunge: [[0, 0], [0.26, -2.5], [0.46, 4], [0.68, 3], [1, 0]] },
+  flail: { n: 3, len: 7.5, lag: 0.05, from: 9.6,
+    aim: [[0, 0], [0.26, 1.9], [0.41, 4.85], [0.50, 5.0], [0.90, Math.PI * 2]],
+    lunge: [[0, 0], [0.28, -2.5], [0.46, 5], [0.70, 3], [1, 0]] },
+}
+// the points of it, from the fist (or the end of the haft) to the tip, in the
+// frame `heldWeapon` draws a swung thing in. `p` is how far through the blow,
+// or null between blows. `turn` is the arm's.
+function lashPts (L, p, F, turn, now) {
+  const G = F < 0 ? -1 : 1, seg = L.len / L.n, ground = 17 - 7.4 * Math.cos(turn)
+  let x = -Math.sin(turn) * L.from, y = Math.cos(turn) * L.from
+  const out = [[x, y]]
+  for (let k = 1; k <= L.n; k++) {
+    const f = k / L.n
+    const a = p === null ? Math.sin(now / 520 - f * 0.9) * 0.10 * f : keyed(L.aim, p - f * L.lag)
+    let dx = -G * Math.sin(a) * seg, dy = Math.cos(a) * seg
+    if (y + dy > ground) { dy = Math.max(0, ground - y); dx = G * Math.sqrt(Math.max(0, seg * seg - dy * dy)) }
+    x += dx; y += dy; out.push([x, y])
+  }
+  const c = Math.cos(turn), s = Math.sin(turn)
+  const pts = out.map(([u, v]) => [-(u * c + v * s), v * c - u * s])
+  pts.crack = p === null || p < 0.43 || p > 0.58 ? 0 : 1 - (p - 0.43) / 0.15
+  return pts
+}
+function heldWeapon (cx, it, F, now, drop = 12, out = false, pts = null) {   // drop: how far a rod's line hangs; out: the arm is swinging it; pts: where a thrown chain is
   const o = { wepItem: it }
   // A BLADE IS HELD POINT-UP. Every sword and dagger here is drawn running
   // DOWN from the guard, so in the hand at rest it hung point-down like a
@@ -14028,18 +14162,27 @@ function heldWeapon (cx, it, F, now, drop = 12, out = false) {   // drop: how fa
   const crack9 = (pts) => { cx.strokeStyle = 'rgba(255,' + Math.round(125 + Math.sin(now / 520) * 25) + ',30,.95)'; cx.lineWidth = 0.9
     cx.beginPath(); pts.forEach((q, k) => k ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1])); cx.stroke() }
   // a chain is links, each lying across the one before it
-  const links9 = (from, to, bend, n, c) => {
+  const links9 = (from, to, bend, n, c, k0 = 0) => {
     for (let k = 0; k < n; k++) {
       const f = (k + 0.5) / n, b = Math.sin(f * Math.PI) * bend
       const x = from[0] + (to[0] - from[0]) * f + b, y = from[1] + (to[1] - from[1]) * f
       const a = Math.atan2(to[1] - from[1], to[0] - from[0]), len = Math.hypot(to[0] - from[0], to[1] - from[1]) / n
       for (const [col, w] of [[CIT_INK, 1.7], [c, 0.9]]) {
         cx.strokeStyle = col; cx.lineWidth = w; cx.beginPath()
-        if (k % 2) { cx.moveTo(x - Math.cos(a) * len * 0.62, y - Math.sin(a) * len * 0.62); cx.lineTo(x + Math.cos(a) * len * 0.62, y + Math.sin(a) * len * 0.62) }
+        if ((k + k0) % 2) { cx.moveTo(x - Math.cos(a) * len * 0.62, y - Math.sin(a) * len * 0.62); cx.lineTo(x + Math.cos(a) * len * 0.62, y + Math.sin(a) * len * 0.62) }
         else cx.ellipse(x, y, len * 0.72, 1.35, a, 0, 7)
         cx.stroke()
       }
     }
+  }
+  // the air breaking where the end of it stops
+  const crackAt9 = () => {
+    if (!pts?.crack) return
+    const [u, v] = pts[pts.length - 1], q = 1 - pts.crack
+    cx.strokeStyle = 'rgba(255,246,214,' + (0.9 * pts.crack).toFixed(2) + ')'; cx.lineWidth = 1.2
+    cx.beginPath()
+    for (let k = 0; k < 5; k++) { const a = k * 1.257 + 0.3; cx.moveTo(u + Math.cos(a) * (3.4 + q * 2), v + Math.sin(a) * (3.4 + q * 2)); cx.lineTo(u + Math.cos(a) * (5.4 + q * 5), v + Math.sin(a) * (5.4 + q * 5)) }
+    cx.stroke()
   }
     if (blade9) {
       // A BLADE HAS A POINT, A GUARD OVER THE FIST AND A POMMEL UNDER IT. It
@@ -14185,10 +14328,13 @@ function heldWeapon (cx, it, F, now, drop = 12, out = false) {   // drop: how fa
     } else if (it === 'quick-flail') {
       // haft, chain, spiked head: the head swings from the END of the haft
       const sw = Math.sin(now / 380) * 0.8
-      const bx = dx9 * 6.4 + (out ? 0 : sw), by = 9.4 + dy9 * 6.4
+      const end9 = pts?.[pts.length - 1]
+      const bx = end9 ? end9[0] : dx9 * 6.4 + (out ? 0 : sw), by = end9 ? end9[1] : 9.4 + dy9 * 6.4
       haft9(-3.6, 9.2, 2, '#5a4f6b')
       rbox(-1.5, 8, 3, 1.8, 0.5); inked('#8f82ad', 0.5)
-      links9([0, 9.6], [bx, by], 0, 3, '#c9bde4')
+      if (pts) for (let k = 1; k < pts.length; k++) links9(pts[k - 1], pts[k], 0, 1, '#c9bde4', k)
+      else links9([0, 9.6], [bx, by], 0, 3, '#c9bde4')
+      crackAt9()
       const spikes = []
       for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, r = k % 2 ? 2.4 : 4.3; spikes.push([bx + Math.cos(a) * r, by + Math.sin(a) * r]) }
       poly9(cx, spikes); inked('#d8ccf0', 0.6)
@@ -14199,7 +14345,13 @@ function heldWeapon (cx, it, F, now, drop = 12, out = false) {   // drop: how fa
       // with a ball on it. Hung from the fist it is doubled; swung, it is one
       // long lash.
       const c = m9 === 'gold' ? '#ffd23f' : '#a39a8f', sw = Math.sin(now / 420) * 1.3
-      if (out) links9([0, 0], [0, 17], Math.sin(now / 90) * 1.6, 7, c)
+      if (pts) {
+        for (let k = 1; k < pts.length; k++) links9(pts[k - 1], pts[k], 0, 1, c, k)
+        const [u, v] = pts[pts.length - 1]
+        cx.beginPath(); cx.arc(u, v, 2.1, 0, 7); inked(c, 0.6)   // the last link, which is the heavy one
+        crackAt9()
+      }
+      else if (out) links9([0, 0], [0, 17], Math.sin(now / 90) * 1.6, 7, c)
       else {
         links9([0, 0], [dx9 * 8 + sw * 0.6 - F * 1.6, dy9 * 8], -F * 0.8, 4, c)
         links9([0, 0], [dx9 * 11 + sw + F, dy9 * 11], F * 0.8, 5, c)
@@ -15905,15 +16057,20 @@ function drawCitizen(X, Y, o) {
     // a thrust is a LEVEL arm driven forward, not a swing. Left pointing at
     // the ground, the spear stabbed his own boots while he stepped in.
     /-spear$|^bone-spear$/.test(it) ? ARC(-1.40, -1.02, 11) :
-    // a flail or a chain is thrown from high and lashes out low in front
-    /-flail$|chain$/.test(it) ? ARC(-2.70, -0.65, 3) :
+    // a chain and a flail are not struck with, they are THROWN: the arm goes up
+    // and over and stops in front, and what hangs from it goes on (see LASH)
+    /chain$/.test(it) ? ARC(-2.60, -1.30, 3) :
+    /-flail$/.test(it) ? ARC(-2.70, -1.10, 3) :
     /staff$|^wand$/.test(it) ? ARC(-2.20, -0.90, 3) :
                                ARC(-2.00, -0.90, 4)
   const striking = o.anim === 'fight' && !o.shooting && !hurt && !gPose
   // §7ep: the blow takes its shape from `blowAt`, which the splat is timed
   // against.
   // the guard, which breathes, and which the blow leaves from and returns to
-  const guard9 = BLOW_GUARD + Math.sin(now / 600) * 0.08
+  // (an arm with a chain hanging from it rests low and forward, or it would hang
+  // through the shoulder)
+  const lash9 = striking ? LASH[/chain$/.test(o.wepItem ?? '') ? 'chain' : /-flail$/.test(o.wepItem ?? '') ? 'flail' : ''] : null
+  const guard9 = (lash9 ? 1.37 : BLOW_GUARD) + Math.sin(now / 600) * 0.08
   const strikeT = striking ? blowAt(renderT(now), guard9) : 0
   const swing = gPose ? 0 : hurt && o.anim === 'fight' ? -0.35:
     striking
@@ -15933,7 +16090,7 @@ function drawCitizen(X, Y, o) {
   // negative: the weight shifts back onto the rear foot before it comes
   // through. That is anticipation, and it is most of what makes a strike read
   // as a strike rather than an arm sliding forward.
-  const lunge = pose9 ? posed('lunge', 0) * o.face : striking && o.exchange ? strikeT * ARC9[2] * o.face : 0
+  const lunge = pose9 ? posed('lunge', 0) * o.face : striking && o.exchange ? (lash9 ? keyed(lash9.lunge, renderT(now)) : strikeT * ARC9[2]) * o.face : 0
   // §7er: AND THE BODY SHOOTS.
   //
   // "When shooting with the bow the string goes backwards and the arrow goes
@@ -15956,7 +16113,7 @@ function drawCitizen(X, Y, o) {
   const aT = !archer ? -1
     : gPose ? (o.wepItem === 'dragonbow' ? (poseT < 0.34 ? poseT / 0.34 * 0.66 : Math.min(1, 0.66 + (poseT - 0.34) / 0.66 * 0.34))
         : poseT < 0.1 ? poseT / 0.1 * 0.659 : poseT < 0.38 ? ((poseT - 0.1) / 0.12 + 0.66) % 1 : -1)
-    : o.exchange ? renderT(now) : -1
+    : o.exchange ? shotClock(renderT(now), loosedAt(o.wepItem), 0.66) : -1
   const aLoosed = aT >= 0.66
   // AND A GUN IS HELD AND FIRED. The hand cannon was levelled in front of a
   // body whose arms both hung at its sides, so it floated at the chest with
@@ -15965,7 +16122,7 @@ function drawCitizen(X, Y, o) {
   // holding it". It takes the shot clock the bow takes: the match burns, it
   // fires at the half, the arm kicks up and settles while the smoke drifts.
   const gunner = o.shooting && SHOT_WEAPONS.has(o.wepItem) && (!hurt || !!gPose)
-  const gT = !gunner ? -1 : gPose ? Math.min(1, poseT < 0.36 ? poseT / 0.36 * 0.5 : 0.5 + (poseT - 0.36) / 0.64 * 0.5) : o.exchange ? renderT(now) : -1
+  const gT = !gunner ? -1 : gPose ? Math.min(1, poseT < 0.36 ? poseT / 0.36 * 0.5 : 0.5 + (poseT - 0.36) / 0.64 * 0.5) : o.exchange ? shotClock(renderT(now), loosedAt(o.wepItem), 0.5) : -1
   const gKick = gT >= 0.5 ? Math.max(0, 1 - (gT - 0.5) / 0.3) : 0
   const gunArm9 = posed('arm', -1.45 - gKick * 0.32)
   // between shots a bow keeps a light hold: a person waiting, not at rest
@@ -15992,7 +16149,11 @@ function drawCitizen(X, Y, o) {
   // itself and somebody shooting it.
   if (archer) X += (o.face ?? 1) * (aLoosed ? 1.1 : -aPull * 1.6)
   if (gPose && !archer) step = -0.6          // feet set
-  X += lunge; Y += bob + STOOP - hop9
+  // INTO WHOEVER IT IS FOR. The step went to the side whatever they stood, so a
+  // blow at somebody straight above or below was struck at the empty tile beside
+  // them. Most of it goes up or down when they do.
+  const upDown = o.aim && Math.abs(o.aim.dy) > Math.abs(o.aim.dx) ? Math.sign(o.aim.dy) : 0
+  X += upDown ? lunge * 0.3 : lunge; Y += bob + STOOP - hop9 + (upDown ? lunge * (o.face || 1) * upDown * 0.8 : 0)
   const F = o.face
   // part way round, the parts of them travel and the body keeps its width, and
   // so does what is worn close to it
@@ -16017,28 +16178,6 @@ function drawCitizen(X, Y, o) {
   // colours instead (see the keeper drawing)
   const look = o.lookOver ?? lookOf(o.player ?? null, o.pid)
   if (o.anim === 'idle') Y += Math.sin(o.now / 800 + X * 0.1) * 0.7
-  if (o.chain && o.anim === 'fight') {
-    // the old chain: links hang from the fist; on the strike they LASH
-    const CF = o.face ?? 1
-    const hx = X + 20 + CF * 8, hy = Y + 16
-    // the gold chain is the same links gilded: the colours of its pack picture
-    cx.strokeStyle = o.goldChain ? '#e2b63e' : '#8a8a82'; cx.lineWidth = 1.8
-    cx.beginPath()
-    if (o.exchange && strikeT > 0.15) {
-      const reach = strikeT * 16
-      cx.moveTo(hx, hy)
-      cx.quadraticCurveTo(hx + CF * reach * 0.6, hy - 6 + strikeT * 4, hx + CF * reach, hy + 2)
-    } else {
-      const sway3 = Math.sin(o.now / 350) * 1.5
-      cx.moveTo(hx, hy)
-      cx.quadraticCurveTo(hx + sway3, hy + 6, hx + sway3 * 0.5, hy + 12)
-    }
-    cx.stroke()
-    cx.fillStyle = o.goldChain ? '#a8801c' : '#6b6b62'
-    const tipX = o.exchange && strikeT > 0.15 ? hx + CF * strikeT * 16 : hx + Math.sin(o.now / 350) * 0.75
-    const tipY = o.exchange && strikeT > 0.15 ? hy + 2 : hy + 12
-    cx.beginPath(); cx.arc(tipX, tipY, 2.2, 0, 7); cx.fill()
-  }
   // §7f: WHAT YOU ARE AIMING IS IN FRONT OF YOU.
   //
   // The stance was drawn HERE, before the body, so the tunic was painted
@@ -16573,7 +16712,8 @@ function drawCitizen(X, Y, o) {
       if (/-spear$|^bone-spear$|-javelin$|-sword$|-dagger$|^bare-blade$|^barb$|(^|-)rod$|-mell$|-flail$|chain$|staff$|^wand$|^torch$|^fire-siphon$|^spade$/.test(o.wepItem)) { cx.rotate(Math.PI)
         if (/-spear$|-javelin$/.test(o.wepItem)) cx.translate(0, 4)
       }
-      heldWeapon(cx, o.wepItem, F, o.now, 12, true)
+      heldWeapon(cx, o.wepItem, F, o.now, 12, true,
+        lash9 ? lashPts(lash9, o.exchange ? renderT(now) : null, F, armTurn9, now) : null)
       if (o.wepItem === 'fire-siphon' && o.exchange && strikeT > 0.08) siphonGout(cx, strikeT, o.now)
       cx.restore()
       cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
@@ -16747,6 +16887,11 @@ function drawCitizen(X, Y, o) {
     // three in a hurry are shot with the bow laid over
     const laid8 = gPose && it8 === 'horn-bow'
     if (laid8) { cx.save(); cx.translate(gx8, gy8); cx.rotate(BF * 0.5); cx.translate(-gx8, -gy8) }
+    // AND IT POINTS AT THEM. Straight up and straight down were both shot
+    // sideways, with the arrow leaving over the archer's shoulder. The bow tips
+    // up or down about the grip; the last of the way is the arrow's.
+    const tip8 = !laid8 && o.aim ? BF * Math.max(-0.6, Math.min(0.6, Math.atan2(o.aim.dy, Math.abs(o.aim.dx)))) : 0
+    if (tip8) { cx.save(); cx.translate(gx8, gy8); cx.rotate(tip8); cx.translate(-gx8, -gy8) }
     cx.save(); cx.translate(gx8, gy8); cx.scale(BF, 1)
     if (xbow8) { cx.translate(0, -1.6); crossbowShape(cx, B8, !loosed) }
     const tips8 = xbow8 ? null : bowShape(cx, B8, span8, o.now)
@@ -16802,7 +16947,7 @@ function drawCitizen(X, Y, o) {
       cx.lineTo(sx1 + BF * wob, gy8); cx.lineTo(sx2, sy2); cx.stroke()
     }
     }
-    if (laid8) cx.restore()
+    if (laid8 || tip8) cx.restore()
     cx.beginPath(); cx.arc(gx8, gy8, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
   }
 
@@ -21845,9 +21990,20 @@ function drawScene(now) {
     const _pp = lerpPos(o, p, t)   // §3.3: a death moves a body; it does not walk it
     const ix = _pp.x
     const iy = _pp.y
-    if (p.action) {
+    // §7ep: AND THE BLOW THAT ENDS IT IS A BLOW. The engine clears the action in
+    // the same interval the other falls, so the state that says it is dead says
+    // nobody is fighting, and the best blow of the fight was the one nobody
+    // swung: arms down, and it fell over by itself. The arm says it was swung.
+    const was9 = prevState && prevState !== s ? o?.action : null
+    const lastBlow = !inAFight(p.action) && inAFight(was9) && t < 0.85 && swungNow(p, s)
+    const fight = lastBlow ? was9 : p.action
+    // whom they are fighting, beast or citizen. Only a beast was looked for, so
+    // somebody shooting at another citizen could do it with their back turned.
+    const foe9 = !inAFight(fight) ? null
+      : (fight.mobId ? s.mobs[fight.mobId] ?? prevState?.mobs?.[fight.mobId] : s.players[fight.targetId] ?? prevState?.players?.[fight.targetId]) ?? null
+    if (fight) {
       // you face what you fight (and what you work)
-      const tgt = s.nodes[p.action.nodeId] ?? s.mobs[p.action.mobId]
+      const tgt = foe9 ?? s.nodes[fight.nodeId]
       // A citizen faces what they are working on. When the tree is directly
       // north or south there is no side to turn to, and this used to snap to
       // hard right: chopping something above you turned you away from it.
@@ -21870,15 +22026,6 @@ function drawScene(now) {
       // this window's outgoing word and never comes back in a state, so the
       // test that used to be here could not be true and the fight animation
       // never ran once.
-      //
-      // §7ep: AND THE BLOW THAT ENDS IT IS A BLOW. The engine clears the action
-      // in the same interval the beast dies, so the state that says it is dead
-      // says nobody is fighting, and the best blow of the fight was the one
-      // nobody swung: arms down, and the creature fell over by itself.
-      const was9 = prevState && prevState !== s ? prevState.players?.[pid]?.action : null
-      const lastBlow = !inAFight(p.action) && onACreature(was9) && t < 0.85
-        && (prevState.mobs?.[was9.mobId]?.hp ?? 0) > 0 && (s.mobs[was9.mobId]?.hp ?? 1) <= 0
-      const fight = lastBlow ? was9 : p.action
       const act = fight?.type
     const doing9 = doingOf(pid)
     // a spell or a gambit is seen whatever else they are in the middle of: a
@@ -22014,8 +22161,14 @@ function drawScene(now) {
       // its own cadence. This named the old chain alone, so the gold chain,
       // which swings every interval exactly as the old one does, was drawn
       // swinging every other one and looked half as fast.
-      exchange: lastBlow || inAFight(p.action) && !((p.lastSwing ?? -9) > s.tick)
-        && (s.tick - (p.action.since ?? 0)) % (WEAPON_EVERY[p.equipment?.weapon?.item] ?? 2) === 0,
+      // AND NOT BY COUNTING FROM WHEN THE FIGHT BEGAN. A meal, a gambit or a
+      // blow already spent on somebody else moves the arm's own count and not
+      // that one, and from then on the mell came down on the intervals between
+      // its blows and the numbers rose while it hung there. `lastSwing` is the
+      // world saying the arm was spent.
+      exchange: lastBlow || inAFight(p.action) && swungNow(p, s),
+      // where the other one is from here, for a blow or a shot that goes up or down
+      aim: foe9 ? { dx: foe9.x - p.x, dy: foe9.y - p.y } : null,
       // §7f: AND WHETHER THIS BLOW IS A GAMBIT, and how far into it they are,
       // on the clock its look and its sound go by (see gambitSeen). It lasts
       // the one interval; the arm is spent for longer than that and is drawn
@@ -22028,8 +22181,6 @@ function drawScene(now) {
       // them. It is drawn on your own body only, because the question it
       // answers -- "am I set?" -- is one only you can ask.
       gambitUp: pid === myId && gambitArmed,
-      chain: p.equipment?.weapon?.item === 'old-chain' || p.equipment?.weapon?.item === 'gold-chain',
-      goldChain: p.equipment?.weapon?.item === 'gold-chain',
       starSword: p.equipment?.weapon?.item === 'quick-sword',
       cape: capeOf(p),
       // §7eq: THERE IS NO `bow` FIELD ANY MORE. It read
@@ -22043,8 +22194,7 @@ function drawScene(now) {
       fireNocked: nockedIsFire(p),
       shooting: RANGED_ITEMS.has(p.equipment?.weapon?.item)
         && (gam9 || inAFight(fight))
-        && (gam9 || (() => { const t2 = fight.mobId ? s.mobs[fight.mobId] : s.players[fight.targetId]
-          return t2 && Math.abs(p.x - t2.x) + Math.abs(p.y - t2.y) > 1 })()),
+        && (gam9 || !!foe9 && !beside(p, foe9)),
       helm: isHelmWorn(p), hooded: isHoodWorn(p), plate: !!p.equipment?.body,
       starHelm: p.equipment?.head?.item === 'quick-helm',
       starPlate: p.equipment?.body?.item === 'quick-plate',
@@ -22255,7 +22405,7 @@ function drawScene(now) {
     // madder and what you give is in cream, so nobody has to work out whose.
     const gone = age > life - 200 ? (life - age) / 200 : 1
     const cut = 1 - age / 320
-    if (cut > 0) {
+    if (cut > 0 && !sp.heal && !sp.word) {
       const L = (sp.amount ? 13 : 9) * Math.min(1, 0.4 + age / 70), W = (sp.amount ? 2.3 : 1.1) * cut
       cx.save(); cx.translate(px(sp.x) + 20 + spread, py(sp.y) + 19 - lift)
       cx.rotate(sp.me ? 0.75 : -0.75); cx.globalAlpha = Math.min(1, cut * 1.6)
@@ -22270,13 +22420,17 @@ function drawScene(now) {
     cx.save(); cx.translate(SX, SY); cx.scale(big, big)
     cx.textAlign = 'center'; cx.lineJoin = 'round'
     cx.strokeStyle = '#1c120a'
-    if (sp.amount === 0) {
+    if (sp.word) {
+      cx.font = 'italic 10.5px Georgia, serif'; cx.lineWidth = 2.8
+      cx.strokeText(sp.word, 0, 3); cx.fillStyle = '#e8e2d0'; cx.fillText(sp.word, 0, 3)
+    } else if (sp.amount === 0) {
       cx.font = 'italic 9.5px Georgia, serif'; cx.lineWidth = 2.4
       cx.strokeText('miss', 0, 3); cx.fillStyle = '#d9dccf'; cx.fillText('miss', 0, 3)
     } else {
       cx.font = 'bold ' + (sp.amount >= 20 ? 17 : 13) + 'px Georgia, serif'; cx.lineWidth = 3.4
-      cx.strokeText(sp.amount, 0, 4.6)
-      cx.fillStyle = sp.me ? '#ff8069' : '#fff0cc'; cx.fillText(sp.amount, 0, 4.6)
+      const says = sp.heal ? '+' + sp.amount : sp.amount
+      cx.strokeText(says, 0, 4.6)
+      cx.fillStyle = sp.heal ? '#9be07a' : sp.me ? '#ff8069' : '#fff0cc'; cx.fillText(says, 0, 4.6)
     }
     cx.restore(); cx.globalAlpha = 1
   }
@@ -22284,9 +22438,10 @@ function drawScene(now) {
   // rites: brief particle truths
   for (let i = effects.length - 1; i >= 0; i--) {
     const ef = effects[i]
-    const life = ef.kind === 'arrowshot' ? 380 : ef.kind === 'click' ? 420 : 800
+    const life = ef.life ?? ef.kind === 'click' ? 420 : 800
     const age = now - ef.at
     if (age > life) { effects.splice(i, 1); continue }
+    if (ef.life && age < 0) continue                      // still on the string
     // never before it began: an effect stamped between this frame's clock and
     // its drawing gave a negative ring, which canvas throws on, and the whole
     // view stumbled at a well
@@ -23163,7 +23318,7 @@ function panel(s) {
   {
     const sb = document.getElementById('gambitbtn')
     const kind = GAMBIT_OF[me.equipment?.weapon?.item]
-    if (!kind) { sb.style.display = 'none'; gambitArmed = false }
+    if (!kind) { sb.style.display = 'none'; gambitArmed = false; gambitFor = null }
     else {
       sb.style.display = 'block'
       // §7cc: ARMED SHOULD LOOK ARMED. A slightly darker brown and the word
@@ -23175,7 +23330,9 @@ function panel(s) {
       sb.style.boxShadow = gambitArmed ? '0 0 0 2px #e2b63e, 0 0 14px rgba(226,182,62,.55)' : ''
       sb.style.fontWeight = gambitArmed ? '700' : ''
       sb.style.letterSpacing = gambitArmed ? '.04em' : ''
-      sb.textContent = (gambitArmed
+      sb.textContent = (gambitFor && gambitArmed
+        ? '\u25b8 ARMED, and it goes as soon as your arm is back. Tap again to stand down':
+        gambitArmed
         ? '\u25b8 ARMED, strike a target, or tap again to stand down':
         'GAMBIT, ' + GAMBIT_SAYS[kind] + '. Your arm rests '
           + gambitRests(me.equipment?.weapon?.item) + ' intervals after, where a swing rests '
@@ -23339,6 +23496,9 @@ document.getElementById('gambitbtn').addEventListener('click', (e) => {
   const me9 = world?.players?.[myId]
   if (!me9 || !GAMBIT_OF[me9.equipment?.weapon?.item]) return
   gambitArmed = !gambitArmed
+  gambitFor = null
+  // in a fight there is no doubt who it is for, and nobody left to press
+  if (gambitArmed && inAFight(me9.action)) { spendGambit(me9.action.mobId ?? me9.action.targetId); return }
   // §7cc: and say so, so it is in the feed as well as under your thumb
   feed(gambitArmed
     ? 'You set yourself, the next blow is a gambit. Tap again to stand down.':
@@ -25631,12 +25791,25 @@ function invOptions(i) {
       }
       // The second bite inside the first one's time is refused the same silent
       // way, and it is the press a hurt citizen makes: two fish, quickly.
-      const since = world.tick - _ateAt.tick          // below nought in another world
-      if (since >= 0 && since < _ateAt.wait) {
+      //
+      // AND THE WORLD SAYS WHEN THAT WAS. This went by a clock of the window's
+      // own, started by the press, so a mouthful the world had turned away still
+      // shut the citizen's mouth for twelve intervals. `lastAte` is the meal
+      // itself. The press is remembered only while it is on its way.
+      const since = world.tick - _ateAt               // below nought in another world
+      if ((since >= 0 && since < 2) || world.tick + 1 - (meNow.lastAte ?? -1024) < eatRhythm(it.item)) {
         feed('You are still chewing. Give it a moment.')
+        notYet(meNow, 'still chewing')
         return
       }
-      _ateAt = { tick: world.tick, wait: eatRhythm(it.item) }
+      // nor while the withering is on them: the food stays in the pack and
+      // nothing closes, and the window had said it was eaten
+      if ((meNow.witheredUntil ?? 0) > world.tick) {
+        feed('You are withered. Nothing will heal you until it passes.')
+        notYet(meNow, 'withered')
+        return
+      }
+      _ateAt = world.tick
       const foe = onACreature(meNow.action) ? meNow.action.mobId : null
       send({ do: 'eat', slot: +i })
       if (foe) { intent = { kind: 'prowess', id: foe }; feed('You get it down and fight on.') }
@@ -26233,8 +26406,8 @@ function worldPress(e, asLeft) {
     // right, where the menu lists it only when it is actually available.
     const gamb9 = () => {
       flashClick(m.x, m.y, true)
-      if (gambitReaches(me, m)) { spendGambit(id, m); return }
-      intent = { kind: 'gambitmob', id }   // walk in, then spend it
+      if (gambitReaches(me, m)) { intent = null; spendGambit(id, m); return }
+      gambitFor = null; intent = { kind: 'gambitmob', id }   // walk in, then spend it
     }
     const mayGambit = gambitArmed && !!GAMBIT_OF[me.equipment?.weapon?.item]
     if (!rightPress && mayGambit) { gamb9(); return }
@@ -26269,7 +26442,8 @@ function worldPress(e, asLeft) {
     _pressName = callName(p, pid)
     _pressLook = () => lookAtCitizen(pid, p)
     _pressLookAs = 'look at ' + callName(p, pid)
-    if (gambitArmed && GAMBIT_OF[me.equipment?.weapon?.item]) {
+    if (gambitArmed && GAMBIT_OF[me.equipment?.weapon?.item] && mayStrikeC(me, p)) {
+      flashClick(p.x, p.y, true); intent = null
       spendGambit(pid, p)
       return
     }
