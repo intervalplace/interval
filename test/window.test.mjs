@@ -1539,14 +1539,39 @@ test('the eight new deeds are reachable from somewhere in the window', () => {
   assert.deepEqual(missing, [], missing.join('; '))
 })
 
+test('what may be walked over is the same list in the window and the engine', () => {
+  // the window had four of the engine's nine, so a field was a solid block and
+  // nothing but its outer rows could be sown or pulled
+  const words = (src, name) => {
+    const at = src.indexOf('const ' + name + ' = new Set([')
+    assert.ok(at > 0, name + ' is gone or renamed')
+    const body = src.slice(at, src.indexOf('])', at)).replace(/\/\/.*$/gm, '')
+    return [...body.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort()
+  }
+  assert.deepEqual(words(win, 'WALK_OVER'), words(eng, '_WALKABLE_BUILT'))
+})
+
+test('a road in the window is a road the pillar served', () => {
+  // the derived router agreed with the world on one road tile in ten, and a
+  // stall is refused or offered by where the road is
+  const at = win.indexOf('const onRoad4 =')
+  assert.ok(/_roadsTold/.test(win.slice(at, at + 400)), 'onRoad4 no longer asks what it was told')
+})
+
+test('the gear levels are the founding\u2019s before they are the table\u2019s', () => {
+  for (const k of ['wield', 'smith'])
+    assert.ok(new RegExp('gearReqs\\??\\.' + k).test(win), 'the window stopped reading genesis.gearReqs.' + k)
+})
+
 test('the window knows the same crossing sites the generator lays', async () => {
   // the window inlines these for the same reason it inlines the v7 water: one
   // file, no imports. Held to the generator so the two cannot drift.
   const WG = await import('../worldgen-expanse7.mjs')
   const blk = win.match(/const SPAN_SITES = \[([\s\S]*?)\n\]/)
   assert.ok(blk, 'the window’s crossing sites are gone or renamed')
-  const mine = [...blk[1].matchAll(/x: (\d+), y: (\d+)/g)].map((m) => m[1] + ',' + m[2]).sort()
-  const theirs = WG.SPAN_SITES.map((s) => s.x + ',' + s.y).sort()
+  const said = (s) => [s.x, s.y, s.from.dx, s.from.dy].join()
+  const mine = Function('return [' + blk[1] + ']')().map(said).sort()
+  const theirs = WG.SPAN_SITES.map(said).sort()
   assert.deepEqual(mine, theirs, 'the window offers a crossing the generator does not lay, or misses one')
   // and the rate, which the window offers as a choice
   const per = Number(win.match(/const PER_LAY = (\d+)/)[1])

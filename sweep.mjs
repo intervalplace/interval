@@ -645,6 +645,10 @@ const AFTER = (plan, state, myId) => `<script>
         // body: the posture is the whole subject of the picture
         const meD = STATE.players[ME]
         STATE.tick = 600
+        // beside the thing it is done at, when the world has one: a hammer
+        // coming down is only right if it comes down on the anvil
+        const atD = Object.values(STATE.nodes).find((n) => (DEED_AT[DOING] ?? []).includes(n.type))
+        if (atD) { meD.x = atD.x + 1; meD.y = atD.y }
         feedOne({ type: 'state', state: STATE, worldId: 'sweep' })
         await settle(500)
         if (typeof doingSeen !== 'function') { say('SWEEPFAIL no doingSeen'); return }
@@ -1001,7 +1005,8 @@ if (!title.startsWith('SWEEPDONE')) {
   process.exit(1)
 }
 
-const uris = (dom.match(/data:image\/png;base64,[A-Za-z0-9+/=]+/g) || [])
+// the sweep's own pictures only: the window's interface keeps pictures in the page too
+const uris = (dom.slice(Math.max(0, dom.lastIndexOf('id="sweepout"'))).match(/data:image\/png;base64,[A-Za-z0-9+/=]+/g) || [])
 console.log(`${uris.length} pictures came back`)
 const shotDir = OUT + '/shots'
 if (existsSync(shotDir)) rmSync(shotDir, { recursive: true })

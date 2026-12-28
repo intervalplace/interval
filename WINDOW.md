@@ -276,6 +276,14 @@ things a citizen can hold, and reads what comes back. It asks four things:
 4. every verb that goes out has a noise and a posture, or is named as
    deliberately silent or deliberately instant.
 
+**And whether the deed is DONE is a third question.** A row can be offered, and
+file something the engine accepts, and still leave a citizen with nothing.
+`check-every-deed.mjs` sits a citizen on the founded island with what each deed
+asks for, presses the window's own rows, and reads the world afterwards. Its
+first run found a field whose inner rows could not be walked to, stall ground
+refused on nine good tiles in ten, and powder with no row to mill it. A new
+deed gets a case there.
+
 **A right press must never do the left press's work.** Thirty-one node types
 had no entry in §7ei's table and no branch of their own, so they fell through
 everything to the gathering fallback: right-clicking a tree swung the axe, and
@@ -324,6 +332,20 @@ neither table is a gap the check reports. Burying was filed under the posture
 for stirring a pot: a two pixel lean and an empty hand, which is why it was
 reported as having no animation at all. A spade is its own posture and the
 drawing already existed.
+
+**And everybody's deed is seen, not only your own.** The window remembered what
+it had just sent, so a smith beside you stood still. The world writes
+`player.deed` on the interval a deed lands, and the window now draws it on
+whoever did it. Each deed has the tool it is done with in the hand
+(`DEED_PROP`), the citizen turns to the thing it is done at (`DEED_AT`), and a
+hammer comes down on the anvil once an interval. Eating, drinking, picking up
+and dressing are done with the off hand, so nobody puts a sword away to eat.
+A stoop folds the legs and leaves the feet where they are.
+
+**The horn and the bell are two things.** `sound` is the horn. It was wired to
+the bell, and the horn itself had no button. The horn is sounded from its own
+menu where it is worn; a finished bell has no verb in the world, so pulling it
+rings in your own window and sends nothing.
 
 
 ## 7el. A blow sounds like the weapon that struck it, and a place sounds like itself
@@ -971,6 +993,10 @@ interval into the next, pushes off at the start of a walk and settles at the
 end. Every thing that asks where a citizen is standing asks the same function,
 so the camera, the talk over a head and the press of a mouse agree.
 
+SOMEBODY ELSE'S ROAD IS NOT KNOWN, ONLY THE STRETCH THEY ARE ON. The world shows
+a straight run and nothing of the next, so at every corner a stranger braked and
+set off again. One who has been walking is taken to be walking still.
+
 NOTHING CHANGES SHAPE ON ONE FRAME. A turn takes a seventh of a second, an arm
 or a stoop goes from the last deed to this one, a felled tree goes over and
 leaves its stump, one that has grown back comes up, and a thing put down drops
@@ -1055,3 +1081,30 @@ book and the front page use.
 
 THE CITIZEN IN THE WORN TAB ONLY STANDS. They breathe, and do nothing else, while
 the one in the world walks, works or fights: it is a picture of what is worn.
+
+## A hood says whose it was
+
+A wayfarer's hood and a fall stone are ids holding a key and a tick, not words.
+Wherever the window names a thing it goes through `say1`, which says "hood of
+bramble": the pack, the ground, a menu, a message. No id is ever shown.
+
+A hood is drawn on whoever is WEARING it, which may be somebody who bought it.
+One who earned a hood and sold it is bareheaded. Neither is a helm.
+
+## One hand drew all of it
+
+Everything that stands in the world has one dark line of ink round the whole of
+it, a flat colour, one lit face and one shaded one. `edgeOf` lays the line for
+the props, so a drawing there says only its shapes and must not add an outline of
+its own. Paint thinner than six tenths gets no ink: mist, glow, shade and water
+have no edge.
+
+What stands has a shadow at its foot. What lies flat (`LIES_FLAT`) has none.
+
+What a stall sells is on its board, and its awning is in the colour of the trade,
+so the seven can be told apart from across a square.
+
+A crown thins as one thing (`thinned`) when a citizen walks behind it.
+
+Ground nobody can climb is drawn the same way: one mass with one line round it,
+a face where it drops to the south, snow on it in winter, and no grass.

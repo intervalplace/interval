@@ -935,6 +935,7 @@ console.log('\n--- 8. and the panels, which nothing had ever pressed ---')
   press('the spellbook', '[data-sp]', () => {
     const st = fresh()
     st.players[ID].skills.sorcery = E.XP_TABLE[99]
+    st.players[ID].hp = 9          // the book will not mend a citizen who is whole
     for (let i = 0; i < 4; i++) st.players[ID].inventory[i] = { item: 'sigil', qty: 1 }
     st.players[ID].equipment.weapon = { item: 'wand', qty: 1 }
     ctx.__h.set(st, ID)
@@ -1320,11 +1321,15 @@ console.log('\n--- 8i. the ground a citizen cannot walk on says so ---')
   ok(extra.length > 0, extra.length
     ? 'and it draws the wall in ' + extra.length + ' inks it never uses on open ground'
     : 'a wall tile is drawn in exactly the inks of the ground beside it, so it is invisible')
-  // the lip is the part a player learns once, so it has to be there
-  ok(wall.includes('rgba(10,9,7,0.78)') || wall.includes('rgba(10,9,7,.78)'),
-    wall.some((c) => /10, ?9, ?7/.test(c))
-      ? 'and the step has its lip where it meets ground somebody can stand on'
-      : 'the step has no lip (it drew: ' + wall.slice(0, 8).join(' ') + ')')
+  // the edge is the part a player learns once, so it has to be there: a line
+  // down the side that meets open ground, and none where the ridge runs on
+  penRect.length = 0
+  ctx.__h.tile(18, 10)
+  const down = (x) => penRect.some(([rx, , w, h]) => Math.abs(rx - x) < 1 && w < 1 && h > 20)
+  ok(down(18 * 40) && !down(19 * 40), !down(18 * 40)
+    ? 'the ridge has no edge where it meets ground somebody can stand on'
+    : down(19 * 40) ? 'the ridge has a line drawn through the middle of it'
+      : 'and the ridge has its edge where it meets open ground, and none inside it')
   // AND IT SAYS SO, to somebody standing at it. A press that returns in
   // silence is indistinguishable from a window that has stopped listening.
   st.players[ID].x = 17
@@ -1341,6 +1346,7 @@ console.log('\n--- 8i. the ground a citizen cannot walk on says so ---')
       : 'the window filed a walk into a wall')
   // and from further off the press is a direction: up to it, and not into it
   st.players[ID].x = 10
+  ctx.__h.settle()             // a step still owed from an earlier press is not this one's
   sent.length = 0
   ctx.__h.press(18, 10, false)
   const toward = sent.find((a) => a && (a.do === 'walk' || a.do === 'move'))
@@ -2955,6 +2961,10 @@ console.log('\n--- 10. nothing a menu says is a symbol ---')
   ok(dotted.length === 0, dotted.length
     ? dotted.length + ' are held together with a separator dot: ' + dotted.slice(0, 4).join(' | ')
     : 'and none of them is held together with a separator dot')
+  const marked = said.filter((t) => /\blm\b/i.test(String(t)))
+  ok(marked.length === 0, marked.length
+    ? marked.length + ' say the generator\u2019s mark for a landmark: ' + marked.slice(0, 4).join(' | ')
+    : 'and none of them says lm, the generator\u2019s mark for a landmark')
 }
 
 console.log(bad ? `\n${bad} failure(s).` : '\nevery deed the world offers is reachable.')
