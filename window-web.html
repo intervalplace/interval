@@ -8140,7 +8140,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b216'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b217'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -12958,8 +12958,6 @@ function workProp(kind, F, now, turn, into = 0, blow = 1) {
     plumb(); cx.rotate(F * -0.5); bar(-7, -1, 15, 1.8, '#c0935a', 0.5)
     cx.fillStyle = '#e8d2a4'                                       // the shavings
     for (let i = 0; i < 3; i++) { const k = (into / 700 + i / 3) % 1; cx.fillRect(F * (3 + i) - 0.7, 1 + k * 12, 1.6, 0.9) }
-  } else if (kind === 'blade') {
-    plumb(); cx.rotate(F * -0.35); bar(-4, -0.9, 13, 2, '#b5ad9d', 0.5)
   } else if (kind === 'saw') {
     bar(-1.8, -2, 3.6, 4, dark)
     poly([[-2.4, 2], [2.4, 2], [1.4, 16], [-1.4, 16]], '#b5b5ad', '#5f5f58')
@@ -18705,7 +18703,7 @@ function drawScene(now) {
         const isSmith = n.type === 'smith', isCrier = n.type === 'crier'
         const B = Y + Math.sin(now / 800 + X * 0.1) * 0.7
         const ink = (fill, w = 0.7) => inked(fill, w)
-        const PROP = isSmith ? () => {                 // the hammer, coming down with the arm
+        const PROP = isSmith ? () => {                 // the hammer, held at his side: he keeps the forge, he is not at it
           rbox(-1.1, -2, 2.2, 10, 0.8); ink('#5c4023', 0.5)
           rbox(-4, 7.4, 8, 4.4, 1); ink('#7a7a80')
         } : isCrier ? () => {                          // a hand bell, rung
@@ -18720,8 +18718,7 @@ function drawScene(now) {
           poly([[0, -30.4], [2.7, -23.4], [-2.7, -23.4]], '#b8b8b0', CIT_INK)
         }
         drawCitizen(X, Y, {
-          now, face: isSmith ? anvilSide(n) : 1, anim: isSmith ? 'craft' : 'idle', name: '', hp: 1, maxHp: 1,
-          props: isSmith ? [null, 'blade'] : undefined,          // a blade he is finishing
+          now, face: isSmith ? anvilSide(n) : 1, anim: 'idle', name: '', hp: 1, maxHp: 1,
           lookOver: { skin: ['#d9b07a', '#c69a68', '#e3c091'][tileHash(n.x, n.y, 9) % 3], hair: '#2e2922',
             beard: (tileHash(n.x, n.y, 13) & 3) === 0, bulk: 1,
             tunic: isCrier ? '#6a5330' : isSmith ? '#4e3d2a' : '#4b5260',
