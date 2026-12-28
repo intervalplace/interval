@@ -228,6 +228,29 @@
   .kititem:hover { border-color: var(--gold); }
   .kitname { position: absolute; bottom: 0; left: 0; right: 0; font-size: 5.6px; line-height: 1.25;
              color: var(--dim); text-align: center; overflow: hidden; white-space: nowrap; }
+  /* THE SANDBOX is a tab like the others: rows of pressable things under a
+     heading, in the kit's own cells made big enough to read. */
+  #sandpan { font-size: 11.5px; color: var(--parch); }
+  #sandpan .sbar { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 0 6px; }
+  #sandpan button, #sandpan select, #sandpan input { margin: 0; padding: 6px 8px; border-radius: 7px; border: 1.5px solid var(--ink);
+    background: var(--cell); color: var(--parch); font: 11.5px Verdana, Geneva, sans-serif; letter-spacing: 0; min-height: 30px; }
+  #sandpan button { cursor: pointer; }
+  #sandpan button:hover { border-color: var(--gold); }
+  #sandpan button[aria-pressed="true"] { border-color: var(--gold); background: #4a3719; color: var(--gold-hi); }
+  #sandpan #sandfind { width: 100%; box-sizing: border-box; cursor: text; }
+  #sandpan input:focus, #sandpan select:focus { outline: none; border-color: var(--gold); }
+  #sandpan .kithead { padding: 9px 2px 4px; letter-spacing: .06em; font-size: 11.5px; text-transform: none; }
+  #sandpan .skitnote { color: var(--dim); font-size: 11px; line-height: 1.45; padding: 2px 2px 6px; }
+  #sandpan .kitgrid { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 4px; padding: 0 0 4px; }
+  #sandpan .kititem { padding-bottom: 20px; box-sizing: border-box; }
+  #sandpan .kitname { font-size: 9px; line-height: 1.15; white-space: normal; color: var(--parch); padding: 0 2px 3px; }
+  #sandpan .slist { display: flex; flex-direction: column; gap: 4px; }
+  #sandpan .slist button { text-align: left; display: flex; align-items: center; gap: 8px; }
+  #sandpan .slist button img, #sandpan .slist button svg { flex: none; width: 26px; height: 26px; margin: 0 !important; }
+  #sandpan .slist small { color: var(--dim); font-size: 10.5px; }
+  #sandpan .srow3 { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
+  #sandpan .srow3 > span { flex: 1 1 auto; } #sandpan .srow3 b { color: var(--gold); }
+  #sandpan .srow3 button { padding: 5px 7px; min-width: 32px; }
   .wslot.empty .wlabel { opacity: .62; }
   .wslot .wlabel { position: absolute; bottom: 1px; left: 0; right: 0; font-size: 6px;
                    color: var(--dim); text-align: center; letter-spacing: .02em; }
@@ -444,6 +467,8 @@ body:not(.at-door) #tabbar { display: flex; gap: 4px; flex: none; order: -2; }
 body:not(.at-door) #tabbody:not([hidden]) { display: block; flex: 0 1 auto; height: clamp(300px, 46vh, 430px);
   min-height: 172px; order: -1; overflow-y: auto; overscroll-behavior: contain; }
 body:not(.at-door) #feed { flex: 1 1 0; min-height: 110px; }
+/* the sandbox's page is long, and its log has little to say */
+body.sandbox:not(.at-door) #tabbody:not([hidden]) { height: 62vh; }
 #tabbody[hidden] { display: none; }
 #tabbody .tabsec { display: flex; flex-direction: column; gap: 6px; }
 #tabbody .tabsec[hidden] { display: none; }
@@ -603,6 +628,8 @@ body:not(.at-door) #feed { flex: 1 1 0; min-height: 110px; }
     <div id="kitpanel" style="display:none;font-size:11px;margin-top:2px;
       background:var(--stone-dk);border:1px solid var(--stone-lt);
       max-height:46vh;overflow:auto"></div>
+    <!-- the sandbox: only at /play?sandbox, and only in the practice world -->
+    <div id="sandpan" style="display:none"></div>
   <div id="trade" style="display:none"></div>
   <div id="vault" style="display:none;font-size:12px;padding:6px;background:var(--stone-dk)"></div>
     <!-- §5t-v: THE NINE FOLD AWAY ON A PHONE.
@@ -3592,6 +3619,13 @@ const UI_GLYPHS = {
     g.strokeStyle = '#e2b63e'; g.lineWidth = 1.4
     g.beginPath(); g.arc(17, 16.5, 5, 0, 7); g.moveTo(17, 10); g.lineTo(17, 23); g.moveTo(11.5, 13.5); g.lineTo(22.5, 19.5); g.moveTo(22.5, 13.5); g.lineTo(11.5, 19.5); g.stroke()
   },
+  sandbox: (g) => {                                // a butt with an arrow in it
+    for (const [r, c] of [[11, '#e4d6b0'], [7.6, '#b3402a'], [4.2, '#e4d6b0'], [1.8, '#b3402a']]) {
+      g.fillStyle = c; g.beginPath(); g.arc(14.5, 18, r, 0, 7); g.fill(); if (r > 10) g.stroke() }
+    g.strokeStyle = '#6b4a2a'; g.lineWidth = 2; g.beginPath(); g.moveTo(14.5, 18); g.lineTo(26, 6.5); g.stroke()
+    g.strokeStyle = GLYPH_INK; g.lineWidth = 1.2; g.fillStyle = '#e2b63e'
+    g.beginPath(); g.moveTo(24, 8.5); g.lineTo(24.5, 4); g.lineTo(28, 1.5); g.lineTo(28.5, 4.5); g.lineTo(31, 5); g.lineTo(28.5, 8); g.closePath(); g.fill(); g.stroke()
+  },
   // ---- what the pointer carries over a thing it can gather ----
   axe: (g) => {
     g.strokeStyle = '#6b4a2a'; g.lineWidth = 3; g.lineCap = 'round'
@@ -3790,6 +3824,8 @@ function refreshCursor() {
   setCursor(key)
 }
 
+// THE SANDBOX, and the one thing that opens it: `/play?sandbox`. See SAND.
+const SANDBOX = /[?&]sandbox\b/.test(globalThis.location?.search ?? '')
 const PHONE_TABS = [
   // the bars the window slips in over the pack (selling, a haul, a choice) go
   // with it: each is inserted just before #inv, wherever #inv is
@@ -3799,6 +3835,7 @@ const PHONE_TABS = [
   ['spells', 'Spells', ['bookbtn', 'bookpanel']],
   ['more', 'More', ['kitbtn', 'kitpanel', 'mystint', 'friendsh', 'friends', 'sndtoggle', 'errlink', 'topnav', 'status']],
 ]
+if (SANDBOX) PHONE_TABS.unshift(['sandbox', 'Sandbox', ['sandpan']])
 // THE TABS ARE THE PANEL ON EVERY SCREEN. A desktop had the same parts as a
 // stack of fold-bars (a triangle and a word in capitals, open or shut), which
 // is how a settings page looks rather than a game. Now it has the phone's
@@ -3809,6 +3846,7 @@ const PHONE_ONLY_IN_TABS = new Set(['topnav', 'status'])
 const tabIds = (ids) => phoneQ.matches ? ids : ids.filter((id) => !PHONE_ONLY_IN_TABS.has(id))
 let phoneTab = 'pack'
 try { const t = localStorage.getItem('interval.tab'); if (t !== null) phoneTab = t } catch {}
+if (SANDBOX) { phoneTab = 'sandbox'; document.body.classList.add('sandbox') }
 // where each moved element came from, held by a marker left in its place
 const _phoneHomes = new Map()
 function phoneMove(el, to) {
@@ -3849,7 +3887,7 @@ function phoneLayout(on) {
         // on a phone a second press folds the panel away to give the world
         // the room; a wide screen has the room, and an empty panel is a hole
         phoneTab = phoneTab === k && phoneQ.matches ? '' : k
-        try { localStorage.setItem('interval.tab', phoneTab) } catch {}
+        if (!SANDBOX) try { localStorage.setItem('interval.tab', phoneTab) } catch {}
         phonePaint()
       }
       bar.appendChild(b)
@@ -7334,7 +7372,8 @@ let MUSIC = null, musicTried = false
 // hours. This bends the WINDOW's sky, never the world's clock: ticks,
 // mobs, and every other window keep true time. Purely presentational.
 let DAYLOCK = localStorage.getItem('interval-daylock') === 'on'
-const dayCyc = (c) => DAYLOCK ? 0.25 : c // 0.25 = noon, per the calendar's own comment
+let sandHour = null   // the sandbox may hold the sky at an hour, and only the sandbox
+const dayCyc = (c) => sandHour ?? (DAYLOCK ? 0.25 : c) // 0.25 = noon, per the calendar's own comment
 let TRACK_LIST = null, trackFetch = null
 function loadTracks() {
   if (TRACK_LIST) return Promise.resolve(TRACK_LIST)
@@ -8251,7 +8290,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b222'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b223'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8437,7 +8476,11 @@ const send = a => {
   // to be told why.
   // §0: A RESIDENT'S DEEDS GO TO THE LOCAL WORLD, not to this one. `attend`
   // and `spawn` are the only two things a soul in Nought says to Tallyholm.
-  if (inNought && !NOUGHT_ALLOWED.has(a.do)) { noughtDo(a); return }
+  const here = inNought && !NOUGHT_ALLOWED.has(a.do)
+  if (SANDBOX && !here) {           // the sandbox says nothing to Tallyholm at all
+    if (a.do === 'chat') feed('Nobody hears you in the sandbox.')
+    return
+  }
   // WHAT WE JUST DID, REMEMBERED HERE AND NOWHERE ELSE. Hooked at the one
   // place every deed passes through, so a verb wired next session is animated
   // the day it is wired. The engine's word is what the input carries, not the
@@ -8463,6 +8506,9 @@ const send = a => {
   // §7ek: and the box over the thing you pressed goes red, because something
   // happened. See flashClick.
   if (_clickEf) _clickEf.act = true
+  // after the sound and the gesture, not before them: a deed in the practice
+  // world was done in silence, and it is the same deed
+  if (here) { noughtDo(a); return }
   if (ws.readyState !== 1) return
   if (ownKey && a.do === 'chat') { signChat(a.text); return }
   if (ownKey && BRIDGE_TO_INPUT(a)) { signAndSend(a); return }
@@ -11451,6 +11497,7 @@ function myWait(s) {
 // two intervals is admitted (§0b), so a knock that does not take is normal and
 // simply sent again; we throttle so a busy evening is not a flood.
 function keepAttending(s) {
+  if (SANDBOX) return
   const who = worldId_me()
   if (!s || !who || s.players[who]) return
   const w = myWait(s)
@@ -11605,7 +11652,7 @@ function updateGate(s, worldId) {
     // nothing of anyone: the island is open from the first interval, and the
     // wait runs while you walk it.
     btn.disabled = !myId
-    btn.textContent = 'Walk into Nought'
+    btn.textContent = SANDBOX ? 'Walk into the sandbox' : 'Walk into Nought'
     crossArmed = false
   } else if (!exported) {
     // §0e: the key is the citizen. A soul that crosses with its key held only
@@ -11639,9 +11686,11 @@ function updateGate(s, worldId) {
     ? armedHtml:
     crossingOpen ? (nl ?? ''):
     (me && !inNought) ? '':
+    SANDBOX ? 'A private copy of the island for trying everything: every weapon, spell, level and beast, for the asking. '
+      + 'Nothing here is saved, and nothing here reaches Tallyholm.' :
     'First you arrive in a practice copy of the island, where nothing is kept and nothing can hurt you. '
       + 'The fountain in Anchor takes you into the real world when you are ready.'
-  document.getElementById('gatename').style.display = (me?.name) ? 'none' : 'block'
+  document.getElementById('gatename').style.display = (me?.name || SANDBOX) ? 'none' : 'block'
   const keyEl = document.getElementById('gatekey')
   if (keyEl) keyEl.textContent = (ownKey
     ? 'You live in this browser. Save a copy of yourself, or losing the browser loses you.':
@@ -11672,7 +11721,7 @@ function updateGate(s, worldId) {
 // anyway. `realId` stays the key the world is being asked about; `myId` is
 // swapped to the local body while a resident is in Nought, so every render
 // path, camera and panel goes on working without being told any of this.
-let inNought = false, realId = null, lastLive = null
+let inNought = SANDBOX, realId = null, lastLive = null
 let _badFrames = 0
 let nought = null           // { state, tell, stop }: the engine itself is in nought-run.mjs
 let noughtLoading = false
@@ -11766,7 +11815,9 @@ function drawKit() {
 // THE HAND THAT GIVES, and it refuses anywhere but Nought. The practice world
 // lays the thing on the body and answers with the body as it now stands: there
 // is no pillar to ask and nobody to agree with.
+let _handedAt = -1e9
 function kitGive(item, how) {
+  _handedAt = performance.now()
   if (!nought) { feed('There is no kit in the world itself.'); return }
   const p = nought.state.players[myId]
   if (!p) return
@@ -11825,6 +11876,209 @@ function kitShow(on) {
   if (on) kitWire()
 }
 
+// ---------------------------------------------------------------------------
+// THE SANDBOX: every weapon, gambit, spell, level and beast, for the asking.
+//
+// "Let's bring it back but properly so I can test everything, spells included."
+//
+// It is the practice world opened at `/play?sandbox`, by anybody, whether or
+// not the world already holds their key, and what is said over the kit holds
+// here: it exists in Nought and nowhere else. Nothing in it is sent. It says
+// nothing to Tallyholm, not even the knock at the door.
+//
+// THIS SIDE ONLY ASKS. nought-run.mjs sets the scene (makeSandbox), and what
+// happens after that is the engine's own answer to a press, so a gambit tried
+// here is the gambit. Everything listed is read off the tables the window
+// already plays by, so a thing added to the world is here the day it is added.
+// ---------------------------------------------------------------------------
+const SAND = { page: 'gear', find: '', foe: 'dummy', who: 'me', wearer: 'me', dying: false, waits: true, pace: 1, then: null }
+const SAND_PAGES = [['gear', 'Gear'], ['gambits', 'Weapons'], ['spells', 'Spells'], ['levels', 'Levels'],
+  ['beasts', 'Beasts'], ['mate', 'Companion'], ['places', 'Places'], ['world', 'World']]
+const SAND_HOURS = [['as it goes', null], ['dawn', 0], ['noon', 0.25], ['dusk', 0.5], ['midnight', 0.75]]
+function sandDo(op, more) {
+  if (!nought || !SANDBOX) { feed('There is no sandbox in the world itself.'); return false }
+  _handedAt = performance.now()
+  nought.tell({ t: 'sandbox', op, ...more }); return true
+}
+// what waits on the scene being set: the press that readies a spell also holds
+// it, and it cannot be held until the staff is in the hand
+function sandHeard() {
+  const f = SAND.then
+  if (f && f(world?.players?.[myId])) SAND.then = null
+  if (SAND.page === 'levels') sandPaint()
+}
+const sandBtn = (act, a, said, on) => '<button type="button" data-act="' + act + '" data-a="' + a + '"'
+  + (on === undefined ? '' : ' aria-pressed="' + !!on + '"') + '>' + said + '</button>'
+const sandBar = (...b) => '<div class="sbar">' + b.join('') + '</div>'
+const sandHead = (t) => '<div class="kithead">' + t + '</div>'
+const sandNote = (t) => '<div class="skitnote">' + t + '</div>'
+const sandFits = (t) => !SAND.find || say1(t).toLowerCase().includes(SAND.find)
+const sandFoeSaid = () => SAND.foe === 'mate' ? 'the companion' : 'the ' + say1(SAND.foe)
+function sandFoes() {
+  const list = [...Object.keys(MOB_STATS)].sort((a, b) => (b === 'dummy') - (a === 'dummy') || a.localeCompare(b))
+  const opt = (v, said) => '<option value="' + v + '"' + (SAND.foe === v ? ' selected' : '') + '>' + said + '</option>'
+  return sandBar(sandBtn('who', 'me', 'You do it', SAND.who === 'me'), sandBtn('who', 'mate', 'It is done to you', SAND.who === 'mate'),
+    SAND.who === 'me' ? '<select data-act="foe" aria-label="what to try it on">' + opt('mate', 'on the companion')
+      + list.map((k) => opt(k, 'on a ' + say1(k))).join('') + '</select>' : '')
+}
+const SAND_DRAW = {
+  gear() {
+    const { worn, rest } = kitRows()
+    let h = sandBar(sandBtn('wearer', 'me', 'For you', SAND.wearer === 'me'), sandBtn('wearer', 'mate', 'For the companion', SAND.wearer === 'mate'),
+      sandBtn('strip', '', 'Take everything off'), SAND.wearer === 'me' ? sandBtn('empty', '', 'Empty the pack') : '')
+    for (const [slot, said] of KIT_GROUPS) {
+      const list = (worn[slot] ?? []).filter(sandFits)
+      if (list.length) h += sandHead(cap1(said)) + '<div class="kitgrid">' + list.map((i) => kitCell(i, 'wear')).join('') + '</div>'
+    }
+    // and the same things again to carry, because a sword is also sold, sealed and unmade
+    const all = SAND.wearer === 'me' ? [...rest, ...Object.values(worn).flat()].filter(sandFits) : []
+    if (all.length) h += sandHead('Into the pack') + '<div class="kitgrid">' + all.map((i) => kitCell(i, 'take')).join('') + '</div>'
+    return h
+  },
+  gambits() {
+    const arms = (kitRows().worn.weapon ?? []).filter(sandFits)
+    const row = (w) => '<button type="button" data-act="arm" data-a="' + w + '">' + (ICONS[w] ?? '') + '<span>' + cap1(say1(w))
+      + (GAMBIT_OF[w] ? '<br><small>' + GAMBIT_SAYS[GAMBIT_OF[w]] + '</small>' : '') + '</span></button>'
+    const g = arms.filter((w) => GAMBIT_OF[w]), o = arms.filter((w) => !GAMBIT_OF[w])
+    return sandFoes() + sandNote(SAND.who === 'me'
+        ? 'Press one and it is in your hand, ready, with something to use it on. Then press your target.'
+        : 'Press one and the companion does it to you, once.')
+      + (g.length ? sandHead('Gambits') + '<div class="slist">' + g.map(row).join('') + '</div>' : '')
+      + (o.length ? sandHead('An ordinary blow') + '<div class="slist">' + o.map(row).join('') + '</div>' : '')
+  },
+  spells() {
+    let h = sandFoes() + sandNote(SAND.who === 'me'
+      ? 'Press one and it is in your hands with all it asks for. One you cast on yourself happens at once; for the rest, then press your target.'
+      : 'Press one and the companion casts it, on you if it is cast on somebody.')
+    for (const [book, said] of [['common', 'The common book'], ['barrow', 'The barrow-work']]) {
+      const list = SPELLBOOK[book].filter((sp) => sandFits(sp.name))
+      if (list.length) h += sandHead(said) + '<div class="slist">' + list.map((sp) => '<button type="button" data-act="spell" data-a="' + book + ' ' + sp.v + '">'
+        + glyphImg(sp.v, 26) + '<span>' + cap1(sp.name) + '<br><small>' + sp.says + '</small></span></button>').join('') + '</div>'
+    }
+    return h
+  },
+  levels() {
+    const p = world?.players?.[myId]; if (!p) return ''
+    const row = (sk, said, now) => '<div class="srow3"><span>' + said + (now === null ? '' : ' <b>' + now + '</b>') + '</span>'
+      + [1, 50, 70, 80, 100].map((n) => sandBtn('level', sk + ' ' + n, n)).join('') + sandBtn('edge', sk, 'almost next') + '</div>'
+    return row('all', 'Every skill', null)
+      + SKILL_ORDER.filter(sandFits).map((sk) => row(sk, cap1(sk), XP_TO_LVL(p.skills?.[sk] ?? 0))).join('')
+      + sandNote('"Almost next" leaves you one short of the next level, so the next thing you do in that skill gains it.')
+      + sandHead('Sworn to') + sandBar(sandBtn('calling', '', 'nobody', !p.calling),
+        ...Object.values(CALLINGS_OF).flat().map((c) => sandBtn('calling', c, say1(c), p.calling === c)))
+      + sandHead('The rest') + sandBar(...[0, 1000, 1000000].map((n) => sandBtn('gold', n, n.toLocaleString('en') + ' gold')),
+        sandBtn('walked', '', 'been to every country', (p.walked ?? []).length > 6),
+        sandBtn('book', 'common', 'common book', bookOf(p) === 'common'), sandBtn('book', 'barrow', 'barrow book', bookOf(p) === 'barrow'))
+  },
+  beasts() {
+    return sandBar(sandBtn('clear', '', 'Clear every beast near you'))
+      + sandNote('Each press stands one beside you.')
+      + '<div class="slist">' + Object.keys(MOB_STATS).filter(sandFits).sort().map((k) => '<button type="button" data-act="beast" data-a="' + k + '"><span>'
+        + cap1(say1(k)) + ' <small>' + MOB_STATS[k].maxHp + ' health, hits up to ' + MOB_STATS[k].maxHit + '</small></span></button>').join('') + '</div>'
+  },
+  mate() {
+    const b = (w, said) => sandBtn('mate', w, said)
+    return sandNote('Somebody to trade with, fight, heal and be hit by. They agree to any trade.')
+      + sandBar(b('come', 'Come here'), b('follow', 'Follow me'), b('strike', 'Fight me'), b('stop', 'Stop'))
+      + sandBar(b('hurt', 'Be wounded'), b('heal', 'Be whole'), b('strip', 'Take everything off'), b('away', 'Go away'))
+      + sandNote('To dress them, choose "For the companion" under Gear.')
+  },
+  places() {
+    const towns = ssE().filter((t) => t.name && sandFits(t.name)), locs = (_localesTold ?? []).filter((L) => L.name && sandFits(L.name))
+    const types = new Map()
+    for (const n of Object.values(world?.nodes ?? {})) {
+      const said = NODE_NAME[n.type] ?? say1(n.type)
+      if (sandFits(said) || sandFits(n.type)) types.set(n.type, said)
+      // the kinds of a thing are hundreds, so they are listed once looked for
+      if (SAND.find && typeof n.kind === 'string' && sandFits(n.kind)) types.set(n.type + ' ' + n.kind, say1(n.kind))
+    }
+    const go = (t) => sandBtn('go', t.x + ' ' + t.y, t.name)
+    return (towns.length ? sandHead('Towns') + sandBar(...towns.map(go)) : '')
+      + (locs.length || sandFits('the Wilds') ? sandHead('Places') + sandBar(sandFits('the Wilds') ? sandBtn('wilds', '', 'the Wilds') : '', ...locs.map(go)) : '')
+      + (types.size ? sandHead('The nearest') + sandBar(...[...types].sort((a, b) => a[1].localeCompare(b[1])).map(([k, said]) => sandBtn('kind', k, said))) : '')
+  },
+  world() {
+    return sandHead('You') + sandBar(sandBtn('heal', '', 'Be whole'), sandBtn('hurt', '', 'Be wounded'),
+        sandBtn('dying', '', SAND.dying ? 'You can die' : 'You cannot die', SAND.dying),
+        sandBtn('waits', '', SAND.waits ? 'Spells and gambits need to recover' : 'Nothing needs to recover', !SAND.waits))
+      + sandHead('Let time pass') + sandBar(...[[60, 'a minute'], [600, 'ten minutes'], [3600, 'an hour'], [86400, 'a day']].map(([n, s]) => sandBtn('time', n, s)))
+      + sandNote('Crops, fires and brews all get that much older at once.')
+      + sandHead('Speed') + sandBar(sandBtn('pace', 1, 'as in the world', SAND.pace === 1), sandBtn('pace', 10, 'ten times faster', SAND.pace === 10))
+      + sandHead('The sky') + sandBar(...SAND_HOURS.map(([s, h], i) => sandBtn('hour', i, s, sandHour === h)))
+      + sandHead('Start again') + sandBar(sandBtn('again', '', 'A fresh sandbox'))
+  },
+}
+const SAND_ACT = {
+  page: (a) => { SAND.page = a; SAND.find = ''; const f = document.getElementById('sandfind'); if (f) f.value = '' },
+  who: (a) => { SAND.who = a }, foe: (a) => { SAND.foe = a }, wearer: (a) => { SAND.wearer = a },
+  strip: () => SAND.wearer === 'mate' ? sandDo('mate', { what: 'strip' }) : sandDo('strip'),
+  empty: () => sandDo('empty'),
+  arm: (w) => {
+    dropSpell(); intent = null; gambitArmed = false
+    if (!sandDo('gambit', { weapon: w, on: SAND.foe, who: SAND.who }) || SAND.who !== 'me') return
+    // armed for you, as a spell is held for you: the press left is the one
+    // being tried
+    SAND.then = (me) => {
+      if (me?.equipment?.weapon?.item !== w) return false
+      if (GAMBIT_OF[w]) gambitArmed = true
+      feed('The ' + say1(w) + ' is in your hand' + (GAMBIT_OF[w] ? ' and its gambit is ready' : '') + '. Press ' + sandFoeSaid() + '.')
+      return true
+    }
+  },
+  spell: (a) => {
+    const [book, v] = a.split(' '), sp = SPELLBOOK[book].find((q) => q.v === v); if (!sp) return
+    dropSpell(); intent = null; gambitArmed = false
+    if (!sandDo('spell', { sp: { ...sp, book }, on: SAND.foe, who: SAND.who }) || SAND.who !== 'me') return
+    SAND.then = (me) => {
+      if (!me || bookOf(me) !== book || castable(sp, me, world)) return false
+      holdSpell(sp, me)
+      if (sp.on === 'item') document.querySelector('#tabbar [data-tab="pack"]')?.click()   // it lands on the pack
+      return true
+    }
+  },
+  level: (a) => { const [skill, n] = a.split(' '); sandDo('level', { skill, lvl: +n }) },
+  edge: (a) => sandDo('level', { skill: a, edge: true }),
+  calling: (a) => sandDo('calling', { to: a || null }),
+  gold: (a) => sandDo('gold', { n: +a }),
+  walked: () => sandDo('walked', { countries: Object.keys(REGION_NAMES) }),
+  book: (a) => sandDo('book', { to: a }),
+  clear: () => sandDo('clear'), beast: (a) => sandDo('beast', { type: a }),
+  mate: (a) => sandDo('mate', { what: a }),
+  go: (a) => { const [x, y] = a.split(' '); intent = null; sandDo('go', { x: +x, y: +y }) },
+  wilds: () => { intent = null; sandDo('wilds') },
+  kind: (a) => { const [type, kind] = a.split(' '); intent = null; sandDo('kind', { type, kind }) },
+  heal: () => sandDo('heal'), hurt: () => sandDo('hurt'),
+  dying: () => { SAND.dying = !SAND.dying; sandDo('flag', { name: 'deathless', on: !SAND.dying }) },
+  waits: () => { SAND.waits = !SAND.waits; sandDo('flag', { name: 'restless', on: !SAND.waits }) },
+  time: (a) => sandDo('time', { n: +a }),
+  pace: (a) => { SAND.pace = +a; sandDo('pace', { n: +a }) },
+  hour: (a) => { sandHour = SAND_HOURS[+a][1] },
+  again: () => location.reload(),
+}
+let _sandHtml = ''
+function sandPaint() {
+  const body = document.getElementById('sandbody'); if (!body || !nought) return
+  const h = SAND_DRAW[SAND.page]() || sandNote('Nothing here is called that.')
+  if (h !== _sandHtml) { _sandHtml = h; body.innerHTML = h }
+  for (const b of document.getElementById('sandtabs').children) b.setAttribute('aria-pressed', String(b.dataset.a === SAND.page))
+}
+function sandShow() {
+  const pan = document.getElementById('sandpan'); if (!pan) return
+  pan.style.display = ''
+  pan.innerHTML = '<div class="sbar" id="sandtabs">' + SAND_PAGES.map(([k, s]) => sandBtn('page', k, s, false)).join('') + '</div>'
+    + '<div class="sbar"><input id="sandfind" type="text" placeholder="find" autocomplete="off" aria-label="find"></div><div id="sandbody"></div>'
+  const act = (el, a) => { SAND_ACT[el.dataset.act]?.(a); sandPaint() }
+  pan.addEventListener('click', (e) => {
+    const cell = e.target?.closest?.('[data-kit]')
+    if (cell && SAND.wearer === 'mate') { sandDo('mate', { what: 'wear', item: cell.dataset.kit }); return }
+    if (cell) { kitGive(cell.dataset.kit, cell.dataset.how); return }
+    const b = e.target?.closest?.('button[data-act]'); if (b) act(b, b.dataset.a)
+  })
+  pan.addEventListener('change', (e) => { if (e.target.dataset?.act) act(e.target, e.target.value) })
+  document.getElementById('sandfind').addEventListener('input', (e) => { SAND.find = e.target.value.toLowerCase().trim(); sandPaint() })
+  _sandHtml = ''; sandPaint()
+}
+
 // WHERE IT RUNS. In a worker, because an interval of the real engine is several
 // frames of arithmetic and this thread has a citizen to walk and a tune to
 // play; in the page only where a worker will not start. Either way it is
@@ -11862,6 +12116,7 @@ async function ensureNought(live) {
         if (m.t === 'failed') no(new Error(m.text))
         else if (m.t === 'born') born = m.me
         else if (m.t === 'err') sayErr(m.text)
+        else if (m.t === 'said') feed(m.text)
         else if (m.t === 'state' && !nought) {
           if (!born) return
           noughtBorn(born, NOUGHT_RUN.hearNought(null, m.d), home)
@@ -11873,11 +12128,12 @@ async function ensureNought(live) {
         // From the node, not the page's origin: the site's copy of this window
         // is served from a static host, which has the engine but not the island.
         h.tell({ t: 'open', at: new URL(api('/nought/'), location.href).href,
-          gold: NOUGHT_GOLD, pack: NOUGHT_KIT, worn: NOUGHT_WORN })
+          gold: NOUGHT_GOLD, pack: NOUGHT_KIT, worn: NOUGHT_WORN, sandbox: SANDBOX })
       }).catch(no)
     })
   } catch (e) {
-    feed('The practice island could not be made ready. You are watching Tallyholm from outside it: you cannot act there yet, but your wait is running and you can still cross.')
+    feed(SANDBOX ? 'The sandbox could not be made ready. Trying again.'
+      : 'The practice island could not be made ready. You are watching Tallyholm from outside it: you cannot act there yet, but your wait is running and you can still cross.')
   } finally { noughtLoading = false }
 }
 function noughtBorn(me, state, home) {
@@ -11885,8 +12141,11 @@ function noughtBorn(me, state, home) {
   realId = realId ?? myId
   myId = me
   noughtBanner(true)
-  kitShow(true)   // §0h: and the wardrobe, which exists only while Nought does
-  noughtCard()
+  if (SANDBOX) sandShow()
+  else {
+    kitShow(true)   // §0h: and the wardrobe, which exists only while Nought does
+    noughtCard()
+  }
   onLocalState(withPeers(state))
 }
 function endNought() {
@@ -11909,6 +12168,7 @@ function noughtHeard(d) {
   } else if (hpN > 0) nought.died = false
   if (nought.state.tick !== was.tick && (nought.state.tick % 2) === 0) noughtPeerSend()
   onLocalState(withPeers(nought.state))
+  if (SANDBOX) sandHeard()
 }
 // a resident's input, for the next local interval, and never sent anywhere
 function noughtDo(a) {
@@ -12081,11 +12341,11 @@ function fountainMark(st) {
 // saying where you are.
 const peers = new Map()          // id -> { x, y, look, seen }
 function noughtPeerSaw(at) {
-  if (!at || at.id === myId) return
+  if (SANDBOX || !at || at.id === myId) return
   peers.set(at.id, { x: at.x, y: at.y, look: at.look | 0, seen: Date.now() })
 }
 function noughtPeerSend() {
-  if (!nought || ws.readyState !== 1) return
+  if (SANDBOX || !nought || ws.readyState !== 1) return
   const me = nought.state.players[myId]; if (!me) return
   try { ws.send(JSON.stringify({ type: 'nought', at: { id: myId, x: me.x, y: me.y, look: pickLook ?? bornLook() } })) } catch {}
 }
@@ -12176,7 +12436,8 @@ function crossingScene(canvasId) {
 
 function noughtBanner(on) {
   const cv = document.getElementById('world')
-  if (cv) cv.style.filter = on ? 'saturate(.4) contrast(.96) brightness(.97)' : ''
+  // the sandbox keeps its colour: half of what it is for is judging the art
+  if (cv) cv.style.filter = on && !SANDBOX ? 'saturate(.4) contrast(.96) brightness(.97)' : ''
   if (!on) {
     kitShow(false)   // §0h: the kit goes when the practice world does
     if (bannerEl) bannerEl.style.display = 'none'
@@ -12197,8 +12458,8 @@ function noughtBanner(on) {
     document.body.appendChild(bannerEl)
   }
   bannerEl.style.display = ''
-  bannerEl.textContent = 'practice world, not tallyholm, nothing here is saved, nothing here is lost'
-  stripSet({ nought: '<b>Practice world</b>, nothing here is saved' })
+  bannerEl.textContent = SANDBOX ? 'sandbox, not tallyholm, nothing here is saved' : 'practice world, not tallyholm, nothing here is saved, nothing here is lost'
+  stripSet({ nought: (SANDBOX ? '<b>Sandbox</b>' : '<b>Practice world</b>') + ', nothing here is saved' })
 }
 // said once each, when it would actually mean something
 // NUDGES, TIED TO WHAT HAS HAPPENED, NOT TO A CLOCK.
@@ -12322,14 +12583,14 @@ function onState(s, worldId, local) {
   catch (e) { _noteFrameErr('onState', e) }
 }
 function _onState(s, worldId, local) {
-  if (local) { noughtNotice(s); fountainMark(s); if (lastLive) noughtHud(lastLive) }
+  if (local && !SANDBOX) { noughtNotice(s); fountainMark(s); if (lastLive) noughtHud(lastLive) }
   // §0: a key the world does not hold is in Nought. Everything downstream then
   // renders a resident exactly as it renders a citizen.
   // THE LIVE WORLD IS CONSULTED ABOUT ONE THING while a soul is in Nought:
   // whether it holds their key yet. Everything else a resident sees is
   // computed here, from the founding, and never from this message.
   const askAbout = realId ?? myId
-  if (!local) inNought = !!(askAbout && s.players && !s.players[askAbout])
+  if (!local) inNought = SANDBOX || !!(askAbout && s.players && !s.players[askAbout])
   if (inNought && !local) {
     lastLive = s                 // the OTHER world, so a resident can see it exists
     keepAttending(s)
@@ -12358,7 +12619,7 @@ function _onState(s, worldId, local) {
       }
       crossSentAt = s.tick; send({ do: 'spawn' })
     }
-    noughtHud(s)
+    if (!SANDBOX) noughtHud(s)
     if (entered) ensureNought(s)   // the door watches Tallyholm; see below
     if (!entered) updateGate(s, worldId)
     else if (crossingOpen) updateGate(s, worldId)
@@ -13236,7 +13497,7 @@ function _onState(s, worldId, local) {
     // A meal mends over a few intervals, and each one was read out: "You eat the
     // cooked fish. It heals 2. You recover 2. You recover 2." The press says what
     // was eaten; this says once, at the end, what it all came to.
-    if (me.hp > old.hp && !died) { if (!mending) SFX.eat(); mending += me.hp - old.hp }
+    if (me.hp > old.hp && !died && performance.now() - _handedAt > 1000) { if (!mending) SFX.eat(); mending += me.hp - old.hp }
     else if (mending) { if (!died) feed('You mend ' + mending + '.'); mending = 0 }
     // announce what landed in the inventory this tick
     const GAIN = {
@@ -13477,7 +13738,8 @@ function _onState(s, worldId, local) {
     // nor a thing taken out of the hand to make room for another
     const wore = new Set(Object.values(old.equipment ?? {}).filter(Boolean).map((e) => e.item))
     for (const item in b) if (!wore.has(item) && (b[item] || 0) > (a[item] || 0) && !traded.has(item) && !withdrawn.has(item) && !died && !lifted.has(item) && !paidFor) {
-      if (GAIN[item]) feed(GAIN[item])
+      // what the kit or the sandbox handed over was not hammered out by anybody
+      if (GAIN[item] && performance.now() - _handedAt > 1000) feed(GAIN[item])
       SFX[item]?.()
     }
     // BADLY HURT, said once each time it happens. Walking to a tree a newcomer
@@ -23378,7 +23640,7 @@ function validateGateName(s) {
     const me2 = world?.players[myId]
     btn.textContent = me2
       ? 'Enter as ' + callName(me2, myId):
-      'Enter the world'
+      SANDBOX ? 'Walk into the sandbox' : 'Enter the world'
   }
 }
 document.getElementById('gatename').addEventListener('input', () => validateGateName(world))
@@ -23423,7 +23685,7 @@ function takeGateName() {
 function enterWorld() {
   if (!myId) return
   wakeAudio()
-  takeGateName()
+  if (!SANDBOX) takeGateName()
   // §0e: A CROSSING IS NOT COMPLETED ON A SINGLE ACTION. The first press arms
   // it and says what is about to happen; the second one does it.
   if (crossingOpen) {
@@ -23454,6 +23716,7 @@ function enterWorld() {
     // walking in. The wait is already running; the island is simply open.
     entered = true
     document.getElementById('gate').style.display = 'none'
+    if (SANDBOX) { feed('You are in the sandbox. Nothing you do here is in the world, and it is gone when the page is closed.'); return }
     feed('You are in Nought: Tallyholm before anyone walked it.')
     feed('Nothing you do here is in the world. Return to the fountain when you are ready.')
     return
@@ -24575,8 +24838,8 @@ function holdSpell(sp, me) {
         item: 'what it should unmake, in your pack',
         citizen: 'the citizen it should land on',
         any: 'the beast or the citizen it should land on',
-        pile: 'what it should hold, on the ground',
-      }[sp.on] + '. ' + spellCost(sp) + '.'
+        pile: sp.v === 'unmake' ? 'what it should unmake, on the ground' : 'what it should hold, on the ground',
+      }[sp.on] + '. ' + (sp.sigils > 0 ? 'It takes ' + spellCost(sp) : 'The thing itself is the cost') + '.'
     : 'You let ' + sp.name + ' go.')
   drawBook()
 }
@@ -26290,7 +26553,7 @@ function worldPress(e, asLeft) {
         // the fountain is the way out of the practice world, and the menu
         // said "look into it", so a newcomer told to click the fountain and
         // reaching for the right button saw no way out at all
-        chooseAction([{ label: (n.type === 'fountain' && inNought) ? 'go through to Tallyholm' : ONE_ACTION[n.type],
+        chooseAction([{ label: (n.type === 'fountain' && inNought && !SANDBOX) ? 'go through to Tallyholm' : ONE_ACTION[n.type],
           act: () => pressNodeNow(id) },
           // §7ek: AND A STONE THAT WILL TAKE A NAME SAYS SO HERE.
           //
@@ -27388,6 +27651,7 @@ function worldPress(e, asLeft) {
       // to a citizen it is a basin that has never done anything and never will.
       if (n.type === 'fountain') {
         flashClick(n.x, n.y, false)
+        if (SANDBOX) { feed('The fountain leads nowhere from the sandbox.'); return }
         if (!inNought) {
           // §0f: THE ONE OBJECT IN THE WORLD THAT WILL NEVER WORK AGAIN. Every
           // citizen came through it exactly once and cannot come through it
@@ -28082,6 +28346,7 @@ async function continuationW (oldG, newG) {
 
 let cameHomeWeb = false
 async function comeHomeWeb (gen) {
+  if (SANDBOX) return   // their own next visit brings them home
   if (cameHomeWeb || !ownKey || !gen?.from || !curWorldId) return
   const base = localStorage.getItem('interval-node')
   if (!base) return

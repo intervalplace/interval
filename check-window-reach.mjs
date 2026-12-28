@@ -231,9 +231,9 @@ vm.runInContext(body + `
   enterNought: (st, E2, key, run2, copy2) => {
     NOUGHT_RUN = run2
     const run = run2.makeNought({ E: E2, state: st, key, post: (m) => {
-      if (m.t === 'err') sayErr(m.text); else noughtHeard(m.d) } })
+      if (m.t === 'err') sayErr(m.text); else if (m.t === 'said') feed(m.text); else noughtHeard(m.d) } })
     nought = { run, state: st, stop: () => {}, tell: (m0) => { const m = copy2(m0)
-      if (m.t === 'deed') run.deed(m.f); else run.kit(m) } }
+      if (m.t === 'deed') run.deed(m.f); else if (m.t === 'sandbox') run.set(m); else run.kit(m) } }
     inNought = true; world = st; curState = st
   },
   noughtQueue: () => (nought ? nought.run.queue.map((i) => i.type) : []),
@@ -2360,6 +2360,7 @@ console.log('\n--- 8k. the world does not spell itself out ---')
   const ALLOWED = [
     ['There are two worlds here.', 'the login page, telling you which world you are about to enter'],
     ['In about ten minutes you can cross.', 'the vigil before a new citizen may enter the real world: nobody could discover it by waiting, they would only think the window had hung'],
+    ['ten minutes', 'a button in the sandbox, saying how far to move the clock on', true],
     ['Take one step, or any deed, and the leg counts.', 'a rule about the walk, not a quantity'],
     ['It is on the island for as long as the island is.', 'a dedication saying it is permanent'],
     ['The best timber on the island.', 'what a heartwood IS'],
@@ -2373,7 +2374,7 @@ console.log('\n--- 8k. the world does not spell itself out ---')
       const v = m[1]
       if (!/[a-z] [a-z]/.test(v)) continue
       if (!TELL.test(v)) continue
-      if (ALLOWED.some(([a]) => v.includes(a))) continue
+      if (ALLOWED.some(([a, , whole]) => whole ? v === a : v.includes(a))) continue
       if (!told.includes(v)) told.push(v)
     }
   }

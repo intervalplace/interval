@@ -1124,3 +1124,24 @@ A crown thins as one thing (`thinned`) when a citizen walks behind it.
 
 Ground nobody can climb is drawn the same way: one mass with one line round it,
 a face where it drops to the south, snow on it in winter, and no grass.
+
+## The sandbox
+
+`/play?sandbox` opens the practice world with everything in it for the asking:
+all gear, every weapon with its gambit, every spell, any level, any calling, any
+beast, a companion, any place, any hour. It is for trying the world out, and it
+opens for a citizen as well as for somebody who is not one yet.
+
+It is Nought, so it runs on the reader's own machine and nothing in it is saved.
+It sends nothing to Tallyholm and nothing it gives can be carried there. Every
+hand in it (`sandDo`) refuses unless the page is in Nought and was opened by that
+address. No page links to it.
+
+The sandbox sets the scene and the engine does the rest. Pressing a gambit or a
+spell puts it in hand with what it needs and something to use it on; the blow is
+the player's own press, on the same button it will be in the world.
+
+What it lists is read off the tables the window already plays by. Do not keep a
+list for it by hand.
+
+A deed done in Nought is heard and shown when it is pressed, as in the world.
