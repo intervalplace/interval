@@ -93,3 +93,26 @@ for (const spell of ['rot', 'taking', 'waking']) {
     assert.ok(r.s.mobs[r.id].health <= 0 && r.left.length > 0)
   })
 }
+
+test('a beast the barb reaches beside its mark dies the same death', () => {
+  for (const [type, seen] of [['dragon', (s) => s.bowOut === true && Object.values(s.ground).some((v) => v.item === 'dragonbow')],
+    ['skeleton-knight', (s, by) => s.firsts?.knightslayer === by], ['siren', (s, by) => s.firsts?.strandwalker === by]]) {
+    const c = sorcerer(type), { id } = c, by = c.who.playerId
+    let s = c.s
+    const mark = Object.keys(s.mobs).find((k) => s.mobs[k].type === 'wolf')
+    c.p.equipment.weapon = { item: 'barb', qty: 1 }
+    c.p.skills.prowess = Math.min(E.XP_TABLE[90], E.xpCeiling(c.p, 'prowess'))
+    for (let i = 0; i < 80 && s.mobs[id].health > 0; i++) {
+      const p = s.players[by], o = s.mobs[id]
+      o.health = 1; p.health = 60
+      // beside them, since no arm strikes the tile it stands on
+      Object.assign(p, { x: o.x + 1, y: o.y, action: { type: 'attack', mobId: mark, since: s.tick } })
+      Object.assign(s.mobs[mark], { x: o.x, y: o.y, health: 1000 })
+      s = E.nextState(s, [])
+    }
+    assert.ok(s.mobs[id].health <= 0, type + ' was reached')
+    assert.equal(s.mobs[id].respawnAt, s.tick + E.MOB_STATS[type].respawn, type)
+    assert.ok(seen(s, by), type + ' was counted as felled')
+    lawful(s, type)
+  }
+})

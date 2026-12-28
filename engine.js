@@ -18620,8 +18620,7 @@ function nextState(state, inputs, _legacyBeacon) {
             o.health -= dmg;
             if (o.health <= 0) {
               // §7cn-iii: a body is a body. The same loop, the same tally.
-              spillDrops(s, beacon, pid, p, o, oid, MOB_STATS[o.type]);
-              o.respawnAt = s.tick + (MOB_STATS[o.type]?.respawn ?? 60);
+              fellBeast(s, beacon, pid, p, o, oid, MOB_STATS[o.type]);
             }
           }
         }
