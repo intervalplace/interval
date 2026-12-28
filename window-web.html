@@ -8159,7 +8159,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b218'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b219'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -10367,8 +10367,8 @@ function undrawnKind(kind) {
 }
 // A WORD THE WORLD USES INSIDE IS NOT ALWAYS ONE TO SAY. The great oaks are
 // `old-oak-lm` to the generator (lm for landmark), and the hyphens alone came
-// off, so a player pointing at one read "old oak lm".
-const SAY_AS = { 'old-oak-lm': 'old oak' }
+// off, so a player pointing at one read "old oak lm". The mark comes off any
+// word that carries it, so the next one cannot be read either.
 // A HOOD AND A FALL STONE ARE KEYS, NOT WORDS: the id holds whose it was and
 // when, and with only the hyphens off it a hood on the ground was labelled with
 // a hundred letters of somebody's key. Whose it was is all it is worth, so the
@@ -10376,7 +10376,7 @@ const SAY_AS = { 'old-oak-lm': 'old oak' }
 const say1 = (w) => {
   const k = /^(hood|fallstone):([0-9a-f]{64}):[0-9]{1,15}$/.exec(w ?? '')
   if (k) return (k[1] === 'hood' ? 'hood' : 'fall stone') + ' of ' + givenNameOrName(k[2])
-  return SAY_AS[w] ?? String(w ?? '').replace(/-/g, ' ')
+  return String(w ?? '').replace(/-lm$/, '').replace(/-/g, ' ')
 }
 const cap1 = (t) => String(t ?? '').charAt(0).toUpperCase() + String(t ?? '').slice(1)
 function chooseAction(opts, at) {
@@ -14231,6 +14231,9 @@ function thinned(X, Y, fade, draw) {
   try { draw() } finally { cx = to }
   cx.save(); cx.globalAlpha = fade; cx.drawImage(_thin, x0, y0, _thin.width / k, _thin.height / k); cx.restore()
 }
+// AN OAK IS BROADER THAN IT IS TALL: a stout trunk and a wide, lumpy crown.
+// One shape for every oak, the ones an axe takes and the ones it does not.
+const OAK_CROWN = [[0, -10, 12], [-12, -6.2, 10], [12, -6.8, 10.5], [-15, 5, 8], [15, 4, 8.5], [-6, 6, 10], [6, 6, 10], [1, -1, 10]]
 function drawTreeLM(X, Y, K, n, now) {
   const sw = Math.sin(now / 1500 + n.x * 1.3 + n.y * 0.7) * 0.9
   const s9 = 0.9 + (tileHash(n.x, n.y, 11) % 5) * 0.05
@@ -14243,8 +14246,8 @@ function drawTreeLM(X, Y, K, n, now) {
     thinned(X, Y, fade, () => blobCrown(list.map(([dx, dy, r]) => [cxp + dx * s9 + sw * (1 - dy / 40), cyp + dy * s9, r * s9]), ...cols))
   }
   if (K === 'avenue-oak' || K === 'old-oak-lm') {
-    trunk(6, 14, '#54422b')
-    crown(X + 20, Y + 4, [[0, -12, 11], [-8, -4, 11], [7, -6, 12], [-11, 6, 9], [10, 5, 10], [0, 4, 12]],
+    trunk(8, 14, '#54422b')
+    crown(X + 20, Y + 4, OAK_CROWN,
       ['#2c4a1c', '#3f6128', '#6f9740'])
   } else if (K === 'apple-tree' || K === 'pear-tree') {
     trunk(5, 18, '#5a4630')
@@ -14441,6 +14444,9 @@ function drawChopTree(X, Y, n, now, dep, shape, k = 1, vis = 1) {
     const sway = Math.sin(now / 900 + n.x) * 0.8
     cx.beginPath(); cx.moveTo(X + 34, Y + 16); cx.lineTo(X + 34 + sway, Y + 24); cx.stroke()
     cx.beginPath(); cx.arc(X + 34 + sway, Y + 25.6, 1.8, 0, 7); cx.stroke()
+  } else if (shape === 'oak-tree') {
+    trunk(8, 14, '#54422b')
+    crown(X + 20, Y + 4, OAK_CROWN, [t.dark, t.leaf, t.lit])
   } else if (shape === 'round') {
     trunk(5.4, 16, '#4a3319')
     crown(X + 20, Y + 6, [[0, -10, 10], [-8, -2, 10], [8, -3, 10], [-2, 6, 11], [6, 5, 9]],
@@ -18117,7 +18123,7 @@ function drawScene(now) {
         return
       }
       const _plainTree = (n.type === 'tree' || n.type === 'oak-tree')
-      if (famOf(n.type) === 'tree' && _plainTree && tileHash(n.x, n.y, 7) % 3 === 0) {
+      if (famOf(n.type) === 'tree' && n.type === 'tree' && tileHash(n.x, n.y, 7) % 3 === 0) {
         // the deciduous cousin: a round crown (plain woods only)
         drawChopTree(X, Y, n, now, dep, 'round', fk)
       }
@@ -18157,9 +18163,9 @@ function drawScene(now) {
           }
           cx.lineCap = 'butt'; cx.restore(); return
         } else {
-          // the ordinary Greenwood tree (oak / plain): its own leaf tint if it
-          // has one, else the default greens
-          drawChopTree(X, Y, n, now, dep, 'cone', biomeAtE4(n.x, n.y) === 'wilds' ? 1 : fk)
+          // an oak is an oak; the plain tree is the tiered one. Two oaks in
+          // three were drawn tiered as well, which is a pine.
+          drawChopTree(X, Y, n, now, dep, n.type === 'oak-tree' ? 'oak-tree' : 'cone', biomeAtE4(n.x, n.y) === 'wilds' ? 1 : fk)
         }
       }
       if (famOf(n.type) === 'quick-rock') {

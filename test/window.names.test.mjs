@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const src = fs.readFileSync(new URL('../window-web.html', import.meta.url), 'utf8')
-const at = src.indexOf('const SAY_AS =')
+const at = src.indexOf('const say1 = (w) =>')
 const say1 = new Function('givenNameOrName', src.slice(at, src.indexOf('\n}', at) + 2) + '; return say1')(() => 'bramble')
 
 test('a hood and a fall stone are said by whose they were', () => {
@@ -24,4 +24,10 @@ test('a hood is drawn on whoever wears it, and neither it nor a stone is a helm'
   const on = (item) => ({ hooded: 300, equipment: { head: item && { item } } })
   assert.deepEqual(['hood:a:1', 'fallstone:a:1', 'iron-helm', null].map((i) => hood(on(i))), [true, false, false, false])
   assert.deepEqual(['hood:a:1', 'fallstone:a:1', 'iron-helm', null].map((i) => helm(on(i))), [false, false, true, false])
+})
+
+test('no thing the world can stand up is called lm anything', async () => {
+  const { default: E } = await import('../engine.js')
+  assert.equal(say1('old-oak-lm'), 'old oak')
+  for (const k of [...E.LANDMARK_KINDS, ...E.NODE_TYPES]) assert.doesNotMatch(say1(k), /\blm\b/, k)
 })

@@ -2959,6 +2959,10 @@ console.log('\n--- 10. nothing a menu says is a symbol ---')
   ok(dotted.length === 0, dotted.length
     ? dotted.length + ' are held together with a separator dot: ' + dotted.slice(0, 4).join(' | ')
     : 'and none of them is held together with a separator dot')
+  const marked = said.filter((t) => /\blm\b/i.test(String(t)))
+  ok(marked.length === 0, marked.length
+    ? marked.length + ' say the generator\u2019s mark for a landmark: ' + marked.slice(0, 4).join(' | ')
+    : 'and none of them says lm, the generator\u2019s mark for a landmark')
 }
 
 console.log(bad ? `\n${bad} failure(s).` : '\nevery deed the world offers is reachable.')
