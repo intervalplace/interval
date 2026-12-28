@@ -971,6 +971,10 @@ interval into the next, pushes off at the start of a walk and settles at the
 end. Every thing that asks where a citizen is standing asks the same function,
 so the camera, the talk over a head and the press of a mouse agree.
 
+SOMEBODY ELSE'S ROAD IS NOT KNOWN, ONLY THE STRETCH THEY ARE ON. The world shows
+a straight run and nothing of the next, so at every corner a stranger braked and
+set off again. One who has been walking is taken to be walking still.
+
 NOTHING CHANGES SHAPE ON ONE FRAME. A turn takes a seventh of a second, an arm
 or a stoop goes from the last deed to this one, a felled tree goes over and
 leaves its stump, one that has grown back comes up, and a thing put down drops

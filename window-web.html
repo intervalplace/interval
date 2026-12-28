@@ -8131,7 +8131,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b214'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b215'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -12776,7 +12776,7 @@ function layGlide(was, s) {
     const dx = n.x - o.x, dy = n.y - o.y, b = _glide.get(o)
     const along = b ? b.wx * dx + b.wy * dy : 0
     const turning = b && (b.wx || b.wy) && along === 0
-    const on = goesOn(s, kind, id, n)
+    const on = goesOn(s, kind, id, n, !!b)
     next.set(n, { ux: along > 0 ? dx : turning ? b.wx * 0.5 : dx * PUSH_OFF,
                   uy: along > 0 ? dy : turning ? b.wy * 0.5 : dy * PUSH_OFF,
                   wx: on ? dx : 0, wy: on ? dy : 0 })
@@ -12785,12 +12785,16 @@ function layGlide(was, s) {
 }
 // has this body further to go? A guess for the picture only, and a cheap one
 // to get wrong: it settles where it need not have, or coasts a hair.
-function goesOn(s, kind, id, n) {
+function goesOn(s, kind, id, n, already) {
   const off = (q) => q ? Math.abs(q.x - n.x) + Math.abs(q.y - n.y) : 0
   if (kind === 'mobs') return !!n.mad && off(s.players[n.mad]) > 1
   if (n.action?.type === 'walk') return true
   if (n.following) return off(s.players[n.following]) > 1
-  return id === myId && !!intent && off(intentSpot(s)) > (intent.kind === 'walk' ? 0 : 1)
+  // Somebody else's road is not known here, only the stretch they are on: at
+  // every corner the walk ran out, and they braked and set off again. One who
+  // has been walking is taken to be walking still.
+  if (id !== myId) return already && !n.action
+  return !!intent && off(intentSpot(s)) > (intent.kind === 'walk' ? 0 : 1)
 }
 // where the thing you last asked for is
 const intentSpot = (s) => !intent ? null : intent.kind === 'walk' ? intent
