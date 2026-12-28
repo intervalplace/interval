@@ -10077,7 +10077,10 @@ function validateState(state) {
       // §7cn: what a finite beast carries -- how many times it has been killed
       // and whether it is done. Only a beast MOB_STATS calls finite may bear
       // either, so an ordinary goblin cannot be quietly retired by a peer.
-      'slain', 'spent'].includes(mk)) return 'non-constitutional mob field ' + mk;
+      'slain', 'spent',
+      // §7cg: the rot and the withering land on a beast as they do on a
+      // citizen, and the mark they leave has to be lawful there too.
+      'rottingUntil', 'rotBy', 'witheredUntil'].includes(mk)) return 'non-constitutional mob field ' + mk;
     for (const fk of ['slain', 'spent'])
       if (m[fk] !== undefined && MOB_STATS[m.type]?.finite === undefined)
         return 'only a finite beast bears ' + fk;
@@ -10088,8 +10091,9 @@ function validateState(state) {
     if (m.raisedBy !== undefined && m.type !== 'risen') return 'only a risen is raised';
     for (const ik of ['goneBy']) if (m[ik] !== undefined && !isInt(m[ik], 0, MAX_TIME)) return 'incursion ' + ik + ' out of bounds';
     for (const ik of ['maxHealth', 'def', 'leash', 'spawnX', 'spawnY', 'maxHit']) if (m[ik] !== undefined && !isInt(m[ik], 0, 200000)) return 'incursion ' + ik + ' out of bounds';
-    for (const tk of ['rootedUntil', 'rootImmuneUntil', 'stilledUntil', 'stillImmuneUntil', 'lastSwing', 'burnUntil']) if (m[tk] !== undefined && !isInt(m[tk], 0, MAX_TIME)) return 'mob ' + tk + ' out of bounds';
+    for (const tk of ['rootedUntil', 'rootImmuneUntil', 'stilledUntil', 'stillImmuneUntil', 'lastSwing', 'burnUntil', 'rottingUntil', 'witheredUntil']) if (m[tk] !== undefined && !isInt(m[tk], 0, MAX_TIME)) return 'mob ' + tk + ' out of bounds';
     if (m.mad !== undefined && (typeof m.mad !== 'string' || !/^[0-9a-f]{64}$/.test(m.mad))) return 'malformed mob grudge';
+    if (m.rotBy !== undefined && (typeof m.rotBy !== 'string' || !/^[0-9a-f]{64}$/.test(m.rotBy))) return 'malformed mob rot';
     // §6ac: whom she has taken, and the arrows she took with them
     if (m.bound !== undefined && (typeof m.bound !== 'string' || !/^[0-9a-f]{64}$/.test(m.bound))) return 'malformed siren binding';
     if (m.quiver !== undefined && !isInt(m.quiver, 0, 100000)) return 'siren quiver out of bounds';
@@ -14660,6 +14664,7 @@ function nextState(state, inputs, _legacyBeacon) {
       delete m.rootedUntil; delete m.rootImmuneUntil;
       delete m.stilledUntil; delete m.stillImmuneUntil; delete m.stillAt;
       delete m.burnUntil; delete m.lastSwing;
+      delete m.rottingUntil; delete m.rotBy; delete m.witheredUntil;
       // §6w: A DRAGON COMES BACK WITH ITS BOW.
       //
       // The bow used to be kept for as long as its bearer kept logging in, and

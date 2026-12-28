@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 829 tests across:
+`node --test test/*.test.mjs`, 830 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes
@@ -20,6 +20,9 @@ possible executions.
   boat lands somewhere a citizen can walk on from: Whiting Isle's landing was
   once fenced in by a barrow drawn after it. And that a citizen who has fallen
   in behind another walks round a post in the way.
+- `rot.test.mjs`, §41d and §41f: the rot and the withering cast on a beast
+  leave a world `validateState` accepts, a nonsense mark is refused, and a
+  beast that rises comes back without either.
 - `midwinter.test.mjs`, §64: the midwinter fire gives the first winter's
   keepsake and writes the winter down, once a winter, never to a key without
   standing, nothing outside 1 December to 10 January or after ten winters, a

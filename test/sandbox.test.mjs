@@ -34,13 +34,6 @@ function sit (sandbox = true) {
       s.players[id] = { ...p, skills: { ...p.skills } }
       for (const k of E.SKILLS) s.players[id].skills[k] = Math.min(p.skills[k], E.xpCeiling(p, k))
     }
-    // and the rot and the withering write on a beast what `validateState` has
-    // no word for (it has them for a citizen): the engine's own fault, not the
-    // sandbox's, so it is set aside here and answered in engine.js
-    s.mobs = Object.fromEntries(Object.entries(n.state.mobs).map(([id, m]) => {
-      const { rottingUntil, rotBy, witheredUntil, ...rest } = m
-      return [id, rest]
-    }))
     assert.equal(E.validateState(s) ?? null, null, what + ' leaves a world the engine will have')
     assert.deepEqual(heard.filter((m) => m.t === 'err'), [], what)
   }
