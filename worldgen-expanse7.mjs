@@ -3358,7 +3358,8 @@ export function makeExpanse7Genesis(genesisSeed, rulesHash, anchorMs = 0, W = V7
     wilds:   { x0: 1, x1: BRAND_X(g), y0: 1, y1: H - 2 },
     norwick: { x0: nw.x - 12, x1: nw.x + 12, y0: nw.y - 9, y1: nw.y + 9 },
   }
-  g.watch = { level: 60, kindleLogs: 10, perLog: 420, cap: 12600, xpPerLog: 200, burnXp: 1, maxOwned: 4, decayTicks: 432000 }
+  // g.watch is the engine's own default. This founding used to carry an older
+  // copy of it, from before the clamp, and so nobody could make charcoal.
   // §14d: THE WILD SPAN. Ten thousand planks to open one crossing, and no more
   // than five may be banked in any one interval -- so even an unopposed span is
   // an afternoon's hauling, and an opposed one is the campaign the design wants.
@@ -4877,32 +4878,6 @@ export function buildWorld(genesis) {
     //
     // The two signs at the crossing are the only writing, and they are at the
     // WATER'S EDGE where a sign is a warning rather than a welcome.
-    {
-      const isle = islesOf(g).find((i) => i.tag === 'dragon')
-      if (isle) {
-        // THE DRAGON STANDS AT THE FAR END. Not at the landing -- an isle you
-        // must CROSS is an isle that can be lost halfway, and the walk inland
-        // with a party you chose to trust is the whole content of the place.
-        let seat = null
-        for (let dx = isle.rx - 2; dx > 0 && !seat; dx--)
-          for (let dy = -4; dy <= 4; dy++) {
-            const x = isle.x + dx, y = isle.y + dy
-            if (!inB(x, y) || isWater(g, x, y) || blockedAt(g, x, y) || !free(x, y)) continue
-            seat = [x, y]; break
-          }
-        // §7ea: MOVE THE ONE THAT EXISTS. Worldgen has always placed exactly
-        // one dragon (`counts.dragon` is 1) and it stood at the deep-west
-        // Wilds coast -- six tiles, as it happens, from where the quay was
-        // sited without knowing. Adding a second here would have doubled the
-        // rarest thing in the world by accident, and a world with two dragons
-        // is not the world this one has spent every release being.
-        if (seat && w.mobs['the-dragon']) {
-          const d = w.mobs['the-dragon']
-          d.x = seat[0]; d.y = seat[1]; d.hx = seat[0]; d.hy = seat[1]
-          taken.add(key(seat[0], seat[1]))
-        }
-      }
-    }
     // §7ea. THE DRAGON'S CROSSING, and every part of it is in the Wilds.
     //
     // The dragon cannot be killed alone. That is the whole of the design: it
@@ -8094,6 +8069,34 @@ export function buildWorld(genesis) {
           put('dragon-warning', 'signpost', sx, sy,
             { text: 'no further. the scales turn arrows, come with company or not at all' })
           break
+        }
+      }
+    }
+    // after the dragon is made, and not before: this used to run first, found
+    // no dragon to move, and left it on the mainland coast.
+    {
+      const isle = islesOf(g).find((i) => i.tag === 'dragon')
+      if (isle) {
+        // THE DRAGON STANDS AT THE FAR END. Not at the landing -- an isle you
+        // must CROSS is an isle that can be lost halfway, and the walk inland
+        // with a party you chose to trust is the whole content of the place.
+        let seat = null
+        for (let dx = isle.rx - 2; dx > 0 && !seat; dx--)
+          for (let dy = -4; dy <= 4; dy++) {
+            const x = isle.x + dx, y = isle.y + dy
+            if (!inB(x, y) || isWater(g, x, y) || blockedAt(g, x, y) || !free(x, y)) continue
+            seat = [x, y]; break
+          }
+        // §7ea: MOVE THE ONE THAT EXISTS. Worldgen has always placed exactly
+        // one dragon (`counts.dragon` is 1) and it stood at the deep-west
+        // Wilds coast -- six tiles, as it happens, from where the quay was
+        // sited without knowing. Adding a second here would have doubled the
+        // rarest thing in the world by accident, and a world with two dragons
+        // is not the world this one has spent every release being.
+        if (seat && w.mobs['the-dragon']) {
+          const d = w.mobs['the-dragon']
+          d.x = seat[0]; d.y = seat[1]; d.hx = seat[0]; d.hy = seat[1]
+          taken.add(key(seat[0], seat[1]))
         }
       }
     }

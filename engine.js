@@ -3039,6 +3039,8 @@ const FERRY_PAIR = {
   'ferry-eastmere': 'ferry-whiting', 'ferry-whiting': 'ferry-eastmere',
   // §7cs: a second PAIR, off a different quay. Two crossings, not a network.
   'ferry-fenmarch': 'ferry-lists', 'ferry-lists': 'ferry-fenmarch',
+  // §7ea: and a third, wholly in the Wilds, out to the dragon and home again.
+  'ferry-wilds': 'ferry-dragon', 'ferry-dragon': 'ferry-wilds',
 };
 // §7cs: THE LISTS. What the isle refuses.
 //
@@ -10396,7 +10398,7 @@ function validateState(state) {
       // out here would have let a master brew one and then found the world
       // unconstitutional the moment it did.
       if (n.brewKind !== undefined && n.brewKind !== 'ale' && n.brewKind !== 'broth'
-          && n.brewKind !== 'deep-broth') return 'bad brewKind';
+          && n.brewKind !== 'deep-broth' && n.brewKind !== 'gunpowder') return 'bad brewKind';
       if (n.lastUsed !== undefined && !isInt(n.lastUsed, 0, MAX_TIME)) return 'brewpot lastUsed out of bounds';
       if (n.plantedAt !== undefined) return 'brewpot carries plot metadata';
     } else if (n.type === 'watchfire') { // owned public light, fed by logs (v0.53)
@@ -14482,7 +14484,8 @@ function nextState(state, inputs, _legacyBeacon) {
   // commons, the world stays open to newcomers; active pots reset the clock (v0.52)
   const _decay = s.genesis.brew?.decayTicks ?? 0;
   if (_decay > 0) for (const [_nid, _n] of Object.entries(s.nodes))
-    if (_n.type === 'brewpot' && s.tick - (_n.lastUsed ?? 0) > _decay) deleteIndexedNode(s, _ctx, _nid);
+    // only a citizen's: the inn's has no `by`, and nobody else can put it back
+    if (_n.type === 'brewpot' && _n.by !== undefined && s.tick - (_n.lastUsed ?? 0) > _decay) deleteIndexedNode(s, _ctx, _nid);
   // §7dg: A CATCH LEFT TOO LONG IS OVER-SMOKED, and the rack clears itself.
   //
   // This is the whole anti-squat rule and it is four lines. A rack cannot be
@@ -16274,7 +16277,9 @@ function nextState(state, inputs, _legacyBeacon) {
       const dmm = s.mobs[inp.targetId];
       if (dmm) {
         if (dmm.health > 0 && w9?.gambit) p.action = { type: 'attack', mobId: inp.targetId, since: s.tick, gambit: true };
-        return s;
+        // `continue`, not `return s`: a return here ends the interval for every
+        // citizen in it, with their inputs unread and the tick not advanced.
+        continue;
       }
       let q = s.players[inp.targetId];
       if (q && q.health > 0 && w9?.gambit && mayStrike(s, p, q)) {   // §11d
@@ -17004,7 +17009,7 @@ function nextState(state, inputs, _legacyBeacon) {
         removeItem(p.inventory, inp.slot, 1);
         bp.by = pid; bp.brewKind = 'smoked-eel';
         bp.readyAt = s.tick + SMOKE_TICKS; bp.lastUsed = s.tick;
-        return s;
+        continue;
       }
       // §7i: the powder mill
       if (bp && bp.type === 'brewpot' && atOrBeside(p, bp) && sl && sl.item === 'saltpetre'
@@ -17019,7 +17024,7 @@ function nextState(state, inputs, _legacyBeacon) {
         if (bp.by === undefined) p.brewing = { kind: 'gunpowder', readyAt: s.tick + s.genesis.brew.ferment };
         else { bp.brewKind = 'gunpowder'; bp.readyAt = s.tick + s.genesis.brew.ferment; }
         bp.lastUsed = s.tick;
-        return s;
+        continue;
       }
       const mayBrew = !!bp && bp.type === 'brewpot' && atOrBeside(p, bp)
         && sl && (sl.item === 'grain' || isRawFood(sl.item))
@@ -17053,7 +17058,7 @@ function nextState(state, inputs, _legacyBeacon) {
         delete bp.by; delete bp.brewKind; delete bp.readyAt; bp.lastUsed = s.tick;
         if (claimFirst(s, 'smoker', pid))
           announce(s, callName(p, pid) + ' is the FIRST to take a smoked eel off the racks.');
-        return s;
+        continue;
       }
       if (bp && bp.type === 'brewpot' && bp.by === undefined && atOrBeside(p, bp)
           && p.brewing && s.tick >= p.brewing.readyAt && canAddItem(p.inventory, p.brewing.kind)) {
@@ -17088,7 +17093,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // material from the one you spent, and a citizen could have turned
         // boards into logs by building and unbuilding.
         refundOrSpill(s, p, 'planks', Math.floor((bc?.buildPlanks ?? 0) / 2));
-        for (let _r = 0; _r < Math.floor((bc?.buildOre ?? 0) / 2); _r++) if (canAddItem(p.inventory, 'ore')) addItem(p.inventory, 'ore', 1);
+        for (let _r = 0; _r < Math.floor((bc?.buildOre ?? 0) / 2); _r++) if (canAddItem(p.inventory, 'iron-ore')) addItem(p.inventory, 'iron-ore', 1);
         deleteIndexedNode(s, _ctx, inp.nodeId);
       }
     } else if (inp.type === 'kindle') {
