@@ -932,7 +932,7 @@ test('the bow a citizen draws is the bow they are holding', () => {
 // And an archer had no motion tied to the shot at all. The string's pull was
 // `sin(now / 300)`, a wall clock running whether or not anything was being
 // shot, so the bow breathed in and out for ever and the arrow never left.
-test('each family of weapon swings its own arc, and a gambit swings further', () => {
+test('each family of weapon swings its own arc', () => {
   const i = win.indexOf('const SWING_OF = (it) =>')
   assert.ok(i > 0, 'every weapon swings the same arc again')
   const table = win.slice(i, win.indexOf('\n  const striking', i))
@@ -950,12 +950,6 @@ test('each family of weapon swings its own arc, and a gambit swings further', ()
   const mostTurn = arcs.reduce((a, b) => (b[1] > a[1] ? b : a))
   assert.notDeepEqual(mostLunge, mostTurn,
     'the weapon that reaches furthest also turns furthest: nothing here is a thrust')
-
-  // and a gambit is the same motion taken further, not a second animation
-  const body = win.slice(win.indexOf('const gam9 = striking'), win.indexOf('const lean', i))
-  assert.ok(/gam9/.test(body), 'a gambit is drawn exactly like an ordinary blow again')
-  assert.ok(/gam9 \? 1\.[0-9]/.test(win.slice(i, i + 4000)),
-    'a gambit must take the arc further, or it cannot be told from a jab')
 })
 
 test('a bow is drawn and loosed on the beat, not wobbled at by a wall clock', () => {
@@ -984,25 +978,42 @@ test('a bow is drawn and loosed on the beat, not wobbled at by a wall clock', ()
     'the pull is a wall clock again, so the string breathes and nothing is ever loosed')
 })
 
-// ---- A FLURRY IS FOUR BLOWS, SO IT IS FOUR SWINGS ----
+// ---- NO GAMBIT LOOKS LIKE A BLOW, AND NO SPELL LIKE ANOTHER ----
 //
-// A quick-dagger gambit rolls four and a horn-bow three, and the arm made
-// ONE movement for either: four marks landed on a target over a citizen who
-// had swung once.
-test('a flurry swings as many times as it has blows', () => {
-  const i = win.indexOf('const blows9 =')
-  assert.ok(i > 0, 'the arm does not count the blows again')
-  const seg = win.slice(i, i + 420)
-  assert.ok(/GAMBIT_BLOWS/.test(seg),
-    'the count must be the engine’s own, the same one the arrows are drawn by')
-  assert.ok(/% 1/.test(seg), 'the interval must be divided by the blows, or it is still one swing')
-  // and the bow counts the same way, off the archer's own clock (§7er)
-  const b = win.indexOf('const aBlows =')
-  assert.ok(b > 0, 'a flurry of arrows is still one draw')
-  assert.ok(/GAMBIT_BLOWS/.test(win.slice(b, b + 260)), 'and off the same count')
-  assert.ok(/% 1/.test(win.slice(b, b + 400)),
-    'the interval must be divided by the blows for the bow too, or a flurry is one draw')
-})
+// A gambit was the ordinary swing taken a little further under a gold ring,
+// the same ring for all seven, and four of the spells left no mark at all. So
+// each has a motion, a look and a voice of its own, and these hold the tables
+// to the lists they answer: the engine's gambits, and the book.
+{
+  const table = (name, close = '\n}\n') => {
+    const i = win.indexOf(`const ${name} = {`)
+    assert.ok(i > 0, `there is no ${name}`)
+    const body = win.slice(i, win.indexOf(close, i))
+    const at = [...body.matchAll(/^ {2}'?([a-z-]+)'?: /gm)]
+    return new Map(at.map((m, k) => [m[1], body.slice(m.index + m[0].length, at[k + 1]?.index ?? body.length)
+      .split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n').trim()]))
+  }
+  const same = (name, got, want) => {
+    assert.deepEqual([...got.keys()].sort(), [...want].sort(), `${name} does not answer the list it is for`)
+    assert.equal(new Set(got.values()).size, got.size, `two entries of ${name} are the same`)
+  }
+  test('every gambit has a motion, a look and a voice of its own', () => {
+    const theirs = Object.entries(E.WEAPONS).filter(([, w]) => w && w.gambit).map(([k]) => k)
+    assert.ok(theirs.length >= 7, 'the engine list was not read')
+    for (const n of ['GAMBIT_POSE', 'GAMBIT_LOOK', 'GAMBIT_VOICE']) same(n, table(n), theirs)
+    // and a flurry shows each of its blows, off the engine's own count
+    const look = table('GAMBIT_LOOK')
+    for (const it of ['quick-dagger', 'horn-bow'])
+      assert.ok(look.get(it).includes(`GAMBIT_BLOWS['${it}']`), `the ${it} does not count its blows`)
+  })
+  test('every spell has a motion, a look and a voice of its own', () => {
+    const i = win.indexOf('const SPELLBOOK = {')
+    const book = [...win.slice(i, win.indexOf('\n}\n', i)).matchAll(/\{ v: '([a-z]+)'/g)].map((m) => m[1])
+    assert.ok(book.length >= 10, 'the book was not read')
+    // the turning is done at the ossuary and is not in either book
+    for (const n of ['SPELL_POSE', 'SPELL_LOOK', 'SPELL_VOICE']) same(n, table(n), [...book, 'turn'])
+  })
+}
 
 // ---- AND NOBODY HOLDS A WEAPON BY ITS HEAD ----
 //
@@ -2561,7 +2572,7 @@ test('the window is told where it is dark and whether it carries light', () => {
 // acoustically identical, on a window that has named the country under your
 // feet for a week.
 test('a blow sounds like the weapon that struck it', () => {
-  assert.match(win, /function strikeSound\(item, gambit\)/, 'there is no weapon voice')
+  assert.match(win, /function strikeSound\(item\)/, 'there is no weapon voice')
   // the families are the SWING's families, so a weapon cannot look like a
   // spear and sound like a mell
   for (const fam of ['mell', 'spear', 'chain', 'gonne', 'siphon', 'bow', 'staff'])
@@ -2571,23 +2582,20 @@ test('a blow sounds like the weapon that struck it', () => {
   assert.match(win, /if \(m === 'quick'\) tone/, 'quickmetal does not ring')
   // and your own blow is played, which is the sound that did not exist
   // §7ep: played when the weapon arrives rather than when the state does, off
-  // the same constant the arm swings by. The weapon and the "is this a flurry"
-  // are read NOW and carried into the timer: reading them later would ask a
+  // the same constant the arm swings by. The weapon is
+  // read NOW and carried into the timer: reading them later would ask a
   // state that has moved on.
-  assert.match(win, /const w8 = meS\.equipment\?\.weapon\?\.item, many8 = bl\.length > 1/,
+  assert.match(win, /const w8 = meS\.equipment\?\.weapon\?\.item/,
     'your own blow landing still makes no sound')
-  assert.match(win, /setTimeout\(\(\) => \{ try \{ strikeSound\(w8, many8\) \} catch[\s\S]{0,80}BLOW_LANDS \* TICK_MS\)/,
+  assert.match(win, /setTimeout\(\(\) => \{ try \{ strikeSound\(w8\) \} catch[\s\S]{0,80}BLOW_LANDS \* TICK_MS\)/,
     'the clang is not timed to the blow landing')
 })
 
 test('a gambit does not sound like an ordinary blow', () => {
-  // told by the engine's own record, not guessed from what the window armed
-  assert.match(win, /const bl = Array\.isArray\(meS\.blows\)/,
-    'the window guesses at a gambit instead of reading the blows the engine recorded')
-  const at = win.indexOf('function strikeSound(')
-  const body = win.slice(at, win.indexOf('\n}', win.indexOf('if (g) { tone', at)))
-  assert.match(body, /if \(g\) noise/, 'a gambit has no wind-up')
-  assert.match(body, /if \(g\) \{ tone/, 'a gambit does not ring out')
+  // its own voice, and the ordinary one kept quiet so it is not both
+  assert.match(win, /heard\([^\n]*GAMBIT_VOICE\[item\]\)/, 'a gambit has no voice')
+  assert.match(win, /if \(\(meS\.lastSwing \?\? -9\) <= s\.tick\) setTimeout\([^\n]*strikeSound/,
+    'a gambit is heard as an ordinary blow as well')
 })
 
 test('every creature has a voice of its own', () => {

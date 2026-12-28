@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const src = fs.readFileSync(new URL('../window-web.html', import.meta.url), 'utf8')
 const cut = (from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a); assert.ok(a > 0 && b > a, from); return src.slice(a, b) }
-const make = (world) => new Function('world', "let at = 1000; const myId = 'me', facing = {}, performance = { now: () => at }; "
+const make = (world) => new Function('world', "let at = 1000; const myId = 'me', facing = {}, spellOf = (v) => v === 'mend' ? v : null, performance = { now: () => at }; "
   + cut('const DOING_MS =', 'const send = a =>')
   + '; return { doingSeen, doingOf, doingNow, facing, DOING_ANIM, DEED_PROP, wait: (ms) => { at += ms } }')(world)
 

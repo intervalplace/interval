@@ -365,11 +365,26 @@ table, so a weapon cannot look like a spear and sound like a mell.
 the great arms land heavier. §6x's argument for quickmetal is that it should
 feel different in the hand, and one clang for all of them takes that back.
 
-**A gambit is the same blow taken further, so it is the same voice taken
-further**: wound up before, ringing after. Not a second effect, because a
-gambit is not a different act (§6af). That it WAS one is told by the engine's
-own record -- `blows` carries an entry per blow of the exchange (§36) -- and
-not guessed from what the window last armed.
+**No gambit is like a blow, and no spell is like another.** A gambit used to
+be the ordinary voice wound up and rung out, over the ordinary swing taken a
+little further, under one ring shared by all seven weapons. Anybody watching
+had to know what to look for. So every gambit and every spell has three things
+of its own and shares none of them:
+
+- what the body does (`GAMBIT_POSE`, `SPELL_POSE`)
+- what is seen (`GAMBIT_LOOK`, `SPELL_LOOK`)
+- what is heard (`GAMBIT_VOICE`, `SPELL_VOICE`)
+
+A gambit also closes a ring round the feet until the instant it lands, in the
+weapon's own colour. An ordinary blow never does. The ordinary clang and the
+ordinary shaft are held back for it, or it would be both at once.
+
+All of it runs on one clock, seconds from when it began, and a gambit lands on
+`BLOW_LANDS` with the number and the flinch. That it WAS one is told by the
+state: `lastSwing` has jumped past the tick, which no ordinary swing does. Who
+somebody else's spell was spoken at is read off the mark it left on them. A
+test holds the tables to the engine's gambits and to the book, so a new weapon
+or a new word cannot arrive without all three.
 
 **Every creature has a voice**, and it is played only for a blow landed on
 YOU: a window that sounded every creature fighting every other would be a
@@ -395,8 +410,9 @@ surveying, ringing the bell, casting a spell -- silence, all of it.
 They are grouped by what the HANDS are doing, not one effect per verb:
 seventy-seven bespoke noises are seventy-seven chances to sound wrong, and a
 smith smelting and a smith forging are the same forge. What matters is that
-sawing does not sound like banking. Sorcery is the exception that gets its
-own: it is the one thing here that is not somebody's hands and a tool.
+sawing does not sound like banking. Sorcery is the exception, and
+every word of it gets its own: it is the one thing here that is not somebody's
+hands and a tool.
 
 **It is counted, not listed.** A verb the window learns to send either has a
 voice or is named as deliberately silent, and the silent list is capped so it

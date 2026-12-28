@@ -18,6 +18,11 @@
 //
 //   node gambitfilm.mjs                 all seven
 //   node gambitfilm.mjs horn-bow        one of them
+//   node gambitfilm.mjs spells          every spell there is, the same way
+//
+// A SPELL IS FIRED THE SAME WAY, off the state: the word in `deed`, and on
+// whoever it was spoken at the mark the engine leaves there, which is how a
+// window tells where somebody else's went.
 import { writeFileSync, mkdirSync, rmSync, existsSync, readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -26,7 +31,21 @@ import E from './engine.js'
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 const OUT = process.env.FILM_OUT || (HERE + 'sweep-out/gambits')
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const FRAMES = 26, STEP_MS = 40            // just over a second, which outlives every effect
+const SPELLS = {
+  // the word as the world says it: what is in the hand, and what it leaves
+  transmute: ['staff', () => {}], cast: ['staff', () => {}],
+  mendp: ['wand', (s) => { s.players.pal.health += 5 }],
+  still: ['staff', (s) => { s.mobs.m1.stilledUntil = s.tick + 20 }],
+  seal: ['goo-staff', (s, me) => { s.ground.g1.sealedBy = me }],
+  unmake: ['goo-staff', (s) => { delete s.ground.g1 }],
+  rot: ['bone-staff', (s, me) => { s.mobs.m1.rottingUntil = s.tick + 20; s.mobs.m1.rotBy = me }],
+  taking: ['bone-staff', (s) => { s.mobs.m1.health -= 4 }],
+  waking: ['bone-staff', (s) => { s.mobs.m1.health -= 4 }],
+  withering: ['bone-staff', (s) => { s.mobs.m1.witheredUntil = s.tick + 20 }],
+  turn: ['staff', () => {}],
+}
+const spells = process.argv[2] === 'spells' || SPELLS[process.argv[2]]
+const FRAMES = 26, STEP_MS = spells ? 70 : 40            // just over a second, which outlives every effect
 
 const RANGED = new Set(['crossbow', 'dragonbow', 'great-crossbow', 'handgonne',
   'heartwood-bow', 'hollow-bow', 'horn-bow', 'iron-javelin', 'sigil-bow',
@@ -38,7 +57,9 @@ const only = process.argv[2]
 // Any weapon by name, not just the ones with a gambit: an ordinary blow is
 // worth filming too, and it is the only way to see whether a spear is
 // thrust point-first or carried over the shoulder while it stabs.
-const plan = only
+const plan = spells
+  ? Object.keys(SPELLS).filter((v) => only === 'spells' || v === only).map((v) => ({ item: v, kind: 'spell', blows: 1 }))
+  : only
   ? (gambits.filter((g) => g.item === only).length
       ? gambits.filter((g) => g.item === only)
       : (E.WEAPONS[only] ? [{ item: only, kind: 'plain blow', blows: 1 }] : []))
@@ -46,7 +67,8 @@ const plan = only
 if (!plan.length) { console.log('no such weapon. gambits: ' + gambits.map((g) => g.item).join(', ')); process.exit(1) }
 
 // one small world per weapon, with somebody to use it on
-function sceneFor (item) {
+function sceneFor (word) {
+  const item = spells ? SPELLS[word][0] : word
   const g = E.makeGenesis('film', 'a'.repeat(64), 0, 48, 36)
   const s = E.newWorld(g)
   const me = 'f'.repeat(64)
@@ -61,11 +83,22 @@ function sceneFor (item) {
   for (const sk of Object.keys(p.skills)) p.skills[sk] = 20000
   const far = RANGED.has(item)
   s.mobs = { m1: { type: 'troll', x: AT_X + (far ? 5 : 1), y: AT_Y, health: 20, hx: AT_X, hy: AT_Y } }
+  if (spells) {
+    s.mobs.m1.x = AT_X + 3;
+    s.ground = { ...(s.ground ?? {}), ...(word === 'seal' || word === 'unmake' ? { g1: { item: 'iron-sword', qty: 1, x: AT_X + 3, y: AT_Y } } : {}) }
+    if (s.ground.g1 || word === 'mendp' || word === 'turn') s.mobs = {}
+    if (word === 'mendp') { E.addPlayer(s, 'pal', AT_X + 3, AT_Y); s.players.pal.name = 'bryn'; s.players.pal.health = 5 }
+    if (word === 'turn') s.nodes.oss = { type: 'ossuary', x: AT_X + 1, y: AT_Y }
+  }
   s.tick = 600                       // noon, so the fight is not fought in the dark
   p.lastSwing = 597
   const before = JSON.parse(JSON.stringify(s))
   // and the moment itself: the arm spent PAST the clock, and a target named
   s.tick = 601
+  if (spells) {
+    p.deed = word; SPELLS[word][1](s, me)
+    return { me, before, after: JSON.parse(JSON.stringify(s)) }
+  }
   p.lastSwing = 606
   // AND ON AN EXCHANGE TICK, or there is no swing to film.
   //

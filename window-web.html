@@ -7536,6 +7536,15 @@ function wakeAudio() {
   if (AC && AC.state === 'suspended') { try { AC.resume() } catch {} }
   loadSamples()
 }
+// HOW LOUD WHATEVER IS PLAYED NOW IS. Somebody else's spell is heard from where
+// they stand, so everything one sound is built of is turned down together.
+let _loud = 1
+const heard = (k, fn) => {
+  if (!(k > 0.02) || !fn) return
+  const was = _loud; _loud = k
+  try { fn() } catch (e) { /* a spell with no sound is still a spell */ }
+  _loud = was
+}
 function tone(freq, dur, opts = {}) {
   if (!AC || !soundOn) return
   const t0 = AC.currentTime + (opts.at ?? 0)
@@ -7544,7 +7553,7 @@ function tone(freq, dur, opts = {}) {
   o.frequency.setValueAtTime(freq, t0)
   if (opts.glide) o.frequency.exponentialRampToValueAtTime(opts.glide, t0 + dur)
   g.gain.setValueAtTime(0, t0)
-  g.gain.linearRampToValueAtTime(opts.vol ?? 0.08, t0 + 0.008)
+  g.gain.linearRampToValueAtTime((opts.vol ?? 0.08) * _loud, t0 + 0.008)
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
   o.connect(g); g.connect(AC.destination)
   o.start(t0); o.stop(t0 + dur + 0.02)
@@ -7559,7 +7568,7 @@ function thud(dur = 0.09, vol = 0.14, at = 0, hi = false) { // filtered noise bu
   n.buffer = buf
   const f = AC.createBiquadFilter()
   f.type = hi ? 'highpass' : 'lowpass'; f.frequency.value = hi ? 2400 : 420
-  const g = AC.createGain(); g.gain.value = vol
+  const g = AC.createGain(); g.gain.value = vol * _loud
   n.connect(f); f.connect(g); g.connect(AC.destination); n.start(t0)
 }
 // §7el: A BAND OF NOISE, which `thud` could not give.
@@ -7592,7 +7601,7 @@ function noise(dur, vol, o = {}) {
   if (o.to) f.frequency.exponentialRampToValueAtTime(Math.max(40, o.to), t0 + dur)
   f.Q.value = o.q ?? 1
   const g = AC.createGain()
-  g.gain.setValueAtTime(vol, t0)
+  g.gain.setValueAtTime(vol * _loud, t0)
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
   n.connect(f); f.connect(g); g.connect(AC.destination); n.start(t0)
 }
@@ -7636,7 +7645,7 @@ function sample(set, vol = 0.5, o = {}) {
   const src = AC.createBufferSource()
   src.buffer = list[(Math.random() * list.length) | 0]
   src.playbackRate.value = (o.rate ?? 1) * (0.94 + Math.random() * 0.12)
-  const g = AC.createGain(); g.gain.value = vol
+  const g = AC.createGain(); g.gain.value = vol * _loud
   src.connect(g); g.connect(AC.destination)
   src.start(AC.currentTime + (o.at ?? 0))
   return true
@@ -7699,44 +7708,39 @@ const weaponMetal = (it) => !it ? ''
   : /^heartwood-|^sigil-|^dragonbow$/.test(it) ? 'fine'
   : ''
 
-// A GAMBIT IS THE SAME BLOW TAKEN FURTHER, which is how the arm draws it, so
-// it is the same voice taken further: wound up before and ringing after. Not
-// a second sound effect -- a gambit is not a different act (§6af).
-function strikeSound(item, gambit) {
+// the voice of an ordinary blow. A gambit has its own (see GAMBIT_VOICE).
+function strikeSound(item) {
   const v = weaponVoice(item), m = weaponMetal(item)
   const big = m === 'great' ? 1.35 : m === 'quick' ? 1.1 : 1
-  const g = !!gambit
-  if (g) noise(0.12, 0.05, { hz: 300, to: 1500, q: 0.8, swell: 1 })   // the wind-up
-  const t = g ? 0.1 : 0
   // the landing, recorded, for every blow that has a body to it; the air of
   // the swing and the ring of quickmetal stay drawn by hand below
   const LAND = { mell: ['woodh', 0.6], spear: ['soft', 0.55], chain: ['heavy', 0.5], staff: ['wood', 0.5],
     tool: ['wood', 0.45], bare: ['punch', 0.5], bow: ['soft', 0.45], torch: ['soft', 0.45],
     blade: [m === 'great' ? 'heavy' : m === 'quick' ? 'light' : 'blade', 0.45] }
   const land = LAND[v] ?? LAND.blade
-  if (sample(land[0], land[1] * big, { at: t + (v === 'bow' ? 0.16 : v === 'chain' ? 0.1 : 0.01) })) {
-    if (v === 'blade' || v === 'spear') noise(0.05, 0.035, { hz: 2400, to: 1100, q: 1.6, at: t })   // the edge
-    if (v === 'spear') sample('knife', 0.25, { at: t })
-    if (v === 'mell') sample('punchh', 0.35, { at: t + 0.01 })
-    if (v === 'chain') noise(0.14, 0.04, { hz: 500, to: 1400, q: 0.9, swell: 1, at: t })
-    if (v === 'bow') { tone(240, 0.05, { type: 'square', vol: 0.04, glide: 90, at: t }); noise(0.05, 0.035, { hz: 2600, to: 1200, q: 1.2, at: t + 0.01 }) }
+  if (sample(land[0], land[1] * big, { at: v === 'bow' ? 0.16 : v === 'chain' ? 0.1 : 0.01 })) {
+    if (v === 'blade' || v === 'spear') noise(0.05, 0.035, { hz: 2400, to: 1100, q: 1.6 })   // the edge
+    if (v === 'spear') sample('knife', 0.25)
+    if (v === 'mell') sample('punchh', 0.35, { at: 0.01 })
+    if (v === 'chain') noise(0.14, 0.04, { hz: 500, to: 1400, q: 0.9, swell: 1 })
+    if (v === 'bow') { tone(240, 0.05, { type: 'square', vol: 0.04, glide: 90 }); noise(0.05, 0.035, { hz: 2600, to: 1200, q: 1.2, at: 0.01 }) }
   } else switch (v) {
     case 'mell':
-      thud(0.16 * big, 0.2 * big, t)
-      tone(70, 0.22, { type: 'sawtooth', vol: 0.05 * big, glide: 38, at: t })
-      noise(0.1, 0.07, { hz: 220, to: 90, q: 0.7, at: t })
+      thud(0.16 * big, 0.2 * big)
+      tone(70, 0.22, { type: 'sawtooth', vol: 0.05 * big, glide: 38 })
+      noise(0.1, 0.07, { hz: 220, to: 90, q: 0.7 })
       break
     case 'spear':
-      noise(0.07, 0.05, { hz: 1800, to: 600, q: 1.4, at: t })          // the thrust
-      thud(0.07, 0.12, t + 0.03)
-      tone(320, 0.06, { type: 'square', vol: 0.03, glide: 180, at: t + 0.03 })
+      noise(0.07, 0.05, { hz: 1800, to: 600, q: 1.4 })          // the thrust
+      thud(0.07, 0.12, 0.03)
+      tone(320, 0.06, { type: 'square', vol: 0.03, glide: 180, at: 0.03 })
       break
     case 'chain':
       // the whirl, then the links, then the weight arriving
-      noise(0.14, 0.04, { hz: 500, to: 1400, q: 0.9, swell: 1, at: t })
+      noise(0.14, 0.04, { hz: 500, to: 1400, q: 0.9, swell: 1 })
       for (let i = 0; i < 3; i++)
-        tone(1500 + i * 260, 0.03, { type: 'square', vol: 0.022, at: t + 0.04 + i * 0.025 })
-      thud(0.13 * big, 0.17 * big, t + 0.1)
+        tone(1500 + i * 260, 0.03, { type: 'square', vol: 0.022, at: 0.04 + i * 0.025 })
+      thud(0.13 * big, 0.17 * big, 0.1)
       break
     case 'gonne':
       noise(0.26, 0.3, { hz: 900, to: 120, q: 0.5, type: 'lowpass' })
@@ -7749,42 +7753,79 @@ function strikeSound(item, gambit) {
         noise(0.05, 0.03, { hz: 2200 + Math.random() * 1600, q: 2, at: 0.08 + i * 0.06 })
       break
     case 'torch':
-      noise(0.2, 0.08, { hz: 700, to: 300, q: 0.7, swell: 1, at: t })
-      thud(0.08, 0.1, t + 0.06)
+      noise(0.2, 0.08, { hz: 700, to: 300, q: 0.7, swell: 1 })
+      thud(0.08, 0.1, 0.06)
       break
     case 'bow':
       // the string, then the shaft arriving: the two are the whole sound of
       // archery and the window had neither
-      tone(240, 0.05, { type: 'square', vol: 0.05, glide: 90, at: t })
-      noise(0.05, 0.04, { hz: 2600, to: 1200, q: 1.2, at: t + 0.01 })
-      thud(0.07, 0.11, t + 0.16)
-      tone(m === 'fine' ? 900 : 520, 0.05, { type: 'sine', vol: 0.03, at: t + 0.17 })
+      tone(240, 0.05, { type: 'square', vol: 0.05, glide: 90 })
+      noise(0.05, 0.04, { hz: 2600, to: 1200, q: 1.2, at: 0.01 })
+      thud(0.07, 0.11, 0.16)
+      tone(m === 'fine' ? 900 : 520, 0.05, { type: 'sine', vol: 0.03, at: 0.17 })
       break
     case 'staff':
-      thud(0.1, 0.12, t)
-      tone(180, 0.14, { type: 'sine', vol: 0.05, glide: 110, at: t })
+      thud(0.1, 0.12)
+      tone(180, 0.14, { type: 'sine', vol: 0.05, glide: 110 })
       break
     case 'tool':
-      thud(0.09, 0.14, t)
-      tone(700, 0.05, { type: 'square', vol: 0.035, glide: 300, at: t })
+      thud(0.09, 0.14)
+      tone(700, 0.05, { type: 'square', vol: 0.035, glide: 300 })
       break
     case 'bare':
-      thud(0.08, 0.1, t)
-      tone(150, 0.07, { type: 'sine', vol: 0.03, glide: 90, at: t })
+      thud(0.08, 0.1)
+      tone(150, 0.07, { type: 'sine', vol: 0.03, glide: 90 })
       break
     default: // a blade
-      noise(0.05, 0.04, { hz: 2400, to: 1100, q: 1.6, at: t })        // the edge
-      thud(0.09 * big, 0.14 * big, t + 0.01)
+      noise(0.05, 0.04, { hz: 2400, to: 1100, q: 1.6 })        // the edge
+      thud(0.09 * big, 0.14 * big, 0.01)
       tone(m === 'quick' ? 1600 : 900, 0.07, { type: 'square',
-        vol: (m === 'quick' ? 0.045 : 0.03) * big, glide: m === 'quick' ? 2400 : 420, at: t + 0.01 })
+        vol: (m === 'quick' ? 0.045 : 0.03) * big, glide: m === 'quick' ? 2400 : 420, at: 0.01 })
   }
   // QUICKMETAL RINGS AFTER. The one sound in the world that says you are
   // being hit by the best thing there is.
-  if (m === 'quick') tone(2600, 0.26, { type: 'sine', vol: 0.028, glide: 3400, at: t + 0.04 })
-  if (m === 'great') tone(48, 0.34, { type: 'sine', vol: 0.05, glide: 30, at: t + 0.04 })
-  // and a gambit rings out when it is done
-  if (g) { tone(1200, 0.2, { type: 'sine', vol: 0.03, glide: 2000, at: t + 0.12 })
-           noise(0.2, 0.04, { hz: 1800, to: 500, q: 0.8, at: t + 0.14 }) }
+  if (m === 'quick') tone(2600, 0.26, { type: 'sine', vol: 0.028, glide: 3400, at: 0.04 })
+  if (m === 'great') tone(48, 0.34, { type: 'sine', vol: 0.05, glide: 30, at: 0.04 })
+}
+
+// AND A GAMBIT IS NEVER MISTAKEN FOR A BLOW. It used to be the ordinary voice
+// wound up and rung out, which is a difference you can hear only if you are
+// listening for it. Each weapon that has one makes a sound no other thing in
+// the world makes, on the clock GAMBIT_POSE and GAMBIT_LOOK are drawn by:
+// seconds from the start of the interval, landing on BLOW_LANDS. `strikeSound`
+// stays quiet for a gambit, or it would be heard twice.
+const GAMBIT_VOICE = {
+  // four quick notes going up, a point behind each
+  'quick-dagger': () => { for (let k = 0; k < 4; k++) { const at = 0.115 * (k + 1)
+      noise(0.07, 0.07, { hz: 3400, to: 1500, q: 1.4, at: at - 0.05 })
+      sample('knife', 0.42, { at, rate: 1.1 + k * 0.09 })
+      tone(1320 * Math.pow(1.189, k), k === 3 ? 0.5 : 0.12, { type: 'triangle', vol: 0.06, at }) } },
+  // the mell going round, and a bell struck twice
+  'quick-mell': () => { noise(0.4, 0.13, { hz: 220, to: 2300, q: 1.1, swell: 1, at: 0.08 })
+    sample('heavy', 0.6, { at: 0.46 }); thud(0.18, 0.28, 0.46)
+    for (const at of [0.46, 0.55]) { tone(659, 1.2, { type: 'sine', vol: 0.075, at }); tone(1657, 0.9, { type: 'sine', vol: 0.04, at }) } },
+  // the ground breaking
+  'great-mell': () => { tone(52, 0.42, { type: 'sawtooth', vol: 0.05, glide: 104 })
+    sample('woodh', 0.8, { at: 0.46, rate: 0.7 }); thud(0.45, 0.5, 0.46); tone(62, 1.0, { type: 'sine', vol: 0.16, glide: 28, at: 0.46 })
+    for (let i = 0; i < 8; i++) thud(0.06, 0.13 - i * 0.012, 0.6 + i * 0.075) },
+  // one long roar, and it goes on burning
+  'fire-siphon': () => { noise(0.95, 0.24, { hz: 260, to: 1900, q: 0.4, swell: 1 }); tone(74, 0.9, { type: 'sawtooth', vol: 0.05, glide: 112 })
+    sample('fire', 0.55, { at: 0.5 })
+    for (let i = 0; i < 9; i++) noise(0.04, 0.05, { hz: 2100 + (i * 530) % 1500, q: 2, at: 0.25 + i * 0.09 }) },
+  // three strings, three notes, and the horn left humming
+  'horn-bow': () => { [196, 247, 330].forEach((f, k) => { const at = 0.1 + k * 0.12
+      tone(f, 0.5, { type: 'triangle', vol: 0.09, at }); tone(f * 2, 0.12, { type: 'square', vol: 0.03, at })
+      noise(0.09, 0.06, { hz: 2900, to: 1200, q: 1.2, at }); if (!sample('soft', 0.35, { at: at + 0.12 })) thud(0.06, 0.12, at + 0.12) })
+    tone(98, 1.1, { type: 'triangle', vol: 0.05, at: 0.36 }) },
+  // the match, the report, and the hills giving it back twice
+  'handgonne': () => { noise(0.34, 0.05, { hz: 5200, to: 6800, q: 1, swell: 1 })
+    noise(0.5, 0.6, { hz: 1600, to: 70, q: 0.4, type: 'lowpass', at: 0.36 }); tone(66, 0.6, { type: 'sawtooth', vol: 0.16, glide: 26, at: 0.36 })
+    noise(0.4, 0.13, { hz: 500, to: 90, q: 0.5, type: 'lowpass', at: 0.78 }); noise(0.5, 0.06, { hz: 340, to: 80, q: 0.5, type: 'lowpass', at: 1.12 }) },
+  // something draws breath, and then it is let go
+  'dragonbow': () => { if (!sample('roar', 0.4, { rate: 0.62 })) tone(82, 0.5, { type: 'sawtooth', vol: 0.06, glide: 124 })
+    noise(0.34, 0.08, { hz: 300, to: 1300, q: 1.1, swell: 1 })
+    tone(1900, 0.2, { type: 'sine', vol: 0.05, glide: 520, at: 0.34 }); noise(0.22, 0.16, { hz: 2800, to: 420, q: 0.7, at: 0.34 })
+    thud(0.3, 0.32, 0.46); if (!sample('fire', 0.5, { at: 0.48 })) noise(0.6, 0.12, { hz: 420, to: 1300, q: 0.6, swell: 1, at: 0.48 }) },
 }
 
 // §7el: AND THE BEASTS HAVE VOICES. Nothing in the world made a sound when it
@@ -7891,17 +7932,59 @@ const crush = () => { thud(0.22, 0.22); tone(58, 0.3, { type: 'sawtooth', vol: 0
     for (let i = 0; i < 4; i++) noise(0.05, 0.04, { hz: 1600 + Math.random() * 900, q: 2, at: 0.12 + i * 0.05 }) }
 // §6: SORCERY SOUNDS LIKE NOTHING ELSE IN THE WORLD, because it is the one
 // thing in it that is not somebody's hands and a tool.
-const shimmer = () => { for (let i = 0; i < 5; i++)
-    tone(900 + i * 420, 0.3 - i * 0.04, { type: 'sine', vol: 0.03 - i * 0.004, at: i * 0.045 }) }
-const freeze = () => { tone(2600, 0.45, { type: 'sine', vol: 0.035, glide: 700 })
-    noise(0.4, 0.05, { hz: 4000, to: 1200, q: 1.2, swell: 1 }) }
-const rite = () => { tone(174, 0.9, { type: 'sine', vol: 0.055 })
-    tone(261, 0.8, { type: 'sine', vol: 0.03, at: 0.08 })
-    noise(0.7, 0.03, { hz: 420, to: 200, q: 0.6, swell: 1, at: 0.1 }) }
-
 // §64: a keepsake from the midwinter fire is a shake of small bells
 const sleighBells = () => { for (let i = 0; i < 5; i++)
     tone(1960 + (i % 2) * 330, 0.22, { type: 'sine', vol: 0.022, at: i * 0.07 }) }
+
+// EVERY SPELL SAYS WHICH SPELL IT IS. They shared three sounds between ten
+// words and four of them had none, so a mage across a field was a mage doing
+// something. Each is the sound of what it does. The actor hears their own on
+// the press; everybody near hears it when the world says it was spoken, fainter
+// the further off they stand (see `heard`).
+const SPELL_VOICE = {
+  // metal turning into better metal, and the coins of it
+  transmute: () => { for (let i = 0; i < 4; i++)
+      tone(1180 * Math.pow(1.26, i), 0.2, { type: 'triangle', vol: 0.032, at: i * 0.07 })
+    if (!sample('coins', 0.35, { at: 0.42, rate: 1.15 })) tone(2300, 0.25, { type: 'sine', vol: 0.03, at: 0.42 }) },
+  // a chord that opens and settles: a wound closing
+  mend: () => { [392, 494, 587].forEach((f, i) => tone(f, 1.0 - i * 0.12, { type: 'sine', vol: 0.045, at: i * 0.11 }))
+    noise(0.7, 0.03, { hz: 700, to: 1500, q: 0.7, swell: 1 }) },
+  // a call and its answer, because it goes from one person to another
+  mendp: () => { tone(587, 0.24, { type: 'sine', vol: 0.05 }); tone(784, 0.3, { type: 'sine', vol: 0.045, at: 0.14 })
+    tone(784, 0.3, { type: 'triangle', vol: 0.04, at: 0.46 }); tone(1175, 0.7, { type: 'sine', vol: 0.035, at: 0.58 }) },
+  // everything falls away, and one glass note is left standing
+  still: () => { tone(2600, 0.34, { type: 'sine', vol: 0.05, glide: 160 })
+    noise(0.34, 0.07, { hz: 4200, to: 300, q: 0.8 })
+    tone(1318, 1.6, { type: 'sine', vol: 0.045, at: 0.36 }); tone(1976, 1.2, { type: 'sine', vol: 0.02, at: 0.37 }) },
+  // pressed down, and a catch closing
+  seal: () => { tone(120, 0.5, { type: 'triangle', vol: 0.07, glide: 200 })
+    thud(0.14, 0.2, 0.46); if (!sample('pot', 0.3, { at: 0.46, rate: 0.8 })) thud(0.05, 0.1, 0.48, true)
+    tone(700, 0.05, { type: 'square', vol: 0.035, at: 0.62 }); tone(520, 0.07, { type: 'square', vol: 0.035, at: 0.7 }) },
+  // drawn in, and then a crack where it was
+  unmake: () => { noise(0.5, 0.11, { hz: 180, to: 4200, q: 0.9, swell: 1 }); tone(90, 0.5, { type: 'sawtooth', vol: 0.03, glide: 900 })
+    thud(0.08, 0.26, 0.5, true); tone(620, 0.5, { type: 'sine', vol: 0.05, glide: 48, at: 0.52 }) },
+  // wet, and then the flies
+  rot: () => { for (let i = 0; i < 7; i++)
+      tone(210 - i * 14, 0.09, { type: 'sine', vol: 0.06, glide: 70 + (i % 3) * 22, at: i * 0.09 })
+    noise(0.6, 0.06, { hz: 260, to: 130, q: 2.2, swell: 1 })
+    for (let i = 0; i < 3; i++) tone(176 + i * 9, 0.6, { type: 'sawtooth', vol: 0.012, glide: 205, at: 0.5 + i * 0.12 }) },
+  // a heart, twice, and a breath pulled in between: it is coming to you
+  taking: () => { thud(0.13, 0.34); thud(0.1, 0.22, 0.17); thud(0.13, 0.34, 0.62); thud(0.1, 0.22, 0.79)
+    noise(0.55, 0.07, { hz: 1500, to: 320, q: 1.2, swell: 1, at: 0.15 })
+    tone(330, 0.6, { type: 'sawtooth', vol: 0.028, glide: 98, at: 0.15 }) },
+  // stone dragged aside, and what was under it
+  waking: () => { noise(0.6, 0.13, { hz: 170, to: 330, q: 1.6, swell: 1 })
+    for (let i = 0; i < 6; i++) tone(900 + (i * 370) % 800, 0.035, { type: 'square', vol: 0.03, at: 0.32 + i * 0.05 })
+    if (!sample('undead', 0.55, { at: 0.42, rate: 0.72 })) tone(98, 0.8, { type: 'sawtooth', vol: 0.05, glide: 147, at: 0.42 }) },
+  // dry leaves, then a gate shut on it
+  withering: () => { for (let i = 0; i < 9; i++) noise(0.035, 0.06, { hz: 3000 - i * 190, q: 2.4, at: i * 0.055 })
+    thud(0.2, 0.32, 0.56); tone(146, 0.9, { type: 'square', vol: 0.03, glide: 49, at: 0.56 })
+    tone(1040, 0.3, { type: 'square', vol: 0.014, glide: 860, at: 0.57 }) },
+  // the ossuary answering: two low stones and a bell a long way down
+  turn: () => { tone(70, 1.3, { type: 'sine', vol: 0.075 }); tone(52, 1.6, { type: 'sine', vol: 0.06, at: 0.2 })
+    tone(233, 1.5, { type: 'sine', vol: 0.04, at: 0.35 }); tone(277, 1.2, { type: 'sine', vol: 0.022, at: 0.36 })
+    pageTurn() },
+}
 
 // THE ENGINE'S OWN VERBS, so a verb wired next session is heard the day it is
 // wired rather than whenever somebody remembers to add a sound for it.
@@ -7925,7 +8008,7 @@ const ACTION_VOICE = {
   // a sapling is a spade, and a buck is willow going into water.
   swear: resonant, teach: soft, part: soft, grave: chip,
   sapling: spade, setbuck: water, lift: water,
-  invoke: resonant, dedicate: resonant, seal: resonant,
+  invoke: resonant, dedicate: resonant,
   spawn: resonant,
   // fire, and the things that feed it
   kindle: fireCatch, light: fireCatch, stoke: fireCatch, char: fireCatch,
@@ -7937,8 +8020,10 @@ const ACTION_VOICE = {
   // the crushing floor: a weighted beam under a roof
   stamp: crush,
   // and sorcery, which sounds like nothing else because it is the one thing
-  // here that is not hands and a tool
-  cast: shimmer, still: freeze, turn: rite, alch: shimmer, unmake: shimmer,
+  // here that is not hands and a tool, and no word of it like another
+  cast: SPELL_VOICE.mend, mendp: SPELL_VOICE.mendp, still: SPELL_VOICE.still, seal: SPELL_VOICE.seal,
+  alch: SPELL_VOICE.transmute, unmake: SPELL_VOICE.unmake, turn: SPELL_VOICE.turn,
+  rot: SPELL_VOICE.rot, taking: SPELL_VOICE.taking, waking: SPELL_VOICE.waking, withering: SPELL_VOICE.withering,
 }
 // AND THE ONES THAT MUST STAY SILENT. `walk`, `move` and `stop` are sent by
 // the window itself every time a citizen crosses a tile: a sound on those is
@@ -7950,7 +8035,7 @@ const ACTION_VOICE = {
 // blow LANDING (§7el), which is the honest moment, not the moment an input
 // left the window.
 const ACTION_SILENT = new Set(['walk', 'move', 'stop', 'prowess', 'attackp', 'gambit',
-  'gather', 'eat', 'chat', 'mendp',
+  'gather', 'eat', 'chat',
   // §63: the reply is the sound of it, in the feed
   'talk',
   // the ossuary answers in its own voice where it is offered to, a low drone
@@ -8166,7 +8251,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b221'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b222'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8323,7 +8408,7 @@ const ACTION_STILL = new Set([
 const doingSeen = (verb, pid = myId) => {
   if (!DOING_ANIM[verb]) return
   const now = performance.now(), was = _doings[pid], p = world?.players?.[pid]
-  const d = { verb, from: was && was.verb === verb && now - was.at < DOING_MS + 350 ? was.from : now, at: now, dx: 0, dy: 0 }
+  const d = { verb, from: !spellOf(verb) && was && was.verb === verb && now - was.at < DOING_MS + 350 ? was.from : now, at: now, dx: 0, dy: 0 }
   // turn to the thing it is done at, and step in close enough to reach it
   const kinds = DEED_AT[verb]
   if (kinds && p) {
@@ -8357,7 +8442,10 @@ const send = a => {
   // place every deed passes through, so a verb wired next session is animated
   // the day it is wired. The engine's word is what the input carries, not the
   // window's outgoing name for it.
-  { const inp = BRIDGE_TO_INPUT(a); if (inp && inp.type) doingSeen(inp.type) }
+  // A spell is shown here too, on the press, as its sound is: see SPELL_LOOK.
+  { const inp = BRIDGE_TO_INPUT(a), me = world?.players?.[myId], sp = inp && spellOf(inp.type)
+    if (inp && inp.type) doingSeen(inp.type)
+    if (sp && me) spellSeen(sp, myId, me, spellAim(a), false) }
   // §7el-ii: AND WHAT IT SOUNDS LIKE, hooked at the same one place and for
   // the same reason: a verb wired next session is HEARD the day it is wired.
   // Sixty-six of the seventy-seven verbs this window sends made no sound at
@@ -10108,8 +10196,8 @@ const STALL_NAME = {
   fisher: 'the fisher',   // §6dj
 }
 const DEED_FX = {
-  alch: 'unmake', unmake: 'unmake', seal: 'seal', drink: 'drink', bury: 'bury', invoke: 'invoke', pay: 'pay the toll',
-  mendp: 'mend', cast: 'cast', fletch: 'fletch', eat: 'eat', forage: 'eat',
+  drink: 'drink', bury: 'bury', invoke: 'invoke', pay: 'pay the toll',
+  fletch: 'fletch', eat: 'eat', forage: 'eat',
   plant: 'plant', harvest: 'harvest',
 }
 const _lastDeed = {}
@@ -10728,19 +10816,549 @@ const nockedIsFire = (p) => {
     return has('fire-arrows') && !has('arrows')
   } catch { return false }
 }
-let stillRings = []   // { x, y, at }: the truce, spoken, one expanding white ring
-// §7cr: AND THE OTHER SPELLS HAD NOTHING AT ALL.
+// ---- NO GAMBIT LOOKS LIKE A BLOW, AND NO SPELL LIKE ANOTHER ----
 //
-// The stilling has had a ring since v0.81. The turning, the rot, the taking,
-// the waking and the withering had NOT ONE MARK BETWEEN THEM -- a citizen
-// spoke the withering and the world looked exactly as it had, which for a
-// spell that does no damage means it was indistinguishable from a mis-tap.
+// "Every gambit has its own animation and visual effect so there is no
+// confusion whether it is a normal attack or a gambit. Also same with spells."
 //
-// Each gets the shape of what it does, not a colour swap: the taking is a line
-// that travels from them to you, the waking is a ring that opens where the
-// clump is, the rot is a slow stain, the withering is a cage of bars closing,
-// and the turning is the ossuary answering.
-let spellMarks = []   // { kind, x, y, tx, ty, at }
+// Seven weapons shared one gold ring over the citizen's head and one red one
+// over the target, with the ordinary swing taken a little further underneath.
+// Of the spells, four left no mark but a wash of colour, and somebody else's
+// left none at all, because the marks were raised on this window's own press.
+//
+// So each has three things and shares none of them: what the BODY does
+// (GAMBIT_POSE, SPELL_POSE), what the world SHOWS (GAMBIT_LOOK, SPELL_LOOK)
+// and what it SOUNDS like (GAMBIT_VOICE, SPELL_VOICE). test/window.test.mjs
+// holds all six tables to the engine's own list, so a weapon or a word added
+// later cannot arrive without them.
+//
+// EVERYTHING ON ONE CLOCK: seconds since it began. A gambit lands on
+// BLOW_LANDS, where the number and the flinch already are.
+//
+// A pose is a row of [when, what] for each part, eased between. `arm` and
+// `off` are the angles the arms already use: 0 hangs straight down, NEGATIVE
+// is forward, -1.57 level in front, past -3 over the head. `lunge` is pixels
+// forward, `hop` pixels off the ground, `stoop` how far the body sinks,
+// `tilt` how far a staff in the hand leans at whoever it is meant for.
+const keyed = (row, t) => {
+  if (t <= row[0][0]) return row[0][1]
+  for (let i = 1; i < row.length; i++) if (t < row[i][0]) {
+    const [a, va] = row[i - 1], [b, vb] = row[i], k = (t - a) / (b - a)
+    return va + (vb - va) * k * k * (3 - 2 * k)
+  }
+  return row[row.length - 1][1]
+}
+const ROUND = Math.PI * 2
+const GAMBIT_POSE = {
+  // four stabs, high and low by turns, a half step nearer with each
+  'quick-dagger': {
+    arm: [[0, -0.5], [0.115, -1.95], [0.17, -0.5], [0.23, -1.15], [0.285, -0.6], [0.345, -1.95], [0.4, -0.5], [0.46, -1.45], [0.66, -1.45], [1, -1]],
+    lunge: [[0, -2], [0.115, 7], [0.17, 2], [0.23, 9], [0.285, 4], [0.345, 11], [0.4, 5], [0.46, 14], [0.66, 14], [1, 0]],
+    off: [[0, 0.5], [0.46, 0.9], [0.7, 0.9], [1, 0]], stoop: [[0, 1], [0.1, 3], [0.6, 3], [1, 0]] },
+  // off the ground, and the mell taken once right round
+  'quick-mell': {
+    arm: [[0, -1 - ROUND], [0.16, 1.1 - ROUND], [0.46, -0.7], [0.7, -0.7], [1, -1]],
+    off: [[0, 0], [0.16, -1.2], [0.4, 1.1], [0.7, 0.4], [1, 0]],
+    hop: [[0, 0], [0.12, 0], [0.32, 15], [0.46, 0]], lunge: [[0, -3], [0.16, -4], [0.46, 10], [0.7, 10], [1, 0]],
+    stoop: [[0, 0], [0.14, 4], [0.26, 0], [0.44, 0], [0.5, 4], [0.8, 0]] },
+  // both hands, all the way up, a wait at the top, and down into the ground
+  'great-mell': {
+    arm: [[0, -1], [0.24, -3.35], [0.39, -3.45], [0.46, -0.42], [0.8, -0.42], [1, -1]],
+    off: [[0, -0.6], [0.24, -3.1], [0.39, -3.2], [0.46, -0.6], [0.8, -0.6], [1, 0]],
+    lunge: [[0, 0], [0.3, -5], [0.46, 9], [0.8, 9], [1, 0]], hop: [[0, 0], [0.3, 0], [0.4, 5], [0.46, 0]],
+    stoop: [[0, 0], [0.38, 0], [0.46, 6], [0.8, 6], [1, 0]] },
+  // set low behind it and swept from one side to the other, feet back
+  'fire-siphon': {
+    arm: [[0, -0.9], [0.12, -1.3], [0.4, -1.72], [0.7, -1.35], [0.88, -1.55], [1, -1]],
+    off: [[0, 0], [0.12, -1.25], [0.88, -1.35], [1, 0]],
+    lunge: [[0, 0], [0.14, -6], [0.88, -8], [1, 0]], stoop: [[0, 0], [0.12, 4.5], [0.88, 4.5], [1, 0]] },
+  // three from a bow laid over, stepping back with each
+  'horn-bow': {
+    lunge: [[0, 0], [0.1, -1], [0.14, -4], [0.22, -4], [0.26, -7], [0.34, -7], [0.38, -10], [0.75, -10], [1, 0]],
+    stoop: [[0, 0], [0.08, 3], [0.6, 3], [1, 0]] },
+  // thrown off its feet by the thing it is holding
+  'handgonne': {
+    arm: [[0, -1.45], [0.36, -1.5], [0.42, -2.75], [0.6, -2.5], [1, -1.45]],
+    off: [[0, -1.2], [0.36, -1.2], [0.44, 0.9], [0.7, 0.6], [1, 0]],
+    lunge: [[0, 2], [0.36, 2], [0.46, -15], [0.75, -15], [1, 0]], hop: [[0, 0], [0.36, 0], [0.41, 7], [0.48, 0]],
+    stoop: [[0, 2], [0.36, 2], [0.4, 0], [0.5, 5], [0.8, 3], [1, 0]] },
+  // down on one knee for it, and up with the loose
+  'dragonbow': {
+    lunge: [[0, 0], [0.3, -4], [0.36, 3], [0.7, 2], [1, 0]],
+    stoop: [[0, 0], [0.12, 5.5], [0.33, 5.5], [0.4, 0]], hop: [[0, 0], [0.34, 0], [0.42, 4], [0.52, 0]] },
+}
+const SPELL_POSE = {
+  // turned over in front of the chest, one hand round the other
+  transmute: { arm: [[0, -0.8], [0.15, -1.7], [0.3, -1.05], [0.45, -1.7], [0.6, -1.1], [0.9, -1.3], [1.1, -0.4]],
+    off: [[0, -0.8], [0.15, -1.05], [0.3, -1.7], [0.45, -1.05], [0.6, -1.6], [0.9, -1.3], [1.1, 0]], tilt: [[0, -0.25], [1, -0.25]] },
+  // both hands laid to their own breast, and the head bowed over them
+  mend: { arm: [[0, -0.3], [0.25, -2.5], [0.85, -2.5], [1.1, -0.3]], off: [[0, 0], [0.25, -2.4], [0.85, -2.4], [1.1, 0]],
+    stoop: [[0, 0], [0.3, 3.4], [0.8, 3.4], [1.1, 0]], tilt: [[0, 0], [0.25, -0.1], [1, 0]] },
+  // from their own heart, out to the other
+  mendp: { arm: [[0, -2.3], [0.22, -2.4], [0.42, -1.6], [0.9, -1.55], [1.1, -0.3]], off: [[0, -1.9], [0.6, -2.1], [1.1, 0]],
+    lunge: [[0, -2], [0.42, 5], [0.9, 5], [1.1, 0]], tilt: [[0, 0], [0.42, 0.85], [0.9, 0.85], [1.1, 0]] },
+  // both arms thrown up and brought out flat, and then not a finger moves
+  still: { arm: [[0, -0.8], [0.2, -3.1], [0.3, -3.1], [0.4, -1.57], [1.0, -1.57], [1.15, -0.4]],
+    off: [[0, -0.4], [0.2, -3.1], [0.3, -3.1], [0.4, -1.57], [1.0, -1.57], [1.15, 0]], hop: [[0, 0], [0.2, 3], [0.36, 0]] },
+  // leaned on, slowly, the way a lid is leaned on
+  seal: { arm: [[0, -0.8], [0.18, -2.5], [0.5, -0.55], [0.9, -0.55], [1.1, -0.3]], off: [[0, 0], [0.18, -2.3], [0.5, -0.7], [0.9, -0.7], [1.1, 0]],
+    stoop: [[0, 0], [0.18, 0], [0.5, 5.5], [0.9, 5.5], [1.1, 0]], lunge: [[0, 0], [0.5, 4], [0.9, 4], [1.1, 0]] },
+  // torn upward, off the toes
+  unmake: { arm: [[0, -0.5], [0.3, -0.15], [0.5, -2.95], [0.9, -2.8], [1.1, -0.4]], off: [[0, 0], [0.3, 0.3], [0.5, 0.95], [0.9, 0.8], [1.1, 0]],
+    stoop: [[0, 0], [0.3, 5], [0.48, 0]], hop: [[0, 0], [0.4, 0], [0.54, 6], [0.68, 0]] },
+  // held out over it, sinking, and the hand trembling
+  rot: { arm: [[0, -0.8], [0.2, -1.95], [0.35, -1.8], [0.45, -1.85], [0.55, -1.6], [0.65, -1.66], [0.75, -1.35], [0.95, -1.1], [1.1, -0.3]],
+    off: [[0, 0], [0.3, 0.6], [0.9, 0.6], [1.1, 0]], stoop: [[0, 0], [0.9, 4], [1.1, 0]], tilt: [[0, 0.3], [0.2, 0.7], [0.95, 1.35], [1.1, 0]] },
+  // reached for, and dragged home
+  taking: { arm: [[0, -0.6], [0.2, -1.65], [0.38, -1.65], [0.75, 0.55], [0.95, 0.5], [1.1, 0]], off: [[0, 0], [0.38, 0], [0.75, -2.1], [0.95, -2.1], [1.1, 0]],
+    lunge: [[0, 0], [0.2, 9], [0.38, 9], [0.75, -6], [0.95, -6], [1.1, 0]], tilt: [[0, 0.2], [0.2, 1.2], [0.4, 1.2], [0.75, -0.2], [1.1, 0]] },
+  // struck down into the earth, and everything lifted out of it
+  waking: { arm: [[0, -2.2], [0.1, -2.7], [0.25, -0.35], [0.36, -0.35], [0.7, -3.05], [1.0, -3.05], [1.15, -0.4]],
+    off: [[0, -1], [0.25, -0.5], [0.36, -0.5], [0.7, -3.05], [1.0, -3.05], [1.15, 0]], stoop: [[0, 0], [0.12, 0], [0.25, 7], [0.38, 7], [0.7, 0]] },
+  // one hand, closing by jerks, as a gate comes down on its ratchet
+  withering: { arm: [[0, -1.5], [0.12, -3.05], [0.2, -3.05], [0.24, -2.55], [0.32, -2.55], [0.36, -2.05], [0.46, -2.05], [0.56, -1.0], [1.0, -1.0], [1.15, -0.3]],
+    off: [[0, 0], [0.12, 0.9], [1, 0.9], [1.15, 0]], lunge: [[0, 0], [0.46, 0], [0.56, 6], [1, 6], [1.15, 0]], tilt: [[0, 0], [0.46, 0], [0.56, 0.8], [1, 0.8], [1.15, 0]] },
+  // bowed down to the stones, both arms opened
+  turn: { arm: [[0, -0.6], [0.4, -1.3], [0.7, -2.2], [1.1, -0.4]], off: [[0, 0.3], [0.4, 1.3], [0.7, 1.5], [1.1, 0]],
+    stoop: [[0, 0], [0.35, 7], [0.75, 7], [1.1, 0]] },
+}
+// the window's outgoing word, or the world's, to the word in the book
+const spellOf = (v) => v === 'alch' ? 'transmute' : v === 'cast' ? 'mend' : SPELL_POSE[v] ? v : null
+
+// ---- what the world shows ----
+//
+// Each is handed `e` (the act), `t` (seconds since it began), `S` (who did it,
+// at the chest) and `G` (whom or what it was done to), and draws. `u` in `e`
+// is the direction from one to the other.
+const seg01 = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)))
+const orb = (x, y, r, rgb, a) => {
+  if (r <= 0 || a <= 0) return
+  const g = cx.createRadialGradient(x, y, 0, x, y, r)
+  g.addColorStop(0, 'rgba(' + rgb + ',' + Math.min(1, a).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)')
+  cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill()
+}
+const ringAt = (x, y, rx, ry, col, w) => {
+  if (rx <= 0 || ry <= 0 || w <= 0) return
+  cx.strokeStyle = col; cx.lineWidth = w; cx.beginPath(); cx.ellipse(x, y, rx, ry, 0, 0, 7); cx.stroke()
+}
+// what the stilling leaves for as long as it holds: frost round the feet and a
+// thin ring rising off it. It was a grey box.
+const stilledAt = (x, y, now) => {
+  const q = (now / 1400) % 1
+  cx.fillStyle = 'rgba(224,240,255,.38)'; cx.beginPath(); cx.ellipse(x, y, 19, 7, 0, 0, 7); cx.fill()
+  ringAt(x, y, 19, 7, 'rgba(246,252,255,.85)', 1.4)
+  ringAt(x, y - q * 34, 17, 6, 'rgba(236,248,255,' + (0.7 * (1 - q)).toFixed(2) + ')', 1.6)
+}
+const lineOf = (pts, col, w) => {
+  cx.strokeStyle = col; cx.lineWidth = w; cx.lineCap = 'round'; cx.lineJoin = 'round'
+  cx.beginPath(); pts.forEach(([x, y], i) => i ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.stroke()
+}
+const dot = (x, y, r, col) => { if (r > 0) { cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill() } }
+// a cut: long, thin, pointed at both ends
+const gash = (x, y, a, len, w, col) => {
+  const c = Math.cos(a), n = Math.sin(a)
+  cx.fillStyle = col; cx.beginPath(); cx.moveTo(x - c * len, y - n * len)
+  cx.quadraticCurveTo(x - n * w, y + c * w, x + c * len, y + n * len)
+  cx.quadraticCurveTo(x + n * w, y - c * w, x - c * len, y - n * len); cx.fill()
+}
+const flameAt = (x, y, h, w, col) => {
+  if (h <= 0) return
+  cx.fillStyle = col; cx.beginPath(); cx.moveTo(x - w, y); cx.quadraticCurveTo(x - w * 1.1, y - h * 0.5, x, y - h)
+  cx.quadraticCurveTo(x + w * 1.1, y - h * 0.5, x + w, y); cx.quadraticCurveTo(x, y + w * 0.6, x - w, y); cx.fill()
+}
+// the head of a weapon going round, left behind it as a blade of light
+const wake = (S, F, item, t, span, r0, r1, rgb) => {
+  const row = GAMBIT_POSE[item].arm, out = [], inn = []
+  for (let k = 0; k <= 12; k++) {
+    const a = F * keyed(row, t - span * k / 12), w = k / 12
+    out.push([S.x + F * 6 - Math.sin(a) * r1, S.y + Math.cos(a) * r1])
+    inn.push([S.x + F * 6 - Math.sin(a) * (r0 + (r1 - r0) * w * 0.8), S.y + Math.cos(a) * (r0 + (r1 - r0) * w * 0.8)])
+  }
+  cx.fillStyle = 'rgba(' + rgb + ',.5)'; cx.beginPath()
+  ;[...out, ...inn.reverse()].forEach(([x, y], i) => i ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.closePath(); cx.fill()
+  lineOf(out, 'rgba(255,255,255,.75)', 1.4)
+}
+
+const GAMBIT_LOOK = {
+  // FOUR CUTS, left standing in the air one over another until you can count them
+  'quick-dagger': (e, t, S, G) => {
+    for (let k = 0; k < GAMBIT_BLOWS['quick-dagger']; k++) {
+      const at = 0.115 * (k + 1), q = (t - at) / 0.75
+      if (t > at - 0.06 && t < at + 0.06) lineOf([[S.x + e.ux * 14, S.y + e.uy * 14 + (k % 2 ? 4 : -4)], [G.x, G.y + (k % 2 ? 4 : -4)]], 'rgba(150,232,255,.8)', 2.4)
+      if (q < 0 || q > 1) continue
+      const a = [-0.65, 0.65, -1.25, 0.12][k], f = 1 - q, len = 22 * Math.min(1, (t - at) / 0.05)
+      gash(G.x + [-3, 4, 5, 0][k], G.y + [-4, -5, 4, 2][k], a, len, 7 * f, 'rgba(70,190,240,' + (0.75 * f).toFixed(2) + ')')
+      gash(G.x + [-3, 4, 5, 0][k], G.y + [-4, -5, 4, 2][k], a, len * 0.9, 3 * f, 'rgba(240,253,255,' + f.toFixed(2) + ')')
+    }
+  },
+  // A WHEEL OF LIGHT round whoever threw it, and a struck star where it comes down
+  'quick-mell': (e, t, S, G) => {
+    if (t > 0.18 && t < 0.52) wake({ x: S.x, y: S.y - keyed(GAMBIT_POSE['quick-mell'].hop, t) }, e.F, 'quick-mell', t, 0.16, 12, 33, '90,205,245')
+    const q = seg01(t, 0.46, 1.1); if (!q || q === 1) return
+    const f = 1 - q
+    orb(G.x, G.y, 40 * Math.sqrt(f), '190,244,255', f * 0.9)
+    for (let k = 0; k < 8; k++) {
+      const a = k * 0.785 + 0.3, r = 10 + Math.sqrt(q) * (k % 2 ? 24 : 38), b = a + (k % 2 ? 0.2 : -0.2)
+      lineOf([[G.x + Math.cos(a) * 5, G.y + Math.sin(a) * 4], [G.x + Math.cos(b) * r * 0.55, G.y + Math.sin(b) * r * 0.5], [G.x + Math.cos(a) * r, G.y + Math.sin(a) * r * 0.85]],
+        'rgba(' + (k % 2 ? '235,252,255' : '95,212,250') + ',' + f.toFixed(2) + ')', 3.2 * f + 0.5)
+    }
+    ringAt(G.x, G.y + 13, 8 + q * 40, 4 + q * 17, 'rgba(120,220,250,' + (0.9 * f).toFixed(2) + ')', 3 * f)
+    ringAt(G.x, G.y + 13, 4 + q * 24, 2 + q * 10, 'rgba(230,252,255,' + (0.8 * f).toFixed(2) + ')', 2 * f)
+  },
+  // THE GROUND BREAKS under them, lit from below, and the stones come down again
+  'great-mell': (e, t, S, G) => {
+    if (t > 0.38 && t < 0.52) wake(S, e.F, 'great-mell', t, 0.06, 12, 36, '232,150,70')
+    const q = seg01(t, 0.46, 1.7); if (!q || q === 1) return
+    const by = G.y + 15, open = Math.min(1, (t - 0.46) / 0.1), f = 1 - q
+    // cracks: wide where it landed, closing to nothing, and hot down inside
+    for (let k = 0; k < 9; k++) {
+      const a = k * 0.7 + 0.2, L = (26 + (k * 13) % 20) * open, c = Math.cos(a), n = Math.sin(a) * 0.4
+      const at = (r, off) => [G.x + c * L * r - n * off * 2, by + n * L * r + c * off]
+      for (const [w, col] of [[1, 'rgba(38,26,16,' + Math.min(1, f * 1.5).toFixed(2) + ')'], [0.45, 'rgba(255,' + Math.round(90 + 90 * f) + ',40,' + (f * f).toFixed(2) + ')']]) {
+        cx.fillStyle = col
+        poly9(cx, [at(0.08, -3.4 * w), at(0.42, 2.4 - 2.2 * w), at(0.7, -1.8 - 1.2 * w), at(w < 1 ? 0.86 : 1, 0), at(0.7, -1.8 + 1.2 * w), at(0.42, 2.4 + 2.2 * w), at(0.08, 3.4 * w)])
+      }
+    }
+    const d = seg01(t, 0.46, 1.05)
+    if (d < 1) {
+      ringAt(G.x, by, 8 + d * 46, 4 + d * 21, 'rgba(214,190,150,' + (0.8 * (1 - d)).toFixed(2) + ')', 6 * (1 - d))
+      for (let k = 0; k < 10; k++) { const a = k * 0.628, r = 10 + Math.sqrt(d) * 34
+        dot(G.x + Math.cos(a) * r, by + Math.sin(a) * r * 0.45 - d * 10, 3 + d * 6, 'rgba(178,156,120,' + (0.5 * (1 - d)).toFixed(2) + ')') }
+      for (let k = 0; k < 7; k++) { const a = k * 1.7, r = d * (14 + (k * 7) % 16), up = Math.sin(d * Math.PI) * (20 + (k * 11) % 16), z = 2.2 + k % 3
+        const ox = G.x + Math.cos(a) * r * 1.5, oy = by + Math.sin(a) * r * 0.45 - up
+        cx.fillStyle = k % 2 ? '#6d6458' : '#8b8172'; poly9(cx, [[ox - z, oy + z * 0.5], [ox - z * 0.4, oy - z], [ox + z * 0.9, oy - z * 0.6], [ox + z, oy + z * 0.6], [ox, oy + z]]) }
+      orb(G.x, by - 4, 34 * (1 - d), '255,190,90', (1 - d) * 0.9)
+    }
+  },
+  // A SHEET OF FIRE from the nozzle to them and past, and the ground left burning
+  'fire-siphon': (e, t, S, G) => {
+    const burn = seg01(t, 0.3, 1.7), reach = e.d + 26
+    if (burn > 0 && burn < 1) {
+      cx.fillStyle = 'rgba(24,16,10,' + (0.55 * Math.min(1, (1 - burn) * 2)).toFixed(2) + ')'
+      cx.beginPath(); cx.ellipse(G.x, G.y + 15, 24, 10, 0, 0, 7); cx.fill()
+      for (let k = 0; k < 9; k++) {
+        const x = G.x + Math.cos(k * 2.4) * (4 + (k * 5) % 19), y = G.y + 17 + Math.sin(k * 2.4) * 8
+        const h = (9 + (k * 7) % 9 + Math.sin(t * 17 + k * 2) * 3) * Math.sin(Math.PI * Math.pow(burn, 0.5))
+        flameAt(x, y, h * 1.5, 4.2, 'rgba(236,88,24,.85)'); flameAt(x, y, h * 0.9, 2.5, 'rgba(255,205,80,.95)')
+      }
+    }
+    if (t > 0.1 && t < 0.98) for (let k = 0; k < 44; k++) {
+      const p = (k * 0.618 + t * 2.6) % 1, born = t - p * 0.32
+      if (born < 0.1 || born > 0.82) continue
+      const r = 14 + p * (reach - 14), side = ((k * 0.377) % 1 - 0.5) * 2 * (3 + p * 19) + Math.sin(t * 9) * 5 * p
+      const x = S.x + e.ux * r - e.uy * side, y = S.y + 3 + e.uy * r + e.ux * side - p * p * 7
+      dot(x, y, 2.6 + p * 7.5, p < 0.25 ? 'rgba(255,248,205,.9)' : p < 0.55 ? 'rgba(255,190,60,.72)' : p < 0.82 ? 'rgba(240,96,26,.58)' : 'rgba(90,60,48,.35)')
+    }
+  },
+  // THREE SHAFTS that part and meet again, and are left standing where they struck
+  'horn-bow': (e, t, S, G) => {
+    for (let k = 0; k < GAMBIT_BLOWS['horn-bow']; k++) {
+      const at = 0.1 + k * 0.12, q = (t - at) / 0.12, bow = [-20, 20, 0][k]
+      if (q < 0) continue
+      const spot = (v) => { const w = Math.sin(v * Math.PI) * bow, r = 16 + v * (e.d - 16)
+        return [S.x + e.ux * r - e.uy * w, S.y - 2 + e.uy * r + e.ux * w] }
+      if (q <= 1.5) {
+        const tail = Math.max(0, q - 0.75), pts = []
+        for (let j = 0; j <= 8; j++) pts.push(spot(Math.min(1, tail + (Math.min(1, q) - tail) * j / 8)))
+        lineOf(pts, 'rgba(255,186,70,.45)', 6); lineOf(pts, 'rgba(255,240,196,.95)', 2)
+      }
+      const [x, y] = spot(Math.min(1, q)), [bx, by] = spot(Math.min(1, q) - 0.04), a = Math.atan2(y - by, x - bx)
+      const f = q <= 1 ? 1 : 1 - seg01(t, 0.95, 1.3), ox = q <= 1 ? 0 : [-5, 5, 0][k], oy = q <= 1 ? 0 : [-6, 1, 7][k]
+      if (f > 0) {
+        cx.save(); cx.globalAlpha = f; cx.translate(x + ox, y + oy); cx.rotate(a)
+        lineOf([[-15, 0], [0, 0]], '#5e3b1c', 2.2); 
+        cx.fillStyle = '#f0e6c8'; poly9(cx, [[-16, -3.4], [-9, 0], [-16, 3.4], [-13, 0]])
+        cx.fillStyle = '#f7f2e2'; poly9(cx, [[-1, -2.8], [6, 0], [-1, 2.8]]); cx.restore()
+      }
+      const h = (t - at - 0.12) / 0.3
+      if (h > 0 && h < 1) for (let j = 0; j < 6; j++) { const b = j * 1.047 + k
+        lineOf([[G.x + ox + Math.cos(b) * (4 + h * 8), G.y + oy + Math.sin(b) * (4 + h * 8)], [G.x + ox + Math.cos(b) * (8 + h * 14), G.y + oy + Math.sin(b) * (8 + h * 14)]], 'rgba(255,214,120,' + (1 - h).toFixed(2) + ')', 2) }
+    }
+  },
+  // A FLASH, a line too quick to follow, and a bank of smoke you cannot see through
+  'handgonne': (e, t, S, G) => {
+    const mx = S.x + e.ux * 24, my = S.y - 2 + e.uy * 24
+    if (t < 0.36) { const s = 1.4 + Math.abs(Math.sin(t * 60)) * 1.8
+      orb(S.x + e.F * 12, S.y - 5, 7, '255,210,120', 0.8); dot(S.x + e.F * 12, S.y - 5, s, '#fff3c8'); return }
+    const q = seg01(t, 0.36, 1.8), f = 1 - q
+    for (let k = 0; k < 13; k++) {
+      const p = Math.pow(q, 0.45), a = (k * 0.618 % 1 - 0.5) * 1.7, r = p * (12 + (k * 9) % 38), c = Math.cos(a), n = Math.sin(a)
+      dot(mx + (e.ux * c - e.uy * n) * r, my + (e.uy * c + e.ux * n) * r - q * 20, 4 + p * (9 + k % 5), 'rgba(' + (k % 2 ? '214,208,196' : '170,164,154') + ',' + (0.62 * f).toFixed(2) + ')')
+    }
+    const b = seg01(t, 0.36, 0.5)
+    if (b < 1) {
+      orb(mx, my, 46 * (1 - b * 0.5), '255,226,150', (1 - b) * 1)
+      for (let k = 0; k < 7; k++) { const a = Math.atan2(e.uy, e.ux) + (k - 3) * 0.36, L = (k === 3 ? 40 : 22 + (k % 2) * 8) * (1 - b * 0.4)
+        gash(mx + Math.cos(a) * L * 0.5, my + Math.sin(a) * L * 0.5, a, L * 0.6, 7 * (1 - b), k === 3 ? '#fff6d6' : 'rgba(255,170,60,.9)') }
+      lineOf([[mx, my], [mx + (G.x - mx) * Math.min(1, b * 2), my + (G.y - my) * Math.min(1, b * 2)]], 'rgba(255,244,200,' + (1 - b).toFixed(2) + ')', 3.4)
+    }
+    const h = seg01(t, 0.44, 0.95)
+    if (h > 0 && h < 1) {
+      orb(G.x, G.y, 26 * (1 - h), '255,206,120', 1 - h)
+      for (let k = 0; k < 12; k++) { const a = k * 0.524 + 0.2, r = 5 + Math.sqrt(h) * (20 + (k * 7) % 16)
+        lineOf([[G.x + Math.cos(a) * r * 0.7, G.y + Math.sin(a) * r * 0.7 + h * h * 10], [G.x + Math.cos(a) * r, G.y + Math.sin(a) * r + h * h * 12]], k % 3 ? 'rgba(255,190,80,' + (1 - h).toFixed(2) + ')' : 'rgba(70,64,60,' + (1 - h).toFixed(2) + ')', 2.4) }
+    }
+  },
+  // ONE SHAFT WITH A DRAGON ROUND IT, wings and jaw, and it does not go out when it lands
+  'dragonbow': (e, t, S, G) => {
+    if (t < 0.34) { const q = t / 0.34                  // drawn in out of the air
+      for (let k = 0; k < 14; k++) { const a = k * 0.449 + t * 7, r = (1 - ((q * 1.5 + k * 0.071) % 1)) * 36
+        dot(S.x + e.F * 13 + Math.cos(a) * r, S.y + Math.sin(a) * r * 0.8, 1 + q * 1.6, k % 3 ? 'rgba(255,140,40,.9)' : 'rgba(255,226,140,.95)') }
+      orb(S.x + e.F * 16, S.y, 6 + q * 22, '255,130,40', 0.3 + q * 0.6); return }
+    const q = (t - 0.34) / 0.12, a = Math.atan2(e.uy, e.ux), f = 1 - seg01(t, 0.46, 1.5)
+    for (let k = 0; k < 14; k++) {                          // the way it went, still alight
+      const v = k / 13; if (v > q) break
+      const r = 16 + v * (e.d - 16), h = (8 + (k * 5) % 7 + Math.sin(t * 19 + k) * 2) * f * Math.min(1, 1.4 - v * 0.4)
+      flameAt(S.x + e.ux * r, S.y + 5 + e.uy * r, h, 3 * f + 0.6, k % 2 ? 'rgba(255,150,46,.8)' : 'rgba(226,64,24,.8)')
+    }
+    if (q <= 1.25) {
+      const r = 16 + Math.min(1, q) * (e.d - 16); cx.save(); cx.translate(S.x + e.ux * r, S.y - 2 + e.uy * r); cx.rotate(a)
+      if (Math.cos(a) < 0) cx.scale(1, -1)
+      orb(-6, 0, 34, '255,120,30', 0.7)
+      cx.fillStyle = 'rgba(222,58,22,.92)'                  // wings, swept back
+      poly9(cx, [[-4, -3], [-20, -24], [-22, -13], [-32, -15], [-30, -6], [-40, -2], [-14, 1]]); poly9(cx, [[-4, 3], [-18, 18], [-20, 10], [-30, 11], [-14, 1]])
+      cx.fillStyle = 'rgba(255,164,50,.97)'                 // neck, and a head with its mouth open
+      poly9(cx, [[-26, 0], [-8, -5], [3, -8], [0, -14], [8, -8], [22, -4], [11, -1], [21, 5], [6, 6], [-8, 4]])
+      cx.fillStyle = '#fff6d0'; poly9(cx, [[-18, 0], [2, -3], [10, -1], [2, 2]]); dot(8, -4.6, 1.3, '#4a1208'); cx.restore()
+    }
+    const h = seg01(t, 0.46, 1.5)
+    if (h > 0 && h < 1) {
+      const b = Math.min(1, h * 5); orb(G.x, G.y, 50 * b, '255,150,50', (1 - h) * 0.7)
+      for (let k = 0; k < 9; k++) { const x = G.x + (k - 4) * 6 * b, tall = (34 - Math.abs(k - 4) * 6 + Math.sin(t * 15 + k * 2) * 5) * b * (1 - h)
+        flameAt(x, G.y + 17, tall * 1.25, 5.5, 'rgba(214,52,20,.8)'); flameAt(x, G.y + 17, tall * 0.8, 3.4, 'rgba(255,186,62,.92)') }
+    }
+  },
+}
+// what each is gathered in: a ring at the feet, drawing in, from the first
+// instant, so that whoever is about to be hit has been told by what
+const GAMBIT_HUE = { 'quick-dagger': '110,226,255', 'quick-mell': '80,170,250', 'great-mell': '196,132,72', 'fire-siphon': '255,120,30',
+  'horn-bow': '255,206,110', 'handgonne': '236,232,220', 'dragonbow': '232,56,26' }
+
+const SPELL_LOOK = {
+  // a thing goes round and comes apart in gold, and falls into the hand as coin
+  transmute: (e, t, S) => {
+    const x = S.x + e.F * 15, y = S.y - 6
+    if (t < 0.5) { const q = t / 0.5
+      orb(x, y, 10 + q * 16, '255,206,80', 0.3 + q * 0.6)
+      cx.save(); cx.translate(x, y); cx.rotate(q * 7); const z = 5 - q * 2
+      cx.fillStyle = q < 0.6 ? '#8d7a5c' : '#f0cb58'; cx.strokeStyle = '#4b3610'; cx.lineWidth = 1; cx.beginPath(); cx.rect(-z, -z, z * 2, z * 2); cx.fill(); cx.stroke(); cx.restore()
+      for (let k = 0; k < 6; k++) { const a = k * 1.047 + t * 13; dot(x + Math.cos(a) * 14, y + Math.sin(a) * 6, 1.5, '#ffe9a0') }
+      return }
+    const q = seg01(t, 0.5, 1.15), f = 1 - q
+    for (let k = 0; k < 12; k++) { const a = k * 0.524, r = 5 + Math.sqrt(q) * (18 + k % 3 * 5)
+      lineOf([[x + Math.cos(a) * r, y + Math.sin(a) * r], [x + Math.cos(a) * (r + 5 * f), y + Math.sin(a) * (r + 5 * f)]], 'rgba(255,222,110,' + f.toFixed(2) + ')', 1.8) }
+    for (let k = 0; k < 5; k++) { const v = Math.max(0, q * 1.3 - k * 0.07); if (!v || v > 1) continue
+      cx.fillStyle = '#e8bd44'; cx.strokeStyle = '#7a5712'; cx.lineWidth = 0.8; cx.beginPath()
+      cx.ellipse(x + (k - 2) * 5, y - Math.sin(v * Math.PI) * 14 + v * v * 22, 3 * Math.abs(Math.cos(v * 9 + k)) + 0.6, 3, 0, 0, 7); cx.fill(); cx.stroke() }
+  },
+  // green, closing: two halves come together over the breast and are stitched
+  mend: (e, t, S) => {
+    const q = seg01(t, 0, 0.55), f = 1 - seg01(t, 0.75, 1.25), gap = (1 - q) * 14, x = S.x, y = S.y
+    orb(x, y, 28, '90,235,130', 0.45 * f * q)
+    for (const s of [-1, 1]) { cx.strokeStyle = 'rgba(110,244,150,' + (0.95 * f).toFixed(2) + ')'; cx.lineWidth = 3
+      cx.beginPath(); cx.ellipse(x + s * gap, y, 19, 23, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2, s > 0 ? Math.PI / 2 : Math.PI * 1.5); cx.stroke() }
+    for (let k = 0; k < 5; k++) if (t > 0.4 + k * 0.06) lineOf([[x - 4.5, y - 14 + k * 7], [x + 4.5, y - 11 + k * 7]], 'rgba(226,255,232,' + f.toFixed(2) + ')', 2.2)
+    for (let k = 0; k < 7; k++) { const v = (t * 1.1 + k * 0.143) % 1; dot(x - 16 + (k * 11) % 33, y + 20 - v * 46, 1.7 * (1 - v) + 0.4, 'rgba(160,255,184,' + (f * (1 - v)).toFixed(2) + ')') }
+  },
+  // a thread from one to the other, green and gold, wound round until it holds
+  mendp: (e, t, S, G) => {
+    const q = seg01(t, 0.12, 0.5), f = 1 - seg01(t, 1.0, 1.4)
+    for (let s = 0; s < 3; s++) { const pts = []
+      for (let k = 0; k <= 18; k++) { const v = k / 18 * q, w = Math.sin(v * 9 - t * 8 + s * 2.09) * 7 * Math.sin(v * Math.PI)
+        pts.push([S.x + (G.x - S.x) * v - e.uy * w, S.y - 4 + (G.y - S.y) * v + e.ux * w]) }
+      lineOf(pts, s === 1 ? 'rgba(255,224,120,' + (0.9 * f).toFixed(2) + ')' : 'rgba(96,236,140,' + (0.9 * f).toFixed(2) + ')', 2) }
+    const w = seg01(t, 0.48, 1); if (!w) return
+    orb(G.x, G.y, 26, '110,240,150', 0.5 * f)
+    const coil = []; for (let k = 0; k <= 40 * w; k++) { const v = k / 40, a = v * 19; coil.push([G.x + Math.cos(a) * 15, G.y + 18 - v * 38 + Math.sin(a) * 5]) }
+    if (coil.length > 1) { lineOf(coil, 'rgba(40,120,64,' + (0.8 * f).toFixed(2) + ')', 3.6); lineOf(coil, 'rgba(214,255,190,' + f.toFixed(2) + ')', 1.7) }
+  },
+  // white, and it stops: one wall of cold goes out and frost is left on both
+  still: (e, t, S, G) => {
+    if (t < 0.36) { const q = t / 0.36; ringAt(S.x, S.y, 44 * (1 - q) + 4, 44 * (1 - q) + 4, 'rgba(236,246,255,' + (0.3 + q * 0.6).toFixed(2) + ')', 2); return }
+    const q = seg01(t, 0.36, 0.8), f = 1 - seg01(t, 1.2, 1.9)
+    if (q < 1) { ringAt(S.x, S.y, 8 + q * 105, 8 + q * 105, 'rgba(240,248,255,' + (0.95 * (1 - q)).toFixed(2) + ')', 9 * (1 - q) + 1); orb(S.x, S.y, 120 * (1 - q), '226,240,255', 0.55 * (1 - q)) }
+    for (const P of e.self ? [G] : [S, G]) {
+      orb(P.x, P.y, 30, '206,232,255', 0.5 * f)
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + Math.PI / 6, c = Math.cos(a), n = Math.sin(a), L = 24 * Math.min(1, (t - 0.36) / 0.12)
+        for (const [col, w] of [['rgba(70,120,170,' + (0.75 * f).toFixed(2) + ')', 3.6], ['rgba(246,252,255,' + f.toFixed(2) + ')', 1.7]]) {
+          lineOf([[P.x, P.y], [P.x + c * L, P.y + n * L]], col, w)
+          for (const s of [-1, 1]) for (const v of [0.5, 0.78]) { const b = a + s * 0.9; lineOf([[P.x + c * L * v, P.y + n * L * v], [P.x + c * L * v + Math.cos(b) * 7, P.y + n * L * v + Math.sin(b) * 7]], col, w * 0.8) } } }
+    }
+  },
+  // a dome comes down over it from above, is knotted at the top, and stays
+  seal: (e, t, S, G) => {
+    const q = keyed([[0.1, 0], [0.5, 1]], t), f = 1 - seg01(t, 1.25, 1.8), y = G.y + 12, h = 26 * q
+    if (t < 0.5) for (let k = 0; k < 5; k++) dot(G.x + (k - 2) * 8 * (1 - q * 0.3), y - 44 + q * 24 + (k % 2) * 5, 2.2, 'rgba(178,236,120,.95)')
+    if (q <= 0) return
+    cx.beginPath(); cx.moveTo(G.x - 20, y); cx.bezierCurveTo(G.x - 20, y - h * 1.3, G.x + 20, y - h * 1.3, G.x + 20, y); cx.ellipse(G.x, y, 20, 7, 0, 0, Math.PI)
+    cx.fillStyle = 'rgba(140,214,90,' + (0.32 * f).toFixed(2) + ')'; cx.fill(); cx.strokeStyle = 'rgba(176,240,120,' + f.toFixed(2) + ')'; cx.lineWidth = 2.2; cx.stroke()
+    lineOf([[G.x - 9, y - h * 0.86], [G.x - 7, y + 5]], 'rgba(214,250,170,' + (0.6 * f).toFixed(2) + ')', 1.4); lineOf([[G.x + 9, y - h * 0.86], [G.x + 7, y + 5]], 'rgba(214,250,170,' + (0.6 * f).toFixed(2) + ')', 1.4)
+    if (t > 0.5) { const k = Math.min(1, (t - 0.5) / 0.12), ky = y - h * 0.98
+      orb(G.x, ky, 22 * (1 - seg01(t, 0.5, 0.9)), '220,255,160', 0.9)
+      for (const s of [-1, 1]) { cx.strokeStyle = 'rgba(224,255,176,' + f.toFixed(2) + ')'; cx.lineWidth = 2.2; cx.beginPath(); cx.ellipse(G.x + s * 5 * k, ky - 2, 5 * k, 3 * k, s * 0.4, 0, 7); cx.stroke() }
+      dot(G.x, ky, 2.8, 'rgba(120,180,60,' + f.toFixed(2) + ')') }
+  },
+  // everything near it falls in, a hole is where it was, and the hole shuts
+  unmake: (e, t, S, G) => {
+    const y = G.y + 6
+    if (t < 0.5) { const q = t / 0.5
+      for (let k = 0; k < 20; k++) { const a = k * 0.314 + q * 3.4, r = 44 * (1 - ((q * 1.3 + k * 0.13) % 1))
+        lineOf([[G.x + Math.cos(a) * r, y + Math.sin(a) * r * 0.75], [G.x + Math.cos(a + 0.22) * (r + 8), y + Math.sin(a + 0.22) * (r + 8) * 0.75]], k % 2 ? 'rgba(190,110,255,.85)' : 'rgba(240,214,255,.9)', 1.9) }
+      orb(G.x, y, 8 + q * 20, '150,60,230', 0.6); dot(G.x, y, 2 + q * 10, '#12061d'); return }
+    const q = seg01(t, 0.5, 1.15), f = 1 - q
+    if (q < 0.3) dot(G.x, y, 12 * (1 - q / 0.3), '#12061d')
+    orb(G.x, y, 44 * f, '196,120,255', f * f)
+    for (let k = 0; k < 11; k++) { const a = k * 0.571 + 0.2, r = Math.sqrt(q) * (26 + (k * 7) % 20), z = 4.5 * f, c = Math.cos(a), n = Math.sin(a)
+      cx.fillStyle = 'rgba(' + (k % 2 ? '226,186,255' : '142,74,214') + ',' + f.toFixed(2) + ')'
+      poly9(cx, [[G.x + c * r - n * z, y + n * r * 0.8 + c * z], [G.x + c * (r + z * 2.4), y + n * (r + z * 2.4) * 0.8], [G.x + c * r + n * z, y + n * r * 0.8 - c * z]]) }
+  },
+  // it goes over in a sagging cloud, and what it lands on has flies
+  rot: (e, t, S, G) => {
+    for (let k = 0; k < 22; k++) { const v = (t - 0.1 - k * 0.017) / 0.45; if (v < 0 || v > 1) continue
+      const w = Math.sin(k * 2.1) * 7
+      dot(S.x + (G.x - S.x) * v - e.uy * w, S.y - 4 + (G.y - S.y) * v + e.ux * w - Math.sin(v * Math.PI) * 20, 2.4 + (k % 3), k % 2 ? 'rgba(126,140,44,.8)' : 'rgba(74,84,30,.8)') }
+    const q = seg01(t, 0.5, 1.9); if (!q || q === 1) return
+    const f = Math.min(1, (1 - q) * 2)
+    for (let k = 0; k < 8; k++) { const a = k * 0.785 + t * 0.6; dot(G.x + Math.cos(a) * (9 + k % 3 * 4), G.y + 2 + Math.sin(a) * 10, 7 + k % 3 * 2, 'rgba(' + (k % 2 ? '118,134,44' : '86,92,34') + ',' + (0.32 * f).toFixed(2) + ')') }
+    for (let k = 0; k < 6; k++) { const v = (q * 2.2 + k * 0.17) % 1, x = G.x - 14 + k * 5.6                // and it runs down off them
+      lineOf([[x, G.y - 6 + v * 16], [x, G.y - 1 + v * 22]], 'rgba(150,168,52,' + (f * (1 - v)).toFixed(2) + ')', 2.6); dot(x, G.y - 1 + v * 22, 2.1, 'rgba(150,168,52,' + (f * (1 - v)).toFixed(2) + ')') }
+    for (let k = 0; k < 6; k++) { const a = t * (7 + k) + k * 2, x = G.x + Math.cos(a) * (15 + k * 2), y = G.y - 14 + Math.sin(a * 1.7) * 10
+      dot(x, y, 1.6, 'rgba(18,18,10,' + f.toFixed(2) + ')'); lineOf([[x - 2.4, y - 1.6], [x + 2.4, y - 1.6]], 'rgba(220,224,196,' + (0.7 * f).toFixed(2) + ')', 0.9) }
+  },
+  // red, and it runs the wrong way: out of them, into the one who spoke
+  taking: (e, t, S, G) => {
+    const out = seg01(t, 0.05, 0.25), f = 1 - seg01(t, 1.0, 1.35)
+    const at = (v) => { const w = Math.sin(v * 7 + t * 9) * 4 * Math.sin(v * Math.PI); return [G.x + (S.x - G.x) * v - e.uy * w, G.y + (S.y - G.y) * v + e.ux * w] }
+    const pts = []; for (let k = 0; k <= 16; k++) pts.push(at(1 - out + out * k / 16))
+    lineOf(pts, 'rgba(70,4,12,' + (0.85 * f).toFixed(2) + ')', 6); lineOf(pts, 'rgba(214,24,44,' + f.toFixed(2) + ')', 3)
+    if (t > 0.3) for (let k = 0; k < 7; k++) { const v = (t - 0.3 - k * 0.07) / 0.4; if (v < 0 || v > 1) continue
+      const [x, y] = at(v); dot(x, y, 5 - k * 0.3, 'rgba(120,4,18,' + f.toFixed(2) + ')'); dot(x - 1, y - 1, 2.4, 'rgba(255,120,120,' + f.toFixed(2) + ')') }
+    if (t > 0.2) { ringAt(G.x, G.y, 24 * (1 - seg01(t, 0.2, 0.7)) + 5, 27 * (1 - seg01(t, 0.2, 0.7)) + 5, 'rgba(200,20,40,' + (0.9 * (1 - seg01(t, 0.4, 0.9))).toFixed(2) + ')', 3) }
+    if (t > 0.65) { const q = seg01(t, 0.65, 1.3), b = 1 + Math.abs(Math.sin(q * 8)) * 0.35; orb(S.x, S.y, 26 * b, '235,30,50', 0.75 * (1 - q)) }
+  },
+  // hands, out of the ground, all round where they stand
+  waking: (e, t, S, G) => {
+    const q = seg01(t, 0.25, 0.6), f = 1 - seg01(t, 1.35, 1.8), by = G.y + 15
+    cx.fillStyle = 'rgba(40,22,58,' + (0.6 * q * f).toFixed(2) + ')'; cx.beginPath(); cx.ellipse(G.x, by, 50 * q, 24 * q, 0, 0, 7); cx.fill()
+    ringAt(G.x, by, 50 * q, 24 * q, 'rgba(168,110,226,' + (0.95 * f).toFixed(2) + ')', 2.6)
+    if (t < 0.42) return
+    for (let k = 0; k < 7; k++) { const a = k * 0.898 + 0.4, x = G.x + Math.cos(a) * 37, y = by + Math.sin(a) * 17
+      const up = keyed([[0.42 + k * 0.03, 0], [0.62 + k * 0.03, 1], [1.3, 1], [1.7, 0]], t), H = 23 * up, lean = (G.x - x) * 0.18 * up, grip = Math.sin(t * 14 + k) * 1.6
+      if (up <= 0.02) continue
+      const draw = (col, w) => { lineOf([[x, y], [x + lean * 0.5, y - H * 0.6]], col, w * 1.35)
+        for (let j = -2; j <= 2; j++) lineOf([[x + lean * 0.5, y - H * 0.6], [x + lean * 0.7 + j * 2.7, y - H * 0.84], [x + lean + j * (2.6 - grip * 0.3), y - H - (2 - Math.abs(j)) * 1.6]], col, w * 0.75) }
+      draw('rgba(34,22,44,' + f.toFixed(2) + ')', 4.4); draw('rgba(226,218,194,' + f.toFixed(2) + ')', 2.2)
+      dot(x, y, 4 * up, 'rgba(62,44,34,' + f.toFixed(2) + ')') }
+  },
+  // black bars down through the ground one after another, and across; the leaves come off
+  withering: (e, t, S, G) => {
+    const f = 1 - seg01(t, 1.4, 1.9), x = G.x, y = G.y
+    for (let k = 0; k < 9; k++) { const v = seg01(t, 0.05 + k * 0.05, 0.95 + k * 0.05); if (!v || v === 1) continue
+      cx.save(); cx.translate(x - 22 + (k * 13) % 45 + Math.sin(v * 7 + k) * 5, y - 22 + v * 42); cx.rotate(v * 6 + k); cx.fillStyle = k % 2 ? '#7c5a2c' : '#5b4a30'
+      cx.beginPath(); cx.ellipse(0, 0, 4, 1.8, 0, 0, 7); cx.fill(); cx.restore() }
+    const bar = (a, b) => { lineOf([a, b], 'rgba(178,150,196,' + (0.75 * f).toFixed(2) + ')', 5.4); lineOf([a, b], 'rgba(22,12,28,' + f.toFixed(2) + ')', 3.4) }
+    for (let k = 0; k < 5; k++) { const v = Math.pow(seg01(t, 0.12 + k * 0.075, 0.22 + k * 0.075), 2); if (!v) continue
+      const bx = x + [-18, 18, -9, 9, 0][k], drop = (1 - v) * 40; bar([bx, y - 26 - drop], [bx, y + 19 - drop])
+      cx.fillStyle = 'rgba(22,12,28,' + f.toFixed(2) + ')'; poly9(cx, [[bx - 3.4, y + 18 - drop], [bx + 3.4, y + 18 - drop], [bx, y + 25 - drop]]) }
+    if (t > 0.56) { const v = Math.min(1, (t - 0.56) / 0.06); for (const by of [-15, 8]) bar([x - 23 * v, y + by], [x + 23 * v, y + by])
+      const d = seg01(t, 0.56, 0.9); if (d < 1) ringAt(x, y + 18, 14 + d * 26, 6 + d * 10, 'rgba(150,120,170,' + (1 - d).toFixed(2) + ')', 3 * (1 - d)) }
+  },
+  // the dark comes IN to the stones, and a book opens over them
+  turn: (e, t, S, G) => {
+    const q = seg01(t, 0, 0.7), f = 1 - seg01(t, 1.2, 1.7)
+    if (q < 1) for (const m of [1, 0.6]) ringAt(G.x, G.y, 56 * m * (1 - q) + 4, 40 * m * (1 - q) + 3, 'rgba(58,34,66,' + (0.4 + q * 0.6).toFixed(2) + ')', 3.4)
+    for (let k = 0; k < 6; k++) { const a = k * 1.047 + t * 1.6, r = 30 * (1 - q * 0.35), x = G.x + Math.cos(a) * r, y = G.y + 6 + Math.sin(a) * r * 0.5
+      orb(x, y - 3, 8, '176,140,214', 0.7 * f); flameAt(x, y, 7 + Math.sin(t * 16 + k) * 1.5, 2, 'rgba(232,214,250,' + f.toFixed(2) + ')') }
+    const o = seg01(t, 0.35, 0.75); if (!o) return
+    const y = G.y - 24 - o * 4, w = 15 * o
+    orb(G.x, y, 30, '150,110,190', 0.6 * f); cx.globalAlpha = f
+    for (const s of [-1, 1]) { cx.fillStyle = '#e4d8c0'; cx.strokeStyle = '#2c1a34'; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(G.x, y + 7); cx.lineTo(G.x, y - 6)
+      cx.quadraticCurveTo(G.x + s * w * 0.5, y - 12, G.x + s * w, y - 8); cx.lineTo(G.x + s * w, y + 5); cx.quadraticCurveTo(G.x + s * w * 0.5, y + 2, G.x, y + 7); cx.fill(); cx.stroke()
+      if (o > 0.8) for (let k = 0; k < 3; k++) lineOf([[G.x + s * 3, y - 4 + k * 3.4], [G.x + s * (w - 3), y - 5.4 + k * 3.4]], '#5b3f66', 0.9) }
+    cx.globalAlpha = 1
+  },
+}
+const ACT_LASTS = 2000
+let bigActs = []            // { look, gambit, x, y, tx, ty, F, at, self }
+const _gambitAt = {}        // pid -> when the one they are in the middle of began
+const _spokeAt = {}         // pid -> { spell, at }, so that your own is not raised twice
+// how loud something that far off is, to this citizen
+const nearness = (x, y) => {
+  const m = world?.players?.[myId]; if (!m) return 0
+  return Math.pow(Math.max(0, 1 - Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) / 15), 1.4)
+}
+function gambitSeen(pid, p, tgt) {
+  const item = p.equipment?.weapon?.item; if (!GAMBIT_LOOK[item]) return
+  const at = performance.now(), F = tgt && tgt.x !== p.x ? Math.sign(tgt.x - p.x) : Math.sign(facing[pid] ?? 1) || 1
+  _gambitAt[pid] = at
+  bigActs.push({ look: item, gambit: true, x: p.x, y: p.y, tx: tgt ? tgt.x : p.x + F, ty: tgt ? tgt.y : p.y, F, at, self: pid === myId })
+  const mine = pid === myId || p.action?.targetId === myId
+  heard(mine ? 1 : 0.7 * nearness(p.x, p.y), GAMBIT_VOICE[item])
+  // being the one it is done to is the louder half
+  if (p.action?.targetId === myId) { thud(0.16, 0.24, BLOW_LANDS); tone(150, 0.24, { type: 'sawtooth', vol: 0.09, glide: 80, at: BLOW_LANDS + 0.02 }) }
+}
+// A spell, seen: `aim` is whom or what it was put on, or nothing for one that
+// stays with the speaker. `loud` is false for your own, which the press voiced.
+function spellSeen(spell, pid, p, aim, loud) {
+  const at = performance.now(), T = aim ?? p, F = T.x !== p.x ? Math.sign(T.x - p.x) : Math.sign(facing[pid] ?? 1) || 1
+  facing[pid] = F
+  _spokeAt[pid] = { spell, at }
+  bigActs.push({ look: spell, x: p.x, y: p.y, tx: T.x, ty: T.y, F, at, self: T.x === p.x && T.y === p.y })
+  if (loud) heard(pid === myId ? 1 : 0.7 * nearness(p.x, p.y), SPELL_VOICE[spell])
+}
+// where your own is going, off what is being sent
+const spellAim = (a) => {
+  const me = world?.players?.[myId]; if (!me) return null
+  if (a.do === 'turn') return Object.values(world.nodes ?? {}).filter((n) => n.type === 'ossuary')
+    .sort((m, n) => Math.hypot(m.x - me.x, m.y - me.y) - Math.hypot(n.x - me.x, n.y - me.y))[0] ?? null
+  return a.groundId ? world.ground?.[a.groundId] : world.mobs?.[a.targetId] ?? world.players?.[a.targetId] ?? null
+}
+// AND WHERE SOMEBODY ELSE'S WENT. The world says which word was spoken and not
+// at whom, but every one of them leaves its mark on the thing it was put on,
+// and that is in the same state: the rot carries the name of who sent it, a
+// sealed pile the name of who sits by it. Read off that, and where two could
+// answer, the nearer.
+function spellMark(spell, pid, p, prev, s) {
+  const was = (id) => prev.mobs?.[id] ?? prev.players?.[id]
+  const newly = (k) => (id, q) => (q[k] ?? 0) > s.tick && (was(id)?.[k] ?? 0) <= prev.tick
+  const hurt = (id, q) => was(id) && q.hp < was(id).hp
+  const bodies = (ok, reach) => [...Object.entries(s.mobs ?? {}), ...Object.entries(s.players ?? {})]
+    .filter(([id, q]) => id !== pid && Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) <= reach && ok(id, q)).map(([, q]) => q)
+  const piles = (from, ok) => Object.entries(from ?? {}).filter(([id, g]) => Math.max(Math.abs(g.x - p.x), Math.abs(g.y - p.y)) <= 6 && ok(id, g)).map(([, g]) => g)
+  const near = (l) => l.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] ?? null
+  switch (spell) {
+    case 'rot': return near(bodies((id, q) => newly('rottingUntil')(id, q) && (q.rotBy ?? pid) === pid, 9))
+    case 'withering': return near(bodies(newly('witheredUntil'), 9))
+    case 'still': return near(bodies((id, q) => newly('stilledUntil')(id, q) || (q.stillAt !== undefined && was(id)?.stillAt === undefined), 9))
+    case 'taking': return near(bodies(hurt, 9))
+    case 'mendp': return near(bodies((id, q) => was(id) && q.hp > was(id).hp && !!s.players[id], 5))
+    case 'waking': { const l = bodies(hurt, 9)
+      return l.length ? { x: l.reduce((t, q) => t + q.x, 0) / l.length, y: l.reduce((t, q) => t + q.y, 0) / l.length } : null }
+    case 'seal': return near(piles(s.ground, (id, g) => g.sealedBy === pid && prev.ground?.[id]?.sealedBy !== pid))
+    case 'unmake': return near(piles(prev.ground, (id) => !s.ground?.[id]))
+    case 'turn': return near(Object.values(s.nodes ?? {}).filter((n) => n.type === 'ossuary' && Math.abs(n.x - p.x) <= 2 && Math.abs(n.y - p.y) <= 2))
+  }
+  return null
+}
+function drawBigActs(now) {
+  bigActs = bigActs.filter((e) => now - e.at < ACT_LASTS)
+  for (const e of bigActs) {
+    const t = Math.max(0, now - e.at) / TICK_MS
+    const S = { x: px(e.x) + 20, y: py(e.y) + 18 }, G = { x: px(e.tx) + 20, y: py(e.ty) + 18 }
+    e.d = Math.max(24, Math.hypot(G.x - S.x, G.y - S.y))
+    const on = G.x === S.x && G.y === S.y
+    e.ux = on ? e.F : (G.x - S.x) / e.d; e.uy = on ? 0 : (G.y - S.y) / e.d
+    cx.save()
+    if (e.gambit && t < BLOW_LANDS) {
+      const q = t / BLOW_LANDS, hue = GAMBIT_HUE[e.look]
+      ringAt(S.x, S.y + 17, 24 - q * 12, 9 - q * 4.5, 'rgba(' + hue + ',' + (0.95 - q * 0.4).toFixed(2) + ')', 2.6)
+      cx.fillStyle = 'rgba(' + hue + ',.22)'; cx.beginPath(); cx.ellipse(S.x, S.y + 17, 24 - q * 12, 9 - q * 4.5, 0, 0, 7); cx.fill()
+    }
+    const look = (e.gambit ? GAMBIT_LOOK : SPELL_LOOK)[e.look]
+    look(e, t, S, G)
+    cx.restore()
+  }
+}
 
 // A CITIZEN CHOOSES THEIR OWN FACE.
 //
@@ -12004,44 +12622,13 @@ function _onState(s, worldId, local) {
     // `lastSwing` jumped PAST this tick has spent their arm on a gambit,
     // because no ordinary swing ever does that.
     for (const [pid2, p2] of Object.entries(s.players)) {
-      const was9 = prev.players?.[pid2]?.lastSwing ?? -9
+      const o2 = prev.players?.[pid2], was9 = o2?.lastSwing ?? -9
       if (!((p2.lastSwing ?? -9) > s.tick && (p2.lastSwing ?? -9) !== was9)) continue
-      const at9 = performance.now()
-      effects.push({ kind: 'gambit', x: p2.x, y: p2.y, at: at9 })
-      // §6af: AND IT MAKES A NOISE. A flurry that arrives in silence is a
-      // health bar falling on its own. The rising third says "off the rhythm";
-      // the volley below counts itself out loud.
-      const mine9 = pid2 === myId
-      tone(mine9 ? 300 : 240, 0.16, { type: 'square', vol: mine9 ? 0.07 : 0.05, glide: mine9 ? 520 : 400 })
-      // §6af: A GAMBIT LOOKS LIKE ONE -- AND LIKE HOW MANY.
-      //
-      // The ring above is thrown at the STRIKER, which tells the striker
-      // something they already know and tells the struck nothing at all. A
-      // horn-bow flurry is six arrows in one interval; on screen it was a
-      // health bar falling forty points with no arrow, no sound and one splat
-      // that was gone before you looked. That is not a fight, it is a verdict.
-      //
-      // So: the volley flies, one shaft per blow, staggered; and the mark lands
-      // where it lands. The count is the engine's own `blows`.
-      const w2 = p2.equipment?.weapon?.item
-      const n2 = GAMBIT_BLOWS[w2] ?? 1
-      const act2 = p2.action
-      const tgt2 = act2 ? (act2.mobId ? s.mobs[act2.mobId] : s.players[act2.targetId]) : null
-      if (!tgt2) continue
-      if (RANGED_ITEMS.has(w2) && Math.max(Math.abs(p2.x - tgt2.x), Math.abs(p2.y - tgt2.y)) > 1) {
-        effects.push({ kind: 'volley', x: p2.x, y: p2.y, tx: tgt2.x, ty: tgt2.y,
-          n: n2, self: mine9, shot: SHOT_WEAPONS.has(w2), at: at9 })
-        // one thwip per shaft, on the same 60ms stagger the drawing uses, so
-        // you can COUNT them -- six is a different sound from two.
-        for (let k = 0; k < n2; k++)
-          thud(0.045, mine9 ? 0.06 : 0.05, k * 0.06, true)
-      }
-      effects.push({ kind: 'gambithit', x: tgt2.x, y: tgt2.y, n: n2, at: at9 })
-      // and it lands. Being on the receiving end is the louder of the two: a
-      // citizen who is being hit should hear it before they read the number.
-      const hitMe9 = act2 && act2.targetId === myId
-      thud(0.13, hitMe9 ? 0.20 : 0.11, RANGED_ITEMS.has(w2) ? 0.06 + (n2 - 1) * 0.06 : 0.02)
-      if (hitMe9) tone(150, 0.22, { type: 'sawtooth', vol: 0.09, glide: 90, at: 0.04 })
+      // whom it was for. One that finished the fight has cleared the action,
+      // and the beast with it, so the interval before still knows.
+      const act2 = inAFight(p2.action) ? p2.action : o2?.action
+      gambitSeen(pid2, p2, !act2 ? null
+        : act2.mobId ? s.mobs[act2.mobId] ?? prev.mobs?.[act2.mobId] : s.players[act2.targetId])
     }
     // §6aa: AND THE BLOWS THAT MISSED.
     //
@@ -12249,13 +12836,10 @@ function _onState(s, worldId, local) {
         const meS = s.players[myId]
         const mine = meS && (meS.action?.mobId === mid || s._pinnedBy?.[mid] === meS)
         if (mine) {
-          // A GAMBIT IS A FLURRY, and the engine already says so: `blows`
-          // carries one entry per blow of the exchange and is cleared at the
-          // top of the next tick (§36). More than one is a gambit, told
-          // rather than guessed at from what this window last armed.
-          const bl = Array.isArray(meS.blows) ? meS.blows.filter((b) => b > 0) : []
-          const w8 = meS.equipment?.weapon?.item, many8 = bl.length > 1
-          setTimeout(() => { try { strikeSound(w8, many8) } catch (e) {} },
+          // An arm spent PAST the clock was a gambit, and that has been heard
+          // already, in its own voice (see gambitSeen).
+          const w8 = meS.equipment?.weapon?.item
+          if ((meS.lastSwing ?? -9) <= s.tick) setTimeout(() => { try { strikeSound(w8) } catch (e) {} },
             BLOW_LANDS * TICK_MS)
         }
       } catch (e) { /* a fight with no sound is still a fight */ }
@@ -12730,6 +13314,7 @@ function _onState(s, worldId, local) {
       if (!RANGED_ITEMS.has(wi2)) continue
       // ...and when the arm says it swung, which is the weapon's own rhythm
       if ((p2.lastSwing ?? -9) === (prev.players?.[pid2]?.lastSwing ?? -9)) continue
+      if ((p2.lastSwing ?? -9) > s.tick) continue   // a gambit throws its own: see GAMBIT_LOOK
       const t2 = act.mobId ? s.mobs[act.mobId] : s.players[act.targetId]
       if (!t2 || Math.abs(p2.x - t2.x) + Math.abs(p2.y - t2.y) <= 1) continue
       effects.push({ kind: 'arrowshot', x: p2.x, y: p2.y, tx: t2.x, ty: t2.y, at: performance.now() })
@@ -12792,6 +13377,12 @@ function _onState(s, worldId, local) {
         const mark = DEED_FX[q2.deed]
         if (mark) effects.push({ kind: mark, x: q2.x, y: q2.y, at: performance.now() })
       }
+      // a spell is a spell every time it is spoken, and yours was shown when
+      // you pressed it
+      const sp2 = q2.deed && spellOf(q2.deed), said = _spokeAt[pid2]
+      if (sp2 && (q2.deed !== was || s.tick !== prev.tick)
+          && !(pid2 === myId && said?.spell === sp2 && performance.now() - said.at < 2500))
+        spellSeen(sp2, pid2, q2, spellMark(sp2, pid2, q2, prev, s), true)
       _lastDeed[pid2] = q2.deed
       // and the body does it too, whoever they are. Your own was drawn when it
       // was pressed; it is drawn from here only when this window did not press
@@ -13031,7 +13622,9 @@ function poseEase(pid, part, doing, want, now) {
   const key = pid + part, w = _poses[key]
   // nothing to ease from: first seen, not lately seen, or drawn twice at once
   if (!w || now - w.t > 250 || now <= w.t) { _poses[key] = { t: now, doing, last: want, from: want, at: -9e9 }; return want }
-  if (w.doing !== doing) { w.doing = doing; w.from = w.last; w.at = now }
+  if (w.doing !== doing) { w.doing = doing; w.from = w.last; w.at = now
+    // an arm that has been right round is not unwound again to come home
+    if (Math.abs(w.from - want) > 4.5) w.from += Math.round((want - w.from) / (Math.PI * 2)) * Math.PI * 2 }
   const q = Math.min(1, (now - w.at) / POSE_MS)
   w.t = now
   return (w.last = w.from + (want - w.from) * (1 - (1 - q) * (1 - q)))
@@ -14970,8 +15563,17 @@ function drawCitizen(X, Y, o) {
   // `striking` is switched off while hurt, so the swing went with it.
   const _hitAge = o.portrait ? 9999 : o.now - (hitFlash[o.pid] ?? -9999)
   const hurt = _hitAge >= 0 && _hitAge < 320
+  // A GAMBIT AND A SPELL HAVE THE WHOLE BODY, each in its own way: see
+  // GAMBIT_POSE and SPELL_POSE. A blow taken in the middle of a gambit does not
+  // stop it, because the world did not stop it either.
+  const gPose = o.gambit && o.anim === 'fight' ? GAMBIT_POSE[o.wepItem] : null
+  const sPose = o.anim === 'cast' && o.workAt !== undefined ? SPELL_POSE[spellOf(o.deed)] : null
+  const pose9 = gPose ?? sPose, poseT = gPose ? (o.gambitT ?? renderT(now)) : sPose ? o.workAt / 1000 : 0
+  const posed = (part, or) => pose9?.[part] ? keyed(pose9[part], poseT) : or
+  const hop9 = posed('hop', 0)
   // an arm or a stoop on its way from the last deed to this one
-  const eased = (part, want) => o.portrait || !o.pid ? want : poseEase(o.pid, part, o.anim + !!o.exchange + hurt, want, now)
+  const eased = (part, want) => o.portrait || !o.pid ? want
+    : poseEase(o.pid, part, gPose ? 'gambit' : o.anim + !!o.exchange + hurt + (sPose ? o.deed : ''), want, now)
   // HOW FAR INTO THE DEED THEY ARE. A blow lands at 0.45 s and then once an
   // interval, so a smith kept at it strikes in time with the world and never
   // jumps between one bar and the next. A short deed goes out and comes back
@@ -14984,7 +15586,7 @@ function drawCitizen(X, Y, o) {
   // whole body; tending and crafting lean it; hauling settles it under the
   // weight. The feet stay where they are and the legs fold by as much: the
   // whole figure used to slide down, boots and shadow and all, into the grass.
-  const STOOP = eased('stoop', { kneel: 5.5, dig: 3.4, tend: 2.2, craft: 1.4, haul: 1.8,
+  const STOOP = eased('stoop', posed('stoop', undefined) ?? { kneel: 5.5, dig: 3.4, tend: 2.2, craft: 1.4, haul: 1.8,
     forge: forgeP > 0.88 || forgeP < 0.2 ? 2.4 : 0.6, saw: 2.6, strike: 5.5, reap: 4, sow: 1.6, pour: 1.2, pull: 0.5 + 2.6 * pull9,
     take: 5.6 * once9 }[o.anim] ?? 0)
   let step = Math.sin(stepAt) * gait
@@ -14997,9 +15599,7 @@ function drawCitizen(X, Y, o) {
   //
   // Every arm swung the same arc: rest a little back, come through about
   // sixty degrees, return. A dagger and a two-handed maul and a spear were
-  // one motion, and a GAMBIT was that same motion again, so the only thing
-  // saying anything had happened was the ring thrown over the citizen's
-  // head.
+  // one motion. (A gambit is none of these: see GAMBIT_POSE.)
   //
   // Five families, because that is how many ways these weapons are actually
   // used. A maul comes from above and the whole body goes with it. A spear
@@ -15047,25 +15647,17 @@ function drawCitizen(X, Y, o) {
     /-flail$|chain$/.test(it) ? ARC(-2.70, -0.65, 3) :
     /staff$|^wand$/.test(it) ? ARC(-2.20, -0.90, 3) :
                                ARC(-2.00, -0.90, 4)
-  const striking = o.anim === 'fight' && !o.shooting && !hurt
-  // A gambit is the same motion taken further and harder: it starts further
-  // back, comes through more, and leans the body further in. Nothing here
-  // invents a second animation, because a gambit is not a different act.
-  const gam9 = striking && o.gambit
-  const blows9 = gam9 ? (GAMBIT_BLOWS[o.wepItem] ?? 1) : 1
-  const beat9 = blows9 > 1 ? (renderT(now) * blows9) % 1 : renderT(now)
-  // §7ep: and the blow takes its shape from `blowAt`, which the splat is timed
-  // against. A gambit leans into the back-swing rather than getting a curve of
-  // its own: it is the same motion taken further, which is what §6af says it is.
+  const striking = o.anim === 'fight' && !o.shooting && !hurt && !gPose
+  // §7ep: the blow takes its shape from `blowAt`, which the splat is timed
+  // against.
   // the guard, which breathes, and which the blow leaves from and returns to
   const guard9 = BLOW_GUARD + Math.sin(now / 600) * 0.08
-  const strikeT = striking ? blowAt(gam9 ? Math.pow(beat9, 0.88) : beat9, guard9) : 0
-  const swing = hurt && o.anim === 'fight' ? -0.35:
+  const strikeT = striking ? blowAt(renderT(now), guard9) : 0
+  const swing = gPose ? 0 : hurt && o.anim === 'fight' ? -0.35:
     striking
     // the arc's own size lives in SWING_OF now, so this is a plain 0..1 of
-    // how far through the blow we are. A gambit comes off the rhythm, so it
-    // does not wait for an exchange tick to be drawn.
-    ? ((o.exchange || gam9) ? strikeT : guard9):
+    // how far through the blow we are.
+    ? (o.exchange ? strikeT : guard9):
     o.anim === 'gather' ? Math.sin(now / (o.tool === 'rod' ? 700 : 200)) : 0
   const ARC9 = SWING_OF(o.wepItem || '')
   // a pick or an axe: lift, blow, jolt (see the note where the tool is drawn)
@@ -15079,8 +15671,7 @@ function drawCitizen(X, Y, o) {
   // negative: the weight shifts back onto the rear foot before it comes
   // through. That is anticipation, and it is most of what makes a strike read
   // as a strike rather than an arm sliding forward.
-  const lunge = striking && (o.exchange || gam9)
-    ? strikeT * ARC9[2] * (gam9 ? 1.5 : 1) * o.face : 0
+  const lunge = pose9 ? posed('lunge', 0) * o.face : striking && o.exchange ? strikeT * ARC9[2] * o.face : 0
   // §7er: AND THE BODY SHOOTS.
   //
   // "When shooting with the bow the string goes backwards and the arrow goes
@@ -15097,11 +15688,13 @@ function drawCitizen(X, Y, o) {
   // lands on, then snaps. The bow block used to compute this for itself and
   // now takes these. One clock for the whole archer, or the hands and the
   // string disagree by a frame and the arrow leaves before the fingers do.
-  const archer = o.shooting && !SHOT_WEAPONS.has(o.wepItem) && !hurt
-  const aBlows = archer && o.gambit ? (GAMBIT_BLOWS[o.wepItem] ?? 1) : 1
+  const archer = o.shooting && !SHOT_WEAPONS.has(o.wepItem) && (!hurt || !!gPose)
+  // a gambit's bow keeps the clock its shafts fly by: the horn-bow three times
+  // inside a third of an interval, the dragonbow once and long
   const aT = !archer ? -1
-    : (o.exchange || o.gambit)
-      ? (aBlows > 1 ? (renderT(now) * aBlows) % 1 : renderT(now)) : -1
+    : gPose ? (o.wepItem === 'dragonbow' ? (poseT < 0.34 ? poseT / 0.34 * 0.66 : Math.min(1, 0.66 + (poseT - 0.34) / 0.66 * 0.34))
+        : poseT < 0.1 ? poseT / 0.1 * 0.659 : poseT < 0.38 ? ((poseT - 0.1) / 0.12 + 0.66) % 1 : -1)
+    : o.exchange ? renderT(now) : -1
   const aLoosed = aT >= 0.66
   // AND A GUN IS HELD AND FIRED. The hand cannon was levelled in front of a
   // body whose arms both hung at its sides, so it floated at the chest with
@@ -15109,9 +15702,10 @@ function drawCitizen(X, Y, o) {
   // smoke. Reported as "the weapon just turned straight and I wasn't even
   // holding it". It takes the shot clock the bow takes: the match burns, it
   // fires at the half, the arm kicks up and settles while the smoke drifts.
-  const gunner = o.shooting && SHOT_WEAPONS.has(o.wepItem) && !hurt
-  const gT = !gunner ? -1 : (o.exchange || o.gambit) ? renderT(now) : -1
+  const gunner = o.shooting && SHOT_WEAPONS.has(o.wepItem) && (!hurt || !!gPose)
+  const gT = !gunner ? -1 : gPose ? Math.min(1, poseT < 0.36 ? poseT / 0.36 * 0.5 : 0.5 + (poseT - 0.36) / 0.64 * 0.5) : o.exchange ? renderT(now) : -1
   const gKick = gT >= 0.5 ? Math.max(0, 1 - (gT - 0.5) / 0.3) : 0
+  const gunArm9 = posed('arm', -1.45 - gKick * 0.32)
   // between shots a bow keeps a light hold: a person waiting, not at rest
   const aPull = aT < 0 ? 0.22 + Math.sin(now / 620) * 0.07 : aLoosed ? 0 : aT / 0.66
   // §7er: AND A THROW IS OVERHAND. The tool arm's angle is measured from
@@ -15135,14 +15729,8 @@ function drawCitizen(X, Y, o) {
   // is released. Two pixels. It is the difference between a bow working by
   // itself and somebody shooting it.
   if (archer) X += (o.face ?? 1) * (aLoosed ? 1.1 : -aPull * 1.6)
-  // §7f: AND A FLURRY IS FOUR BLOWS, SO IT IS FOUR SWINGS.
-  //
-  // A quick-dagger gambit rolls four, a horn-bow three, and the arm made ONE
-  // movement for any of them: the marks landed four at a time over a citizen
-  // who had swung once. The count is the engine's own, already copied here
-  // for the number of arrows drawn flying, so the arm counts the same way.
-  // The interval is divided by the blows and the swing repeats inside it.
-  X += lunge; Y += bob + STOOP
+  if (gPose && !archer) step = -0.6          // feet set
+  X += lunge; Y += bob + STOOP - hop9
   const F = o.face
   // part way round, the parts of them travel and the body keeps its width, and
   // so does what is worn close to it
@@ -15151,8 +15739,8 @@ function drawCitizen(X, Y, o) {
   // shadow: in high detail it leans away from the sun and stretches at the golden hours
   cx.fillStyle = 'rgba(0,0,0,.28)'
   cx.beginPath()
-  if (HD && shadowLen > 0.5) cx.ellipse(X + 20 + sunDirX * (4 + shadowLen) * 0.7, Y + 35 + rise - STOOP, 8 + shadowLen, 2.6, 0, 0, 7)
-  else cx.ellipse(X + 20, Y + 35 + rise - STOOP, 8, 2.6, 0, 0, 7)
+  if (HD && shadowLen > 0.5) cx.ellipse(X + 20 + sunDirX * (4 + shadowLen) * 0.7, Y + 35 + rise - STOOP + hop9, 8 + shadowLen, 2.6, 0, 0, 7)
+  else cx.ellipse(X + 20, Y + 35 + rise - STOOP + hop9, 8, 2.6, 0, 0, 7)
   cx.fill()
   // quickmetal hums: a soft cyan breath around whoever wears the sky
   if (o.starHelm || o.starPlate || o.starSword) {
@@ -15450,6 +16038,7 @@ function drawCitizen(X, Y, o) {
     : p < 0.88 ? -2.95                                                               // the top
     : -2.95 + 1.25 * Math.pow((p - 0.88) / 0.12, 2)                                   // the blow
   const workSwing = !WORK ? 0
+    : sPose ? keyed(sPose.arm, poseT)
     : o.anim === 'forge' ? forgeArc(forgeP)
     : WORK[0] + (WORK[1] - WORK[0]) * (o.anim === 'pull' ? pull9 : !WORK[2] ? once9 : 0.5 + 0.5 * Math.sin(into9 / WORK[2]))
   const [propIn9, propOff9] = !WORK ? [] : o.props ?? DEED_PROP[o.deed] ?? []
@@ -15485,7 +16074,7 @@ function drawCitizen(X, Y, o) {
     const rax = X + 18.8 - F * 6.8
     const ray = Y + 17, rl = 7 + swing * 2
     // against the leg on its own side, as an arm goes
-    cx.save(); cx.translate(rax + 1.7, ray); const off9 = F * eased('off', OFF ?? 0)
+    cx.save(); cx.translate(rax + 1.7, ray); const off9 = F * eased('off', free9 ? posed('off', OFF ?? 0) : OFF ?? 0)
     cx.rotate(off9 + step * (walking ? 0.2 : 0)); cx.translate(-rax - 1.7, -ray)
     rbox(rax, ray - 0.4, 3.4, rl + 0.6, 1.5); inked(sleeveDk, 0.7)
     armour9('cuff', rax + 1.7, ray + rl - 3, 0.85); armour9('pauldron', rax + 1.7, ray + 0.8, 0.9)
@@ -15594,10 +16183,10 @@ function drawCitizen(X, Y, o) {
     // §7er: a thrower's arm goes UP and comes through; an archer's is
     // locked where the bow sits. Measured from straight down, so past -1.57
     // is above the horizontal.
-    : gunner ? -1.45 - gKick * 0.32
+    : gunner ? gunArm9
     : archer ? (THROWN_ITEMS.has(o.wepItem) ? aThrow : -1.30 + aPull * 0.06)
-    : (o.anim === 'fight' && !o.shooting)
-      ? ARC9[0] * (gam9 ? 1.25 : 1) + swing * ARC9[1] * (gam9 ? 1.3 : 1)
+    : gPose ? keyed(gPose.arm, poseT)
+    : (o.anim === 'fight' && !o.shooting) ? ARC9[0] + swing * ARC9[1]
     : 0.15 - F * step * (walking ? 0.2 : 0))
   cx.rotate(armTurn9)
   // §7f: AN ARM, SO THE WEAPON IS HELD RATHER THAN FLOATING.
@@ -15618,7 +16207,7 @@ function drawCitizen(X, Y, o) {
   cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6)   // the hand, where the haft begins
   if (o.anim === 'cast' && o.wepItem) {
     // raised with the arm, and upright whatever the arm is doing
-    cx.save(); cx.translate(0, 7.4); cx.rotate(-armTurn9 + F * 0.12)
+    cx.save(); cx.translate(0, 7.4); cx.rotate(-armTurn9 + F * (0.12 + posed('tilt', 0)))
     if (BOW_LOOK[o.wepItem]) heldBow(cx, BOW_LOOK[o.wepItem], F, now)
     else heldWeapon(cx, o.wepItem, F, now)
     cx.restore()
@@ -15802,10 +16391,10 @@ function drawCitizen(X, Y, o) {
     const BF = o.face ?? 1
     // in the hand, which is where the tool arm left it (the same shoulder
     // and length the javelin reads), and tipped up by the kick
-    const gth = BF * (-1.45 - gKick * 0.32)
+    const gth = BF * gunArm9
     const gsx = X + 20 + BF * 6.5, gsy = Y + 18
     const bx = gsx - 7.4 * Math.sin(gth) - BF * 4, by = gsy + 7.4 * Math.cos(gth)
-    cx.save(); cx.translate(bx, by); cx.scale(BF, 1); cx.rotate(-gKick * 0.38)
+    cx.save(); cx.translate(bx, by); cx.scale(BF, 1); cx.rotate((gunArm9 + 1.45) * 1.19)
     cx.save(); cx.translate(1, 0); cx.rotate(Math.PI / 2); heldWeapon(cx, 'handgonne', 1, o.now, 12, true); cx.restore()
     cx.beginPath(); cx.arc(4, 0.6, 2.1, 0, 7); inked(skin, 0.6)   // the fingers round the stock
     if (gT >= 0.5 && gT < 0.62) {                                    // the flash
@@ -15893,6 +16482,9 @@ function drawCitizen(X, Y, o) {
     const gx8 = X + 20 + BF * 6.5 + BF * 7.4 * Math.sin(aRot8)
     const gy8 = Y + 18 + 7.4 * Math.cos(aRot8)
     const R8 = span8 * 1.3
+    // three in a hurry are shot with the bow laid over
+    const laid8 = gPose && it8 === 'horn-bow'
+    if (laid8) { cx.save(); cx.translate(gx8, gy8); cx.rotate(BF * 0.5); cx.translate(-gx8, -gy8) }
     cx.save(); cx.translate(gx8, gy8); cx.scale(BF, 1)
     if (xbow8) { cx.translate(0, -1.6); crossbowShape(cx, B8, !loosed) }
     const tips8 = xbow8 ? null : bowShape(cx, B8, span8, o.now)
@@ -15948,6 +16540,7 @@ function drawCitizen(X, Y, o) {
       cx.lineTo(sx1 + BF * wob, gy8); cx.lineTo(sx2, sy2); cx.stroke()
     }
     }
+    if (laid8) cx.restore()
     cx.beginPath(); cx.arc(gx8, gy8, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
   }
 
@@ -19700,13 +20293,7 @@ function drawScene(now) {
     const MF = _round < 0 ? -1 : 1, _turnK = Math.max(0.62, Math.abs(_round))
     const stride = Math.sin(now / 95) * 2.2 * Math.min(1, _mp.v * 1.5)   // for whatever has legs
     if ((m.stilledUntil ?? 0) > (s.tick ?? 0)) layer.push({ z: Z(miy, 4), draw: () => { // the truce made visible, above the sprite
-      const X = px(mix), Y = py(miy)
-      cx.fillStyle = 'rgba(215,222,230,.30)'
-      cx.fillRect(X + 4, Y - 6, 24, 36)
-      const ph9 = (now / 600) % 1
-      cx.strokeStyle = 'rgba(240,244,248,' + (0.5 - ph9 * 0.35) + ')'
-      cx.lineWidth = 1.4
-      cx.beginPath(); cx.arc(X + 16, Y + 14, 10 + ph9 * 8, 0, 7); cx.stroke()
+      stilledAt(px(mix) + 20, py(miy) + 34, now)
     } })
     layer.push({ kind: 'creature', z: Z(miy, 3), draw: () => {
       // WHETHER YOU ARE FIGHTING IT, declared HERE because the flinch wrapper
@@ -20992,6 +21579,7 @@ function drawScene(now) {
   for (const [pid, p] of (s._playersE ?? Object.entries(s.players))) {
     if (pid !== myId && p.hp > 0 && s.tick - (p.lastInput ?? 0) > HIDE_AFTER) continue // long gone
     const o = prevState?.players[pid]
+    const gamT = (now - (_gambitAt[pid] ?? -9e9)) / TICK_MS, gam9 = gamT >= 0 && gamT < 1
     const _pp = lerpPos(o, p, t)   // §3.3: a death moves a body; it does not walk it
     const ix = _pp.x
     const iy = _pp.y
@@ -21002,7 +21590,8 @@ function drawScene(now) {
       // north or south there is no side to turn to, and this used to snap to
       // hard right: chopping something above you turned you away from it.
       // Keep the way you were already facing instead.
-      if (tgt) facing[pid] = tgt.x !== p.x ? Math.sign(tgt.x - p.x) : (facing[pid] ?? 1)
+      // (a spell turns them to whoever it was for, and they hold that)
+      if (tgt && !(now - (_spokeAt[pid]?.at ?? -9e9) < TICK_MS)) facing[pid] = tgt.x !== p.x ? Math.sign(tgt.x - p.x) : (facing[pid] ?? 1)
     } else if (o && p.x !== o.x) facing[pid] = Math.sign(p.x - o.x)
     else if (pid === myId && intent) {
       // §feel: turn the instant a target is chosen, not a tick later when the
@@ -21030,12 +21619,16 @@ function drawScene(now) {
       const fight = lastBlow ? was9 : p.action
       const act = fight?.type
     const doing9 = doingOf(pid)
-    const anim = act === 'attack' || act === 'attackp' ? 'fight':
+    // a spell or a gambit is seen whatever else they are in the middle of: a
+    // word spoken in a fight was hidden under the sword
+    const spell9 = doing9 && !moving && !!spellOf(doing9.verb)
+    const anim = gam9 ? 'fight' : spell9 ? 'cast':
+        act === 'attack' || act === 'attackp' ? 'fight':
         moving ? 'walk':
         act === 'gather' ? 'gather' : act === 'raise' ? 'forge':
         // and, for a deed done in one interval, what they were last seen at
         (doing9 && DOING_ANIM[doing9.verb]) || 'idle'
-    const at9 = doing9 && anim === DOING_ANIM[doing9.verb] && !moving && !act ? doing9 : null
+    const at9 = doing9 && anim === DOING_ANIM[doing9.verb] && !moving && (!act || spell9) ? doing9 : null
     const workNode = p.action?.nodeId ? s.nodes[p.action.nodeId] : null
     // §7an: A SPADE IS NOT A HATCHET. Digging a muck heap drew the citizen
     // swinging an axe -- the fallback -- so the one trade that pays a farmer
@@ -21066,13 +21659,7 @@ function drawScene(now) {
     const awake = isAwake(p, s.tick)
     const dying = p.hp <= 0, deadStart = (p.deadUntil ?? s.tick) - 5
     if ((p.stilledUntil ?? 0) > s.tick) layer.push({ z: Z(iy, 5), draw: () => { // the truce, over a citizen
-      const X = px(ix), Y = py(iy)
-      cx.fillStyle = 'rgba(215,222,230,.30)'
-      cx.fillRect(X + 4, Y - 6, 24, 40)
-      const ph9 = (now / 600) % 1
-      cx.strokeStyle = 'rgba(240,244,248,' + (0.5 - ph9 * 0.35) + ')'
-      cx.lineWidth = 1.4
-      cx.beginPath(); cx.arc(X + 16, Y + 16, 10 + ph9 * 8, 0, 7); cx.stroke()
+      stilledAt(px(ix) + 20, py(iy) + 34, now)
     } })
     // two may stand on one tile, and yours is the one you must be able to see
     layer.push({ kind: 'citizen', z: Z(iy, pid === myId ? 4.5 : 4), draw: () => {
@@ -21165,13 +21752,13 @@ function drawScene(now) {
       // its own cadence. This named the old chain alone, so the gold chain,
       // which swings every interval exactly as the old one does, was drawn
       // swinging every other one and looked half as fast.
-      exchange: lastBlow || inAFight(p.action)
+      exchange: lastBlow || inAFight(p.action) && !((p.lastSwing ?? -9) > s.tick)
         && (s.tick - (p.action.since ?? 0)) % (WEAPON_EVERY[p.equipment?.weapon?.item] ?? 2) === 0,
-      // §7f: AND WHETHER THIS BLOW IS A GAMBIT. The same thing the ring is
-      // thrown for: an arm spent PAST the clock, which no ordinary swing
-      // ever does. The body did not know, so a gambit was swung exactly like
-      // any other blow and only the ring said otherwise.
-      gambit: (p.lastSwing ?? -9) > s.tick,
+      // §7f: AND WHETHER THIS BLOW IS A GAMBIT, and how far into it they are,
+      // on the clock its look and its sound go by (see gambitSeen). It lasts
+      // the one interval; the arm is spent for longer than that and is drawn
+      // at rest until it comes back.
+      gambit: gam9, gambitT: gamT,
       // §6af-viii: AND WHETHER YOU ARE SET, which is a thing about YOU and
       // not about the world. A gambit is not a state a citizen is in, it is
       // the next blow being a different blow: there is nothing in the world
@@ -21193,9 +21780,9 @@ function drawScene(now) {
       // string. The tracer learned this the same way (see nockedIsFire).
       fireNocked: nockedIsFire(p),
       shooting: RANGED_ITEMS.has(p.equipment?.weapon?.item)
-        && inAFight(fight)
-        && (() => { const t2 = fight.mobId ? s.mobs[fight.mobId] : s.players[fight.targetId]
-          return t2 && Math.abs(p.x - t2.x) + Math.abs(p.y - t2.y) > 1 })(),
+        && (gam9 || inAFight(fight))
+        && (gam9 || (() => { const t2 = fight.mobId ? s.mobs[fight.mobId] : s.players[fight.targetId]
+          return t2 && Math.abs(p.x - t2.x) + Math.abs(p.y - t2.y) > 1 })()),
       helm: isHelmWorn(p), hooded: isHoodWorn(p), plate: !!p.equipment?.body,
       starHelm: p.equipment?.head?.item === 'quick-helm',
       starPlate: p.equipment?.body?.item === 'quick-plate',
@@ -21434,30 +22021,8 @@ function drawScene(now) {
 
   // rites: brief particle truths
   for (let i = effects.length - 1; i >= 0; i--) {
-    if (effects[i].kind === 'gambit') {
-      const ef = effects[i], ag = now - ef.at
-      if (ag > 620) { effects.splice(i, 1); continue }
-      const t9 = ag / 620
-      const EX = px(ef.x) + 20, EY = py(ef.y) + 18
-      // a ring thrown outward, and three marks struck through it
-      cx.strokeStyle = 'rgba(255,190,90,' + (0.8 * (1 - t9)) + ')'
-      cx.lineWidth = 2.4 * (1 - t9) + 0.6
-      cx.beginPath(); cx.arc(EX, EY, 6 + t9 * 22, 0, 7); cx.stroke()
-      cx.strokeStyle = 'rgba(255,236,170,' + (0.9 * (1 - t9)) + ')'
-      cx.lineWidth = 2
-      for (let k = 0; k < 3; k++) {
-        const a9 = -0.9 + k * 0.9
-        cx.beginPath()
-        cx.moveTo(EX + Math.cos(a9) * (4 + t9 * 10), EY + Math.sin(a9) * (4 + t9 * 10))
-        cx.lineTo(EX + Math.cos(a9) * (13 + t9 * 16), EY + Math.sin(a9) * (13 + t9 * 16))
-        cx.stroke()
-      }
-      continue
-    }
     const ef = effects[i]
-    const life = ef.kind === 'arrowshot' ? 380 : ef.kind === 'click' ? 420:
-      ef.kind === 'volley' ? 260 + ((ef.n ?? 1) - 1) * 60 + 80:
-      ef.kind === 'gambithit' ? 700 : 800
+    const life = ef.kind === 'arrowshot' ? 380 : ef.kind === 'click' ? 420 : 800
     const age = now - ef.at
     if (age > life) { effects.splice(i, 1); continue }
     // never before it began: an effect stamped between this frame's clock and
@@ -21478,60 +22043,6 @@ function drawScene(now) {
         cx.lineTo(CX2 + dx2 * (sh - 5), CY2 + dy2 * sh)
       }
       cx.stroke()
-    } else if (ef.kind === 'seal') {
-      // §6bn: THE OPPOSITE PICTURE TO UNMAKING, on purpose. Unmaking scatters
-      // upward and outward; this closes DOWNWARD over the pile and stays. A
-      // dome that settles, then a slow bead running round its rim -- so that
-      // at a glance, across a field, nobody has to guess which of the two
-      // verbs a mage just used.
-      const dome = Math.min(1, p2 / .5)
-      cx.strokeStyle = 'rgba(150,214,120,' + (.85 * (1 - p2 * .35)).toFixed(2) + ')'
-      cx.lineWidth = 2.2
-      cx.beginPath(); cx.ellipse(EX, EY - 4, 13 * dome, 9 * dome, 0, Math.PI, 0); cx.stroke()
-      cx.fillStyle = 'rgba(150,214,120,' + (.20 * dome * (1 - p2 * .5)).toFixed(2) + ')'
-      cx.beginPath(); cx.ellipse(EX, EY - 4, 13 * dome, 9 * dome, 0, Math.PI, 0); cx.fill()
-      if (p2 > .35) {                       // the bead, running the rim
-        const q = (p2 - .35) / .65, a2 = Math.PI + q * Math.PI
-        cx.fillStyle = 'rgba(191,232,154,' + (.9 * (1 - q)).toFixed(2) + ')'
-        cx.beginPath(); cx.arc(EX + Math.cos(a2) * 13, EY - 4 + Math.sin(a2) * 9, 2.2, 0, 7); cx.fill()
-      }
-      cx.fillStyle = 'rgba(191,232,154,' + (.5 * (1 - p2)).toFixed(2) + ')'
-      for (let k = 0; k < 3; k++) {         // and three drips, falling in
-        const q = Math.max(0, p2 * 1.3 - k * .12)
-        if (q <= 0 || q > 1) continue
-        cx.fillRect(EX - 8 + k * 8, EY - 16 + q * 12, 1.8, 3.4)
-      }
-    } else if (ef.kind === 'unmake') {
-      // A THING COMING APART: it lifts and turns, the edges let go, and what
-      // it was worth falls back as coin.
-      if (p2 < .45) {
-        const q = p2 / .45
-        for (let k = 0; k < 5; k++) {
-          const a2 = q * 5 + k * 1.257, r2 = 7 * (1 - q * .3)
-          cx.fillStyle = 'rgba(244,222,158,' + (.6 - q * .25).toFixed(2) + ')'
-          cx.fillRect(EX + Math.cos(a2) * r2 - 1.5, EY - 14 - q * 12 + Math.sin(a2) * r2 * .45, 3, 3)
-        }
-      }
-      if (p2 > .3 && p2 < .72) {
-        const q = (p2 - .3) / .42
-        for (let k = 0; k < 14; k++) {
-          const a2 = (k / 14) * 6.283 + k * .7, r2 = q * (14 + (k % 5) * 6)
-          cx.fillStyle = 'rgba(255,' + (210 - k * 5) + ',120,' + (.8 * (1 - q)).toFixed(2) + ')'
-          cx.fillRect(EX + Math.cos(a2) * r2 - 1, EY - 20 + Math.sin(a2) * r2 * .5 - 1, 2.2, 2.2)
-        }
-      }
-      if (p2 > .5) {
-        const q = (p2 - .5) / .5
-        for (let k = 0; k < 4; k++) {
-          const t2 = Math.max(0, q * 1.4 - k * .1)
-          if (t2 <= 0) continue
-          cx.fillStyle = 'rgba(240,206,110,' + (.9 * (1 - t2 * .5)).toFixed(2) + ')'
-          cx.beginPath()
-          cx.ellipse(EX + (k - 1.5) * 6 * (1 - t2 * .3), EY - 20 + t2 * t2 * 26,
-            2.4 * Math.abs(Math.cos(t2 * 9 + k)) + .8, 2.4, 0, 0, 7)
-          cx.fill()
-        }
-      }
     } else if (ef.kind === 'drink') {
       // rings on the water, and the cold of it going down
       cx.strokeStyle = 'rgba(150,206,224,' + (1 - p2).toFixed(2) + ')'
@@ -21559,29 +22070,6 @@ function drawScene(now) {
       if (p2 > 0.75) { cx.globalAlpha = (1 - p2) / 0.25; cx.fillStyle = '#dffaff'
         cx.beginPath(); cx.arc(EX, EY - 4, 3 + (p2 - 0.75) * 40, 0, 7); cx.fill() }
       cx.globalAlpha = 1
-    } else if (ef.kind === 'mend') {
-      // knit whole: a warm GREEN pulse + a plus of light + rising motes ,
-      // unmistakable mid-fight, never confused with the cyan of a spell
-      cx.globalAlpha = (1 - p2) * 0.9
-      cx.strokeStyle = '#5ef08a'; cx.lineWidth = 2.5
-      cx.beginPath(); cx.arc(EX, EY - 2, 4 + p2 * 16, 0, 7); cx.stroke()
-      cx.fillStyle = '#baffce'; const pl = 5 * (1 - p2)
-      cx.fillRect(EX - pl, EY - 3, pl * 2, 2.6); cx.fillRect(EX - 1.3, EY - 3 - pl, 2.6, pl * 2)
-      cx.fillStyle = '#7ef29a'
-      for (let k = 0; k < 5; k++) { cx.globalAlpha = (1 - p2) * 0.8
-        cx.fillRect(EX + ((k * 37) % 20) - 10, EY + 6 - p2 * 26 - k * 2, 2, 2) }
-      cx.globalAlpha = 1
-    } else if (ef.kind === 'cast') {
-      // a cast: expanding rings and a rising column of light. The note here
-      // said "return to Anchor", which has been repealed since §6bq; the
-      // drawing is for the verb and `mend` is the one spell it carries.
-      cx.globalAlpha = 1 - p2
-      cx.strokeStyle = '#8ce0ff'; cx.lineWidth = 2
-      cx.beginPath(); cx.arc(EX, EY, 6 + p2 * 26, 0, 7); cx.stroke()
-      cx.beginPath(); cx.arc(EX, EY, 2 + p2 * 16, 0, 7); cx.stroke()
-      cx.fillStyle = 'rgba(140,224,255,' + (0.5 * (1 - p2)) + ')'
-      cx.fillRect(EX - 3, EY - 40 * p2, 6, 40 * p2)
-      cx.globalAlpha = 1
     } else if (ef.kind === 'arrowshot') {
       const fx2 = px(ef.x) + 20, fy2 = py(ef.y) + 16
       const tx2 = px(ef.tx) + 20, ty2 = py(ef.ty) + 16
@@ -21594,62 +22082,11 @@ function drawScene(now) {
       cx.beginPath(); cx.moveTo(6, 0); cx.lineTo(2, -2); cx.lineTo(2, 2); cx.closePath(); cx.fill()
       cx.fillStyle = '#e8e4d0'; cx.fillRect(-7, -1.4, 2.4, 2.8)
       cx.restore()
-    } else if (ef.kind === 'volley') {
-      // §6af: ONE SHAFT PER BLOW, staggered, so six reads as six. Each flies
-      // its own 260ms; the last leaves 60ms after the one before it.
-      const fx3 = px(ef.x) + 20, fy3 = py(ef.y) + 16
-      const tx3 = px(ef.tx) + 20, ty3 = py(ef.ty) + 16
-      const ang3 = Math.atan2(ty3 - fy3, tx3 - fx3)
-      const perp = ang3 + Math.PI / 2
-      for (let k = 0; k < (ef.n ?? 1); k++) {
-        const t3 = (age - k * 60) / 260
-        if (t3 < 0 || t3 > 1) continue
-        // a little spread across the flight, so a volley looks loosed and not printed
-        const sp = ((k % 2 ? 1 : -1) * (1 + (k >> 1)) * 2.4) * Math.sin(t3 * Math.PI)
-        const ax3 = fx3 + (tx3 - fx3) * t3 + Math.cos(perp) * sp
-        const ay3 = fy3 + (ty3 - fy3) * t3 + Math.sin(perp) * sp
-        cx.save(); cx.translate(ax3, ay3); cx.rotate(ang3)
-        cx.globalAlpha = Math.min(1, (1 - t3) * 3)
-        if (ef.shot) {
-          // §7f: A HANDGONNE DOES NOT FIRE ARROWS. It fires `shot`, which is
-          // what the world calls it and what the recipe makes: lead, a ball
-          // of it, with the powder's smoke behind. Every ranged weapon loosed
-          // a feathered shaft because this drew one shape for all of them.
-          cx.fillStyle = 'rgba(210,205,195,' + (0.45 * (1 - t3)).toFixed(2) + ')'
-          cx.beginPath(); cx.ellipse(-9, 0, 9, 2.6, 0, 0, 7); cx.fill()   // the smoke it drags
-          cx.fillStyle = '#4a4a50'
-          cx.beginPath(); cx.arc(0, 0, 2.3, 0, 7); cx.fill()              // the ball
-          cx.fillStyle = 'rgba(255,255,255,.45)'
-          cx.beginPath(); cx.arc(-0.7, -0.7, 0.9, 0, 7); cx.fill()
-        } else {
-          cx.strokeStyle = ef.self ? '#c9a86a' : '#d08a5a'; cx.lineWidth = 1.8
-          cx.beginPath(); cx.moveTo(-7, 0); cx.lineTo(4, 0); cx.stroke()
-          cx.fillStyle = '#e6e2d2'
-          cx.beginPath(); cx.moveTo(7, 0); cx.lineTo(2, -2.2); cx.lineTo(2, 2.2); cx.closePath(); cx.fill()
-        }
-        cx.restore()
-      }
+    } else if (ef.kind === 'offer') {
+      // the ossuary taking what it was given: a dark ring going IN
       cx.globalAlpha = 1
-    } else if (ef.kind === 'gambithit') {
-      // and it lands: a struck ring at the TARGET, one tick mark per blow
-      // around it, so the person being hit can see what hit them.
-      const t4 = age / 700
-      if (t4 <= 1) {
-        cx.strokeStyle = 'rgba(255,120,90,' + (0.85 * (1 - t4)) + ')'
-        cx.lineWidth = 3 * (1 - t4) + 0.8
-        cx.beginPath(); cx.arc(EX, EY, 4 + t4 * 17, 0, 7); cx.stroke()
-        const n4 = ef.n ?? 1
-        cx.strokeStyle = 'rgba(255,224,200,' + (0.9 * (1 - t4)) + ')'
-        cx.lineWidth = 1.8
-        for (let k = 0; k < n4; k++) {
-          const a4 = (k / n4) * Math.PI * 2 - 1.2
-          const r0 = 6 + t4 * 12, r1 = r0 + 5
-          cx.beginPath()
-          cx.moveTo(EX + Math.cos(a4) * r0, EY + Math.sin(a4) * r0)
-          cx.lineTo(EX + Math.cos(a4) * r1, EY + Math.sin(a4) * r1)
-          cx.stroke()
-        }
-      }
+      cx.strokeStyle = 'rgba(60,40,60,' + (0.9 * (1 - p2)) + ')'; cx.lineWidth = 3
+      cx.beginPath(); cx.arc(EX, EY, 50 * (1 - p2) + 4, 0, 7); cx.stroke()
     } else if (ef.kind === 'fletch') {
       cx.fillStyle = '#c9a86a'
       for (let k = 0; k < 4; k++) cx.fillRect(EX - 6 + k * 4, EY + 2 + p2 * 10 + k, 2.4, 1.6)
@@ -21928,58 +22365,7 @@ function drawScene(now) {
       cx.textAlign = 'left'
     }
   }
-  stillRings = stillRings.filter(r2 => now - r2.at < 900)
-  for (const r2 of stillRings) {
-    const f2 = (now - r2.at) / 900
-    cx.strokeStyle = 'rgba(235,240,245,' + (0.8 * (1 - f2)) + ')'
-    cx.lineWidth = 2 - f2
-    cx.beginPath(); cx.arc(px(r2.x) + 16, py(r2.y) + 16, 6 + f2 * 46, 0, 7); cx.stroke()
-  }
-  // §7cr: the marks the other spells leave
-  spellMarks = spellMarks.filter((k) => now - k.at < (k.kind === 'wither' ? 1400 : 1000))
-  for (const k of spellMarks) {
-    const life = k.kind === 'wither' ? 1400 : 1000
-    const f = (now - k.at) / life
-    const CX = px(k.x) + 16, CY = py(k.y) + 16
-    if (k.kind === 'taking') {
-      // a line, from them to you: the life is going somewhere
-      const TX = px(k.tx) + 16, TY = py(k.ty) + 16
-      cx.strokeStyle = 'rgba(190,60,70,' + (0.85 * (1 - f)) + ')'
-      cx.lineWidth = 3 - f * 2
-      cx.beginPath(); cx.moveTo(CX, CY)
-      cx.lineTo(CX + (TX - CX) * Math.min(1, f * 2), CY + (TY - CY) * Math.min(1, f * 2)); cx.stroke()
-      cx.fillStyle = 'rgba(220,90,90,' + (1 - f) + ')'
-      cx.beginPath(); cx.arc(CX + (TX - CX) * Math.min(1, f * 2), CY + (TY - CY) * Math.min(1, f * 2), 4 * (1 - f), 0, 7); cx.fill()
-    } else if (k.kind === 'waking') {
-      // a ring that opens where the clump is, and a second inside it
-      for (const mul of [1, 0.55]) {
-        cx.strokeStyle = 'rgba(150,120,200,' + (0.8 * (1 - f) * mul) + ')'
-        cx.lineWidth = 3 - f * 2
-        cx.beginPath(); cx.arc(CX, CY, 4 + f * 52 * mul, 0, 7); cx.stroke()
-      }
-    } else if (k.kind === 'rot') {
-      cx.fillStyle = 'rgba(110,150,80,' + (0.5 * (1 - f)) + ')'
-      cx.beginPath(); cx.arc(CX, CY, 8 + f * 14, 0, 7); cx.fill()
-    } else if (k.kind === 'wither') {
-      // bars closing: the door being shut
-      for (let b = 0; b < 5; b++) {
-        const off = (1 - f) * 26
-        cx.strokeStyle = 'rgba(40,30,45,' + (0.9 * (1 - f * 0.6)) + ')'
-        cx.lineWidth = 2.5
-        cx.beginPath(); cx.moveTo(CX - 12 + b * 6, CY - 18 - off); cx.lineTo(CX - 12 + b * 6, CY + 18 + off); cx.stroke()
-      }
-    } else if (k.kind === 'turn') {
-      // the ossuary answering: a dark ring going IN rather than out
-      cx.strokeStyle = 'rgba(60,40,60,' + (0.9 * (1 - f)) + ')'
-      cx.lineWidth = 3
-      cx.beginPath(); cx.arc(CX, CY, 50 * (1 - f) + 4, 0, 7); cx.stroke()
-      cx.fillStyle = 'rgba(150,130,160,' + (0.5 * (1 - f)) + ')'
-      for (let q = 0; q < 6; q++) {
-        const a = q * 1.05 + f * 2
-        cx.beginPath(); cx.arc(CX + Math.cos(a) * (46 * (1 - f)), CY + Math.sin(a) * (46 * (1 - f)), 2.5, 0, 7); cx.fill()
-      }
-    }
-  }
+  drawBigActs(now)
   // floating xp drops (world coords, so drawn before restore)
   xpDrops = xpDrops.filter(d => now - d.at < 1100)
   for (const d of xpDrops) {
@@ -24150,18 +24536,9 @@ function speakAt(sp, targetId, t, me) {
   if (sp.on === 'self') {
     send({ do: 'cast', spell: sp.v })
     feed('You close your own wounds.')
-    tone(520, 0.18, { type: 'sine', vol: 0.05 })
-    tone(780, 0.22, { type: 'sine', vol: 0.045, at: 0.08 })
     return
   }
   send({ do: sp.v, targetId, target: targetId })
-  // §7cr: AND THE WORLD SHOWS IT. The mark is raised here, on the press,
-  // rather than from a state diff: three of these change no hitpoints at all
-  // the interval they land, so there is nothing for a diff to notice.
-  const MARK = { rot: 'rot', taking: 'taking', waking: 'waking', withering: 'wither', still: 'still' }
-  if (sp.v === 'still') stillRings.push({ x: t.x, y: t.y, at: performance.now() })
-  else if (MARK[sp.v]) spellMarks.push({ kind: MARK[sp.v], x: t.x, y: t.y,
-    tx: me.x, ty: me.y, at: performance.now() })
   feed('You cast ' + sp.name + ' at ' + (world.players?.[targetId] ? callName(t, targetId) : (t?.name ?? 'them')) + '.')
 }
 // §7ek: THE BOOK IS WHERE A SPELL IS CHOSEN, AND THE ONLY PLACE.
@@ -26229,7 +26606,7 @@ function worldPress(e, asLeft) {
           ...(boneAt('dragon-bones') !== -1 ? [{ label: 'lay the dragon to rest', act: () => buryFrom(boneAt('dragon-bones'), 'dragon') }] : []),
           ...givable.map((o) => ({ label: 'give up the ' + say1(o.item),
             act: () => { send({ do: 'offer', slot: o.i })
-              spellMarks.push({ kind: 'turn', x: n.x, y: n.y, at: performance.now() })
+              effects.push({ kind: 'offer', x: n.x, y: n.y, at: performance.now() })
               tone(64, 1.3, { type: 'sine', vol: 0.05 })
               feed('You give the ' + say1(o.item)
                 + ' up. Nobody gets it. That is the whole of what it is worth.') } })),
@@ -26240,10 +26617,6 @@ function worldPress(e, asLeft) {
       }
       function turnAtOssuary(n, onBarrow) {
         send({ do: 'turn' })
-        // §7cr: the ossuary answers -- a ring going IN, not out
-        spellMarks.push({ kind: 'turn', x: n.x, y: n.y, at: performance.now() })
-        tone(70, 1.1, { type: 'sine', vol: 0.05 })
-        tone(52, 1.4, { type: 'sine', vol: 0.04, at: 0.2 })
         feed(onBarrow
           ? 'You close the barrow-work. The waking, the rot and the taking are gone; '
             + 'the stilling, the mending, the sealing and the rest come back.':

@@ -65,10 +65,10 @@ for (const [label, eName, wName] of [
     (diff.length ? ` DIFFERENT ${diff.join(',')}` : ''))
 }
 const eW2 = grab(E, 'const WEAPONS = ')
-const wSpec = ev(blk(W, 'const SPEC_OF = '))
+const wSpec = ev(blk(W, 'const GAMBIT_OF = '))
 const eSpec = Object.fromEntries(Object.entries(eW2).filter(([, v]) => v.gambit).map(([k, v]) => [k, v.gambit]))
 ok(JSON.stringify(eSpec) === JSON.stringify(wSpec), `gambits: ${JSON.stringify(wSpec)}`)
-const wSays = ev(blk(W, 'const SPEC_SAYS = '))
+const wSays = ev(blk(W, 'const GAMBIT_SAYS = '))
 ok(Object.values(eSpec).every(sp => sp in wSays), 'every gambit shape has a caption')
 
 console.log('\n--- the keeper is out of the goods trade ---')
@@ -129,7 +129,7 @@ console.log('\n--- the skill guide ---')
 console.log('\n--- a fight is visible ---')
 {
   const eW3 = grab(E, 'const WEAPONS = ')
-  const wBlows = ev(blk(W, 'const SPEC_BLOWS = '))
+  const wBlows = ev(blk(W, 'const GAMBIT_BLOWS = '))
   const wEvery = ev(blk(W, 'const WEAPON_EVERY = '))
   const eBlows = Object.fromEntries(Object.entries(eW3).filter(([, v]) => v.gambit).map(([k, v]) => [k, v.blows ?? 1]))
   ok(JSON.stringify(eBlows) === JSON.stringify(wBlows), `blow counts: ${JSON.stringify(wBlows)}`)
@@ -140,9 +140,9 @@ console.log('\n--- a fight is visible ---')
       .split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')
     ok(!/'wooden-bow'/.test(tracer), 'the arrow tracer is not pinned to one bow')
   }
-  for (const k of ['volley', 'gambithit'])
-    ok(new RegExp(`kind === '${k}'`).test(W) && new RegExp(`kind: '${k}'`).test(W),
-      `\`${k}\` is both raised and drawn`)
+  const looks = W.slice(W.indexOf('const GAMBIT_LOOK = {'), W.indexOf('const SPELL_LOOK = {'))
+  for (const [k, v] of Object.entries(eW3)) if (v.gambit)
+    ok(looks.includes(`'${k}': (`), `the ${k} gambit is drawn as itself`)
 }
 
 process.exit(bad ? 1 : 0)
