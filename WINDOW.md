@@ -325,6 +325,20 @@ for stirring a pot: a two pixel lean and an empty hand, which is why it was
 reported as having no animation at all. A spade is its own posture and the
 drawing already existed.
 
+**And everybody's deed is seen, not only your own.** The window remembered what
+it had just sent, so a smith beside you stood still. The world writes
+`player.deed` on the interval a deed lands, and the window now draws it on
+whoever did it. Each deed has the tool it is done with in the hand
+(`DEED_PROP`), the citizen turns to the thing it is done at (`DEED_AT`), and a
+hammer comes down on the anvil once an interval. Eating, drinking, picking up
+and dressing are done with the off hand, so nobody puts a sword away to eat.
+A stoop folds the legs and leaves the feet where they are.
+
+**The horn and the bell are two things.** `sound` is the horn. It was wired to
+the bell, and the horn itself had no button. The horn is sounded from its own
+menu where it is worn; a finished bell has no verb in the world, so pulling it
+rings in your own window and sends nothing.
+
 
 ## 7el. A blow sounds like the weapon that struck it, and a place sounds like itself
 

@@ -645,6 +645,10 @@ const AFTER = (plan, state, myId) => `<script>
         // body: the posture is the whole subject of the picture
         const meD = STATE.players[ME]
         STATE.tick = 600
+        // beside the thing it is done at, when the world has one: a hammer
+        // coming down is only right if it comes down on the anvil
+        const atD = Object.values(STATE.nodes).find((n) => (DEED_AT[DOING] ?? []).includes(n.type))
+        if (atD) { meD.x = atD.x + 1; meD.y = atD.y }
         feedOne({ type: 'state', state: STATE, worldId: 'sweep' })
         await settle(500)
         if (typeof doingSeen !== 'function') { say('SWEEPFAIL no doingSeen'); return }
