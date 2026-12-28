@@ -1055,3 +1055,12 @@ book and the front page use.
 
 THE CITIZEN IN THE WORN TAB ONLY STANDS. They breathe, and do nothing else, while
 the one in the world walks, works or fights: it is a picture of what is worn.
+
+## A hood says whose it was
+
+A wayfarer's hood and a fall stone are ids holding a key and a tick, not words.
+Wherever the window names a thing it goes through `say1`, which says "hood of
+bramble": the pack, the ground, a menu, a message. No id is ever shown.
+
+A hood is drawn on whoever is WEARING it, which may be somebody who bought it.
+One who earned a hood and sold it is bareheaded. Neither is a helm.

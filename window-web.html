@@ -4579,6 +4579,15 @@ function itemSprite(item) {
       pl([[16,7],[21,11],[21,17],[16,15],[11,17],[11,11]], 'rgba(255,255,255,.35)', null)
       g.fillStyle = 'rgba(40,50,45,.35)'; g.fillRect(9, 21, 14, 3)        // the tarnish
       break }
+    // THE WAYFARER'S HOOD: undyed road-wool, the same cloth it is worn in, laid
+    // open so the hollow shows.
+    case 'hood': {
+      art([[4.6, 27], [5.4, 21.6, 10.4, 19.6], [21.6, 19.6], [26.6, 21.6, 27.4, 27], [16, 30.4, 4.6, 27]], '#7a6d56', 1.2)    // the cowl
+      art([[9, 22.4], [7.4, 11, 13.6, 6.4], [17, 3.6, 24.6, 3.4], [22.4, 6.4, 23, 10], [25, 16, 23, 22.4], [16, 26, 9, 22.4]], '#8d7f66', 1.2)   // and the point, fallen over
+      art([[12, 21.6], [11.4, 13.4, 16, 11.4], [20.6, 13.4, 20, 21.6], [16, 23.8, 12, 21.6]], '#2a2118', 0.9)
+      line([[10.6, 14], [12.6, 9.4], [17, 6.4]], 'rgba(255,248,225,.35)', 1)
+      line([[7.6, 25.6], [16, 27.8], [24.4, 25.6]], 'rgba(0,0,0,.22)', 0.9)
+      break }
     // §7m: A STONE OF THE FALL. A chip of the South Pass on a leather thong --
     // worn at the head like a hood, worth nothing in a fight, and the only
     // thing in the world that says you were there in the first week.
@@ -6328,7 +6337,7 @@ const ICON_TINT = {
 // same way -- these are per-citizen ids, not item names, so a table cannot hold
 // them and the lookup has to be a shape test.
 const isFallStoneId = (it) => typeof it === 'string' && it.startsWith('fallstone:')
-const iconAliasOf = (it) => isFallStoneId(it) ? 'fall-stone' : (ICON_ALIAS[it] ?? it)
+const iconAliasOf = (it) => isFallStoneId(it) ? 'fall-stone' : String(it).startsWith('hood:') ? 'hood' : (ICON_ALIAS[it] ?? it)
 const iconTintOf  = (it) => ICON_TINT[it] ?? null
 const NODE_FAMILY = {
   'tree': 'tree', 'oak-tree': 'tree', 'ironbark-tree': 'tree',
@@ -6623,6 +6632,10 @@ const EQUIP_SLOT = {
 // knows them by their shape and puts both on the head.
 // a helm is worn and a sword is wielded, and the pack said "wield the iron helm"
 const wearWord = (item) => ['weapon', 'offhand'].includes(EQUIP_SLOT_OF(item)) ? 'wield' : 'wear'
+// and neither is a helm, so neither is drawn as one
+const isHoodWorn = (p) => String(p.equipment?.head?.item).startsWith('hood:')
+const isHelmWorn = (p) => !!p.equipment?.head && p.equipment.head.item !== 'cinder-crown'
+  && !isHoodWorn(p) && !isFallStoneId(p.equipment.head.item)
 const EQUIP_SLOT_OF = (item) =>
   /^(hood|fallstone):[0-9a-f]{64}:[0-9]{1,15}$/.test(item ?? '') ? 'head'
   : (EQUIP_SLOT[item ?? ''] ?? 'weapon')
@@ -8118,7 +8131,7 @@ let _ateAt = { tick: -99, wait: 0 }
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b213'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b214'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8385,7 +8398,7 @@ function askTake(g2, alreadyAided, onYes) {
   _askBox = box
   box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;'
     + 'justify-content:center;background:rgba(8,7,5,.72)'
-  const what = (g2.qty > 1 ? g2.qty + ' ' : '') + String(g2.item).replace(/-/g, ' ')
+  const what = (g2.qty > 1 ? g2.qty + ' ' : '') + say1(g2.item)
   const who = dropperName(g2.by)
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
@@ -9042,7 +9055,7 @@ function forgeBlockers(me, recipe) {
   const out = []
   for (const [item, n] of Object.entries(FORGE[recipe] ?? {})) {
     const has = forgeHave(me, item)
-    if (has < n) out.push({ kind: 'need', text: n + ' ' + item.replace(/-/g, ' ') + ' (you have ' + has + ')' })
+    if (has < n) out.push({ kind: 'need', text: n + ' ' + say1(item) + ' (you have ' + has + ')' })
   }
   for (const [sk, n] of Object.entries(FORGE_REQ[recipe] ?? {})) {
     const lv = XP_TO_LVL(me.skills[sk] ?? 0)
@@ -9099,11 +9112,11 @@ function openForge(me) {
     for (const k of keys) {
       const bl = forgeBlockers(me, k)
       const ok = bl.length === 0
-      const cost = Object.entries(FORGE[k]).map(([i, n]) => n + ' ' + i.replace(/-/g, ' ')).join(' + ')
+      const cost = Object.entries(FORGE[k]).map(([i, n]) => n + ' ' + say1(i)).join(' + ')
       html += '<div class="frow" data-recipe="' + k + '" style="padding:5px 6px;margin:2px 0;'
         + 'border:1px solid ' + (ok ? '#6b8a45' : '#4a4238') + ';background:' + (ok ? '#2e3524' : '#2a251e')
         + ';cursor:' + (ok ? 'pointer' : 'default') + '">'
-        + '<span style="color:' + (ok ? '#e2d6b8' : '#8a8078') + '">' + k.replace(/-/g, ' ') + '</span>'
+        + '<span style="color:' + (ok ? '#e2d6b8' : '#8a8078') + '">' + say1(k) + '</span>'
         + '<span style="float:right;color:#8a7f68">' + cost + '</span>'
       // and WHY not, clause by clause
       if (!ok) html += '<div style="clear:both;font-size:10px;margin-top:3px">'
@@ -9126,7 +9139,7 @@ function openForge(me) {
     const meNow = world?.players?.[myId]
     if (!meNow || forgeBlockers(meNow, recipe).length) return   // closed rows do nothing
     send({ do: 'smith', recipe })
-    feed('You hammer at the anvil\u2026 a ' + recipe.replace(/-/g, ' ') + ' takes shape.')
+    feed('You hammer at the anvil\u2026 a ' + say1(recipe) + ' takes shape.')
     closeForge()
   })
 }
@@ -9810,7 +9823,7 @@ function dryWeapon (p) {
   const it = p?.equipment?.weapon?.item
   const f = WEAPON_FUEL[it]
   if (!f || p.inventory.some((sl) => sl?.item === f)) return null
-  return { weapon: it.replace(/-/g, ' '), fuel: f.replace(/-/g, ' ') }
+  return { weapon: say1(it), fuel: say1(f) }
 }
 const dryLine = (d) => 'Your ' + d.weapon + ' is dry. It burns ' + d.fuel + ', and there is none in your pack.'
 // One door for both targets. A dummy and a citizen take the same input, which
@@ -10281,7 +10294,15 @@ function undrawnKind(kind) {
 // `old-oak-lm` to the generator (lm for landmark), and the hyphens alone came
 // off, so a player pointing at one read "old oak lm".
 const SAY_AS = { 'old-oak-lm': 'old oak' }
-const say1 = (w) => SAY_AS[w] ?? String(w ?? '').replace(/-/g, ' ')
+// A HOOD AND A FALL STONE ARE KEYS, NOT WORDS: the id holds whose it was and
+// when, and with only the hyphens off it a hood on the ground was labelled with
+// a hundred letters of somebody's key. Whose it was is all it is worth, so the
+// name is what is said.
+const say1 = (w) => {
+  const k = /^(hood|fallstone):([0-9a-f]{64}):[0-9]{1,15}$/.exec(w ?? '')
+  if (k) return (k[1] === 'hood' ? 'hood' : 'fall stone') + ' of ' + givenNameOrName(k[2])
+  return SAY_AS[w] ?? String(w ?? '').replace(/-/g, ' ')
+}
 const cap1 = (t) => String(t ?? '').charAt(0).toUpperCase() + String(t ?? '').slice(1)
 function chooseAction(opts, at) {
   // §7ek: and it says what it is about, unless the list already says so. A
@@ -10928,8 +10949,8 @@ function kitRows() {
 }
 function kitCell(item, how) {
   return '<div class="kititem" data-kit="' + item + '" data-how="' + how + '" title="'
-    + item.replace(/-/g, ' ') + '">' + (ICONS[item] ?? '?')
-    + '<div class="kitname">' + item.replace(/-/g, ' ') + '</div></div>'
+    + say1(item) + '">' + (ICONS[item] ?? '?')
+    + '<div class="kitname">' + say1(item) + '</div></div>'
 }
 function drawKit() {
   const pan = document.getElementById('kitpanel')
@@ -15641,6 +15662,12 @@ function drawCitizen(X, Y, o) {
     cx.beginPath(); cx.moveTo(hx(-4.4), Y + 6); cx.quadraticCurveTo(hx(-3), Y + 10, hx(-3.6), Y + 16); cx.stroke()
   } else {
     hair9()
+    if (isFallStoneId(o.headItem)) {   // a chip of the mountain on a thong, at the brow
+      cx.strokeStyle = '#4a3820'; cx.lineWidth = 1
+      cx.beginPath(); cx.moveTo(X + 15.2, Y + 6.2); cx.quadraticCurveTo(X + 20, Y + 7.6, X + 24.8, Y + 6.2); cx.stroke()
+      const bx = X + 20 + F * 2
+      poly([[bx - 1.7, Y + 6.4], [bx + 1.5, Y + 6.2], [bx + 1.9, Y + 8.4], [bx, Y + 9.8], [bx - 1.9, Y + 8.4]], '#a19a8c', '#4c4740')
+    }
   }
   // §7h: the look has carried a beard bit since it was laid out, and no
   // window drew it
@@ -19136,8 +19163,8 @@ function drawScene(now) {
       cx.drawImage(itemSprite(g2.item), px(g2.x) + 10, py(g2.y) + 12, 20, 20)
       cx.font = '6.5px Verdana'; cx.textAlign = 'center'
       const ly = py(g2.y) + 38 + sIdx * 7
-      cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillText(g2.item.replace(/-/g, ' '), px(g2.x) + 20.5, ly + 0.5)
-      cx.fillStyle = '#d9c9a3'; cx.fillText(g2.item.replace(/-/g, ' '), px(g2.x) + 20, ly)
+      cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillText(say1(g2.item), px(g2.x) + 20.5, ly + 0.5)
+      cx.fillStyle = '#d9c9a3'; cx.fillText(say1(g2.item), px(g2.x) + 20, ly)
       const X = px(g2.x), Y = py(g2.y)
       const fading = g2.expiresAt - s.tick < 16
       // §6bn: A SEALED PILE SAYS SO WHERE IT LIES. A vigil is a public act --
@@ -19153,23 +19180,6 @@ function drawScene(now) {
         cx.beginPath(); cx.ellipse(X + 20, Y + 30, 13, 9, 0, Math.PI, 0); cx.fill()
       }
       cx.globalAlpha = fading ? 0.45 + Math.sin(now / 180) * 0.2 : 1
-      if (g2.item === 'logs') {
-        cx.fillStyle = '#3a2a14'; cx.fillRect(X + 3, Y + 32, 15, 4)
-        cx.fillStyle = '#6e4e2b'; cx.fillRect(X + 4, Y + 28, 13, 3.4)
-        cx.fillStyle = '#8a6238'; cx.fillRect(X + 5.5, Y + 29, 2, 1.6)
-      } else if (g2.item === 'ore') {
-        poly([[X+4,Y+36],[X+7,Y+28],[X+14,Y+29],[X+15,Y+36]], '#8a8a80', '#2c2c2c')
-      } else if (g2.item === 'bones') {
-        cx.fillStyle = '#efe9d8'; cx.fillRect(X + 4, Y + 31, 12, 2.6)
-        cx.fillStyle = '#fffdf2'; cx.fillRect(X + 3, Y + 29, 3.4, 7); cx.fillRect(X + 14, Y + 29, 3.4, 7)
-      } else if (g2.item?.startsWith('iron-')) {
-        const ore = g2.item === 'iron-ore'
-        cx.fillStyle = ore ? '#9c6b4a' : '#b5ad9d'; cx.fillRect(X + 5, Y + 30, 11, 3)
-        cx.fillStyle = ore ? '#6b4530' : '#5f594d'; cx.fillRect(X + 5, Y + 33, 11, 1.4)
-      } else {
-        cx.fillStyle = g2.item === 'charred-fish' ? '#3a3a3a' : g2.item === 'cooked-fish' ? '#b06a2a' : '#7aa8c9'
-        cx.beginPath(); cx.ellipse(X + 10, Y + 32, 7, 3.4, 0.2, 0, 7); cx.fill()
-      }
       if ((now + g2.x * 337) % 1600 < 260) {
         cx.fillStyle = 'rgba(255,255,220,.95)'
         cx.fillRect(X + 8, Y + 26, 2.2, 2.2)
@@ -20570,10 +20580,9 @@ function drawScene(now) {
         cx.translate(fx, fy); cx.rotate(ang); cx.translate(-fx, -fy + buckle * 3 * (1 - fallK))
         cx.globalAlpha = fade
         drawCitizen(px(ix), py(iy), { now, pid, player: p, face: F9, anim: 'fallen', tool,
-          mine: pid === myId, cape: capeOf(p), helm: !!p.equipment?.head && p.equipment?.head?.item !== 'cinder-crown', plate: !!p.equipment?.body,
+          mine: pid === myId, cape: capeOf(p), helm: isHelmWorn(p), hooded: isHoodWorn(p), plate: !!p.equipment?.body,
           starHelm: p.equipment?.head?.item === 'quick-helm', starPlate: p.equipment?.body?.item === 'quick-plate',
           headItem: p.equipment?.head?.item ?? null, bodyItem: p.equipment?.body?.item ?? null,
-          hooded: !!p.hooded,
           crown: p.equipment?.head?.item === 'cinder-crown',   // §6da
           // §6cz: DERIVED, NOT STORED. A citizen is mounted because of where
           // they are standing, so the window works it out from the road it is
@@ -20658,7 +20667,7 @@ function drawScene(now) {
         && inAFight(fight)
         && (() => { const t2 = fight.mobId ? s.mobs[fight.mobId] : s.players[fight.targetId]
           return t2 && Math.abs(p.x - t2.x) + Math.abs(p.y - t2.y) > 1 })(),
-      helm: !!p.equipment?.head && p.equipment?.head?.item !== 'cinder-crown', plate: !!p.equipment?.body,
+      helm: isHelmWorn(p), hooded: isHoodWorn(p), plate: !!p.equipment?.body,
       starHelm: p.equipment?.head?.item === 'quick-helm',
       starPlate: p.equipment?.body?.item === 'quick-plate',
       // §7f-ii: AND WHAT IT ACTUALLY IS, ON THE BRANCH THAT DRAWS THE LIVING.
@@ -21867,10 +21876,10 @@ function panel(s) {
   if (invSig !== _invSig) {
     _invSig = invSig
     document.getElementById('inv').innerHTML = me.inventory.slice(0, INV_SLOTS)
-    .map((it, i) => '<div class="slot" data-i="' + i + '" title="' + (it ? it.item : '') + '">'
+    .map((it, i) => '<div class="slot" data-i="' + i + '" title="' + (it ? say1(it.item) : '') + '">'
       + (it ? (ICONS[it.item] ?? '?')
         + (it.qty > 1 ? '<div style="position:absolute;bottom:1px;right:2.4px;font-size:8px;color:#ffe08a">' + it.qty + '</div>' : '')
-        + '<div style="position:absolute;top:1.4px;left:2.4px;right:1px;font-size:6.4px;color:#9a8c6a;line-height:1;overflow:hidden;white-space:nowrap;text-align:left">' + it.item.replace(/-/g, ' ') + '</div>':
+        + '<div style="position:absolute;top:1.4px;left:2.4px;right:1px;font-size:6.4px;color:#9a8c6a;line-height:1;overflow:hidden;white-space:nowrap;text-align:left">' + say1(it.item) + '</div>':
         '')
       + '</div>').join('')
   }
@@ -21891,7 +21900,7 @@ function panel(s) {
     // no "worth": nobody buys at that price. A staff pays the same for
     // everything, so bones said "worth 2 gold" and paid four, and a sword said
     // fifteen and would have paid four as well.
-    return '<b>' + name.replace(/-/g, ' ') + '</b>'
+    return '<b>' + say1(name) + '</b>'
       + (bits.length ? '<span class="stat">' + bits.join(', ') + '</span>' : '')
   }
   {
@@ -21918,7 +21927,7 @@ function panel(s) {
       + EQUIP_SLOTS.map(k => {
       const it = me.equipment?.[k]
       return '<div class="wslot w-' + k + (it ? '' : ' empty') + '"'
-        + ' data-worn="' + k + '" title="' + (it ? it.item.replace(/-/g, ' ') : k) + '">'
+        + ' data-worn="' + k + '" title="' + (it ? say1(it.item) : k) + '">'
         + (it ? (ICONS[it.item] ?? '?') : '')
         + '<div class="wlabel">' + k + '</div></div>'
     }).join('')
@@ -21956,7 +21965,7 @@ function panel(s) {
         // verb in the window that acts on everything at once by default.
         ? vaulted.map(([item, q]) => '<span style="white-space:nowrap;display:inline-block;margin:3px 3px 0 0">'
             + '<button data-wd="' + item + '">'
-            + (ICONS[item] ?? '') + ' ' + q + ' ' + item.replace(/-/g, ' ') + '</button>'
+            + (ICONS[item] ?? '') + ' ' + q + ' ' + say1(item) + '</button>'
             + (q > 1 ? '<button data-wdall="' + item + '" title="withdraw all ' + q + '"'
                 + ' style="margin-left:-1px;padding:0 5px;color:#a89a7c">all</button>' : '')
             + '</span>').join(''):
@@ -21965,11 +21974,11 @@ function panel(s) {
 
   const wep = me.equipment?.weapon
   let gearLine = wep
-    ? 'Weapon: ' + (ICONS[wep.item] ?? '') + ' ' + wep.item.replace(/-/g, ' ') + ' <span style="color:var(--dim)">(tap to sheathe)</span>':
+    ? 'Weapon: ' + (ICONS[wep.item] ?? '') + ' ' + say1(wep.item) + ' <span style="color:var(--dim)">(tap to sheathe)</span>':
     'Weapon: <span style="color:var(--dim)">bare hands</span>'
   const hd = me.equipment.head, bd = me.equipment.body
-  if (hd || bd) gearLine += '<br>' + [hd && ('Head: ' + hd.item.replace(/-/g, ' ')),
-    bd && ('Body: ' + bd.item.replace(/-/g, ' '))].filter(Boolean).join(', ')
+  if (hd || bd) gearLine += '<br>' + [hd && ('Head: ' + say1(hd.item)),
+    bd && ('Body: ' + say1(bd.item))].filter(Boolean).join(', ')
   document.getElementById('equip').innerHTML = gearLine
   // §6af: the control appears only when the weapon in hand HAS a gambit, and
   // says what it does, a button labelled 'gambit' teaches nothing.
@@ -22340,8 +22349,8 @@ function tableToggle(i) {
   send({ do: 'trade', with: me.trade.with, slots: have, gold: _tableGold })
   const it = me.inventory[slot]
   feed(at === -1
-    ? 'You put ' + (it ? it.item.replace(/-/g, ' ') : 'it') + ' on the table.'
-    : 'You take ' + (it ? it.item.replace(/-/g, ' ') : 'it') + ' back.')
+    ? 'You put ' + (it ? say1(it.item) : 'it') + ' on the table.'
+    : 'You take ' + (it ? say1(it.item) : 'it') + ' back.')
   return true
 }
 
@@ -22363,7 +22372,7 @@ function tableSide(p, side, who, mine) {
     // a picture of something that will not be handed over.
     const gone = !held || !said || held.item !== said.item || (held.qty ?? 1) !== said.qty
     return '<span class="tgood' + (gone ? ' tgone' : '') + '"' + (mine ? ' data-tup="' + i + '"' : '')
-      + ' title="' + (said ? said.item.replace(/-/g, ' ') : '') + '">'
+      + ' title="' + (said ? say1(said.item) : '') + '">'
       + (said ? (ICONS[said.item] ?? '?') : '?')
       + (said && said.qty > 1 ? '<i class="tqty">' + said.qty + '</i>' : '') + '</span>'
   })
@@ -23179,7 +23188,7 @@ document.getElementById('vault').addEventListener('click', (e) => {
   const item = e.target.dataset.wd
   if (item) {
     send({ do: 'withdraw', item, qty: 1 })
-    feed('You withdraw the ' + item.replace(/-/g, ' ') + '.')
+    feed('You withdraw the ' + say1(item) + '.')
     return
   }
   const allItem = e.target.dataset.wdall
@@ -23188,7 +23197,7 @@ document.getElementById('vault').addEventListener('click', (e) => {
     // the rest stays banked, which is the engine's own rule.
     const have = shelfHere(world, world?.players?.[myId])[allItem] ?? 1
     send({ do: 'withdraw', item: allItem, qty: have })
-    feed('You withdraw what will fit, ' + have + ' ' + allItem.replace(/-/g, ' ') + '.')
+    feed('You withdraw what will fit, ' + have + ' ' + say1(allItem) + '.')
   }
 })
 
@@ -25098,11 +25107,11 @@ function worldPress(e, asLeft) {
       chooseAction([
         { label: 'search ' + bundleThe(here), act: () => openLoot(x, y) },
         ...(sealable9 && sealable9.length ? [{
-          label: 'seal the ' + sealable9[0][1].item.replace(/-/g, ' ') + ' for whoever dropped it (a sigil)',
+          label: 'seal the ' + say1(sealable9[0][1].item) + ' for whoever dropped it (a sigil)',
           act: () => { send({ do: 'seal', groundId: sealable9[0][0] })
             feed('You seal it where it lies. Only the hand that dropped it may lift it, '
                + 'and only while you stand here.') } }] : []),
-        ...(canUnmake ? [{ label: 'unmake the ' + here[0][1].item.replace(/-/g, ' ') + ' (a sigil)',
+        ...(canUnmake ? [{ label: 'unmake the ' + say1(here[0][1].item) + ' (a sigil)',
           act: () => { send({ do: 'unmake', groundId: here[0][0] })
             feed('You unmake it where it lies. Nobody will have it now.') } }] : []),
       ])
@@ -25127,14 +25136,14 @@ function worldPress(e, asLeft) {
           && (me.inventory ?? []).some(sl => sl?.item === 'sigil')) {
         const canSeal9 = g2.by && !g2.sealSpent && !g2.sealedBy
         chooseAction([
-          ...(canSeal9 ? [{ label: 'seal the ' + g2.item.replace(/-/g, ' ')
+          ...(canSeal9 ? [{ label: 'seal the ' + say1(g2.item)
               + ' for whoever dropped it (a sigil)',
             act: () => { send({ do: 'seal', groundId: gid })
               feed('You seal it where it lies. Only the hand that dropped it may lift it, '
                  + 'and only while you stand here.') } }] : []),
-          { label: 'unmake the ' + g2.item.replace(/-/g, ' ') + ' (a sigil)',
+          { label: 'unmake the ' + say1(g2.item) + ' (a sigil)',
             act: () => { send({ do: 'unmake', groundId: gid })
-              feed('You unmake the ' + g2.item.replace(/-/g, ' ')
+              feed('You unmake the ' + say1(g2.item)
                  + ' where it lies. Nobody will have it now.') } },
           { label: 'leave it', act: () => {} },
         ])
@@ -25559,8 +25568,8 @@ function worldPress(e, asLeft) {
           return
         }
         if (!good) { feed('A stall, and nothing on it.'); return }
-        if (!(n.ask > 0)) { feed('A stall of ' + qty + ' ' + good.replace(/-/g,' ') + ', unpriced. Nothing is for sale.'); return }
-        if (!adj) { feed(qty + ' ' + good.replace(/-/g,' ') + ' at ' + n.ask + ' gold. Walk to it to buy.'); return }
+        if (!(n.ask > 0)) { feed('A stall of ' + qty + ' ' + say1(good) + ', unpriced. Nothing is for sale.'); return }
+        if (!adj) { feed(qty + ' ' + say1(good) + ' at ' + n.ask + ' gold. Walk to it to buy.'); return }
         buyIt(good, n.ask)
         return
       }
@@ -25603,11 +25612,11 @@ function worldPress(e, asLeft) {
           ...(boneN ? [{ label: 'lay the bones to rest', act: () => buryFrom(boneAt('bones'), 'plain') }] : []),
           ...(boneN > 1 ? [{ label: 'lay all ' + boneN + ' to rest', act: () => { intent = { kind: 'layall', item: 'bones' } } }] : []),
           ...(boneAt('dragon-bones') !== -1 ? [{ label: 'lay the dragon to rest', act: () => buryFrom(boneAt('dragon-bones'), 'dragon') }] : []),
-          ...givable.map((o) => ({ label: 'give up the ' + o.item.replace(/-/g, ' '),
+          ...givable.map((o) => ({ label: 'give up the ' + say1(o.item),
             act: () => { send({ do: 'offer', slot: o.i })
               spellMarks.push({ kind: 'turn', x: n.x, y: n.y, at: performance.now() })
               tone(64, 1.3, { type: 'sine', vol: 0.05 })
-              feed('You give the ' + o.item.replace(/-/g, ' ')
+              feed('You give the ' + say1(o.item)
                 + ' up. Nobody gets it. That is the whole of what it is worth.') } })),
           { label: onBarrow ? 'close the barrow-work' : 'turn to the barrow-work',
             act: () => turnAtOssuary(n, onBarrow) },
@@ -26211,13 +26220,13 @@ function worldPress(e, asLeft) {
           .sort((A, B) => worthRank(B[0]) - worthRank(A[0]) || (A[0] < B[0] ? -1 : 1))
         const opts = []
         if (load.length && me.inventory.some(sl => sl === null))
-          opts.push({ label: 'take the ' + load[0][0].replace(/-/g, ' ')
+          opts.push({ label: 'take the ' + say1(load[0][0])
               + (load.length > 1 ? ' (' + (load.length - 1) + ' more kinds beneath)' : ''),
             act: () => { send({ do: 'unload', nodeId: id })
-              feed('You lift the ' + load[0][0].replace(/-/g, ' ') + ' off the cart.') } })
+              feed('You lift the ' + say1(load[0][0]) + ' off the cart.') } })
         else if (load.length)
           opts.push({ label: 'your pack is full', act: () => feed('No room. The cart keeps it.') })
-        opts.push({ label: 'look it over (' + load.map(([it, q]) => q + ' ' + it.replace(/-/g, ' ')).join(', ') + ')',
+        opts.push({ label: 'look it over (' + load.map(([it, q]) => q + ' ' + say1(it)).join(', ') + ')',
           act: () => feed('A spilled consignment, standing where it fell. '
             + 'It will not lie there for ever.') })
         chooseAction(opts); return
