@@ -1082,3 +1082,21 @@ bramble": the pack, the ground, a menu, a message. No id is ever shown.
 
 A hood is drawn on whoever is WEARING it, which may be somebody who bought it.
 One who earned a hood and sold it is bareheaded. Neither is a helm.
+
+## One hand drew all of it
+
+Everything that stands in the world has one dark line of ink round the whole of
+it, a flat colour, one lit face and one shaded one. `edgeOf` lays the line for
+the props, so a drawing there says only its shapes and must not add an outline of
+its own. Paint thinner than six tenths gets no ink: mist, glow, shade and water
+have no edge.
+
+What stands has a shadow at its foot. What lies flat (`LIES_FLAT`) has none.
+
+What a stall sells is on its board, and its awning is in the colour of the trade,
+so the seven can be told apart from across a square.
+
+A crown thins as one thing (`thinned`) when a citizen walks behind it.
+
+Ground nobody can climb is drawn the same way: one mass with one line round it,
+a face where it drops to the south, snow on it in winter, and no grass.

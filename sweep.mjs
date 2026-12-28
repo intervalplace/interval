@@ -1005,7 +1005,8 @@ if (!title.startsWith('SWEEPDONE')) {
   process.exit(1)
 }
 
-const uris = (dom.match(/data:image\/png;base64,[A-Za-z0-9+/=]+/g) || [])
+// the sweep's own pictures only: the window's interface keeps pictures in the page too
+const uris = (dom.slice(Math.max(0, dom.lastIndexOf('id="sweepout"'))).match(/data:image\/png;base64,[A-Za-z0-9+/=]+/g) || [])
 console.log(`${uris.length} pictures came back`)
 const shotDir = OUT + '/shots'
 if (existsSync(shotDir)) rmSync(shotDir, { recursive: true })
