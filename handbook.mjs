@@ -450,8 +450,7 @@ page('plate', `
 // ---- 3. what this is
 page('', `
   ${h('About interval')}
-  ${pd(`Interval is an online world run by the computers of the people playing
-      it. There is nobody in the middle: no owner, and no server that it
+  ${pd(`Interval is an online world that anyone can keep running. There is nobody in the middle: no owner, and no server that it
       belongs to. There is no account either. You have a key, and the key is your citizen.`)}
   ${p(`The rules were set when the world was founded and cannot be changed by
       anyone, including the people who wrote them. That is why nobody can ban
