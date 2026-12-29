@@ -2632,7 +2632,8 @@ function vaultRefuses(item) {
 }
 
 // §7am: a fuelled weapon spends a measure every `per` blows, counted on the
-// citizen. `shotsFired` is the gonne's counter and is reused deliberately: a
+// citizen. A blow is a swing, landed or not, on a beast or a citizen, and a
+// gambit is one. `shotsFired` is the gonne's counter and is reused deliberately: a
 // citizen cannot wield both at once, the field is already constitutional, and
 // a second counter for the same idea is how state tables rot.
 function burnFuel(p) {
@@ -11809,6 +11810,7 @@ function validInput(state, input, ctx) {
       // see the note on WEAPONS: the cost confines it.
       const w9 = WEAPONS[p.equipment?.weapon?.item];
       if (!w9?.gambit) return false;
+      if (fuelledAndDry(p)) return false;   // §7am: a dry siphon does not light
 
       // §6af: 'now' interrupts your own rhythm ONCE, it does not exempt you
       // from the cost. This read `gambit !== 'now'`, which skipped the arm check
@@ -12501,9 +12503,10 @@ function validInput(state, input, ctx) {
       // §6bo: the same substitution the resolver makes, in the same words.
       // The gate and the effect must agree about what a recipe will accept, or
       // charcoal is a thing the anvil takes and the validator refuses.
-      const have = (item) => p.inventory.filter(sl => sl
-        && (sl.item === item || (item === 'coal' && sl.item === 'charcoal'))).length;
-      return Object.entries(r).every(([item, qty]) => have(item) >= qty);
+      // §7p-ii: and in the same UNITS. This counted slots, so three sigils in
+      // one heap were one, and no sigil-bow could be made.
+      return canPayRecipe(p.inventory, r,
+        (item, held) => held === item || (item === 'coal' && held === 'charcoal'));
     }
     case 'stamp': {
       // §5u: THE CRUSHING FLOOR. Five quick-stone become one quick-grit
@@ -16426,7 +16429,7 @@ function nextState(state, inputs, _legacyBeacon) {
         continue;
       }
       let q = s.players[inp.targetId];
-      if (q && q.health > 0 && w9?.gambit && mayStrike(s, p, q)) {   // §11d
+      if (q && q.health > 0 && w9?.gambit && !fuelledAndDry(p) && mayStrike(s, p, q)) {   // §11d, §7am
         // §2b-iv: the answer, BEFORE the blow -- so the victim's own answer is
         // set even if they do not live to swing it. Hitting somebody is hitting somebody
         // whichever verb carried it.
@@ -16798,6 +16801,7 @@ function nextState(state, inputs, _legacyBeacon) {
         const _rec9 = Math.max(1, Math.round((w9.rec ?? (2 * _ev9)) *
           (masterOf(p, 'prowess') ? MASTER_REC_NUM : MASTER_REC_DEN) / MASTER_REC_DEN));
         gonneFired(s, beacon, pid, p);   // §6av: both barrels are one report, and no louder
+        burnFuel(p);   // §7am
         p.lastSwing = gambitSpends(s.tick, w9, _rec9, _ev9);
         p.action = null;
       }
@@ -18256,6 +18260,7 @@ function nextState(state, inputs, _legacyBeacon) {
            to a different foe does not give it back. The chain never rests (6r). */ }
       else {
         p.lastSwing = s.tick; // the arm is spent, whoever it was spent on
+        burnFuel(p);   // §7am: the siphon drinks, and a miss drinks too
         const bowDrawn2 = drawnAt(p, q);
         let lvl2, tag2;
         if (bowDrawn2) {
@@ -18356,7 +18361,6 @@ function nextState(state, inputs, _legacyBeacon) {
           else if (q.health <= 0 && platedFromDeath(q))   // §6bw
             announce(s, (q.name ?? 'A citizen') + "'s plate shatters, and holds.");
           if (weaponOf(p)?.burns === true && dmg > 0) catchFire(q, s.tick, null);   // §6bu
-          burnFuel(p);   // §7am: the siphon drinks
           // §6as: a landed blow teaches BOTH -- the aim that found them and the
           // arm that hurt them -- split evenly, so a fighter's two numbers rise
           // together unless they deliberately train one alone.
@@ -18530,6 +18534,9 @@ function nextState(state, inputs, _legacyBeacon) {
       if (p.action.gambit === true && (armReady || weaponOf(p)?.gambit === 'now')) {
         beastGambit(s, beacon, pid, p, m, stats);
       } else if (armReady) {
+      // §7am: the siphon drinks, and a miss drinks too. This stood in the drawn
+      // half below, where no siphon ever goes, so a beast was burned for nothing.
+      burnFuel(p);
       if (bowDrawn) { // ranged (spec 6j): every draw costs an arrow, hit or miss
         // §6y: THE SIGIL-BOW SPENDS HALF THE ARROWS.
         //
@@ -18561,7 +18568,6 @@ function nextState(state, inputs, _legacyBeacon) {
             ? 0 : 1 + (roll(beacon, pid, 'dmg') % maxHit);
           m.health -= dmg;
           if (weaponOf(p)?.burns === true) catchFire(m, s.tick, stats);   // §6bu
-        burnFuel(p);   // §7am: the siphon drinks
           teachRanged(p, dmg, MOB_STATS[m?.type]?.dummy === true);   // 6br, §7t
         }
       } else {

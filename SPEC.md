@@ -10050,7 +10050,8 @@ against the built world by `windrawn.mjs`.
 A weapon that pierces plate at reach two and costs nothing to swing is a weapon
 nobody puts down. So it burns **brimstone, one measure to every eight blows**,
 and a dry siphon does not light at all: the action ends rather than swinging
-for nothing, so a citizen finds out at once.
+for nothing, so a citizen finds out at once. A blow is a swing, landed or not,
+on a beast or on a citizen, and a gambit counts as one.
 
 That gives the Crags' scarcest thing an ongoing buyer instead of a one-off, and
 it means a long fight has a bottom to it. Measured: **53 damage in 40 intervals
