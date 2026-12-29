@@ -1,7 +1,7 @@
 # Interval. Testing & Freeze Evidence
 
 Release 1.0.6, protocol spec v1.05, consensus spec v1.10, rules hash
-`3f258f0310a6268b…`.
+`576ee04e02120e4e…`.
 
 This document states exactly what is tested, with what inputs, for how
 long. Coverage is **finite and enumerated**, the claims below are about
@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 835 tests across:
+`node --test test/*.test.mjs`, 839 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes
@@ -20,6 +20,9 @@ possible executions.
   boat lands somewhere a citizen can walk on from: Whiting Isle's landing was
   once fenced in by a barrow drawn after it. And that a citizen who has fallen
   in behind another walks round a post in the way.
+- `sigils.test.mjs`, §7g and §65d: sigils stack, each spell takes its own cost
+  from the heap, a pressed one joins it; and every gambit that waits for the
+  arm goes off in the middle of a running fight.
 - `rot.test.mjs`, §41d and §41f: the rot and the withering cast on a beast
   leave a world `validateState` accepts, a nonsense mark is refused, and a
   beast that rises comes back without either. And that a beast killed by the

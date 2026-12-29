@@ -2485,7 +2485,7 @@ function isFountain4(x, y) {
 // Where are the walls? Rebuilt only when the tick changes, because the draw
 // loop asks four times per wall and a full node scan per query would be
 // thousands of scans a frame.
-let _wallSet = null, _wallTick = -1
+let _wallSet = null, _houseWalls = null, _wallTick = -1
 // §7f-ii: A PALISADE JOINS A PALISADE.
 //
 // This indexed `type === 'wall'` and nothing else, while the drawing branch
@@ -2502,11 +2502,32 @@ const JOINS = new Set(['wall', 'palisade', 'gate'])
 function wallAt(st, x, y) {
   if (!st || !st.nodes) return false
   if (_wallTick !== st.tick || _wallSet === null) {
-    _wallSet = new Set()
-    for (const k in st.nodes) { const q = st.nodes[k]; if (JOINS.has(q.type)) _wallSet.add(q.x + ',' + q.y) }
+    _wallSet = new Set(); _houseWalls = new Set()
+    for (const k in st.nodes) {
+      const q = st.nodes[k]
+      if (JOINS.has(q.type)) _wallSet.add(q.x + ',' + q.y)
+      if (q.type === 'wall') _houseWalls.add(q.x + ',' + q.y)
+    }
     _wallTick = st.tick
   }
   return _wallSet.has(x + ',' + y)
+}
+// DOES THIS WALL CARRY ON INTO THE NEXT TILE THAT WAY? Usually it does if a
+// wall stands there. But two houses built back to back have their side walls
+// against each other, and those are two walls going the same way, not one wall
+// crossing from house to house. Joined, every tile of the pair in Norwick was
+// a loose block with its own outline and its own cap of snow. So house walls
+// that lie side by side for three tiles or more do not reach across to each
+// other. A palisade two stakes deep is one rampart and stays joined.
+function wallJoins(st, x, y, dx, dy) {
+  if (!wallAt(st, x + dx, y + dy)) return false
+  const pair = (i, j) => _houseWalls.has(i + ',' + j) && _houseWalls.has((i + dx) + ',' + (j + dy))
+  if (!pair(x, y)) return true
+  let beside = 1
+  for (const way of [1, -1]) {
+    for (let k = way; beside < 3 && pair(x + dy * k, y + dx * k); k += way) beside++
+  }
+  return beside < 3
 }
 // §7ef: AND EVERY OTHER THING THAT COMES IN A RUN ASKS THE SAME QUESTION.
 //
@@ -6773,7 +6794,7 @@ const cookSaid = (me) => me.inventory.some((sl) => sl && isRawFoodW(sl.item)) ? 
 const STACKABLE = new Set([
   'salt-fish', 'salt-deep-fish', 'iron-javelin', 'steel-javelin', 'quick-javelin',
   'shot', 'arrows', 'fire-arrows', 'grain', 'seeds', 'ale', 'broth', 'deep-broth',
-  'flour', 'saltpetre', 'gunpowder',
+  'flour', 'saltpetre', 'gunpowder', 'sigil',
 ])
 const TWO_HANDED = new Set([
   'iron-spear', 'steel-spear', 'quick-spear', 'bone-spear', 'iron-mell', 'steel-mell',
@@ -8303,7 +8324,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b224'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b226'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -10164,11 +10185,12 @@ const dryLine = (d) => 'Your ' + d.weapon + ' is dry. It burns ' + d.fuel + ', a
 // It was sent once, at the press, and forgotten. In the middle of a fight the
 // arm is nearly always spent, so the world turned it away without a word, the
 // button went dark, and the fight carried on with ordinary blows: the first
-// gambit of a fight went off and no later one ever did. And waiting is not
-// enough by itself. The world asks for a full rest BEFORE the interval it is
-// thrown in, and an arm that is fighting swings again the moment it has one, so
-// the interval never comes. So the last swing before it is held back: `stop`,
-// then the gambit, which lands when that swing would have or one after.
+// gambit of a fight went off and no later one ever did. It is sent for the
+// interval the next swing would land in, and goes in that swing's place.
+//
+// A world founded before the rest was counted that way asks for one interval
+// more, and an arm that is fighting never has it. So if the first is refused
+// the last swing is held back: `stop`, then the gambit.
 let gambitFor = null           // { id, tries, sent, stopped, fought, held }
 const gambitDrop = () => { gambitFor = null; if (intent?.kind === 'gambitmob') intent = null }
 function spendGambit (tid, t) {
@@ -10199,7 +10221,7 @@ function holdGambit (s, me) {
   intent = null
   const every = GAMBIT_REC[it]?.every ?? 2
   if (s.tick - g.sent < 2) return                                     // on its way
-  if (last <= s.tick && (kind === 'now' || s.tick - last >= every)) {
+  if (last <= s.tick && (kind === 'now' || s.tick - last >= (g.tries ? every : every - 1))) {
     if (g.tries++ >= 4) { gambitArmed = false; gambitDrop(); feed('The gambit will not go here.'); return }
     g.sent = s.tick; send({ do: 'gambit', targetId: g.id })
   } else if (inAFight(me.action) && last <= s.tick && s.tick - last >= every - 1 && s.tick - g.stopped > 1) {
@@ -19723,8 +19745,8 @@ function drawScene(now) {
         // ends. Adjacent caps meet with no seam, corners mitre themselves,
         // and the coursing runs ALONG the wall: joints across a horizontal
         // run, stacked up a vertical one.
-        const wl = wallAt(s, n.x - 1, n.y), wr = wallAt(s, n.x + 1, n.y)
-        const wu = wallAt(s, n.x, n.y - 1), wd = wallAt(s, n.x, n.y + 1)
+        const wl = wallJoins(s, n.x, n.y, -1, 0), wr = wallJoins(s, n.x, n.y, 1, 0)
+        const wu = wallJoins(s, n.x, n.y, 0, -1), wd = wallJoins(s, n.x, n.y, 0, 1)
         // §7f: ONE WALL, ONE THICKNESS. A run across was seventeen thick and
         // the same wall running down was twenty-eight, because the sideways
         // measurement came from a different number than the end-on one. A
@@ -19799,8 +19821,8 @@ function drawScene(now) {
         // a comb of stubs along the back of half of Thornbury. A neighbour
         // crosses only if it is not itself part of a run going the same way;
         // a thick wall falls through to the drawing below, which fuses it.
-        const across = (x, y) => wallAt(s, x - 1, y) || wallAt(s, x + 1, y)
-        const down = (x, y) => wallAt(s, x, y - 1) || wallAt(s, x, y + 1)
+        const across = (x, y) => wallJoins(s, x, y, -1, 0) || wallJoins(s, x, y, 1, 0)
+        const down = (x, y) => wallJoins(s, x, y, 0, -1) || wallJoins(s, x, y, 0, 1)
         const wuX = wu && !across(n.x, n.y - 1), wdX = wd && !across(n.x, n.y + 1)
         const wlX = wl && !down(n.x - 1, n.y), wrX = wr && !down(n.x + 1, n.y)
         const jAcross = (wl || wr) && (wuX || wdX), jDown = (wu || wd) && (wlX || wrX)
@@ -27234,7 +27256,7 @@ function worldPress(e, asLeft) {
         flashClick(n.x, n.y, false); return
       }
       if (n.type === 'palisade') { if (rightPress || !walkBeside(me, n.x, n.y)) feed('A palisade. Oak stakes, split and driven, with the tops cut to a point.'); return }
-      if (n.type === 'signpost') { feed(n.text || 'West: Westhearth. East: Eastmere. North: Anchor.'); return }
+      if (n.type === 'signpost') { feed(n.text || 'The board is bare.'); return }
       if (n.type === 'crier') { feed((n.name ? n.name + ': "' : '"') + (n.text || 'Hear ye.') + '"'); return }
       // a carved stone is read the same way a sign is: the words are in the
       // world, on the stone, not in this file

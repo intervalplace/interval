@@ -4952,17 +4952,18 @@ export function buildWorld(genesis) {
           && P.rows[y - P.y0][x - P.x0] !== '~')
         const pans = new Set()
         const open = (x, y) => inB(x, y) && !isWater(g, x, y) && !blockedAt(g, x, y) && free(x, y) && !drawn(x, y) && !pans.has(x + ',' + y)
-        // how much of the isle a citizen stepping ashore here can walk, by the
+        // what of the isle a citizen stepping ashore here can walk, by the
         // four straight ways only
-        const inland = (at) => {
+        const ashore = (at, enough = Infinity) => {
           const seen = new Set([at[0] + ',' + at[1]]), q = [at]
-          for (let i = 0; i < q.length && q.length < 60; i++)
+          for (let i = 0; i < q.length && q.length < enough; i++)
             for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
               const x = q[i][0] + dx, y = q[i][1] + dy, k = x + ',' + y
               if (!seen.has(k) && open(x, y)) { seen.add(k); q.push([x, y]) }
             }
-          return q.length
+          return seen
         }
+        const inland = (at) => ashore(at, 60).size
         let put2 = null
         for (const reach of [3, isle.ry])
           for (let dx = -isle.rx; dx <= isle.rx && !put2; dx++)
@@ -4989,12 +4990,27 @@ export function buildWorld(genesis) {
           // and not on a place's drawing, which clears its own footprint later
           // and took three of the five pans on the half-size island; nor where
           // a pan would shut the landing in
+          //
+          // AND EVERY PAN HAS TO BE STOOD BESIDE. Dry ground was all this
+          // asked, so two of the five went into the strip between the barrow's
+          // fence and the sea, with no square next to them anybody could reach.
+          // Asked of the pans already down as well, because each new one can
+          // take the last square beside an old one.
+          const laid = []
+          const besideAll = (all) => {
+            const walk = ashore(put2)
+            return all.every(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ox, oy]) => {
+              const k = (x + ox) + ',' + (y + oy)
+              return walk.has(k) && !pans.has(k)
+            }))
+          }
           for (let dx = -4; dx <= 4 && sp < 5; dx++) for (let dy = -3; dy <= 3 && sp < 5; dy++) {
             const x = put2[0] + dx, y = put2[1] + dy
             if (!open(x, y)) continue
             if (Math.abs(dx) + Math.abs(dy) < 2) continue
             pans.add(x + ',' + y)
-            if (inland(put2) < 60) { pans.delete(x + ',' + y); continue }
+            if (inland(put2) < 60 || !besideAll([...laid, [x, y]])) { pans.delete(x + ',' + y); continue }
+            laid.push([x, y])
             put('saltpan-' + sp, 'salt-pan', x, y, {}); sp++
           }
           put('whiting-keeper', 'keeper', put2[0] + 1, put2[1],
@@ -5533,6 +5549,12 @@ export function buildWorld(genesis) {
     const cf = ss.find((t) => t.tag === 'cragfoot')
     if (cf) {
       const r = rectOf(cf)
+      // THE DRAWN PLACES ARE LAID LATER AND CLEAR THEIR OWN GROUND, so `free`
+      // says yes to a square the Sentinel is about to take. The shed went up
+      // there, the Sentinel's stone came down on its east wall, and a corner
+      // of the building went with it.
+      const drawnFor = (mx, my) => placeSeatsOf(g).some((P) =>
+        mx >= P.x0 - 1 && mx <= P.x0 + P.w && my >= P.y0 - 1 && my <= P.y0 + P.h)
       let set2 = false
       for (let rad = 4; rad <= 16 && !set2; rad++)
         for (let dy = -rad; dy <= rad && !set2; dy++) for (let dx = -rad; dx <= rad; dx++) {
@@ -5551,7 +5573,7 @@ export function buildWorld(genesis) {
               const mx = x + rx, my = y + ry
               if (!inB(mx, my) || blockedAt(g, mx, my) || isWater(g, mx, my)
                   || onRoad(g, mx, my) || onLane(g, mx, my) || inAnySettlement(mx, my)
-                  || !free(mx, my)) { room = false; break }
+                  || drawnFor(mx, my) || !free(mx, my)) { room = false; break }
             }
             if (!room) continue
           }
@@ -5645,6 +5667,9 @@ export function buildWorld(genesis) {
         const wallAt2 = (ax, ay) => Object.values(w.nodes).some((q) =>
           q.x === ax && q.y === ay && (q.type === 'wall' || q.type === 'palisade'))
         if ((wallAt2(x - 1, y) && wallAt2(x + 1, y)) || (wallAt2(x, y - 1) && wallAt2(x, y + 1))) continue
+        // and not against a hearth: it took the last square anybody could cook
+        // at the inn's from, and that fire has been out of reach since
+        if (Object.values(w.nodes).some((q) => q.type === 'hearth' && Math.abs(q.x - x) + Math.abs(q.y - y) === 1)) continue
         put('norwick-altar', 'altar', x, y, {})
         set = true; break
       }

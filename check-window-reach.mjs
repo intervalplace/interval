@@ -2025,7 +2025,10 @@ console.log('\n--- 8s. a deed pressed in Nought actually lands ---')
       E.addNode(ctx.__h.noughtState(), 'oss-9', 'ossuary', ctx.__h.noughtState().players[ID].x, ctx.__h.noughtState().players[ID].y + 1)
       world9hurt(); row9('0', /^lay them to rest/)() }],
     ['eat the cooked deep fish', () => {
-      ctx.__h.noughtState().players[ID].hp = 1
+      // `health` is the engine's word and `hp` only the window's copy of it,
+      // so wounding `hp` alone left the engine a whole citizen to refuse
+      const hurt9 = ctx.__h.noughtState().players[ID]
+      hurt9.health = 1; hurt9.hp = 1
       world9hurt(); row9('1', /^eat/)() }],
     ['drop the logs', row9('2', /^drop/)],
   ]) {

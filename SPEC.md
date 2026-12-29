@@ -5052,7 +5052,8 @@ sigil requires three quick-stones and nothing else: any tick, any sky.
 The old rule (`invoke` valid only while the shared day-cycle read
 night) was deterministic arithmetic, not wall-clock authority: but its
 only effect was mandatory waiting, and waiting is the one cost this
-constitution rejects. The stones price the sigil. The day cycle
+constitution rejects. The stones price the sigil. **Sigils stack**, and a
+spell takes its own cost from the heap and leaves the rest. The day cycle
 remains in the spec as shared cosmology for the windows to paint:
 it decides nothing.
 
@@ -12843,6 +12844,11 @@ great-mell and the handgonne, whose `rec` sits within one of `every`, that
 came back exactly when a swing does: a gambit every swing at no cost. A master
 of prowess still recovers a quarter sooner (§4b). There is still no bar, no
 charge and no cooldown of its own.
+
+The rest is counted to the interval the gambit lands in, as a swing's is: it is
+valid when `tick + 1 - lastSwing >= every`. It was counted to the interval
+before, and since a citizen in a fight swings the moment their arm is back, no
+gambit that waits for the arm could be thrown in a running fight at all.
 
 ### 65e. Bones are laid to rest beside an ossuary
 

@@ -1229,13 +1229,39 @@ test('a palisade joins a palisade', () => {
     .split('\n').map((l) => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
   const idx = code.match(/function wallAt\(st, x, y\) \{[\s\S]*?\n\}/)
   assert.ok(idx, 'the wall neighbour index is gone or renamed')
-  assert.ok(!/q\.type === 'wall'/.test(idx[0]),
+  assert.match(idx[0], /JOINS\.has\(q\.type\)\) _wallSet\.add/,
     'the index tests one type again, so palisades have stopped joining up')
   const joins = code.match(/const JOINS = new Set\(\[([^\]]*)\]\)/)
   assert.ok(joins, 'the set of types that join a wall is gone')
   for (const t of ['wall', 'palisade']) {
     assert.ok(joins[1].includes(`'${t}'`), `${t} must join a wall`)
   }
+})
+
+test('two houses built back to back keep a wall each', () => {
+  // The inn at Norwick stands its side wall against the hall next door, and
+  // the two were joined tile by tile into a stack of loose blocks.
+  const src = win.slice(win.indexOf('let _wallSet = null'), win.indexOf('// §7ef: AND EVERY OTHER THING'))
+  const joins = new Function(src + '\nreturn wallJoins')()
+  let tick = 0
+  const world = (rows, type = 'wall') => {
+    const nodes = {}
+    rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') nodes[x + '-' + y] = { type, x, y } }))
+    return { tick: ++tick, nodes }
+  }
+  const houses = ['########', '#..##..#', '#..##..#', '########']
+  const st = world(houses)
+  for (let y = 0; y < 4; y++) {
+    assert.equal(joins(st, 3, y, 1, 0), false, 'row ' + y + ' must not cross between the houses')
+    assert.equal(joins(st, 4, y, -1, 0), false, 'nor from the other side')
+  }
+  assert.ok(joins(st, 3, 1, 0, 1) && joins(st, 3, 1, 0, -1), 'each wall still runs its own way')
+  assert.ok(joins(st, 3, 0, -1, 0) && joins(st, 4, 3, 1, 0), 'and each corner still turns')
+  assert.equal(joins(st, 0, 1, -1, 0), false, 'nothing joins to open ground')
+  const across = world(['####', '####'])
+  assert.equal(joins(across, 1, 0, 0, 1), false, 'the same for walls lying one above the other')
+  assert.ok(joins(across, 1, 0, 1, 0))
+  assert.ok(joins(world(houses, 'palisade'), 3, 1, 1, 0), 'a palisade two stakes deep is one rampart')
 })
 
 test('a run decides its direction by its own kind', () => {
@@ -2614,11 +2640,17 @@ test('a gambit pressed in a fight is held until the arm can spend it', () => {
     return state.map((x) => { sent.length = 0; holdGambit({ tick: x.tick, mobs: { m: { hp: 5 } }, players: {} }, { lastSwing: x.last, action: x.act, equipment: { weapon: { item: 'd' } } }); return sent.join() + (gambitArmed ? '' : ' spent') })`)
   const act = { type: 'attack', mobId: 'm' }
   assert.deepEqual(run([
-    { tick: 10, last: 10, act },            // swung just now: wait
-    { tick: 11, last: 10, act },            // the next interval would swing: hold it back
-    { tick: 12, last: 10, act: null },      // rested: throw it
-    { tick: 13, last: 21, act },            // the world has charged the arm
-  ]), ['', 'stop', 'gambit', ' spent'])
+    { tick: 11, last: 10, act },            // the next interval would swing: throw it instead
+    { tick: 12, last: 21, act },            // the world has charged the arm
+  ]), ['gambit', ' spent'])
+  // a world that counts the rest the old way refuses the first and swings
+  assert.deepEqual(run([
+    { tick: 11, last: 10, act },            // thrown, and refused
+    { tick: 12, last: 12, act },            // an ordinary swing went instead
+    { tick: 13, last: 12, act },            // hold the next one back
+    { tick: 14, last: 12, act: null },      // rested: throw it again
+    { tick: 15, last: 21, act },
+  ]), ['gambit', '', 'stop', 'gambit', ' spent'])
 })
 
 test('a gambit does not sound like an ordinary blow', () => {

@@ -205,6 +205,7 @@ test('somebody who strikes every interval still crosses the floor', () => {
   for (let i = 0; i < 40 && w.players[ids[0].playerId].skills.prowess < E.XP_TABLE[50]; i++) {
     w = JSON.parse(JSON.stringify(w))
     w.players[ids[0].playerId].blows = [1]
+    w.mobs.gob.x = p.x + 1; w.mobs.gob.y = p.y   // and it does not wander out of reach
     w = holds(w, { 0: (v) => [sign(ids[0], { type: 'attack', mobId: 'gob' }, v)] }, 1)
   }
   const q = w.players[ids[0].playerId]

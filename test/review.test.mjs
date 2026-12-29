@@ -209,18 +209,25 @@ test('the pack: what stacks is picked up onto what is carried, full pack or not'
 // A crab stood in the one gap of a hut for the length of a fire's cooking, and
 // the citizen inside could neither pass it nor strike it.
 test('the corner: a harmless beast does not hold the only way out', () => {
-  let s = E.newWorld(G)
-  const a = E.generateIdentity()
-  E.addPlayer(s, a.playerId, 20, 25)
+  // Nine huts, because a crab that has noticed nobody yet may idle into the
+  // gap by chance, about one time in twenty-five, and the rule is about closing.
+  // Without the rule it is in the gap of very nearly every hut.
   const shut = [[19, 24], [20, 24], [21, 24], [19, 25], [21, 25], [19, 26], [20, 26]]
-  shut.forEach(([x, y], i) => E.addNode(s, 'w' + i, 'wall', x, y))
-  E.addMob(s, 'c', 'shore-crab', 22, 26)
   let held = 0
-  for (let i = 0; i < 60; i++) {
-    s = E.nextState(s, [sign(a, { tick: s.tick, type: 'stop' })])   // awake: nothing hunts a sleeper
-    if (s.mobs.c.x === 21 && s.mobs.c.y === 26) held++
+  for (let hut = 0; hut < 9; hut++) {
+    let s = E.newWorld(G)
+    const a = E.generateIdentity()
+    E.addPlayer(s, a.playerId, 20, 25)
+    shut.forEach(([x, y], i) => E.addNode(s, 'w' + i, 'wall', x, y))
+    E.addMob(s, 'c', 'shore-crab', 22, 26)
+    let inGap = false
+    for (let i = 0; i < 15; i++) {
+      s = E.nextState(s, [sign(a, { tick: s.tick, type: 'stop' })])   // awake: nothing hunts a sleeper
+      if (s.mobs.c.x === 21 && s.mobs.c.y === 26) inGap = true
+    }
+    if (inGap) held++
   }
-  assert.equal(held, 0, `the crab held the gap for ${held} intervals of 60`)
+  assert.ok(held < 5, `the crab came into the gap of ${held} huts of nine`)
 })
 
 // A bone is four gold unmade and makes five arrows, which paid four each.

@@ -1164,7 +1164,8 @@ shows it at once.
   had a moment ago (`LASH`), so it trails, comes over, cracks out straight on
   `BLOW_LANDS` and falls to the ground.
 - **A gambit pressed in a fight is held** until the arm can spend it. The
-  world wants a full rest before it, and an arm that is fighting never has one,
-  so the window holds back one swing and then throws it.
+  window sends it for the interval the next swing would land in, and it goes in
+  that swing's place. An older world refuses that one, so the window then holds
+  back a swing and sends it again.
 - **A press that is refused says why over the citizen's head,** because a line
   said twice in the feed is one line. A meal given back shows as it comes.

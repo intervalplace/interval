@@ -10867,7 +10867,11 @@ function firstFreeSlot(inv) {
 const STACKABLE = new Set(['salt-fish', 'salt-deep-fish', 'iron-javelin', 'steel-javelin', 'quick-javelin',
   'shot', 'arrows', 'fire-arrows', 'grain', 'seeds', 'ale', 'broth', 'deep-broth',
   // §7j: flour stacks; the LOAF does not (see HEAL_BREAD)
-  'flour', 'saltpetre', 'gunpowder']);
+  'flour', 'saltpetre', 'gunpowder',
+  // §7g: and SIGILS. A spell takes its own cost off the heap, and nothing may
+  // empty the slot to pay one: spend them with consumeItem, count them with
+  // countItem.
+  'sigil']);
 
 function countItem(inv, item) {
   let n = 0;
@@ -11804,7 +11808,11 @@ function validInput(state, input, ctx) {
       // by a gambit. One interruption, then the full price.
       if (w9.gambit === 'now') {
         if ((p.lastSwing ?? -64) > state.tick) return false;
-      } else if (state.tick - (p.lastSwing ?? -64) < cadenceOf(p, w9.every ?? 2)) return false; // §6aq
+      // Asked of `state.tick + 1`, the interval the gambit RESOLVES in, which is
+      // the clock an ordinary swing is counted on. Asked of `state.tick` it was
+      // one interval late: in a running fight the swing had always gone first,
+      // so the gambit was refused every time.
+      } else if (state.tick + 1 - (p.lastSwing ?? -64) < cadenceOf(p, w9.every ?? 2)) return false; // §6aq
       // §7t: A GAMBIT MAY BE TRIED ON A DUMMY.
       //
       // This asked for a PLAYER target and nothing else, so the note above --
@@ -11948,7 +11956,7 @@ function validInput(state, input, ctx) {
     case 'still': {
       if (!speaks(p, 'still', state)) return false;   // §7cf
       if (effLevel(p.skills.sorcery) < STILL_LEVEL) return false;
-      if (p.inventory.filter(sl => sl?.item === 'sigil').length < STILL_SIGILS) return false;
+      if (countItem(p.inventory, 'sigil') < STILL_SIGILS) return false;
       if ((p.stillCdUntil ?? 0) > state.tick) return false;
       const tm = state.mobs[input.target];
       if (tm) return tm.health > 0 && (tm.stillImmuneUntil ?? 0) <= state.tick
@@ -15803,7 +15811,7 @@ function nextState(state, inputs, _legacyBeacon) {
       const si = p.inventory.findIndex((sl) => sl?.item === 'sigil');
       if (gr && si !== -1 && p.equipment?.weapon?.item === 'goo-staff'
           && Math.max(Math.abs(gr.x - p.x), Math.abs(gr.y - p.y)) <= UNMAKE_RANGE) {
-        p.inventory[si] = null;                 // the sigil goes with it
+        consumeItem(p.inventory, 'sigil', 1);   // the sigil goes with it
         // §6w: BUT THE BOW CANNOT BE UNMADE. There is one, and there will only
         // ever be one, so deleting the pile would have taken it out of the
         // world for good AND left `bowOut` true, meaning the dragon would never
@@ -16088,7 +16096,7 @@ function nextState(state, inputs, _legacyBeacon) {
       if (gr && si !== -1 && gr.by && !gr.sealSpent && !gr.sealedBy
           && p.equipment?.weapon?.item === 'goo-staff'
           && Math.max(Math.abs(gr.x - p.x), Math.abs(gr.y - p.y)) <= SEAL_RANGE) {
-        p.inventory[si] = null;                 // the sigil goes either way
+        consumeItem(p.inventory, 'sigil', 1);   // the sigil goes either way
         gr.sealedBy = pid;                      // whose vigil it is
         gr.sealSpent = 1;                       // and it is spent for good
         gr.expiresAt = s.tick + SEAL_KEEPS_FRESH;
@@ -16138,7 +16146,7 @@ function nextState(state, inputs, _legacyBeacon) {
       const si = p.inventory.findIndex((sl) => sl?.item === 'sigil');
       const t = ownPlayer(s, inp.target);
       if (si !== -1 && t && t.health > 0) {
-        p.inventory[si] = null;
+        consumeItem(p.inventory, 'sigil', 1);
         t.health = Math.min(maxHealth(t), t.health + 20);
         gainXp(p, 'sorcery', XP_SPEND_SIGIL);
         if (claimFirst(s, 'mendp', pid)) announce(s, callName(p, pid) + ' is the FIRST to mend somebody who was not themselves.');
@@ -16957,21 +16965,14 @@ function nextState(state, inputs, _legacyBeacon) {
         // gave a purpose. Pressing two keeps the spending, and the earning,
         // and is the same "two where others take one" every other trade has.
         const _sorc = masterOf(p, 'sorcery') ? MASTER_YIELD : 1;
-        p.inventory[slots[0]] = { item: 'sigil', qty: 1 };
-        for (let _k = 1; _k < _sorc; _k++) {
-          if (STACKABLE.has('sigil')) { p.inventory[slots[0]].qty += 1; continue; }
-          const _fs = firstFreeSlot(p.inventory);
-          if (_fs === -1) break;
-          p.inventory[_fs] = { item: 'sigil', qty: 1 };
-        }
+        // the stones have just left three slots, so there is always room
+        addItem(p.inventory, 'sigil', _sorc);
         gainXp(p, 'sorcery', XP_ALCH * 3);   // 6bo: three stones pressed, three lessons
         if (claimFirst(s, 'sigil', pid)) announce(s, callName(p, pid) + ' is the FIRST to press three stones into a sigil.');
       }
     } else if (inp.type === 'still') {
       // consume three sigils; the truce binds all parties, its speaker first
-      let burned = 0;
-      for (let i2 = 0; i2 < p.inventory.length && burned < STILL_SIGILS; i2++)   // 6bp: the constant, not a fourth copy of 3
-        if (p.inventory[i2]?.item === 'sigil') { p.inventory[i2] = null; burned++; }
+      consumeItem(p.inventory, 'sigil', STILL_SIGILS);   // 6bp: the constant, not a fourth copy of 3
       const t9 = s.mobs[inp.target] ?? ownPlayer(s, inp.target);
       if (t9) {
         // WITH A WAND IT IS SENT, NOT STRUCK. It arrives three intervals from
@@ -17004,7 +17005,7 @@ function nextState(state, inputs, _legacyBeacon) {
       const si = p.inventory.findIndex(sl => sl?.item === 'sigil');
       if (inp.spell === 'mend' && si !== -1 && s.tick - (p.lastMend ?? -MEND_EVERY) >= MEND_EVERY) {
         p.lastMend = s.tick;
-        p.inventory[si] = null;
+        consumeItem(p.inventory, 'sigil', 1);
         // §7ck: and a mend closes nothing on the withered
         if ((p.witheredUntil ?? 0) <= s.tick)
           p.health = Math.min(maxHealth(p), p.health + 20); // v0.41: a strong heal (+20), not a full reset, keeps mend premium without making sigil-stackers unkillable

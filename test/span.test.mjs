@@ -385,4 +385,31 @@ test('every walled structure can be walked into', () => {
     if (room > 0 && open === 0) shut.push(f + ' (' + room + ' tiles inside, none reachable)')
   }
   assert.deepEqual(shut, [], '\n  ' + shut.join('\n  '))
+
+  // AND A THING THAT IS WORKED CAN BE STOOD BESIDE, on one of its four sides.
+  // Two of Whiting Isle's five salt pans lay between the barrow's fence and
+  // the sea with no square next to them. The isle is reached by boat, so its
+  // own flood starts from the ferry's landing.
+  const walk = (from) => {
+    const s2 = new Uint8Array(W0 * H0), q2 = from.filter((k) => !blocked[k])
+    for (const k of q2) s2[k] = 1
+    for (let h = 0; h < q2.length; h++) for (const d of D) {
+      const n2 = q2[h] + d
+      if (n2 < 0 || n2 >= W0 * H0 || Math.abs(n2 % W0 - q2[h] % W0) > 1 || s2[n2] || blocked[n2]) continue
+      s2[n2] = 1; q2.push(n2)
+    }
+    return s2
+  }
+  const beside = (n) => [1, -1, W0, -W0].map((d) => n.y * W0 + n.x + d)
+  const isle = walk(beside(w.nodes['ferry-whiting']))
+  const all = Object.entries(w.nodes)
+  const pans = all.filter(([, n]) => n.type === 'salt-pan')
+  assert.equal(pans.length, 5, 'five pans')
+  for (const [id, n] of pans) assert.ok(beside(n).some((k) => isle[k]), id + ' cannot be reached')
+  for (const [id, n] of all) if (n.type === 'hearth' || n.type === 'furnace' || n.type === 'altar')
+    assert.ok(beside(n).some((k) => seen[k]), id + ' (' + n.type + ') cannot be reached')
+
+  // the bloomery shed keeps every wall it was drawn with: the Sentinel's stone
+  // was laid on its east side and took a corner of the building away
+  assert.equal(all.filter(([id]) => id.startsWith('shed-f-')).length, 26, 'the bloomery shed has lost some of its walls')
 })
