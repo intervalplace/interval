@@ -778,11 +778,15 @@ night as a fire does.
 
 A click on it gives this winter's keepsake when the world would, and walks
 the citizen beside it first. When it would not, the click says which of the
-world's conditions is missing: not midwinter, the ten winters are done, this
+world's conditions is missing: not midwinter, this
 winter's is already taken, the standing it asks against the citizen's own,
 or a full pack. The right-click menu offers the keepsake only when it can be
 had. Which winter it is comes from the window's copy of `midwinterOf`, held
 to the engine's by a test.
+
+Looking at a keepsake says which of the world's winters it is from, read off
+the citizen's own record. With two of a kind it names both. Looking at a
+citizen names the keepsakes they have on, each with its winter.
 
 The ten keepsakes each have a pack picture and are drawn on the citizen in
 the slot they are worn in: the cap, the holly crown and the candle crown

@@ -2778,7 +2778,8 @@ beacon: `bones` (always) and `ore` (chance 64/256).
 
 ### 3.4 Ground items
 
-World state includes `ground`: a map of groundId →
+World state includes `ground`: a map of groundId (an identifier of at most
+96 characters, as a node's or a citizen's is) →
 `{item, x, y, expiresAt}`. Dropped items lie where they fell, visible
 to all and takeable by anyone; at the start of each tick, items with
 `expiresAt <= tick` vanish. The ground forgets in about a minute.
@@ -12697,9 +12698,10 @@ saying it repeals nothing.
 ## 64. Midwinter: the fire in Anchor's square, and ten keepsakes
 
 From the first of December to the tenth of January, a fire in Anchor's square
-gives each citizen of standing one keepsake a winter. Ten winters, ten things,
-and then the fire gives nothing. A citizen who was not there one winter never
-has that winter's keepsake.
+gives each citizen of standing one keepsake a winter. There are ten, given in
+order, and the eleventh winter begins the list again. Somebody who comes late
+has all ten still ahead of them. What cannot be had again is the winter, which
+is written down with the citizen.
 
 ### 64a. The calendar
 
@@ -12717,12 +12719,13 @@ the tenth. A world founded in April has its first winter that December; one
 founded on the fifth of January is in its first winter already.
 
 `midwinterOf(genesis, N)` is the midwinter of interval N's date minus the
-first winter, plus 1, when interval N is in midwinter and that number is 1 to
-10, and 0 otherwise.
+first winter, plus 1, when interval N is in midwinter, and 0 otherwise. It has
+no upper bound.
 
 ### 64b. The keepsakes
 
-In winter order, with the slot each is worn in:
+In winter order, with the slot each is worn in. Winter k gives number
+((k - 1) mod 10) + 1:
 
 1. `red-wool-cap`, head
 2. `holly-crown`, head
@@ -12756,12 +12759,14 @@ The node type `midwinter-fire`. expanse7 stands one at Anchor's seat plus
 - the citizen's standing is at least 50, the standing a name asks (§5a);
 - the pack has a free slot.
 
-It puts keepsake k into the first free slot, adds k to `keepsakes` (kept in
+It puts winter k's keepsake into the first free slot, adds k to `keepsakes` (kept in
 ascending order) and announces `<name> warms their hands at the midwinter fire
 and goes away with a <keepsake, hyphens as spaces>.`
 
-`keepsakes` is optional on a citizen: when present, a non-empty array of at
-most 10 distinct integers from 1 to 10 in ascending order.
+`keepsakes` is optional on a citizen: when present, a non-empty array of
+distinct winters in ascending order, each at least 1 and none later than the
+last winter begun by the state's interval. So it grows by at most one integer
+a year. A citizen may hold two of a kind, ten winters apart.
 
 ### 64e. A keepsake never changes hands
 
@@ -12772,6 +12777,9 @@ most 10 distinct integers from 1 to 10 in ascending order.
 - At every death, every keepsake carried or worn comes back to the pack,
   before and apart from anything the mourner's keep (§6c) holds: branded, on
   the Lists, in the Wilds, at any level.
+- When what comes home is more than the pack's 12 slots, a worn keepsake stays
+  worn, the carried ones fill the pack first, and the mourner's keep takes the
+  slots that are left, dearest first. What finds no slot is lost.
 
 A vault takes one like anything else; a citizen's vault is their own.
 
@@ -12782,6 +12790,9 @@ A vault takes one like anything else; a citizen's vault is their own.
   anybody, so a second key's cap is only ever on the second key.
 - *Selling one.* No verb moves one to another citizen, and no death leaves one
   on the ground.
+- *A pack of nothing but keepsakes.* Twelve carried, four worn and a mourner's
+  keep are more than a pack holds. The rule above keeps the pack at 12 slots,
+  so no death can make an unlawful state.
 - *Clock games.* The date is the world's own interval clock from `anchorMs`,
   so every node agrees on it to the interval, and a host's clock is never
   read.

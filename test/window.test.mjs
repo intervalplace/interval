@@ -2979,7 +2979,7 @@ test('the window counts the midwinters the way the world does', async () => {
   const a = win.indexOf('const KEEPSAKES_W = ')
   const b = win.indexOf('function ensureGroundCache')
   assert.ok(a > 0 && b > a, 'the window has no midwinter block')
-  const W = new Function(win.slice(a, b) + '\nreturn { KEEPSAKES_W, KEEPSAKE_STANDING_W, midwinterOfW }')()
+  const W = new Function(win.slice(a, b) + '\nreturn { KEEPSAKES_W, KEEPSAKE_STANDING_W, midwinterOfW, keepsakeOfW, wintersOfW }')()
   assert.deepEqual(W.KEEPSAKES_W, E.KEEPSAKES)
   assert.equal(W.KEEPSAKE_STANDING_W, 50)
   for (const anchorMs of [0, Date.UTC(2026, 11, 20), Date.UTC(2027, 0, 5), Date.UTC(2027, 0, 11), Date.UTC(2027, 6, 1)]) {
@@ -2989,6 +2989,9 @@ test('the window counts the midwinters the way the world does', async () => {
       assert.equal(W.midwinterOfW(g, tick), E.midwinterOf(g, tick), anchorMs + ' at ' + tick)
     }
   }
+  for (let k = 1; k <= 45; k++) assert.equal(W.keepsakeOfW(k), E.keepsakeOf(k), 'winter ' + k)
+  assert.equal(W.wintersOfW({ keepsakes: [1, 2, 11] }, 'red-wool-cap'), 'first and eleventh winters')
+  assert.equal(W.wintersOfW({ keepsakes: [22] }, 'holly-crown'), '22nd winter')
   for (const [it, slot] of Object.entries(E.KEEPSAKE_SLOT)) {
     assert.ok(win.includes("'" + it + "': '" + slot + "'"), it + ' is not in the window\'s slot table')
     assert.ok(win.includes("case '" + it + "'"), it + ' has no picture in the pack')

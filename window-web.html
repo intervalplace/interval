@@ -8324,7 +8324,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b228'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b229'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -13162,7 +13162,7 @@ function _onState(s, worldId, local) {
   // §64: what the midwinter fire gave, said when the world has given it
   const had9 = prevState?.players[myId]?.keepsakes ?? []
   if (prevState?.players[myId]) for (const k of s.players[myId]?.keepsakes ?? [])
-    if (!had9.includes(k)) feed('The fire gives you this winter\'s ' + say1(KEEPSAKES_W[k - 1]) + ', to keep.')
+    if (!had9.includes(k)) feed('The fire gives you this winter\'s ' + say1(keepsakeOfW(k)) + ', to keep.')
   // exploration: standing on a survey marker claims it (instant, per spec 7b)
   const meMk = s.players[myId]
   if (meMk && !meMk.action && (s.markers ?? []).some(m => m.x === meMk.x && m.y === meMk.y) && _lastSurveyTick !== s.tick) {
@@ -15722,7 +15722,20 @@ function midwinterOfW(g, tick) {
   if (y === null) return 0
   const f = civilOfW(g.anchorMs ?? 0)
   const k = y - ((f.m === 1 && f.d <= 10) ? f.y - 1 : f.y) + 1
-  return k >= 1 && k <= KEEPSAKES_W.length ? k : 0
+  return Math.max(0, k)
+}
+// the list begins again every ten winters
+const keepsakeOfW = (k) => KEEPSAKES_W[(k - 1) % KEEPSAKES_W.length]
+const NTH_W = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth',
+  'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth']
+const nthW = (k) => NTH_W[k - 1] ?? k + (k % 100 > 10 && k % 100 < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[k % 10] ?? 'th')
+// which winter a citizen's keepsake is from: "first winter", or with two of a
+// kind "first and eleventh winters". It is their own record that says so, and
+// it can, because a keepsake never changes hands.
+function wintersOfW(p, item) {
+  const ks = (p?.keepsakes ?? []).filter((k) => keepsakeOfW(k) === item).map(nthW)
+  if (!ks.length) return ''
+  return ks.length === 1 ? ks[0] + ' winter' : ks.slice(0, -1).join(', ') + ' and ' + ks.at(-1) + ' winters'
 }
 function ensureGroundCache() {
   const M = 2
@@ -25261,6 +25274,11 @@ function lookAtCitizen(pid, p) {
   bits.push(p.calling ? 'sworn ' + say1(p.calling) : 'unsworn')
   if (p.consignment) bits.push('carrying a consignment')
   if ((p.stilledUntil ?? 0) > (world?.tick ?? 0)) bits.push('stilled')
+  // §64: and what they have on from the midwinter fire, with its winter
+  for (const w of Object.values(p.equipment ?? {})) {
+    const from = w && isKeepsakeW(w.item) ? wintersOfW(p, w.item) : ''
+    if (from) bits.push('with the ' + say1(w.item) + ' of the ' + from)
+  }
   feed(nm + ': ' + bits.join(', ') + '.')
 }
 // §7ek: SWEARING, WHERE SOMEBODY WOULD LOOK FOR IT.
@@ -25502,9 +25520,8 @@ function lookAtItem(item) {
   if (item === 'bones' || item === 'dragon-bones')
     say.push('Laid to rest beside an ossuary, at the monastery, the Moorgrave or the Boneyard, they teach mourning.')
   // §64: and which winter it is from, and the two things a keepsake is
-  if (isKeepsakeW(item)) say.push('From the midwinter fire in the world\'s '
-    + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][KEEPSAKES_W.indexOf(item)]
-    + ' winter. It never changes hands, and it comes home from every death.')
+  const from9 = isKeepsakeW(item) ? wintersOfW(world?.players?.[myId], item) : ''
+  if (isKeepsakeW(item)) say.push('From the midwinter fire' + (from9 && ' in the world\'s ' + from9) + '. It never changes hands, and it comes home from every death.')
   feed(say.join(' '))
 }
 // §7ek: HOW GOOD YOU ARE AT SOMETHING, and it was not defined anywhere.
@@ -26815,9 +26832,8 @@ function worldPress(e, asLeft) {
         // gives nothing is never a fire that seems broken.
         const meF = world.players[myId]
         const k = midwinterOfW(world.genesis, world.tick)
-        const thing = k ? say1(KEEPSAKES_W[k - 1]) : ''
-        const why = !k ? (inWinter() ? 'The midwinter fire is burning. The ten winters are done, and it gives only warmth now.'
-            : 'A ring of blackened stones. It is lit for midwinter, from the first of December to the tenth of January.')
+        const thing = k ? say1(keepsakeOfW(k)) : ''
+        const why = !k ? 'A ring of blackened stones. It is lit for midwinter, from the first of December to the tenth of January.'
           : (meF.keepsakes ?? []).includes(k) ? 'You have this winter\'s ' + thing + ' already. The fire is warm.'
           : standingOf(meF) < KEEPSAKE_STANDING_W ? 'The midwinter fire gives to citizens of standing ' + KEEPSAKE_STANDING_W + '. You have ' + standingOf(meF) + '.'
           : !meF.inventory.some((x) => !x) ? 'Your pack is full. Make room, and the fire will give you something.'

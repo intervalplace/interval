@@ -1,5 +1,6 @@
 // §64: MIDWINTER. A fire in Anchor's square gives each citizen of standing one
-// keepsake a winter, the first winter's first, for ten winters and no more.
+// keepsake a winter, the first winter's first, and the list again from the
+// eleventh.
 // They never change hands and every death gives them back.
 //
 // A world anchored at the Unix epoch begins on the first of January 1970,
@@ -53,14 +54,26 @@ test('from the eleventh of January to the end of November the fire gives nothing
   assert.deepEqual(items(take(world({ tick: 40 * DAY })).players[alice.playerId]), [])
 })
 
-test('each winter its own, and after ten winters nothing', () => {
+test('each winter its own, and the eleventh begins the list again', () => {
   // the first of December 1970 is day 334; 1978 is the tenth winter, 1979 the eleventh
   const dec1 = (year) => Math.floor(Date.UTC(year, 11, 1) / 1000)
   assert.equal(E.midwinterOf(GENESIS, dec1(1970)), 2)
   assert.deepEqual(items(take(world({ tick: dec1(1970) })).players[alice.playerId]), ['holly-crown'])
   assert.deepEqual(items(take(world({ tick: dec1(1978) })).players[alice.playerId]), ['singers-star'])
-  assert.equal(E.midwinterOf(GENESIS, dec1(1979)), 0)
-  assert.deepEqual(items(take(world({ tick: dec1(1979) })).players[alice.playerId]), [])
+  assert.equal(E.midwinterOf(GENESIS, dec1(1979)), 11)
+  const late = take(world({ tick: dec1(1979) })).players[alice.playerId]
+  assert.deepEqual(items(late), ['red-wool-cap'], 'somebody who came late has the first one')
+  assert.deepEqual(late.keepsakes, [11], 'and the winter it is from')
+  // and somebody who was there for the first has a second, ten winters on
+  const w = world({ tick: dec1(1979) })
+  w.players[alice.playerId].keepsakes = [1]
+  w.players[alice.playerId].inventory[0] = { item: 'red-wool-cap', qty: 1 }
+  const old = take(w)
+  assert.deepEqual(items(old.players[alice.playerId]), ['red-wool-cap', 'red-wool-cap'])
+  assert.deepEqual(old.players[alice.playerId].keepsakes, [1, 11])
+  assert.equal(E.validateState(old), null)
+  old.players[alice.playerId].keepsakes = [1, 12]
+  assert.equal(E.validateState(old), 'malformed keepsake winter', 'a winter that has not begun')
 })
 
 test('a world founded in spring has its first winter that December', () => {
@@ -70,7 +83,7 @@ test('a world founded in spring has its first winter that December', () => {
   assert.equal(E.midwinterOf(g, at(2028, 0, 10)), 1)
   assert.equal(E.midwinterOf(g, at(2028, 11, 24)), 2)
   assert.equal(E.midwinterOf(g, at(2036, 11, 31)), 10)
-  assert.equal(E.midwinterOf(g, at(2037, 11, 1)), 0)
+  assert.equal(E.midwinterOf(g, at(2037, 11, 1)), 11)
 })
 
 test('the calendar agrees with the one every computer has, for any day', () => {
@@ -81,7 +94,7 @@ test('the calendar agrees with the one every computer has, for any day', () => {
     if (!mw) assert.equal(k, 0, d.toISOString())
     else {
       const y = d.getUTCMonth() === 11 ? d.getUTCFullYear() : d.getUTCFullYear() - 1
-      assert.equal(k, y - 1969 + 1 <= 10 ? y - 1969 + 1 : 0, d.toISOString())
+      assert.equal(k, y - 1969 + 1, d.toISOString())
     }
   }
 })
@@ -121,6 +134,43 @@ test('every death gives it back, worn or carried, even in the Wilds', () => {
   s = killAlice(s)
   assert.deepEqual(items(s.players[alice.playerId]), ['red-wool-cap'], 'the logs are lost and the cap comes home')
   assert.deepEqual(s.players[alice.playerId].keepsakes, [1], 'and the winter is still written down')
+})
+
+test('more than a pack comes home from a death, and the pack is still twelve', () => {
+  let s = world({ tick: 40 * 366 * DAY })
+  const p = s.players[alice.playerId]
+  p.keepsakes = Array.from({ length: 16 }, (_, i) => i + 1)
+  p.calling = 'mourner'; p.skills.mourning = E.XP_TABLE[100]
+  p.inventory = p.inventory.map((_, i) => ({ item: E.keepsakeOf(i + 1), qty: 1 }))
+  p.equipment.head = { item: 'holly-crown', qty: 1 }
+  p.equipment.legs = { item: 'felt-boots', qty: 1 }
+  p.equipment.weapon = { item: 'steel-sword', qty: 1 }
+  const before = items(p)
+  assert.equal(E.validateState(s), null, 'the citizen is lawful to begin with')
+  s = killAlice(s)
+  const q = s.players[alice.playerId]
+  assert.deepEqual(items(q), before, 'every one carried is still carried')
+  assert.equal(q.inventory.length, 12)
+  assert.equal(q.equipment.head?.item, 'holly-crown', 'and the worn ones stay worn')
+  assert.equal(q.equipment.legs?.item, 'felt-boots')
+  assert.equal(q.equipment.weapon, null, 'the sword fell in the Wilds')
+  assert.equal(E.validateState(s), null)
+})
+
+test('keepsakes fill the pack before a mourner\'s keeps, and the dearest keep goes in first', () => {
+  const cap = { item: 'red-wool-cap', qty: 1 }, crown = { item: 'holly-crown', qty: 1 }
+  const sword = { item: 'steel-sword', qty: 1 }, hatchet = { item: 'hatchet', qty: 1 }
+  const p = { equipment: { weapon: sword, head: crown, body: null, offhand: null, legs: null } }
+  // a mourner's two keeps, eleven caps carried, a crown worn
+  E._phase2Testing.comeHome(p, [sword, hatchet, ...Array(11).fill(cap), crown])
+  assert.equal(p.inventory.length, 12)
+  assert.deepEqual(items(p), [...Array(11).fill('red-wool-cap'), 'steel-sword'])
+  assert.deepEqual(p.equipment, { weapon: null, head: crown, body: null, offhand: null, legs: null })
+  // and when it all fits, all of it is in the pack and nothing is worn
+  p.equipment.head = crown
+  E._phase2Testing.comeHome(p, [sword, cap, crown])
+  assert.deepEqual(items(p), ['steel-sword', 'red-wool-cap', 'holly-crown'])
+  assert.equal(p.equipment.head, null)
 })
 
 test('the island has one midwinter fire, in Anchor\'s square', () => {

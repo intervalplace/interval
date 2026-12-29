@@ -1,7 +1,7 @@
 # Interval. Testing & Freeze Evidence
 
 Release 1.0.6, protocol spec v1.05, consensus spec v1.10, rules hash
-`5b115121d9d26c39…`.
+`f6aa8e7618711daa…`.
 
 This document states exactly what is tested, with what inputs, for how
 long. Coverage is **finite and enumerated**, the claims below are about
@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 842 tests across:
+`node --test test/*.test.mjs`, 844 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes
@@ -31,7 +31,8 @@ possible executions.
   and that one the barb reaches beside its mark dies the same way.
 - `midwinter.test.mjs`, §64: the midwinter fire gives the first winter's
   keepsake and writes the winter down, once a winter, never to a key without
-  standing, nothing outside 1 December to 10 January or after ten winters, a
+  standing, nothing outside 1 December to 10 January, the list again from the eleventh
+  winter, never a pack longer than twelve after a death, a
   spring founding's first winter that December, the integer calendar against
   the host's over a century, worn in its slot, never dropped, traded or
   consigned, and handed back by every death, even in the Wilds.

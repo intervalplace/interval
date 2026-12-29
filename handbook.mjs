@@ -1904,8 +1904,9 @@ page('', `
       slot in your pack.`)}
   ${p(`Each winter has its own keepsake, and there are ${word(E.KEEPSAKES.length)}.
       The first winter is the first December the world sees, whenever it was
-      founded. After the last the fire only warms. A winter you missed is gone:
-      nobody can give you its keepsake, because nobody can give one at all.`)}
+      founded. After the last the list begins again. Nobody can give you a
+      keepsake you missed, because nobody can give one at all. Look at one to
+      see which winter it is from.`)}
   <div class="plateart keepsakes">${E.KEEPSAKES.map((k) => pic(k)).join('')}</div>
   ${p(`In order: ${E.KEEPSAKES.map((k) => 'the ' + esc(say(k))).join(', ')}.`)}
   ${p(`A keepsake is worn and defends nothing. It has no price, so it cannot be

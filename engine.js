@@ -2188,8 +2188,9 @@ const NEWCOMER_KEEP = NAME_STANDING;   // §6c-iii: with no standing for a name,
 // calendar (anchorMs plus a second an interval, read in UTC), a fire in
 // Anchor's square gives each citizen of standing one keepsake, once a winter.
 // The first winter of a world's life gives the first on this list, the second
-// the second, and the eleventh gives nothing: ten winters, ten things, and a
-// citizen who was not there one year never has that year's.
+// the second, and the eleventh begins the list again, so somebody who comes
+// late has every one of them still ahead. What cannot be had again is the
+// winter: it is written down with the citizen, and a window says which it was.
 //
 // They are worn and defend nothing, by the cinder-crown's route: in slotOf
 // and not in ARMOUR. They have no price, so nothing transmutes, offers or
@@ -2214,16 +2215,24 @@ function civilOf(ms) {
   const m = mp < 10 ? mp + 3 : mp - 9;
   return { y: yoe + era * 400 + (m <= 2 ? 1 : 0), m, d };
 }
-// which winter of the world's life this interval is in, 1 to 10, or 0 when it
-// is not midwinter or the ten are done. A winter is named by its December.
+// which winter of the world's life this interval is in, from 1, or 0 when it
+// is not midwinter. A winter is named by its December.
 function midwinterOf(g, tick) {
   const now = civilOf((g.anchorMs ?? 0) + tick * 1000);
   const y = now.m === 12 ? now.y : (now.m === 1 && now.d <= 10) ? now.y - 1 : null;
   if (y === null) return 0;
-  const f = civilOf(g.anchorMs ?? 0);
-  const k = y - ((f.m === 1 && f.d <= 10) ? f.y - 1 : f.y) + 1;
-  return k >= 1 && k <= KEEPSAKES.length ? k : 0;
+  return Math.max(0, y - firstWinterOf(g) + 1);
 }
+function firstWinterOf(g) {
+  const f = civilOf(g.anchorMs ?? 0);
+  return (f.m === 1 && f.d <= 10) ? f.y - 1 : f.y;
+}
+// how many winters have begun by this interval, midwinter or not
+function wintersBegun(g, tick) {
+  const now = civilOf((g.anchorMs ?? 0) + tick * 1000);
+  return Math.max(0, (now.m === 12 ? now.y : now.y - 1) - firstWinterOf(g) + 1);
+}
+const keepsakeOf = (k) => KEEPSAKES[(k - 1) % KEEPSAKES.length];
 const besideFire = (p, n) => Math.max(Math.abs(p.x - n.x), Math.abs(p.y - n.y)) <= 1;
 // the quick-dagger's root (v0.49): rare and expensive by design, a 3-tick
 // freeze on a 120-tick leash, and a 10-tick immunity after so no one is
@@ -9884,10 +9893,11 @@ function validateState(state) {
     }
     // §64: the winters, each once, in order
     if (p.keepsakes !== undefined) {
-      const ks = p.keepsakes;
-      if (!Array.isArray(ks) || !ks.length || ks.length > KEEPSAKES.length) return 'malformed keepsakes';
+      // no winter that has not begun, which is also what bounds the list
+      const ks = p.keepsakes, begun = wintersBegun(state.genesis, state.tick);
+      if (!Array.isArray(ks) || !ks.length || ks.length > begun) return 'malformed keepsakes';
       for (let i = 0; i < ks.length; i++)
-        if (!isInt(ks[i], 1, KEEPSAKES.length) || (i && ks[i] <= ks[i - 1])) return 'malformed keepsake winter';
+        if (!isInt(ks[i], 1, begun) || (i && ks[i] <= ks[i - 1])) return 'malformed keepsake winter';
     }
     // §7cm: the names they keep
     if (p.friends !== undefined) {
@@ -10691,7 +10701,10 @@ function validateState(state) {
   // expiresAt, by?, sealedBy?, sealSpent? }; qty is absent on mob drops, and
   // §6bn's three are absent on everything that was never a citizen's
   for (const [gid, g] of Object.entries(state.ground)) {
-    if (typeof gid !== 'string' || gid.length > 80) return 'malformed ground id';
+    // The bound was 80, and a citizen's key is 64 of it: the shield of somebody
+    // felled in the Wilds made an id of 81 once the world was a day old, so no
+    // node could join or restart while it lay there. The same id as any other.
+    if (!/^[a-z0-9_-]{1,96}$/i.test(gid)) return 'malformed ground id';
     if (!g || typeof g !== 'object' || Array.isArray(g)) return 'malformed ground entry';
     for (const k of Object.keys(g)) if (!['item', 'qty', 'x', 'y', 'expiresAt', 'by', 'sealedBy', 'sealSpent'].includes(k)) return `unknown ground field ${k}`;
     if (!isItemName(g.item)) return 'malformed ground item';
@@ -13359,6 +13372,25 @@ function prayerKeeps(p, tick, genesis, state) {
   if (shroudSpared) kept.push({ item: 'king-shroud', qty: 1 });  // the mantle comes home
   return kept.concat(bound);
 }
+// WHAT CAME HOME GOES IN THE PACK, AND THE PACK IS TWELVE. A pack full of
+// keepsakes, one on the head and a mourner's keeps on top are more than
+// twelve, and a pack longer than twelve is not a lawful state: one death would
+// have stopped the world. When they do not all fit, a worn keepsake stays
+// worn, the carried ones go in first, and the keeps take the room that is left.
+function comeHome(p, kept) {
+  const eq = { weapon: null, head: null, body: null, offhand: null, legs: null };
+  let back = kept;
+  if (kept.length > INV_SLOTS) {
+    const worn = EQUIP_SLOTS.filter((g) => p.equipment?.[g] && isKeepsake(p.equipment[g].item));
+    for (const g of worn) eq[g] = p.equipment[g];
+    const bound = kept.filter((k) => isKeepsake(k.item));   // the worn ones are last
+    back = bound.slice(0, bound.length - worn.length)
+      .concat(kept.filter((k) => !isKeepsake(k.item))).slice(0, INV_SLOTS);
+  }
+  p.equipment = eq;
+  p.inventory = Array(INV_SLOTS).fill(null);
+  back.forEach((k, i) => { p.inventory[i] = k; });
+}
 function blockingNodeAt(state, ctx, x, y, except) { // movement rule: player-built nodes are walkable
   const bars = (t) => !_WALKABLE_BUILT.has(t) && t !== except;
   if (!ctx) { if (_p2on) _p2c.fullNodeScans++; return Object.values(state.nodes).some(n => n.x === x && n.y === y && bars(n.type)); }
@@ -15292,9 +15324,7 @@ function nextState(state, inputs, _legacyBeacon) {
             target.health = 0;
             spillHoods(s, target, tid ?? 'v');   // §6ax: before the pack goes
             const kept9 = prayerKeeps(target, s.tick, s.genesis, s);
-            target.inventory = Array(INV_SLOTS).fill(null);
-            target.equipment = { weapon: null, head: null, body: null, offhand: null, legs: null };
-            kept9.forEach((k, i) => { target.inventory[i] = k; });
+            comeHome(target, kept9);
             // §11d: THE CONSIGNMENT SPILLS EVEN WHEN THE PACK BURNS. A beast
             // kills like any other death here -- the pack is annihilated -- but
             // what was consigned lies where it fell, on the ordinary hundred-
@@ -16722,9 +16752,7 @@ function nextState(state, inputs, _legacyBeacon) {
                 s.ground['g' + s.tick + '-' + qid9 + '-e' + g9] =
                   { item: w9.item, qty: w9.qty ?? 1, x: q.x, y: q.y, by: qid9, expiresAt: s.tick + 100 };
             }
-            q.inventory = q.inventory.map(() => null);
-            q.equipment = { weapon: null, head: null, body: null, offhand: null, legs: null };
-            keptQ.forEach((k, i) => { q.inventory[i] = k; });
+            comeHome(q, keptQ);
             q.action = null; q.trade = null; q.deadUntil = s.tick + DEATH_TICKS;
             // §6c-ii: THE WOUND AND THE TALLY. Every death, from any hand.
             markDeath(q);
@@ -17876,7 +17904,7 @@ function nextState(state, inputs, _legacyBeacon) {
       const free = firstFreeSlot(p.inventory);
       if (n && n.type === 'midwinter-fire' && besideFire(p, n) && k && !(p.keepsakes ?? []).includes(k)
           && standingOf(p) >= KEEPSAKE_STANDING && free !== -1) {
-        const item = KEEPSAKES[k - 1];
+        const item = keepsakeOf(k);
         p.inventory[free] = { item, qty: 1 };
         p.keepsakes = (p.keepsakes ?? []).concat([k]).sort((a, b) => a - b);
         announce(s, callName(p, pid) + ' warms their hands at the midwinter fire and goes away with a '
@@ -18434,9 +18462,7 @@ function nextState(state, inputs, _legacyBeacon) {
                 s.ground['g' + s.tick + '-' + qid9 + '-e' + g9] =
                   { item: w9.item, qty: w9.qty ?? 1, x: q.x, y: q.y, by: qid9, expiresAt: s.tick + 100 };
             }
-            q.inventory = q.inventory.map(() => null);
-            q.equipment = { weapon: null, head: null, body: null, offhand: null, legs: null };
-            keptQ.forEach((k, i) => { q.inventory[i] = k; });
+            comeHome(q, keptQ);
             q.action = null; q.trade = null;
             q.deadUntil = s.tick + DEATH_TICKS;
             // §6c-ii: THE WOUND AND THE TALLY. Every death, from any hand.
@@ -19336,7 +19362,7 @@ module.exports = {
   worldId, SIG_DOMAINS,
   countItem, canAddItem, addItem, removeItem,
   generateIdentity, signInput, verifyInputSig, givenName, callName,
-  KEEPSAKES, KEEPSAKE_SLOT, midwinterOf,   // §64
+  KEEPSAKES, KEEPSAKE_SLOT, midwinterOf, keepsakeOf,   // §64
   SIG_DEFAULT, SIG_SCHEMES, sigSchemeOf,
   // process-local memo seeding for the arrival-time verify pool (non-consensus)
   seedSigVerdict,
@@ -19365,7 +19391,7 @@ module.exports = {
     setClone(m) { _cloneOverride = m; },
     setIndexes(b) { _indexOverride = b; },
     cloneStateForTick, buildTickContext, ownPlayer, ownNode, CowLeak, _cowSettle, _cloneForTick, ownPlayer, CowLeak,
-    addIndexedNode, deleteIndexedNode,
+    addIndexedNode, deleteIndexedNode, comeHome,
     nodeExistsAt, blockingNodeAt, hasAdjacentNode, findAdjacentNode, prayerKeeps,
     adjacentNodeIdsInOrder, brewpotsOwnedBy,
     validInput,
