@@ -7520,7 +7520,7 @@ function standingOf(p) {
   return n;
 }
 // §6ao (v6): what standing a waystone asks before a citizen may attune to it.
-// Standing is the sum of true skill levels -- a newcomer is ~24, a settled
+// Standing is the sum of true skill levels -- a newcomer is 9, a settled
 // citizen a few hundred, a veteran past a thousand. The home cluster opens to
 // anyone who has found their feet; the specialist towns ask more; the garrison
 // and the two frontier stones ask a great deal, so quick passage to the deep

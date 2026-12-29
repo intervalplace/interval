@@ -8324,7 +8324,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b227'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b228'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -13159,6 +13159,10 @@ function _onState(s, worldId, local) {
     announceQueue.push({ text: a.text, skill: named })
   }
   _lastAnnounceTick = Math.max(_lastAnnounceTick, s.tick)
+  // §64: what the midwinter fire gave, said when the world has given it
+  const had9 = prevState?.players[myId]?.keepsakes ?? []
+  if (prevState?.players[myId]) for (const k of s.players[myId]?.keepsakes ?? [])
+    if (!had9.includes(k)) feed('The fire gives you this winter\'s ' + say1(KEEPSAKES_W[k - 1]) + ', to keep.')
   // exploration: standing on a survey marker claims it (instant, per spec 7b)
   const meMk = s.players[myId]
   if (meMk && !meMk.action && (s.markers ?? []).some(m => m.x === meMk.x && m.y === meMk.y) && _lastSurveyTick !== s.tick) {
@@ -24082,6 +24086,16 @@ function boardOn(g, x, y, w, h, r, line) {
   way(); g.strokeStyle = '#120c06'; g.lineWidth = line * 3; g.stroke()
   g.fillStyle = '#241b10'; g.fill(); g.strokeStyle = '#c6941e'; g.lineWidth = line; g.stroke()
 }
+// the words of a cry, in lines no wider than the room there is
+function bannerRows(g, text, room) {
+  const rows = ['']
+  for (const word of text.split(' ')) {
+    const longer = rows.at(-1) ? rows.at(-1) + ' ' + word : word
+    if (rows.at(-1) && g.measureText(longer).width > room) rows.push(word)
+    else rows[rows.length - 1] = longer
+  }
+  return rows
+}
 function drawBanner(now) {
   const g = bannerCtx
   // the overlay keeps the view's shape, so a banner on a phone's taller view
@@ -24103,17 +24117,25 @@ function drawBanner(now) {
     // The world no longer announces it -- the caps made it impossible -- so the
     // alternative could only ever fail to match. A FIRST is still grand.
     const grand = /FIRST/.test(announceShow.text)
-    const bw = grand ? 760 : 620, bh = 78, bx2 = (1120 - bw) / 2, by2 = 16
+    const ico = announceShow.skill ? skillIcon(announceShow.skill) : null
+    // A CRY IS AS LONG AS THE WORLD MAKES IT and the board is not, so it is
+    // broken into lines and the board grows down to hold them. Drawn as one
+    // line, "goes away with a red wool cap" ran off both sides of the window.
+    const bw = grand ? 760 : 620, room = bw - 48 - (ico ? 44 : 0)
+    let px9 = grand ? 30 : 24
+    g.font = "bold " + px9 + "px Verdana"
+    if (g.measureText(announceShow.text).width > room) g.font = "bold " + (px9 = grand ? 24 : 20) + "px Verdana"
+    const rows = bannerRows(g, announceShow.text, room), step = px9 + 8
+    const bh = 78 + (rows.length - 1) * step, bx2 = (1120 - bw) / 2, by2 = 16
     g.globalAlpha = a < 0.9 ? 1 : (1 - a) / 0.1
     boardOn(g, bx2, by2, bw, bh, 18, grand ? 4 : 3)
     g.fillStyle = grand ? "#ffe08a" : "#ecd9b0"
-    g.font = "bold " + (grand ? 30 : 24) + "px Verdana"; g.textAlign = "center"
-    const ico = announceShow.skill ? skillIcon(announceShow.skill) : null
+    g.textAlign = "center"
     const shift = ico ? 22 : 0                    // make room, keep it centred
-    g.fillText(announceShow.text, 560 + shift, by2 + 50)
+    rows.forEach((row, i) => g.fillText(row, 560 + shift, by2 + 50 + i * step))
     if (ico) {
-      const tw = g.measureText(announceShow.text).width
-      g.drawImage(ico, 560 + shift - tw / 2 - 44, by2 + 50 - 30, 36, 36)
+      const tw = Math.max(...rows.map((row) => g.measureText(row).width))
+      g.drawImage(ico, 560 + shift - tw / 2 - 44, by2 + bh / 2 - 19, 36, 36)
     }
     g.globalAlpha = 1
     return
