@@ -4175,7 +4175,7 @@ const PACK_FIT = {
   'heartwood-rod': [1.08, 8.2, 16.8],
   'heartwood-staff': [1.16, 11.1, 20.9],
   'hollow-bow': [1.75, 21.0, 21.0],
-  'horn-bow': [1.75, 19.5, 19.3],
+  'horn-bow': [1.3, 15.9, 15.9],
   'iron-dagger': [2.00, 13.2, 18.8],
   'iron-hatchet': [1.58, 3.4, 24.8],
   'iron-javelin': [1.44, 10.0, 22.4],
@@ -4195,7 +4195,7 @@ const PACK_FIT = {
   'quick-spear': [1.14, 10.7, 21.3],
   'quick-sword': [1.75, 9.9, 22.1],
   'rod': [1.08, 8.2, 16.8],
-  'sigil-bow': [1.75, 21.3, 21.3],
+  'sigil-bow': [1.3, 15.9, 15.9],
   'spade': [1.48, 13.3, 18.7],
   'staff': [1.16, 11.1, 20.9],
   'steel-dagger': [2.00, 13.2, 18.8],
@@ -4216,7 +4216,7 @@ function packHeld(g, item, now) {
   if (B?.stock) { g.rotate(-Math.PI / 4); crossbowShape(g, B, false) }
   else if (B) {
     g.rotate(Math.PI / 4)
-    const [a, b] = bowShape(g, B, 5, now)
+    const [a, b] = bowShape(g, B, B.horn ? 10 : 5, now)      // a horn bow bends deeper, or its string lies on the grip
     g.strokeStyle = B.string; g.lineWidth = 0.8
     g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke()
   } else if (/chain$|-flail$/.test(item)) { g.rotate(carryLean(item)); heldWeapon(g, item, 1, now) }
@@ -6086,10 +6086,10 @@ const RANGED_ITEMS = new Set([
 // themselves.
 const BOW_LOOK = {
   'wooden-bow':     { limb: '#7a5a30', string: '#d9d3c0', span: 8,   thick: 2.6 },
-  'horn-bow':       { limb: '#8a6a3c', string: '#d9d3c0', span: 8.5, thick: 3, tips: '#e6d9b8', recurve: true },
+  'horn-bow':       { limb: '#c98f3e', string: '#efe3bd', span: 10.5, thick: 3.5, horn: ['#d98f3a', '#7a3f1c', '#2e211b'], collar: '#f0c552' },
   'heartwood-bow':  { limb: '#c4973f', string: '#e2d6a8', span: 8,   thick: 2.8, grain: '#7a5230' },
   'hollow-bow':     { limb: '#d8cdb2', string: '#e8e4d0', span: 8,   thick: 2.5, spurs: 3 },
-  'sigil-bow':      { limb: '#4f4a72', string: '#d9d3c0', span: 8,   thick: 2.7, sigils: true },
+  'sigil-bow':      { limb: '#4f4a72', string: '#d9d3c0', span: 10.5, thick: 3.5, horn: ['#7a72a8', '#4f4a72', '#2a2644'], collar: '#b9c4d8', sigils: true },
   dragonbow:        { limb: '#e4dcc4', string: '#f0b060', span: 9.5, thick: 3.6, recurve: true, spines: 3, glow: true },
   crossbow:         { limb: '#a2a7ad', string: '#e0d9cc', span: 5.5, thick: 2.2, stock: 9 },
   'great-crossbow': { limb: '#4b433b', string: '#b8ab98', span: 7,   thick: 3.2, stock: 12, ember: true },
@@ -6104,11 +6104,20 @@ const BOW_LOOK = {
 function bowShape(cx, B, deep, now) {
   const half = B.span * 1.27
   const at = (s) => {
-    const a = Math.abs(s), curl = B.recurve && a > 0.72 ? (a - 0.72) / 0.28 : 0
+    const a = Math.abs(s)
+    // two horns butted at the grip: each swells forward, sweeps back to where
+    // the string pulls, and hooks forward again to its point
+    if (B.horn) {
+      const hook = Math.max(0, (a - 0.58) / 0.42)
+      return [(0.9 + deep * 0.12) * Math.sin(Math.min(1, a / 0.6) * Math.PI) - deep * 0.95 * Math.pow(a, 1.8)
+        + hook * hook * (4.4 + deep * 0.8), s * half * (1 - hook * hook * 0.1)]
+    }
+    const curl = B.recurve && a > 0.72 ? (a - 0.72) / 0.28 : 0
     return [-deep * Math.pow(a, 2.1) + curl * curl * (1.2 + deep * 0.34), s * half]
   }
-  const wide = (s) => B.thick * (0.68 - 0.36 * Math.abs(s))     // thick at the grip, thin at the tip
-  const N = 16, face = [], back = []
+  const wide = (s) => B.horn ? B.thick * (0.62 - 0.54 * Math.pow(Math.abs(s), 1.5))   // a horn runs to a point
+    : B.thick * (0.68 - 0.36 * Math.abs(s))                     // thick at the grip, thin at the tip
+  const N = B.horn ? 32 : 16, face = [], back = []
   for (let k = 0; k <= N; k++) {
     const s = k / N * 2 - 1, q = at(s), a = at(Math.max(-1, s - 0.04)), b = at(Math.min(1, s + 0.04))
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l, w = wide(s)
@@ -6126,6 +6135,19 @@ function bowShape(cx, B, deep, now) {
     cx.beginPath(); cx.arc(q[0] + 1.4, q[1], 1.7, 0, 7); inked(B.limb, 0.5)
   }
   poly9(cx, [...face, ...back]); inked(B.limb, 0.7)
+  if (B.horn) {                                                // honey at the root, black at the point, and ringed
+    const M = N / 2, rib = (k) => [face[k], back[N - k]]
+    for (let k = 0; k < N; k++) {
+      const a = Math.abs(k + 0.5 - M) / M, [p, q] = rib(k), [u, v] = rib(k + 1)
+      cx.fillStyle = B.horn[a < 0.4 ? 0 : a < 0.6 ? 1 : 2]
+      poly9(cx, [p, u, v, q])
+    }
+    cx.strokeStyle = 'rgba(30,18,8,.6)'; cx.lineWidth = 0.55
+    for (const sd of [-1, 1]) for (const k of [5, 7, 9, 11]) {
+      const [p, q] = rib(M + sd * k)
+      cx.beginPath(); cx.moveTo(p[0], p[1]); cx.lineTo(q[0], q[1]); cx.stroke()
+    }
+  }
   const along = (s0, s1, off, col, w) => {
     cx.strokeStyle = col; cx.lineWidth = w; cx.beginPath()
     for (let k = 0; k <= 6; k++) { const q = at(s0 + (s1 - s0) * k / 6); k ? cx.lineTo(q[0] + off, q[1]) : cx.moveTo(q[0] + off, q[1]) }
@@ -6149,7 +6171,9 @@ function bowShape(cx, B, deep, now) {
   rbox(-B.thick * 0.68, -2.8, B.thick * 1.36, 5.6, 0.8); inked(B.glow ? '#7a3524' : '#3f2c18', 0.5)   // the wrapped grip
   cx.fillStyle = B.glow ? '#c2603a' : '#6b5030'
   for (const y of [-1.8, 0, 1.8]) cx.fillRect(-B.thick * 0.55, y - 0.35, B.thick * 1.1, 0.6)
-  return [at(-0.97), at(0.97)]
+  if (B.collar) for (const y of [-3.7, 2.6]) { rbox(-B.thick * 0.7, y, B.thick * 1.4, 1.1, 0.4); inked(B.collar, 0.4) }
+  const tie = B.horn ? 0.76 : 0.97                              // a horn is strung where it turns, not at its point
+  return [at(-tie), at(tie)]
 }
 // ONE CROSSBOW, the same way: aimed along +x with the grip at the origin. It
 // hung from the hand as a letter T and was aimed as a small round bow with no
@@ -8417,7 +8441,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b232'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b233'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
