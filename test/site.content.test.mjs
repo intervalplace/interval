@@ -222,6 +222,9 @@ test('the README states the current interval length', () => {
 test('the README states the frame and the pack as the engine does', () => {
   assert.match(readme(), /sixty-four/)
   assert.match(readme(), /twelve empty slots/)
+  // the README said thirty for as long as the engine has said fifty
+  assert.equal(num('SWEAR_LEVEL'), 50)
+  assert.match(readme(), /sworn at level fifty/)
 })
 
 test('the lineage section names names', () => {

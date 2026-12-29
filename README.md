@@ -43,7 +43,7 @@ straight in. One soul, any vessel.
 ## What kind of world it is
 
 **Nine trades, and none of them ranks you.** A citizen is introduced by their
-**standing**: the sum of all nine, and by a **calling** sworn at level thirty
+**standing**: the sum of all nine, and by a **calling** sworn at level fifty
 in the trade it belongs to, which can never be put down. Fighting is one trade
 of nine. Sorcery is the trade of refusing combat. Mourning is the only trade
 paid in what it cost you: every other converts time into levels, and that one
