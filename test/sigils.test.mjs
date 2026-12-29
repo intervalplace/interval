@@ -81,3 +81,22 @@ for (const [weapon, w9] of Object.entries(E.WEAPONS).filter(([, x]) => x.gambit 
     assert.equal(s.tick, swung + every, 'and no sooner than the arm is back')
   })
 }
+
+test('the two mendings share one rest, whichever body was mended', () => {
+  const REST = 25
+  for (const [first, second] of [['mendp', 'mendp'], ['mendp', 'cast'], ['cast', 'mendp']]) {
+    const c = scene(wolf, 'wand'), more = { mendp: { target: c.them }, cast: { spell: 'mend' } }
+    // sworn, or the first lesson brings an unsworn caster down under the level
+    c.p.calling = 'sorcerer'; c.p.raised = 1; c.p.skills.sorcery = E.XP_TABLE[100] ?? E.XP_TABLE[99]
+    c.p.inventory[4] = { item: 'sigil', qty: 9 }
+    const t = c.run(c.s, first, more[first])
+    assert.deepEqual(sigils(t, c.me), [8])
+    const again = (at) => {
+      const u = structuredClone(t); u.tick = at
+      return sigils(c.run(u, second, more[second]), c.me)[0]
+    }
+    const from = t.players[c.me].lastMend
+    assert.equal(again(from + REST - 1), 8, first + ' then ' + second + ' too soon')
+    assert.equal(again(from + REST), 7, first + ' then ' + second + ' after the rest')
+  }
+})

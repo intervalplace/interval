@@ -30,14 +30,27 @@ const g = WG.foundGenesis('interval-expanse-v7', 'solo-538',
 const world = WG.buildWorld(g)
 const nodes = Object.entries(world.nodes ?? {})
 
-test('the island is signposted, and not thinly', () => {
+// AND NOT THICKLY EITHER. A hundred and fifty-two posts stood here and half of
+// them were within eight tiles of another, saying "the furnace" beside the
+// furnace. The bound above is as much the rule as the bound below (§7ed-iii).
+test('the island is signposted, neither thinly nor thickly', () => {
   const spoken = nodes.filter(([, n]) => typeof n.text === 'string' && n.text.length > 0)
-  assert.ok(spoken.length > 150,
-    `expected the island's writing; found ${spoken.length} nodes carrying words`)
+  const posts = nodes.filter(([, n]) => n.type === 'signpost')
+  assert.ok(posts.length > 70 && posts.length < 100, `${posts.length} signposts are standing`)
   // and it is not all one type: the landmarks and the tollgates talk too
   const kinds = new Set(spoken.map(([, n]) => n.type))
   assert.ok(kinds.has('signpost') && kinds.has('tollgate'),
     `expected signposts and tollgates to speak; got ${[...kinds].join(', ')}`)
+})
+
+test('a town has one post, and it is short', () => {
+  const posts = nodes.filter(([, n]) => n.type === 'signpost')
+  const G = WG.generatorFor(g)
+  for (const s of G.settlementsOf(g)) {
+    const own = posts.filter(([id]) => id.startsWith('plan-' + s.tag + '-') || id === 'sign-' + s.tag)
+    assert.ok(own.length <= 1, `${s.name} has ${own.length} posts`)
+    for (const [, n] of own) assert.ok(n.text.length < 30, `${s.name}'s post goes on: ${n.text}`)
+  }
 })
 
 test('every settlement names itself on a post', () => {
@@ -51,22 +64,12 @@ test('every settlement names itself on a post', () => {
   }
 })
 
-// A POST WITH NOTHING ON IT, PINNED AT NINE.
-//
-// Nine signposts are seated with no words: five that a village drawing places
-// after the hamlet's own sign has already gone up, and four at named places --
-// the Gallows Oak, Wayfarer's Cross, Beggar's Bridge and the monument. Reading
-// one says "Nothing is written on it", which is honest and is still a citizen
-// walking to a named place and being told nothing.
-//
-// It is pinned rather than fixed because the words are the world's voice and
-// not this test's to invent. What the number must not do is GROW: a new village
-// drawing that seats a wordless post would otherwise add one silently, and the
-// only symptom is a player reading a blank.
-test('no more blank posts than the nine already known', () => {
+// A POST WITH NOTHING ON IT is a citizen walking to a named place and being
+// told nothing. Nine stood here: a drawing's own post, beside a second one put
+// up to carry the words. The drawing's post carries them now.
+test('no post is blank', () => {
   const blank = nodes.filter(([, n]) => n.type === 'signpost' && !n.text).map(([id]) => id)
-  assert.ok(blank.length <= 9,
-    `${blank.length} signposts have nothing written on them:\n  ` + blank.join('\n  '))
+  assert.deepEqual(blank, [], 'these signposts have nothing written on them')
 })
 
 // §6bp-ii: A TALLY STICK IS SPLIT AND BOTH HALVES ARE KEPT.

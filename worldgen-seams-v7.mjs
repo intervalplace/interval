@@ -32,6 +32,12 @@
 // stand and the Greenhollow trees were spread again round the same centres,
 // in the same country and the same count: none side by side, now and then two
 // at a corner, each with open ground on three sides. Still one place to go.
+//
+// AND A SHOAL HAS TO TOUCH THE SHORE. A line is cast square, not across a
+// corner, and three of the four gibbet shoals and two of the four deep-fish
+// spots lay a tile out from any land, with one ironbark shut in by the sea and
+// its own stand. They are drawn in to the nearest water or ground a citizen
+// can stand beside. test/spots.test.mjs asks it of every spot on the island.
 export const SEAMS = [
   { type: 'brimstone-vent', x: 485, y: 184 },
   { type: 'brimstone-vent', x: 485, y: 186 },
@@ -61,9 +67,9 @@ export const SEAMS = [
   { type: 'gallows-oak', x: 114, y: 151 },
   { type: 'gallows-oak', x: 115, y: 150 },
   { type: 'gallows-oak', x: 115, y: 152 },
-  { type: 'gibbet-shoal', x: 28, y: 180 },
-  { type: 'gibbet-shoal', x: 29, y: 182 },
-  { type: 'gibbet-shoal', x: 29, y: 177 },
+  { type: 'gibbet-shoal', x: 29, y: 179 },
+  { type: 'gibbet-shoal', x: 29, y: 180 },
+  { type: 'gibbet-shoal', x: 30, y: 177 },
   { type: 'gibbet-shoal', x: 29, y: 178 },
   { type: 'gold-rock', x: 503, y: 77 },
   { type: 'gold-rock', x: 503, y: 79 },
@@ -90,7 +96,7 @@ export const SEAMS = [
   // the seam, the coal and the furnace are still at Cragfoot.
   { type: 'iron-rock', x: 387, y: 153 },   // apart, the way stone breaks the turf
   { type: 'iron-rock', x: 390, y: 151 },
-  { type: 'ironbark-tree', x: 427, y: 42 },
+  { type: 'ironbark-tree', x: 433, y: 43 },
   { type: 'ironbark-tree', x: 428, y: 42 },
   { type: 'ironbark-tree', x: 435, y: 41 },
   { type: 'ironbark-tree', x: 429, y: 42 },
@@ -186,8 +192,8 @@ export const SEAMS = [
   // so it goes back. The isle and its ferries stand and are sound; what the
   // isle is FOR is unfinished, and that is the next thing to do.
   { type: 'deep-fish-spot', x: 122, y: 80 },
-  { type: 'deep-fish-spot', x: 122, y: 79 },
-  { type: 'deep-fish-spot', x: 123, y: 78 },
+  { type: 'deep-fish-spot', x: 123, y: 79 },
+  { type: 'deep-fish-spot', x: 124, y: 78 },
   { type: 'deep-fish-spot', x: 125, y: 78 },
 
 ]

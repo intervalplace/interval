@@ -2867,7 +2867,7 @@ console.log('\n--- 9. the spellbook says what the engine asks ---')
   })()
   const WANT = {
     mend: { lvl: num('MEND_REQ'), every: num('MEND_EVERY') },
-    mendp: { lvl: num('MENDP_REQ'), reach: num('MENDP_RANGE') },
+    mendp: { lvl: num('MENDP_REQ'), reach: num('MENDP_RANGE'), every: num('MEND_EVERY') },
     still: { lvl: num('STILL_LEVEL'), sigils: num('STILL_SIGILS'), reach: num('STILL_RANGE') },
     seal: { reach: num('SEAL_RANGE') },
     unmake: { reach: num('UNMAKE_RANGE') },

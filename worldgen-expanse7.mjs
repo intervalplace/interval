@@ -3571,6 +3571,26 @@ const SIGN_TEXT = {
   ...VILLAGE_SIGNS,
 }
 
+// WHAT A TOWN'S OWN POST SAYS: its name, and the one word people use for it.
+// The longer lines above are the criers', who are people and can go on a bit.
+const TOWN_POSTS = {
+  anchor: 'Anchor, on Tallyholm',
+  greenhollow: 'Greenhollow, the timber town',
+  norwick: 'Norwick, the garrison',
+  hollybarrow: 'Hollybarrow, the plots',
+  cragfoot: 'Cragfoot, the seam',
+  eastmere: 'Eastmere, on the water',
+  fenmarch: 'Fenmarch, in the fens',
+  oxenford: 'Oxenford, on the ford',
+  millbrook: 'Millbrook, the market',
+  thornbury: 'Thornbury, the forge',
+  eelmarsh: 'Eelmarsh, the smoke racks',
+  oxenlea: 'Oxenlea, the mill',
+  watersmeet: 'Watersmeet, the boats',
+  kingswood: 'Woodwardstead, the lodge',
+  bleakfell: 'Bleakfell, the last roof',
+}
+
 const GROVE_OF = { oak: 'oak-tree', ironbark: 'ironbark-tree' }
 export function buildWorld(genesis) {
   // stalls are seated at the end, once every town's counters exist
@@ -7307,6 +7327,22 @@ export function buildWorld(genesis) {
     if (!stand.length) return 0
     const cx = Math.round(stand.reduce((a, n) => a + n.x, 0) / stand.length)
     const cy = Math.round(stand.reduce((a, n) => a + n.y, 0) / stand.length)
+    // a plot has to be stood beside like anything else, and a ring with the sea
+    // on one side of it can shut its own first plot in, or one of the trees
+    const shut = new Set(Object.values(w.nodes).map((q) => key(q.x, q.y)))
+    const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    const seen = new Set(), sp0 = spawnDry(g), walk = [[sp0.x, sp0.y]]
+    seen.add(key(sp0.x, sp0.y))
+    while (walk.length) {
+      const [x, y] = walk.pop()
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const k = key(x + dx, y + dy)
+        if (seen.has(k) || !inB(x + dx, y + dy) || shut.has(k) || blockedAt(g, x + dx, y + dy)) continue
+        seen.add(k); walk.push([x + dx, y + dy])
+      }
+    }
+    const besideOpen = (q) => SIDES.some(([dx, dy]) => seen.has(key(q.x + dx, q.y + dy)))
+    const kept = [...stand]
     let n = 0
     for (let r = 2; r <= 6 && n < want; r++)
       for (let dy = -r; dy <= r && n < want; dy++) for (let dx = -r; dx <= r && n < want; dx++) {
@@ -7314,6 +7350,9 @@ export function buildWorld(genesis) {
         const x = cx + dx, y = cy + dy
         if (!inB(x, y) || !free(x, y) || blockedAt(g, x, y) || isWater(g, x, y)) continue
         if (onRoad(g, x, y) || onLane(g, x, y)) continue
+        if (!seen.delete(key(x, y))) continue
+        if (![...kept, { x, y }].every(besideOpen)) { seen.add(key(x, y)); continue }
+        kept.push({ x, y })
         const id = 'grove-' + species + '-' + n
         E.addNode(w, id, 'grove-plot', x, y)
         w.nodes[id].species = species
@@ -9891,6 +9930,52 @@ export function buildWorld(genesis) {
       delete w.nodes[id]; felled++
     }
     counts.genericStonesRemoved = felled
+  }
+
+  // ---- AND THE POSTS THAT EXPLAIN WHAT YOU CAN SEE ----
+  //
+  // A hundred and fifty-two posts stood on the island and half of them were
+  // within eight tiles of another: the furnace shed had one saying it was a
+  // furnace. What a citizen can see for themselves needs no board. So a post
+  // stays if it is a town, a milestone, a boat, a bridge, a cape, a warning, a
+  // place with a story to its name, or something somebody wrote. Workshops,
+  // sheds, pens, camps and quarries say what they are by standing there.
+  //
+  // A FARM KEEPS ITS BOARD WHERE THERE IS NOTHING ELSE TO READ, twenty tiles
+  // either way. And a place has one post: the drawing's own, which was blank
+  // because a second one had been put up beside it to carry the words.
+  //
+  // Done here rather than at each seating so that no other thing on the island
+  // moves for it, and last for the reason given twice above.
+  {
+    const GOES = new RegExp('^(work-sign-|(clamp|yard|sawpit|furnace|stamp|glass|foldvault|coalcamp|quarry|drive|mon)-sign$'
+      + '|placesign-(chickenpen|shepherdhut|oldkiln|apiary)$'
+      + '|place-sign-(charcoalcamp|deepwood|fellingstead|hollychase|woodward)$)')
+    const posts = () => Object.entries(w.nodes).filter(([, n]) => n.type === 'signpost')
+    const before = posts().length
+    for (const [id] of posts()) if (GOES.test(id)) delete w.nodes[id]
+    // a town says its name and no more; the crier tells you the rest
+    const post = (id, text) => { w.nodes[id] = { ...w.nodes[id], text } }
+    for (const [tag, text] of Object.entries(TOWN_POSTS)) {
+      const own = posts().find(([id]) => id.startsWith('plan-' + tag + '-'))
+      const second = 'sign-' + tag
+      if (own) { post(own[0], text); delete w.nodes[second] }
+      else if (w.nodes[second]) post(second, text)
+    }
+    for (const [id, n] of posts()) {
+      if (n.text !== undefined || !id.startsWith('place-')) continue
+      const second = 'placesign-' + id.split('-')[1], said = w.nodes[second]?.text
+      if (said === undefined) continue
+      post(id, said); delete w.nodes[second]
+    }
+    const FARM = /^hold\d+-sign$/
+    const read = posts().filter(([id]) => !FARM.test(id)).map(([, n]) => n)
+    for (const [id, n] of posts()) {
+      if (!FARM.test(id)) continue
+      if (read.some((q) => Math.hypot(q.x - n.x, q.y - n.y) < 20)) delete w.nodes[id]
+      else read.push(n)
+    }
+    counts.postsTakenDown = before - posts().length
   }
 
   return w

@@ -11947,6 +11947,11 @@ function validInput(state, input, ctx) {
       // most anti-combat thing magic could possibly do.
       if (p.equipment?.weapon?.item !== 'wand') return false;
       if (effLevel(p.skills.sorcery) < MENDP_REQ) return false;
+      // ONE REST FOR BOTH MENDINGS. Sending one had no rate at all, so a mender
+      // with a heap of sigils gave somebody twenty every interval and no fight
+      // beside them could end. It is the same rest as mending yourself, and the
+      // same stamp: a caster mends one body, their own or another's, and waits.
+      if (state.tick - (p.lastMend ?? -MEND_EVERY) < MEND_EVERY) return false;
       if (!p.inventory.some((sl) => sl?.item === 'sigil')) return false;
       const t = state.players[input.target];
       if (!t || input.target === playerId) return false;
@@ -16145,7 +16150,8 @@ function nextState(state, inputs, _legacyBeacon) {
     } else if (inp.type === 'mendp') {
       const si = p.inventory.findIndex((sl) => sl?.item === 'sigil');
       const t = ownPlayer(s, inp.target);
-      if (si !== -1 && t && t.health > 0) {
+      if (si !== -1 && t && t.health > 0 && s.tick - (p.lastMend ?? -MEND_EVERY) >= MEND_EVERY) {
+        p.lastMend = s.tick;
         consumeItem(p.inventory, 'sigil', 1);
         t.health = Math.min(maxHealth(t), t.health + 20);
         gainXp(p, 'sorcery', XP_SPEND_SIGIL);

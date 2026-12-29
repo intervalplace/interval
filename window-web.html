@@ -8324,7 +8324,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b226'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b227'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -24794,8 +24794,9 @@ const SPELLBOOK = {
     { v: 'mend', name: 'mend', lvl: 50, sigils: 1, on: 'self', every: 25,
       says: 'your own wounds, with a wait before you can do it again' },
     { v: 'mendp', name: 'mend another', lvl: 75, sigils: 1, on: 'citizen',
-      wand: 'wand', reach: 4,
-      says: 'somebody else\u2019s wounds. A wand sends what a bare hand keeps' },
+      wand: 'wand', reach: 4, every: 25,
+      says: 'somebody else\u2019s wounds. A wand sends what a bare hand keeps, '
+        + 'and it is the one rest whichever of you was mended' },
     { v: 'still', name: 'the stilling', lvl: 85, sigils: 3, on: 'any', reach: 6,
       says: 'the fight simply stops, for them and for you' },
     { v: 'seal', name: 'the sealing', lvl: 1, sigils: 1, on: 'pile',
@@ -24948,7 +24949,7 @@ const spellCost = (sp) => (sp.sigils > 0
 // world also refuses a cast made too soon, on somebody already under it, or on
 // a citizen who may not be struck here, and every one of those was answered
 // with "You cast". Each is told to the caster now instead.
-const SPELL_LAST = { mend: 'lastMend', taking: 'lastTaking', waking: 'lastWaking' }
+const SPELL_LAST = { mend: 'lastMend', mendp: 'lastMend', taking: 'lastTaking', waking: 'lastWaking' }
 function spellRefused(sp, targetId, t, me) {
   const tick = world?.tick ?? 0, on = (until) => (until ?? 0) > tick
   if (sp.every && tick - (me[SPELL_LAST[sp.v]] ?? -sp.every) < sp.every)
@@ -26481,6 +26482,8 @@ function worldPress(e, asLeft) {
       if (!wand || !sig || !near) return []
       const nm2 = callName(p, pid)
       return [{ label: 'mend ' + nm2, act: () => {
+        const no = spellRefused(SPELLBOOK.common.find((sp) => sp.v === 'mendp'), pid, p, me)
+        if (no) { feed(no); return }
         send({ do: 'mendp', target: pid })
         feed('You send a mending to ' + nm2 + '. The sigil goes with it.')
       } }]

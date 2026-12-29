@@ -1236,6 +1236,13 @@ stilling wearing a different coat, and it is what stops the wand being
 an item nobody can use before magic 85 -- still is a late spell and
 mend is not, so a wand has a job from fifty.
 
+**The two mendings share one rest.** Twenty-five intervals after mending
+anybody, a caster may mend again, whether the body was their own or somebody
+else's. A sent mending had no rest at all: a mender with a heap of sigils gave
+back twenty an interval, more than any arm takes. And a rest of its own would
+let one caster mend themselves and a friend in turn, which is two mendings for
+one wait.
+
 It also gives this world something it has never had: a citizen whose
 whole part in a fight is keeping somebody else standing. Which is the
 most anti-combat thing magic could be asked to do.
@@ -1991,7 +1998,7 @@ hitpoints, and survival against the best weapon in the world went from
 thirty intervals to a hundred and eighty-four. A mender cannot win,
 because casting spends the arm -- but two prepared citizens could not
 resolve a fight at all, and that was the binding constraint on the top
-of this world. Twenty-five intervals between mendings.
+of this world. Twenty-five intervals between mendings, sent or kept.
 
 **A deed is done where people can see it.** An `action` is something a
 citizen is in the middle of, and has always sat in the state for every
@@ -17941,16 +17948,27 @@ said.
 ## 7ed-iii. A bare name plaque is the one sign that teaches nothing
 
 **A signpost has to carry something a traveller cannot get standing beside
-it.** A milestone gives a distance. A town sign gives what the town keeps and
-what it does not: "Eelmarsh. Four racks and no bank: what you smoke here you
-carry out yourself." A wayside gives a rule. A post reading only "Bleakfell"
+it.** A milestone gives a distance. A town's post gives its name and the one
+word people know it by: "Thornbury, the forge". A wayside gives a rule. A post reading only "Bleakfell"
 gives the one fact the window is already saying, in a strip, continuously, for
 the whole locale rather than for one tile of it.
 
 Counted on the founded island: 66 posts that said something, 120 that were a
-name. Twenty of those were locale posts and they are gone. The rest stay,
-because a holding's name, a work's name and a cape's name are not served
-anywhere and a post is the only place they exist.
+name. Twenty of those were locale posts and they went first.
+
+**Then the boards that explained what was already in view.** A hundred and
+fifty-two posts were still standing and half of them were within eight tiles of
+another. The furnace shed had a board saying it was a furnace. A post stays if
+it is a town, a milestone, a boat, a bridge, a cape, a warning, a place with a
+story to its name, or something somebody wrote. Workshops, sheds, pens, camps
+and quarries have none. A farm keeps its board only where there is nothing else
+to read within twenty tiles. Eighty-seven are left.
+
+**And a place has one post.** The drawings of five villages and three waysides
+each place a post of their own, and a second had been put up beside it to carry
+the words, so one of the two was always blank. The drawing's own post carries
+them now, and no post on the island is blank. What a town has to say beyond its
+name is said by its crier.
 
 **The order matters.** The posts could only go once `/api/ground` served the
 locales and the window named the one you stand in (§7ec-ii). Before that the
