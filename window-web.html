@@ -13,8 +13,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Interval</title>
 <link rel="icon" type="image/svg+xml" href="/site/tally.svg">
-<meta name="description" content="A shared island with no company behind it. Play in your browser.">
-<meta property="og:title" content="Interval"><meta property="og:description" content="A shared island with no company behind it. Play in your browser.">
+<meta name="description" content="A shared island with nobody in the middle. Play in your browser.">
+<meta property="og:title" content="Interval"><meta property="og:description" content="A shared island with nobody in the middle. Play in your browser.">
 <meta property="og:image" content="https://interval.place/site/scene.jpg"><meta name="twitter:card" content="summary_large_image">
 <style>
   /* §7f: THE COLON WAS ON THE OTHER SIDE OF THE TAG.
@@ -102,6 +102,21 @@
   /* 2x the 10px grid: crisp, and exactly the height of the level number */
   .skico { width: 20px; height: 20px; vertical-align: -5px; margin-right: 5px;
     shape-rendering: crispEdges; }
+  #gambitbtn { position: absolute; right: 14px; bottom: 14px; z-index: 5; display: flex;
+    align-items: center; gap: 10px; min-height: 56px; padding: 7px 16px 7px 9px; cursor: pointer;
+    font: inherit; text-align: left; color: var(--parch); background: var(--board);
+    border: 2px solid var(--gold-hi); border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
+  #gambitbtn[hidden] { display: none; }
+  #gambitbtn .gi { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 7px; background: var(--cell); }
+  #gambitbtn .gi svg, #gambitbtn .gi img { width: 32px; height: 32px; margin: 0; }
+  #gambitbtn b { display: block; font-size: 17px; line-height: 1.15; color: var(--gold-hi); }
+  #gambitbtn small { display: block; font-size: 11.5px; line-height: 1.25; }
+  #gambitbtn:hover { background: var(--cell); }
+  #gambitbtn.resting { border-color: var(--edge); }
+  #gambitbtn.resting b { color: var(--dim); }
+  #gambitbtn.armed { background: var(--gold-hi); color: var(--ink); box-shadow: 0 0 0 3px rgba(226,182,62,.35), 0 0 22px rgba(226,182,62,.6); }
+  #gambitbtn.armed b { color: var(--ink); }
+  @media (max-width: 900px) { #gambitbtn { right: 8px; bottom: 8px; min-height: 48px; padding: 4px 12px 4px 6px; } }
   @media (max-width: 640px) { .skico { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; } }
   #topnav .ndiv { width: 1px; align-self: stretch; min-height: 15px;
     background: var(--stone-dk); margin: 0 2px; }
@@ -598,7 +613,10 @@ body.sandbox:not(.at-door) #tabbody:not([hidden]) { height: 62vh; }
 </nav>
 <div id="frame">
   <div id="strip" hidden></div>
-  <div id="view" style="position:relative"><canvas id="world" width="560" height="400"></canvas></div>
+  <div id="view" style="position:relative"><canvas id="world" width="560" height="400"></canvas>
+    <!-- on the glass and not in the panel: it is pressed in the middle of a
+         fight, by somebody looking at the fight -->
+    <button id="gambitbtn" type="button" hidden></button></div>
   <div id="panel" class="stone">
     <h2 id="whoami">connecting…</h2>
     <div id="hpbar"><div id="hpfill"></div><div id="hptext"></div></div>
@@ -610,9 +628,6 @@ body.sandbox:not(.at-door) #tabbody:not([hidden]) { height: 62vh; }
        `#equip` stays in the markup, hidden, because the sheathe tap and a
        good deal of panel code still write to it; it simply is not shown. -->
   <div id="equip" style="display:none"></div>
-    <div id="gambitbtn" style="display:none;font-size:11px;padding:4px 6px;margin-top:2px;
-      background:var(--stone-dk);border:1px solid var(--edge,#4a2e18);cursor:pointer;
-      color:var(--gold);letter-spacing:1px"></div>
 
     <div id="bookbtn" style="display:none;font-size:11px;padding:4px 6px;margin-top:2px;
       background:var(--stone-dk);border:1px solid var(--stone-lt);cursor:pointer;
@@ -7577,6 +7592,7 @@ function startMusicHere() {
 function setMusic(on) {
   musicOn = on
   localStorage.setItem('interval-music', on ? 'on' : 'off')
+  audioKind()
   if (on) startMusicHere(); else stopMusic()
   const b = document.getElementById('musicbtn')
   if (b) { b.textContent = on ? 'music: on' : 'music: off'; b.dataset.on = on ? '1' : '0' }
@@ -7593,9 +7609,23 @@ function setMusic(on) {
 // gesture is refused harmlessly rather than throwing.
 function wakeAudio() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)() } catch {} }
-  if (AC && AC.state === 'suspended') { try { AC.resume() } catch {} }
+  // Anything but running, not only 'suspended': a phone call or a screen lock
+  // leaves a Safari context 'interrupted', and that one was never woken.
+  if (AC && AC.state !== 'running') { try { AC.resume()?.catch?.(() => {}) } catch {} }
+  audioKind()
   loadSamples()
 }
+// A PHONE'S SILENT SWITCH STOPS WEB AUDIO AND NOT AN <audio>, so with it on the
+// theme played and every blow was silent. Both are heard or neither is: with
+// the music on, this page says it is playing something, and with it off the
+// switch is obeyed and whatever else the phone is playing goes on.
+function audioKind() {
+  try { if (navigator.audioSession) navigator.audioSession.type = musicOn && soundOn ? 'playback' : 'ambient' } catch {}
+}
+// and it is woken by a touch or by coming back, not only by something sent
+const rewake = () => { if (AC && AC.state !== 'running' && !document.hidden) wakeAudio() }
+for (const ev of ['pointerdown', 'touchend', 'keydown', 'pageshow']) window.addEventListener(ev, rewake, { passive: true })
+document.addEventListener('visibilitychange', rewake)
 // HOW LOUD WHATEVER IS PLAYED NOW IS. Somebody else's spell is heard from where
 // they stand, so everything one sound is built of is turned down together.
 let _loud = 1
@@ -7682,6 +7712,8 @@ const SAMPLE_SETS = {
   stepgrass: 4, stepwood: 3, stepstone: 3,
   bear: 2, wolf: 3, troll: 3, roar: 3, bug: 4, undead: 4, boar: 3,
   pain: 6, death: 3, fire: 1,
+  bow: 3, string: 2, arrow: 3, air: 3, airq: 3, gun: 3, flame: 2, fireball: 1, ring: 2, bell: 1, rock: 2,
+  sheep: 2, goat: 2, crow: 2, hiss: 2, goblin: 2, splash: 2, bite: 3, gulp: 1, dig: 2,
   'bed-birds': 1, 'bed-river': 1, 'bed-wind': 1,
 }
 const _sbuf = {}
@@ -7706,7 +7738,10 @@ function sample(set, vol = 0.5, o = {}) {
   src.buffer = list[(Math.random() * list.length) | 0]
   src.playbackRate.value = (o.rate ?? 1) * (0.94 + Math.random() * 0.12)
   const g = AC.createGain(); g.gain.value = vol * _loud
-  src.connect(g); g.connect(AC.destination)
+  // `low`: heard through distance or a wall, with the top taken off it
+  if (o.low) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.low; src.connect(f); f.connect(g) }
+  else src.connect(g)
+  g.connect(AC.destination)
   src.start(AC.currentTime + (o.at ?? 0))
   return true
 }
@@ -7714,11 +7749,11 @@ function sample(set, vol = 0.5, o = {}) {
 const SFX = {
   logs:   () => { if (sample('chop', 0.55)) return; thud(0.08, 0.16); tone(190, 0.09, { type: 'square', vol: 0.045, glide: 120 }) },
   ore:    () => { if (sample('mine', 0.5)) return; thud(0.06, 0.13, 0, true); tone(900, 0.06, { type: 'square', vol: 0.035, glide: 500 }) },
-  'raw-fish': () => { tone(300, 0.16, { type: 'sine', vol: 0.07, glide: 90 }); thud(0.12, 0.05, 0.02, true) },
+  'raw-fish': () => { if (sample('splash', 0.4)) return; tone(300, 0.16, { type: 'sine', vol: 0.07, glide: 90 }); thud(0.12, 0.05, 0.02, true) },
   'cooked-fish': () => { tone(520, 0.1, { vol: 0.05 }); tone(660, 0.12, { vol: 0.05, at: 0.09 }) },
   'charred-fish': () => { thud(0.3, 0.06, 0, true); tone(140, 0.25, { type: 'sawtooth', vol: 0.02, glide: 60 }) },
   bones:  () => { tone(240, 0.05, { type: 'square', vol: 0.05 }); tone(180, 0.05, { type: 'square', vol: 0.05, at: 0.07 }) },
-  eat:    () => tone(160, 0.14, { type: 'sine', vol: 0.08, glide: 70 }),
+  eat:    () => { if (!sample('bite', 0.5)) tone(160, 0.14, { type: 'sine', vol: 0.08, glide: 70 }) },
   // the blow, and now and then the breath it knocks out of you
   hit:    () => { if (sample('punchh', 0.5)) { if (Math.random() < 0.45) sample('pain', 0.32, { at: 0.04 }); return }
     thud(0.1, 0.18); tone(110, 0.12, { type: 'sawtooth', vol: 0.04, glide: 55 }) },
@@ -7768,6 +7803,14 @@ const weaponMetal = (it) => !it ? ''
   : /^heartwood-|^sigil-|^dragonbow$/.test(it) ? 'fine'
   : ''
 
+// A BOW LET GO: the snap of it recorded, and under that the string itself,
+// which is what tells a horn bow from a stick. False if neither has loaded.
+const shotLeaves = (m = '', at = 0, rate = 1, vol = 1) => {
+  if (!sample('bow', 0.6 * vol, { at, rate })) return false
+  sample('string', 0.4 * vol, { at, rate: rate * (m === 'fine' ? 0.85 : 1.15) })
+  sample('airq', 0.35 * vol, { at: at + 0.05, rate: 1.5 })
+  return true
+}
 // the voice of an ordinary blow. A gambit has its own (see GAMBIT_VOICE).
 function strikeSound(item) {
   const v = weaponVoice(item), m = weaponMetal(item)
@@ -7777,7 +7820,10 @@ function strikeSound(item) {
   const LAND = { mell: ['woodh', 0.6], spear: ['soft', 0.55], chain: ['heavy', 0.5], staff: ['wood', 0.5],
     tool: ['wood', 0.45], bare: ['punch', 0.5], bow: ['soft', 0.45], torch: ['soft', 0.45],
     blade: [m === 'great' ? 'heavy' : m === 'quick' ? 'light' : 'blade', 0.45] }
-  // the gun and the siphon have no landing recorded, and are not a blade
+  // a shot is heard twice, leaving and arriving; a gun is all report
+  if (v === 'bow' && shotLeaves(m)) { sample('arrow', 0.6, { at: 0.17 }); sample('soft', 0.3, { at: 0.18 }); return }
+  if (v === 'gonne' && sample('gun', 0.8, { rate: 0.85 })) { sample('gun', 0.6, { rate: 0.5, low: 500 }); thud(0.2, 0.2); return }
+  if (v === 'siphon' && sample('flame', 0.8)) { sample('fire', 0.25, { at: 0.1 }); return }
   const land = LAND[v]
   if (land && sample(land[0], land[1] * big, { at: v === 'bow' ? 0.16 : v === 'chain' ? 0.1 : 0.01 })) {
     if (v === 'blade' || v === 'spear') noise(0.05, 0.035, { hz: 2400, to: 1100, q: 1.6 })   // the edge
@@ -7785,7 +7831,6 @@ function strikeSound(item) {
     if (v === 'mell') sample('punchh', 0.35, { at: 0.01 })
     if (v === 'blade' && m === 'great') { sample('blade', 0.5, { at: 0.01, rate: 0.8 }); sample('punchh', 0.3, { at: 0.02 }); thud(0.15, 0.2, 0.01) }
     if (v === 'chain') noise(0.14, 0.04, { hz: 500, to: 1400, q: 0.9, swell: 1 })
-    if (v === 'bow') { tone(240, 0.05, { type: 'square', vol: 0.04, glide: 90 }); noise(0.05, 0.035, { hz: 2600, to: 1200, q: 1.2, at: 0.01 }) }
   } else switch (v) {
     case 'mell':
       thud(0.16 * big, 0.2 * big)
@@ -7846,7 +7891,7 @@ function strikeSound(item) {
   }
   // QUICKMETAL RINGS AFTER. The one sound in the world that says you are
   // being hit by the best thing there is.
-  if (m === 'quick') tone(2600, 0.26, { type: 'sine', vol: 0.028, glide: 3400, at: 0.04 })
+  if (m === 'quick' && !sample('ring', 0.13, { at: 0.03, rate: 0.9 })) tone(2600, 0.26, { type: 'sine', vol: 0.028, glide: 3400, at: 0.04 })
   if (m === 'great') tone(48, 0.34, { type: 'sine', vol: 0.05, glide: 30, at: 0.04 })
 }
 
@@ -7855,8 +7900,9 @@ function strikeSound(item) {
 function missSound(item) {
   const v = weaponVoice(item), m = weaponMetal(item)
   if (v === 'gonne' || v === 'siphon') return strikeSound(item)
-  if (v === 'bow') { tone(240, 0.05, { type: 'square', vol: 0.045, glide: 90 }); noise(0.18, 0.04, { hz: 2600, to: 900, q: 1.1, at: 0.02 }); return }
+  if (v === 'bow') { if (shotLeaves(m)) return; tone(240, 0.05, { type: 'square', vol: 0.045, glide: 90 }); noise(0.18, 0.04, { hz: 2600, to: 900, q: 1.1, at: 0.02 }); return }
   const low = m === 'great' || v === 'mell'
+  if (sample(low ? 'air' : 'airq', low ? 0.7 : 0.5) && v !== 'chain') return
   noise(low ? 0.24 : 0.15, low ? 0.11 : 0.075, { hz: low ? 380 : v === 'bare' ? 600 : 900, to: low ? 1100 : 2300, q: 0.9, swell: 1 })
   if (v === 'chain') for (let i = 0; i < 4; i++) tone(1400 + i * 230, 0.025, { type: 'square', vol: 0.018, at: 0.03 + i * 0.03 })
 }
@@ -7867,7 +7913,47 @@ function missSound(item) {
 // the world makes, on the clock GAMBIT_POSE and GAMBIT_LOOK are drawn by:
 // seconds from the start of the interval, landing on BLOW_LANDS. `strikeSound`
 // stays quiet for a gambit, or it would be heard twice.
+//
+// They were made of drawn tones, and sounded it: the horn bow was three notes of
+// a chord. They are laid out of recordings now, and the drawn ones stand in
+// only until the recordings have loaded.
 const GAMBIT_VOICE = {
+  // four quick cuts, each a little higher than the last
+  'quick-dagger': () => { if (!_sbuf.ring) return GAMBIT_DRAWN['quick-dagger']()
+    for (let k = 0; k < 4; k++) { const at = 0.115 * (k + 1)
+      sample('airq', 0.5, { at: at - 0.06, rate: 1.2 + k * 0.1 }); sample('knife', 0.5, { at, rate: 1.05 + k * 0.1 })
+      sample('ring', k === 3 ? 0.32 : 0.14, { at, rate: 0.8 + k * 0.13 }) } },
+  // the mell going round, and a bell struck twice
+  'quick-mell': () => { if (!_sbuf.bell || !_sbuf.ring) return GAMBIT_DRAWN['quick-mell']()
+    for (const at of [0.1, 0.24, 0.36]) sample('air', 0.6, { at, rate: 0.8 + at })
+    sample('heavy', 0.6, { at: 0.46 }); sample('punchh', 0.45, { at: 0.46 })
+    sample('bell', 0.45, { at: 0.46, rate: 2.1 }); sample('ring', 0.3, { at: 0.46, rate: 0.5 }); sample('ring', 0.24, { at: 0.56, rate: 0.55 }) },
+  // the ground breaking, and the pieces of it coming down
+  'great-mell': () => { if (!_sbuf.rock) return GAMBIT_DRAWN['great-mell']()
+    sample('air', 0.8, { at: 0.3, rate: 0.6 }); sample('woodh', 0.8, { at: 0.46, rate: 0.65 })
+    sample('rock', 0.95, { at: 0.46, rate: 0.75 }); thud(0.45, 0.4, 0.46)
+    sample('rock', 0.35, { at: 0.72, rate: 1.1 }); sample('rock', 0.2, { at: 0.98, rate: 1.3 }) },
+  // one long roar, and it goes on burning
+  'fire-siphon': () => { if (!_sbuf.flame) return GAMBIT_DRAWN['fire-siphon']()
+    sample('flame', 0.9, { rate: 0.85 }); sample('flame', 0.8, { at: 0.3, rate: 0.7 }); sample('fireball', 0.45, { at: 0.12, rate: 0.8 })
+    sample('fire', 0.6, { at: 0.5 }) },
+  // three shafts away before the first has landed, and the horn left humming
+  'horn-bow': () => { if (!_sbuf.bow || !_sbuf.string) return GAMBIT_DRAWN['horn-bow']()
+    for (let k = 0; k < 3; k++) { const at = 0.1 + k * 0.12
+      shotLeaves('fine', at, [1, 1.1, 0.92][k], 0.95)
+      sample('arrow', k === 2 ? 0.8 : 0.6, { at: at + 0.12 }); sample('soft', k === 2 ? 0.5 : 0.3, { at: at + 0.13 }) }
+    sample('string', 0.35, { at: 0.35, rate: 0.5 }) },
+  // the match, the report, and the hills giving it back twice
+  'handgonne': () => { if (!_sbuf.gun) return GAMBIT_DRAWN.handgonne()
+    noise(0.34, 0.05, { hz: 5200, to: 6800, q: 1, swell: 1 })
+    sample('gun', 0.75, { at: 0.36, rate: 0.75 }); sample('gun', 0.65, { at: 0.36, rate: 0.45, low: 700 }); thud(0.35, 0.4, 0.36)
+    sample('gun', 0.3, { at: 0.78, rate: 0.6, low: 900 }); sample('gun', 0.15, { at: 1.14, rate: 0.5, low: 600 }) },
+  // something draws breath, and then it is let go
+  'dragonbow': () => { if (!_sbuf.fireball || !_sbuf.string) return GAMBIT_DRAWN.dragonbow()
+    sample('roar', 0.4, { rate: 0.62 }); shotLeaves('fine', 0.33, 0.7, 1.2)
+    sample('fireball', 0.85, { at: 0.35, rate: 0.9 }); sample('punchh', 0.5, { at: 0.46, rate: 0.8 }); sample('fire', 0.5, { at: 0.48 }) },
+}
+const GAMBIT_DRAWN = {
   // four quick notes going up, a point behind each
   'quick-dagger': () => { for (let k = 0; k < 4; k++) { const at = 0.115 * (k + 1)
       noise(0.07, 0.07, { hz: 3400, to: 1500, q: 1.4, at: at - 0.05 })
@@ -7933,13 +8019,16 @@ const CREATURE_VOICE = {
   dummy:   () => { thud(0.1, 0.12); tone(200, 0.1, { type: 'square', vol: 0.03, glide: 140 }) },
 }
 // RECORDED WHERE A RECORDING IS THE BEAST: real bear growls, and creature
-// voices for the wolf, the troll, the dragon, the spiders and the dead. The
-// rest keep their drawn voices: nothing recorded here is a sheep, a goat, a
-// crow, a crab or a goblin, and a wrong animal is worse than a drawn one.
+// voices for the wolf, the troll, the dragon, the spiders and the dead, and a
+// sheep, a goat, a crow, a snake and a goblin that are those. The rest keep
+// their drawn voices: nothing recorded here is a crab or a siren, and a wrong
+// animal is worse than a drawn one.
 const VOICE_SAMPLE = {
   bear: ['bear', 0.55], wolf: ['wolf', 0.5], troll: ['troll', 0.55, 0.85],
   dragon: ['roar', 0.65, 0.7], 'gibbet-king': ['roar', 0.5, 0.85],
   'great-spider': ['bug', 0.45], boar: ['boar', 0.5, 0.9],
+  sheep: ['sheep', 0.35], 'mountain-goat': ['goat', 0.35], 'carrion-crow': ['crow', 0.35],
+  'fen-adder': ['hiss', 0.4], goblin: ['goblin', 0.45, 1.1], 'scree-imp': ['goblin', 0.4, 1.45],
   risen: ['undead', 0.45], 'gibbet-dead': ['undead', 0.45, 0.9], 'barrow-wight': ['undead', 0.45, 0.75],
 }
 const creatureVoice = (type) => {
@@ -7979,16 +8068,16 @@ const chip = () => { for (const at of [0.05, 0.4, 0.75]) { tone(1900, 0.03, { ty
 // one long note, blown: it swells, holds and falls away
 const hornCall = () => { tone(147, 1.5, { type: 'sawtooth', vol: 0.05, glide: 165 })
     tone(294, 1.4, { type: 'triangle', vol: 0.05, glide: 330, at: 0.04 }) }
-const spade = () => { noise(0.16, 0.09, { hz: 700, to: 300, q: 0.8 }); thud(0.1, 0.08, 0.1) }
+const spade = () => { if (sample('dig', 0.5)) return; noise(0.16, 0.09, { hz: 700, to: 300, q: 0.8 }); thud(0.1, 0.08, 0.1) }
 const cloth = () => { if (!sample('cloth', 0.4)) noise(0.13, 0.05, { hz: 1800, to: 900, q: 0.9 }) }
 const coins = () => { if (sample('coins', 0.45)) return; for (let i = 0; i < 3; i++)
     tone(1800 + Math.random() * 900, 0.04, { type: 'square', vol: 0.03, at: i * 0.045 }) }
 const steelOn = () => { if (sample('draw', 0.4)) return; noise(0.07, 0.04, { hz: 2600, to: 1300, q: 1.5 })
     tone(1100, 0.07, { type: 'square', vol: 0.035, glide: 600, at: 0.02 }) }
-const water = () => noise(0.5, 0.07, { hz: 800, to: 350, q: 0.5, swell: 1 })
+const water = () => { if (!sample('splash', 0.45)) noise(0.5, 0.07, { hz: 800, to: 350, q: 0.5, swell: 1 }) }
 const sizzle = () => { sample('pot', 0.3); noise(0.6, 0.06, { hz: 2400, to: 1200, q: 0.5, swell: 1 })
     for (let i = 0; i < 6; i++) noise(0.04, 0.02, { hz: 3000 + Math.random() * 1500, q: 2, at: 0.1 + i * 0.07 }) }
-const gulp = () => { tone(190, 0.1, { type: 'sine', vol: 0.06, glide: 120 })
+const gulp = () => { if (sample('gulp', 0.5)) return; tone(190, 0.1, { type: 'sine', vol: 0.06, glide: 120 })
     tone(150, 0.12, { type: 'sine', vol: 0.05, glide: 95, at: 0.12 }) }
 const resonant = () => { tone(330, 0.5, { type: 'sine', vol: 0.05, glide: 495 })
     tone(495, 0.6, { type: 'sine', vol: 0.03, at: 0.1 })
@@ -7997,7 +8086,8 @@ const soft = () => tone(640, 0.07, { type: 'sine', vol: 0.03, glide: 820 })
 const pageTurn = () => { if (!sample('book', 0.45)) noise(0.14, 0.04, { hz: 2200, to: 1100, q: 0.8 }) }
 const fireCatch = () => { if (sample('fire', 0.4)) return; noise(0.45, 0.07, { hz: 500, to: 1400, q: 0.6, swell: 1 })
     for (let i = 0; i < 5; i++) noise(0.04, 0.025, { hz: 2400 + Math.random() * 1400, q: 2, at: 0.1 + i * 0.07 }) }
-const bellRope = () => { tone(262, 1.4, { type: 'sine', vol: 0.07 })      // the bell itself
+const bellRope = () => { if (sample('bell', 0.9)) { noise(0.2, 0.04, { hz: 900, to: 400, q: 0.7 }); return }
+    tone(262, 1.4, { type: 'sine', vol: 0.07 })      // the bell itself
     tone(392, 1.2, { type: 'sine', vol: 0.035, at: 0.02 })                // its fifth
     tone(523, 1.0, { type: 'sine', vol: 0.02, at: 0.04 })
     noise(0.2, 0.04, { hz: 900, to: 400, q: 0.7 }) }                      // and the rope
@@ -8196,7 +8286,7 @@ const AMBIENCE = {
     day: [() => { // a skylark: a long scribble of notes, which is the sound of open chalk
             for (let i = 0; i < 14; i++)
               tone(3200 + Math.random() * 1400, 0.025, { type: 'sine', vol: 0.009, at: i * 0.055 }) },
-          () => tone(430, 0.22, { type: 'sawtooth', vol: 0.022, glide: 360 })],   // a sheep, far off
+          () => { if (!sample('sheep', 0.09, { low: 1800 })) tone(430, 0.22, { type: 'sawtooth', vol: 0.022, glide: 360 }) }],   // a sheep, far off
     night: [() => { for (let i = 0; i < 3; i++) tone(4000, 0.03, { type: 'sine', vol: 0.007, at: i * 0.08 }) }],
   },
   fens: {
@@ -8213,7 +8303,8 @@ const AMBIENCE = {
     night: [() => noise(1.8, 0.035, { hz: 380, to: 220, q: 0.4, swell: 1 })],
   },
   crags: {
-    day: [() => { tone(900, 0.1, { type: 'sawtooth', vol: 0.03, glide: 520 })     // a raven
+    day: [() => { if (sample('crow', 0.1, { rate: 0.8, low: 2600 })) return         // a raven
+                  tone(900, 0.1, { type: 'sawtooth', vol: 0.03, glide: 520 })
                   tone(840, 0.11, { type: 'sawtooth', vol: 0.025, glide: 470, at: 0.19 }) },
           () => { for (let i = 0; i < 5; i++)                                     // scree, settling
                     noise(0.05, 0.03, { hz: 1400 + Math.random() * 1200, q: 2, at: i * 0.07 }) }],
@@ -8324,7 +8415,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b230'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b231'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9943,6 +10034,7 @@ function healthBar(mx, my, w, id, hp, max, now) {
 }
 const mobStruck = {}  // §7ej: mobId -> ms of the last blow it LANDED
 const mobSwung = {}   // mobId -> ms of the interval it last SWUNG in, landed or not
+const mobReached = {} // and how far off whoever it swung at stood, which is what makes it a breath
 // WHERE A BEAST'S ARM IS: nought at the guard, back below it on the wind-up, one
 // when the blow arrives. A weapon that swung on the clock the whole time the
 // fight lasted said nothing about when it was being used, and the beast swings
@@ -10129,20 +10221,16 @@ const GAMBIT_REC = {
   "handgonne": {"rec": 3, "every": 4},
   "dragonbow": {"rec": 4, "every": 2}
 }
-const gambitRests = (item) => {
-  const r = GAMBIT_REC[item]; if (!r) return null
-  return (GAMBIT_OF[item] === 'now' ? Math.max(1, r.rec - 1) : Math.max(1, r.rec - r.every)) + r.every
-}
 // The five shapes the engine has, each said in its own words rather than the
 // engine's. `haymaker` was never one of them, and `whole` and `report` were
 // missing, so the two mells and the handgonne were described as something
 // they are not.
 const GAMBIT_SAYS = {
-  flurry: 'several blows land in one go',
-  whole: 'one blow at its hardest, and it waits for the arm',
-  now: 'cuts in the moment your arm is spent, and pays for it after',
-  far: 'the blow grows with the distance it crossed',
-  report: 'one shot, with everything in it',
+  flurry: 'several blows at once',
+  whole: 'one blow at full strength',
+  now: 'strike again at once',
+  far: 'hits harder from further off',
+  report: 'one shot with everything in it',
 }
 // ARMED, not fired. A gambit is a decision, so it is taken in two steps:
 // arm it, then choose who. That also means one control works for a mouse and
@@ -10933,7 +11021,7 @@ addEventListener('unhandledrejection', (e) => {
   sayErr(String(e.reason?.message ?? e.reason ?? 'rejection'))
 })
 let xpDrops = []      // { amt, x, y, at }: floating +xp for gathering/cooking
-let arrowShots = []   // { x0, y0, x1, y1, at, fire, what }: what is in flight
+let arrowShots = []   // { x0, y0, x1, y1, at, life, fire, what }: what is in flight
 // what a shot IS, from the weapon that loosed it: every marksmanship hit was
 // drawn as an arrow, so a thrown javelin flew as an arrow and a gonne's ball
 // as one too
@@ -10946,15 +11034,14 @@ const shotKind = (p) => {
 // like an ordinary one: the tracer was pushed with four numbers and a time,
 // and the one thing it did not carry was the thing in the quiver.
 //
-// `ammoForItem` is the window's copy of the engine's rule about what a weapon
-// draws from, and it already answers this: a bow draws `arrows` unless it is
-// one of the self-loading kinds. So the question is only whether the pack
-// holds fire arrows and nothing ordinary -- a citizen with both loses the
-// choice to the engine, which spends the plain ones first.
+// Asked the way `ammoForItem` asks it in the engine: what the archer nocked, if
+// any of it is left, then plain arrows, then fire. This left out the choice, so
+// a citizen with both in the pack, which is nearly every archer, chose the fire
+// arrows and watched plain ones fly.
 const nockedIsFire = (p) => {
   try {
-    const inv = p?.inventory ?? []
-    const has = (w) => inv.some((sl) => sl && sl.item === w && (sl.qty ?? 1) > 0)
+    const has = (w) => (p?.inventory ?? []).some((sl) => sl && sl.item === w && (sl.qty ?? 1) > 0)
+    if (p?.nocked && has(p.nocked)) return p.nocked === 'fire-arrows'
     return has('fire-arrows') && !has('arrows')
   } catch { return false }
 }
@@ -11202,7 +11289,7 @@ const GAMBIT_LOOK = {
       if (q <= 1.5) {
         const tail = Math.max(0, q - 0.75), pts = []
         for (let j = 0; j <= 8; j++) pts.push(spot(Math.min(1, tail + (Math.min(1, q) - tail) * j / 8)))
-        lineOf(pts, 'rgba(255,186,70,.45)', 6); lineOf(pts, 'rgba(255,240,196,.95)', 2)
+        lineOf(pts, e.fire ? 'rgba(255,104,24,.6)' : 'rgba(255,186,70,.45)', e.fire ? 9 : 6); lineOf(pts, e.fire ? 'rgba(255,214,110,.95)' : 'rgba(255,240,196,.95)', e.fire ? 3 : 2)
       }
       const [x, y] = spot(Math.min(1, q)), [bx, by] = spot(Math.min(1, q) - 0.04), a = Math.atan2(y - by, x - bx)
       const f = q <= 1 ? 1 : 1 - seg01(t, 0.95, 1.3), ox = q <= 1 ? 0 : [-5, 5, 0][k], oy = q <= 1 ? 0 : [-6, 1, 7][k]
@@ -11211,6 +11298,11 @@ const GAMBIT_LOOK = {
         lineOf([[-15, 0], [0, 0]], '#5e3b1c', 2.2); 
         cx.fillStyle = '#f0e6c8'; poly9(cx, [[-16, -3.4], [-9, 0], [-16, 3.4], [-13, 0]])
         cx.fillStyle = '#f7f2e2'; poly9(cx, [[-1, -2.8], [6, 0], [-1, 2.8]]); cx.restore()
+        if (e.fire) {      // fire arrows, and they go on burning where they stand
+          const hh = (q <= 1 ? 15 : 24) * f * (0.85 + Math.sin(t * 23 + k * 2) * 0.15)
+          cx.save(); cx.globalAlpha = f; orb(x + ox, y + oy, 20, '255,130,36', 0.5)
+          flameAt(x + ox, y + oy + 4, hh, 5.5, 'rgba(236,96,26,.92)'); flameAt(x + ox, y + oy + 4, hh * 0.58, 3, 'rgba(255,226,120,.97)'); cx.restore()
+        }
       }
       const h = (t - at - 0.12) / 0.3
       if (h > 0 && h < 1) for (let j = 0; j < 6; j++) { const b = j * 1.047 + k
@@ -11429,12 +11521,12 @@ const nearness = (x, y) => {
   const m = world?.players?.[myId]; if (!m) return 0
   return Math.pow(Math.max(0, 1 - Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) / 15), 1.4)
 }
-function gambitSeen(pid, p, tgt, at = performance.now()) {
+function gambitSeen(pid, p, tgt, at = performance.now(), was = p) {
   const item = p.equipment?.weapon?.item; if (!GAMBIT_LOOK[item]) return
   const F = tgt && tgt.x !== p.x ? Math.sign(tgt.x - p.x) : Math.sign(facing[pid] ?? 1) || 1
   facing[pid] = F
   _gambitAt[pid] = at
-  bigActs.push({ look: item, gambit: true, x: p.x, y: p.y, tx: tgt ? tgt.x : p.x + F, ty: tgt ? tgt.y : p.y, F, at, self: pid === myId })
+  bigActs.push({ look: item, gambit: true, x: p.x, y: p.y, tx: tgt ? tgt.x : p.x + F, ty: tgt ? tgt.y : p.y, F, at, self: pid === myId, fire: shotKind(p) === 'arrow' && nockedIsFire(was) })
   const mine = pid === myId || p.action?.targetId === myId
   heard(mine ? 1 : 0.7 * nearness(p.x, p.y), GAMBIT_VOICE[item])
   // being the one it is done to is the louder half
@@ -13017,7 +13109,7 @@ function _onState(s, worldId, local) {
       // and the beast with it, so the interval before still knows.
       const act2 = inAFight(p2.action) ? p2.action : o2?.action
       gambitSeen(pid2, p2, !act2 ? null
-        : act2.mobId ? s.mobs[act2.mobId] ?? prev.mobs?.[act2.mobId] : s.players[act2.targetId], began)
+        : act2.mobId ? s.mobs[act2.mobId] ?? prev.mobs?.[act2.mobId] : s.players[act2.targetId], began, o2 ?? p2)
     }
     // §6aa: AND THE BLOWS THAT MISSED.
     //
@@ -13235,7 +13327,11 @@ function _onState(s, worldId, local) {
   // of whoever it is coming for, so it has to be coming for THIS citizen.
   if (prevState) for (const mid in s.mobs) {
     const was = prevState.mobs[mid]
-    if (was && s.mobs[mid].lastSwing === s.tick && was.lastSwing !== s.tick) mobSwung[mid] = began
+    if (was && s.mobs[mid].lastSwing === s.tick && was.lastSwing !== s.tick) {
+      const m = s.mobs[mid], q = s.players[m.mad]
+      mobSwung[mid] = began
+      mobReached[mid] = q ? Math.max(Math.abs(q.x - m.x), Math.abs(q.y - m.y)) : 1
+    }
   }
   if (prevState) for (const pid in s.players) {
     const o = prevState.players[pid]
@@ -13581,11 +13677,6 @@ function _onState(s, worldId, local) {
       const l1 = XP_TO_LVL(old.skills[k]), l2 = XP_TO_LVL(me.skills[k])
       if (k === 'earthcraft' && me.skills[k] > old.skills[k]) SFX.smith()
       if (k === 'woodcraft' && me.skills[k] > old.skills[k]) SFX.fire()
-      if (k === 'marksmanship' && me.skills[k] > old.skills[k]) {
-        const foe = onACreature(me.action) ? world.mobs?.[me.action.mobId] : null
-        if (foe) { arrowShots.push({ x0: me.x, y0: me.y, x1: foe.x, y1: foe.y, at: performance.now(), fire: nockedIsFire(me), what: shotKind(me) }); if (arrowShots.length > 6) arrowShots.shift() }
-        tone(880, 0.06, { type: 'triangle', vol: 0.05 }); tone(240, 0.1, { type: 'square', vol: 0.03, at: 0.05 }) // the string, then the thud
-      }
       if (k === 'mourning' && me.skills[k] > old.skills[k]) { tone(520, 0.3, { type: 'sine', vol: 0.05 }); tone(390, 0.4, { type: 'sine', vol: 0.04, at: 0.05 }) }
       if (!['prowess', 'prowess', 'prowess', 'marksmanship'].includes(k)) { // combat trains QUIETLY, ranged included: the arrow is the feedback now
         // §7ek: AND WHICH TRADE IT WENT TO. "+20 xp" in a world with eighteen
@@ -13603,13 +13694,6 @@ function _onState(s, worldId, local) {
         SFX.levelup()
       }
     }
-    { const oldArr = old.inventory.reduce((a2, sl) => a2 + (sl?.item === 'arrows' ? sl.qty : 0), 0)
-      const newArr = me.inventory.reduce((a2, sl) => a2 + (sl?.item === 'arrows' ? sl.qty : 0), 0)
-      if (newArr < oldArr && me.skills.marksmanship === old.skills.marksmanship) { // loosed and MISSED: seen and heard, softer
-        const foe = onACreature(me.action) ? world.mobs?.[me.action.mobId] : null
-        if (foe) { arrowShots.push({ x0: me.x, y0: me.y, x1: foe.x + 0.6, y1: foe.y - 0.4, fire: nockedIsFire(me), at: performance.now(), what: shotKind(me) }); if (arrowShots.length > 6) arrowShots.shift() }
-        tone(880, 0.05, { type: 'triangle', vol: 0.04 })
-      } }
     // the blow is shown where it lands, in red over you; "You take 2 damage. (4
     // times)" in the talk said it again in the voice of a ledger
     if (me.hp < old.hp) SFX.hit()
@@ -13697,9 +13781,18 @@ function _onState(s, worldId, local) {
       if ((p2.lastSwing ?? -9) > s.tick) continue   // a gambit throws its own: see GAMBIT_LOOK
       const t2 = act.mobId ? s.mobs[act.mobId] ?? prev.mobs?.[act.mobId] : s.players[act.targetId]
       if (!t2 || beside(p2, t2)) continue
-      effects.push({ kind: 'arrowshot', x: p2.x, y: p2.y, tx: t2.x, ty: t2.y,
+      // ONE SHAFT, WHOEVER LOOSED IT AND WHATEVER IT IS. There were two: a plain
+      // brown arrow for everybody, drawn over a second one that knew a javelin
+      // from a fire arrow and was only ever yours. What was nocked is read off
+      // the interval before, because the last arrow is out of the pack by now.
+      const was2 = prev.players?.[pid2] ?? p2, what2 = shotKind(p2)
+      const old2 = act.mobId ? prev.mobs?.[act.mobId] : prev.players?.[act.targetId]
+      const wide = old2 && t2 !== old2 && t2.hp >= old2.hp          // it found nothing: past the shoulder
+      arrowShots.push({ x0: p2.x, y0: p2.y, x1: t2.x + (wide ? 0.6 : 0), y1: t2.y - (wide ? 0.4 : 0),
+        fire: what2 === 'arrow' && nockedIsFire(was2), what: what2,
         at: began + loosedAt(wi2) * TICK_MS, life: (BLOW_LANDS - loosedAt(wi2)) * TICK_MS })
-      if (pid2 !== myId) thud(0.04, 0.035, after(loosedAt(wi2)) / 1000, true)   // §6dg: a loosed shaft is heard
+      if (arrowShots.length > 24) arrowShots.shift()
+      if (pid2 !== myId) setTimeout(() => heard(0.6 * nearness(p2.x, p2.y), () => missSound(wi2)), after(loosedAt(wi2)))   // §6dg: a loosed shaft is heard
     }
 
     // the Wilds chase: a fleeing target breaks the engagement (spec 2g),
@@ -20969,16 +21062,29 @@ function drawScene(now) {
         // still and breathing: the fire came out of its tail. A dragon that
         // has somebody in mind looks at them.
         const _tgt = m.mad ? s.players?.[m.mad] : null
-        const F = _tgt ? (_tgt.x >= m.x ? -1 : 1) : (MF < 0 ? -1 : 1)
-        const HX = X + 20 - F * 24, HY = Y - 12 + breathe   // the head
+        const F = _tgt ? (_tgt.x >= m.x ? -1 : 1) : (MF < 0 ? 1 : -1)   // F is where its TAIL is
+        // AND IT STRIKES. It draws its head back and opens its wings, and then
+        // it bites, or breathes when whoever it is after stands further off
+        // than its neck. All on the clock its number goes by (see beastBlow).
+        const _far = _tgt ? mobReached[id] ?? 1 : 0
+        const swung = _tgt ? (now - (mobSwung[id] ?? -9e9)) / TICK_MS : 99
+        const out = _far > 1 && _far <= 5 ? swung - (BLOW_ANSWER - 0.16) : -1   // since the fire left it
+        const fire = out > 0 ? Math.max(0, 1 - out / 1.5) : 0
+        const back = Math.max(0, -blow) / 0.3, hit = _far > 1 ? 0 : Math.max(0, blow)
+        const jaw = Math.max(hit, Math.min(1, fire * 2), back * 0.35)
+        const away = _tgt && _far === 1 ? Math.sign(_tgt.y - m.y) : 0
+        const lean = -F * (hit * 5 + fire * 3 - back * 4)
+        const HX = X + 20 - F * (24 + hit * (_tgt && _tgt.x === m.x ? -8 : 9) + fire * 5 - back * 9)
+        const HY = Y - 12 + breathe + hit * (14 + away * 14) + fire * 6 - back * 7   // the head
         cx.fillStyle = 'rgba(0,0,0,.32)'
         cx.beginPath(); cx.ellipse(X + 20, Y + 34, 30, 8, 0, 0, 7); cx.fill()
 
+        cx.save(); cx.translate(lean, 0)   // the weight of it goes with the blow
         // ---- WINGS: a bone arc, then membrane hung between fingers ----
         for (const side of [-1, 1]) {
-          const sp = 1 + beat * 0.22                    // the beat opens them
-          const tipX = X + 20 + side * 34 * sp, tipY = Y - 6 - beat * 7
-          const elbX = X + 20 + side * 20, elbY = Y - 14 - beat * 5
+          const sp = 1 + beat * 0.22 * (1 - back) + back * 0.2 - hit * 0.16                    // the beat opens them
+          const tipX = X + 20 + side * 34 * sp, tipY = Y - 6 - beat * 7 * (1 - back) - back * 15 + hit * 9
+          const elbX = X + 20 + side * 20, elbY = Y - 14 - beat * 5 * (1 - back) - back * 9 + hit * 5
           cx.fillStyle = side * F > 0 ? '#3d2430' : '#331e29'   // far wing darker
           cx.beginPath()
           cx.moveTo(X + 20, Y + 10 + breathe)
@@ -21023,6 +21129,18 @@ function drawScene(now) {
         for (const cw of [-3, 0, 3]) { cx.beginPath()
           cx.moveTo(X + 20 + F * 12 + cw * 0.4, Y + 31); cx.lineTo(X + 20 + F * 14 + cw, Y + 34); cx.stroke() }
 
+        // and the near foreleg, which goes up with the head and comes down
+        {
+          const sx = X + 20 - F * 8, sy = Y + 21 + breathe
+          const px = sx - F * (3 + back * 9 + hit * 17), py = Y + 32 - back * 20 - hit * (5 - away * 7)
+          cx.strokeStyle = '#4a2a20'; cx.lineWidth = 5; cx.lineCap = 'round'
+          cx.beginPath(); cx.moveTo(sx, sy)
+          cx.quadraticCurveTo(sx - F * (6 + back * 4), (sy + py) / 2 - 1, px, py); cx.stroke(); cx.lineCap = 'butt'
+          cx.strokeStyle = '#c9b98a'; cx.lineWidth = 1.6
+          for (const cw of [-3, 0, 3]) { cx.beginPath()
+            cx.moveTo(px, py); cx.lineTo(px - F * (2 + (back + hit) * 4 - cw * 0.4), py + 3 + cw * (back + hit) * 0.8); cx.stroke() }
+        }
+
         // ---- SPINE: a ridge of plates from shoulder to tail ----
         cx.fillStyle = '#8a5a3a'
         for (let r = 0; r < 5; r++) {
@@ -21038,7 +21156,12 @@ function drawScene(now) {
         // skull: a wedge with a snout, not a ball
         poly([[HX + F * 8, HY - 1], [HX - F * 6, HY - 5], [HX - F * 11, HY + 1],
               [HX - F * 6, HY + 6], [HX + F * 7, HY + 5]], '#6e4030', '#241009')
-        poly([[HX - F * 6, HY + 2], [HX - F * 12, HY + 2], [HX - F * 6, HY + 6]], '#4a2a20')  // jaw
+        if (jaw > 0.05) {                                          // the mouth, and what is in it
+          poly([[HX + F * 2, HY + 3], [HX - F * 11, HY + 1], [HX - F * 9, HY + 5 + jaw * 8]],
+            fire > 0 ? '#ffb23e' : '#8c1f16')
+          for (const k of [5, 7.5, 10]) poly([[HX - F * (k - 1), HY + 2], [HX - F * (k + 1), HY + 2], [HX - F * k, HY + 2 + jaw * 3.6]], '#efe4c4')
+        }
+        poly([[HX + F * 2, HY + 3 + jaw * 2], [HX - F * (12 - jaw * 2), HY + 2 + jaw * 8], [HX - F * 6, HY + 6 + jaw * 7]], '#4a2a20')  // jaw
         cx.strokeStyle = '#c9b98a'; cx.lineWidth = 2.2                    // horns, swept back
         for (const hh of [-2.5, 2.5]) {
           cx.beginPath(); cx.moveTo(HX + F * 4, HY - 3 + hh * 0.6)
@@ -21068,50 +21191,44 @@ function drawScene(now) {
         // taking damage from a creature that appeared to be standing still,
         // which is the worst kind of unfair: not hard, illegible.
         //
-        // Everything needed is in the state. A beast now carries `lastSwing`,
-        // so the window knows the tick it last struck; `mad` says who it
-        // struck at; and the distance says whether that was a claw or a
-        // breath. No new field, no message -- the world already recorded it.
-        {
-          const meD = s.players?.[myId]
-          const since = s.tick - (m.lastSwing ?? -99)
-          const dist = meD ? Math.max(Math.abs(meD.x - m.x), Math.abs(meD.y - m.y)) : 99
-          // a breath, not a claw: it reached me from further than arm's length
-          if (meD && m.mad === myId && since >= 0 && since <= 3 && dist > 1 && dist <= 5) {
-            const life = 1 - (since + ((now / 600) % 1)) / 4      // fades over its four ticks
-            if (life > 0) {
-              const ang = Math.atan2(meD.y - m.y, meD.x - m.x)
-              const reach = dist * TILE
-              cx.save()
-              cx.translate(HX - F * 6, HY + 2)
-              cx.rotate(ang)
-              // the cone: bright at the mouth, thinning and reddening outward
-              const grad = cx.createLinearGradient(0, 0, reach, 0)
-              grad.addColorStop(0, 'rgba(255,236,170,' + (0.85 * life) + ')')
-              grad.addColorStop(0.25, 'rgba(255,168,50,' + (0.7 * life) + ')')
-              grad.addColorStop(0.7, 'rgba(226,74,26,' + (0.4 * life) + ')')
-              grad.addColorStop(1, 'rgba(120,30,12,0)')
-              cx.fillStyle = grad
-              cx.beginPath()
-              cx.moveTo(0, -3)
-              cx.quadraticCurveTo(reach * 0.5, -10 - life * 6, reach, -14 - life * 8)
-              cx.lineTo(reach, 14 + life * 8)
-              cx.quadraticCurveTo(reach * 0.5, 10 + life * 6, 0, 3)
-              cx.closePath(); cx.fill()
-              // embers riding it outward
-              for (let k = 0; k < 7; k++) {
-                const t3 = ((now / 300 + k * 0.17) % 1)
-                const ex = t3 * reach, ey = Math.sin(k * 2.3 + now / 200) * (4 + t3 * 12)
-                cx.fillStyle = 'rgba(255,' + (190 - k * 14) + ',90,' + (life * (1 - t3) * 0.9) + ')'
-                cx.beginPath(); cx.arc(ex, ey, 1 + (1 - t3) * 2.4, 0, 7); cx.fill()
-              }
-              cx.restore()
-              // and the mouth itself, lit
-              cx.fillStyle = 'rgba(255,220,140,' + (0.9 * life) + ')'
-              cx.beginPath(); cx.arc(HX - F * 6, HY + 2, 3.5 + life * 2, 0, 7); cx.fill()
-            }
+        // Everything needed is in the state: `lastSwing` is the tick it last
+        // struck, `mad` who it struck at, and how far off they are says
+        // whether that was a claw or a breath. Whoever it is, not only you: it
+        // was drawn for the one being burnt and nobody standing beside them.
+        if (fire > 0) {
+          const mx = HX - F * 8, my = HY + 5
+          const ax = X + 20 + (_tgt.x - m.x) * TILE - lean - mx, ay = Y + 20 + (_tgt.y - m.y) * TILE - my
+          const life = Math.min(1, fire * 1.6), ang = Math.atan2(ay, ax)
+          const reach = (Math.hypot(ax, ay) + 12) * Math.min(1, 0.25 + out / 0.16 * 0.75)
+          cx.save()
+          cx.translate(mx, my)
+          cx.rotate(ang)
+          // the cone: bright at the mouth, thinning and reddening outward
+          const grad = cx.createLinearGradient(0, 0, reach, 0)
+          grad.addColorStop(0, 'rgba(255,236,170,' + (0.85 * life) + ')')
+          grad.addColorStop(0.25, 'rgba(255,168,50,' + (0.7 * life) + ')')
+          grad.addColorStop(0.7, 'rgba(226,74,26,' + (0.4 * life) + ')')
+          grad.addColorStop(1, 'rgba(120,30,12,0)')
+          cx.fillStyle = grad
+          cx.beginPath()
+          cx.moveTo(0, -3)
+          cx.quadraticCurveTo(reach * 0.5, -10 - life * 6, reach, -14 - life * 8)
+          cx.lineTo(reach, 14 + life * 8)
+          cx.quadraticCurveTo(reach * 0.5, 10 + life * 6, 0, 3)
+          cx.closePath(); cx.fill()
+          // embers riding it outward
+          for (let k = 0; k < 7; k++) {
+            const t3 = ((now / 300 + k * 0.17) % 1)
+            const ex = t3 * reach, ey = Math.sin(k * 2.3 + now / 200) * (4 + t3 * 12)
+            cx.fillStyle = 'rgba(255,' + (190 - k * 14) + ',90,' + (life * (1 - t3) * 0.9) + ')'
+            cx.beginPath(); cx.arc(ex, ey, 1 + (1 - t3) * 2.4, 0, 7); cx.fill()
           }
+          cx.restore()
+          // and the mouth itself, lit
+          cx.fillStyle = 'rgba(255,220,140,' + (0.9 * life) + ')'
+          cx.beginPath(); cx.arc(mx, my, 3.5 + life * 2, 0, 7); cx.fill()
         }
+        cx.restore()
 
         if (_showHp) { _barDone = true; healthBar(X + 20, Y - 36.8, 36, id, m.hp, 420, now) }
         return
@@ -22526,18 +22643,6 @@ function drawScene(now) {
       if (p2 > 0.75) { cx.globalAlpha = (1 - p2) / 0.25; cx.fillStyle = '#dffaff'
         cx.beginPath(); cx.arc(EX, EY - 4, 3 + (p2 - 0.75) * 40, 0, 7); cx.fill() }
       cx.globalAlpha = 1
-    } else if (ef.kind === 'arrowshot') {
-      const fx2 = px(ef.x) + 20, fy2 = py(ef.y) + 16
-      const tx2 = px(ef.tx) + 20, ty2 = py(ef.ty) + 16
-      const ax = fx2 + (tx2 - fx2) * p2, ay = fy2 + (ty2 - fy2) * p2
-      const ang = Math.atan2(ty2 - fy2, tx2 - fx2)
-      cx.save(); cx.translate(ax, ay); cx.rotate(ang)
-      cx.strokeStyle = '#8a5a2a'; cx.lineWidth = 1.8
-      cx.beginPath(); cx.moveTo(-6, 0); cx.lineTo(4, 0); cx.stroke()
-      cx.fillStyle = '#c9c2b2'
-      cx.beginPath(); cx.moveTo(6, 0); cx.lineTo(2, -2); cx.lineTo(2, 2); cx.closePath(); cx.fill()
-      cx.fillStyle = '#e8e4d0'; cx.fillRect(-7, -1.4, 2.4, 2.8)
-      cx.restore()
     } else if (ef.kind === 'offer') {
       // the ossuary taking what it was given: a dark ring going IN
       cx.globalAlpha = 1
@@ -22684,9 +22789,10 @@ function drawScene(now) {
     }
     cx.restore()
   }
-  arrowShots = arrowShots.filter(a2 => now - a2.at < 280)
+  arrowShots = arrowShots.filter(a2 => now - a2.at < a2.life + (a2.fire ? 700 : 0))
   for (const a2 of arrowShots) {
-    const f2 = (now - a2.at) / 280, f3 = Math.max(0, f2 - 0.22)
+    if (now < a2.at) continue
+    const f2 = Math.min(1, (now - a2.at) / a2.life), f3 = Math.max(0, f2 - 0.22)
     // FROM THE BOW, NOT THE HELMET. This ran eight pixels into each tile,
     // which on a citizen is the head, so the arrow left from behind the
     // archer's helm while the bow was held out at the chest. It leaves from
@@ -22702,12 +22808,30 @@ function drawScene(now) {
     // pointed down its own path: a wooden shaft, an iron head, feathers at the
     // tail, and a faint streak behind it for the speed.
     const ang2 = Math.atan2(eY - sY, eX - sX)
-    // a fire arrow leaves smoke where it has been, under everything else
+    // A FIRE ARROW BURNS THE WHOLE WAY. It is in the air for a fifth of a
+    // second, which is less than it takes to see what it was, so the way it
+    // came stays lit behind it: a streak of flame, and the embers and smoke of
+    // it going out over the moment after it has struck.
     if (a2.fire) {
-      cx.strokeStyle = 'rgba(60,45,35,' + (0.32 * (1 - f2)).toFixed(2) + ')'
-      cx.lineWidth = 3.6; cx.lineCap = 'round'
-      cx.beginPath(); cx.moveTo(bx, by); cx.lineTo(ax, ay); cx.stroke()
+      const over = Math.max(0, (now - a2.at - a2.life) / 700), left = 1 - over
+      const g9 = cx.createLinearGradient(sX, sY, ax, ay)
+      g9.addColorStop(0, 'rgba(255,110,20,0)'); g9.addColorStop(1, 'rgba(255,150,40,' + (0.75 * left * left).toFixed(2) + ')')
+      cx.strokeStyle = g9; cx.lineCap = 'round'
+      cx.lineWidth = 7 * left; cx.beginPath(); cx.moveTo(sX, sY); cx.lineTo(ax, ay); cx.stroke()
+      cx.lineWidth = 2.6 * left; cx.beginPath(); cx.moveTo(bx, by); cx.lineTo(ax, ay); cx.stroke()
       cx.lineCap = 'butt'
+      for (let k = 0; k < 14; k++) {
+        const w = (k + 0.5) / 14; if (w > f2) break
+        const old = Math.min(1, (f2 - w) * 0.35 + over), side = ((k * 37) % 9 - 4) * (0.5 + old)
+        const ex = lerp(sX, eX, w) - Math.sin(ang2) * side, ey = lerp(sY, eY, w) + Math.cos(ang2) * side - old * (k % 3 ? 9 : 16)
+        cx.fillStyle = k % 3 ? 'rgba(255,' + Math.round(200 - 110 * old) + ',70,' + (0.95 * (1 - old)).toFixed(2) + ')' : 'rgba(70,58,50,' + (0.4 * (1 - old)).toFixed(2) + ')'
+        cx.beginPath(); cx.arc(ex, ey, k % 3 ? 1.9 - old : 2.4 + old * 4, 0, 7); cx.fill()
+      }
+      if (f2 >= 1) {      // and where it struck, a lick of flame
+        flameAt(eX, eY + 8, 24 * left, 6 * left, 'rgba(240,104,28,' + (0.9 * left).toFixed(2) + ')')
+        flameAt(eX, eY + 8, 14 * left, 3.4 * left, 'rgba(255,220,110,' + left.toFixed(2) + ')')
+        continue
+      }
     } else {
       cx.strokeStyle = 'rgba(232,228,208,' + (0.28 * (1 - f2)).toFixed(2) + ')'
       cx.lineWidth = 1
@@ -22743,14 +22867,16 @@ function drawScene(now) {
     cx.beginPath(); cx.moveTo(-15, 0); cx.lineTo(0, 0); cx.stroke()
     if (a2.fire) {
       // §6dg: A FIRE ARROW IS ON FIRE, and the head is where the fire is:
-      // the brightest thing in the picture for a quarter of a second
-      const fl = 0.75 + Math.sin(now / 45) * 0.25
-      cx.fillStyle = 'rgba(255,150,50,' + (0.22 * fl).toFixed(2) + ')'
-      cx.beginPath(); cx.arc(1, 0, 8, 0, 7); cx.fill()
-      cx.fillStyle = 'rgba(240,120,30,.95)'
-      cx.beginPath(); cx.moveTo(-5, 0); cx.quadraticCurveTo(-1, -3.6 * fl, 4, 0); cx.quadraticCurveTo(-1, 3.6 * fl, -5, 0); cx.fill()
-      cx.fillStyle = 'rgba(255,232,150,.95)'
-      cx.beginPath(); cx.ellipse(1.5, 0, 2.4, 1.4, 0, 0, 7); cx.fill()
+      // the brightest thing in the picture, blown back along the shaft
+      const fl = 0.8 + Math.sin(now / 28) * 0.2
+      cx.fillStyle = 'rgba(255,140,40,' + (0.3 * fl).toFixed(2) + ')'
+      cx.beginPath(); cx.arc(-1, 0, 13, 0, 7); cx.fill()
+      cx.fillStyle = 'rgba(240,104,24,.95)'
+      cx.beginPath(); cx.moveTo(-17 * fl, 0); cx.quadraticCurveTo(-2, -8 * fl, 6, 0); cx.quadraticCurveTo(-2, 8 * fl, -17 * fl, 0); cx.fill()
+      cx.fillStyle = 'rgba(255,190,60,.95)'
+      cx.beginPath(); cx.moveTo(-10 * fl, 0); cx.quadraticCurveTo(-1, -5 * fl, 5, 0); cx.quadraticCurveTo(-1, 5 * fl, -10 * fl, 0); cx.fill()
+      cx.fillStyle = 'rgba(255,248,205,.95)'
+      cx.beginPath(); cx.ellipse(1.5, 0, 3.2, 1.9, 0, 0, 7); cx.fill()
     } else {
       // the iron head
       cx.fillStyle = '#c4c7cb'; cx.strokeStyle = '#3a3a3a'; cx.lineWidth = 0.6
@@ -23352,32 +23478,7 @@ function panel(s) {
   if (hd || bd) gearLine += '<br>' + [hd && ('Head: ' + say1(hd.item)),
     bd && ('Body: ' + say1(bd.item))].filter(Boolean).join(', ')
   document.getElementById('equip').innerHTML = gearLine
-  // §6af: the control appears only when the weapon in hand HAS a gambit, and
-  // says what it does, a button labelled 'gambit' teaches nothing.
-  {
-    const sb = document.getElementById('gambitbtn')
-    const kind = GAMBIT_OF[me.equipment?.weapon?.item]
-    if (!kind) { sb.style.display = 'none'; gambitArmed = false; gambitFor = null }
-    else {
-      sb.style.display = 'block'
-      // §7cc: ARMED SHOULD LOOK ARMED. A slightly darker brown and the word
-      // "ARMED" is not a state you notice in a fight -- and the tap that arms
-      // it already toggles, so a citizen who did not notice cannot tell whether
-      // the next tap arms or disarms. Make it unmissable and say how to undo it.
-      sb.style.background = gambitArmed ? '#8a2f14' : 'var(--stone-dk)'
-      sb.style.color = gambitArmed ? '#ffe9c0' : ''
-      sb.style.boxShadow = gambitArmed ? '0 0 0 2px #e2b63e, 0 0 14px rgba(226,182,62,.55)' : ''
-      sb.style.fontWeight = gambitArmed ? '700' : ''
-      sb.style.letterSpacing = gambitArmed ? '.04em' : ''
-      sb.textContent = (gambitFor && gambitArmed
-        ? '\u25b8 ARMED, and it goes as soon as your arm is back. Tap again to stand down':
-        gambitArmed
-        ? '\u25b8 ARMED, strike a target, or tap again to stand down':
-        'GAMBIT, ' + GAMBIT_SAYS[kind] + '. Your arm rests '
-          + gambitRests(me.equipment?.weapon?.item) + ' intervals after, where a swing rests '
-          + (GAMBIT_REC[me.equipment?.weapon?.item]?.every ?? 2) + '.')
-    }
-  }
+  gambitFace(me, s)
     + '<br>Gold: <b style="color:#e2b63e">' + (me.gold ?? 0) + '</b> ' + ICONS['gold-coin']
   const PRICES_C = PRICES // the constitutional ledger, not a copy of part of it
   const nearStore = Object.values(s.nodes).some(n => n.type === 'store' && Math.abs(me.x - n.x) + Math.abs(me.y - n.y) === 1)
@@ -23530,6 +23631,28 @@ function panel(s) {
       : me.following ? 'walking behind ' + callName(world.players?.[me.following], me.following) : 'idle: click the world'
 }
 
+// §6af: the control appears only when the weapon in hand HAS a gambit, and
+// says what it does in a few words, because a button labelled 'gambit'
+// teaches nothing and one with a paragraph on it is not read. Lit when it is
+// armed, and dull while the arm is still coming back from the last.
+const gambitFace = (me, s) => {
+  const sb = document.getElementById('gambitbtn'), it9 = me.equipment?.weapon?.item
+  const kind = GAMBIT_OF[it9]
+  if (!kind) { sb.hidden = true; gambitArmed = false; gambitFor = null }
+  else {
+    const resting = (me.lastSwing ?? -9) > s.tick
+    const is = gambitArmed ? 'armed' : resting ? 'resting' : ''
+    const does = kind === 'flurry' && RANGED_ITEMS.has(it9) ? 'several shots at once' : GAMBIT_SAYS[kind]
+    const says = !gambitArmed ? does : gambitFor ? 'as soon as your arm is back' : 'now choose who to strike'
+    sb.hidden = false; sb.className = is
+    sb.title = gambitArmed ? 'Press again to stand down' : 'Gambit: ' + does + '. Your arm rests longer after it.'
+    sb.setAttribute('aria-pressed', String(gambitArmed))
+    // only when it changes, or a press could land on a button being redrawn
+    const face = it9 + says
+    if (sb.dataset.face !== face) { sb.dataset.face = face
+      sb.innerHTML = '<span class="gi">' + (ICONS[it9] ?? '') + '</span><span><b>Gambit</b><small>' + says + '</small></span>' }
+  }
+}
 document.getElementById('gambitbtn').addEventListener('click', (e) => {
   e.stopPropagation()
   const me9 = world?.players?.[myId]
@@ -23537,7 +23660,8 @@ document.getElementById('gambitbtn').addEventListener('click', (e) => {
   gambitArmed = !gambitArmed
   gambitFor = null
   // in a fight there is no doubt who it is for, and nobody left to press
-  if (gambitArmed && inAFight(me9.action)) { spendGambit(me9.action.mobId ?? me9.action.targetId); return }
+  if (gambitArmed && inAFight(me9.action)) { spendGambit(me9.action.mobId ?? me9.action.targetId); gambitFace(me9, world); return }
+  gambitFace(me9, world)
   // §7cc: and say so, so it is in the feed as well as under your thumb
   feed(gambitArmed
     ? 'You set yourself, the next blow is a gambit. Tap again to stand down.':

@@ -15,7 +15,7 @@ much longer recordings, at -26 LUFS with a 1.5 second fade at each end.
 
 ## The sound effects are CC0
 
-Every `sfx-*.m4a` comes from a pack whose page states CC0, read on that
+Every `sfx-*.m4a` but the two bowstrings comes from a page that states CC0, read on that
 page and, where the pack carries one, in its own licence file.
 
 ### Kenney
@@ -75,6 +75,56 @@ Each page below was read on 2026-12-25 and states "License(s): CC0".
 | sfx-bed-birds-1 | https://opengameart.org/content/park-ambiences | park_ambience_birds, 30 s from 3:20 |
 | sfx-bed-river-1 | same | park_ambience_river, 30 s from 4:00 |
 | sfx-bed-wind-1 | same | park_ambience_wind, 30 s from 2:00 |
+
+### Freesound, and two more from OpenGameArt
+
+Each page below was read on 2026-12-29. The Freesound pages each state
+"Creative Commons 0", linking to
+https://creativecommons.org/publicdomain/zero/1.0/, and the two OpenGameArt
+pages "License(s): CC0". Each was cut to the one sound wanted, brought to
+about the level of the others (-15 dB over its loudest moment) and its peaks
+held.
+
+| file (.m4a) | page | original |
+|---|---|---|
+| sfx-bow-1 | https://freesound.org/people/Ali_6868/sounds/384918/ | Bow Release (Bow and Arrow) 3 |
+| sfx-bow-2 | https://freesound.org/people/checholio/sounds/443819/ | 40 Soltar Flecha.wav |
+| sfx-bow-3 | https://freesound.org/people/EminYILDIRIM/sounds/536068/ | Bow Release Hit |
+| sfx-arrow-1 | https://freesound.org/people/JoeDinesSound/sounds/534956/ | ARROW_WOOD_IMPACT_SINGLE_ARCHERY_01 |
+| sfx-arrow-2 | https://freesound.org/people/Mythmazter/sounds/708223/ | Arrow_Hit_1 |
+| sfx-arrow-3 | https://freesound.org/people/calvarychurchatlanta/sounds/179996/ | Arrow Release and Hit.wav, the second half |
+| sfx-flame-1 | https://freesound.org/people/1bob/sounds/831929/ | Flamethrower |
+| sfx-flame-2 | https://freesound.org/people/LookIMadeAThing/sounds/260554/ | Basic Fire whoosh |
+| sfx-fireball-1 | https://freesound.org/people/NearTheAtmoshphere/sounds/683179/ | Fireball |
+| sfx-ring-1..2 | https://freesound.org/people/ReaperWorks/sounds/520495/ | Metallic Ting.wav |
+| sfx-bell-1 | https://freesound.org/people/Vurca/sounds/397352/ | Montbell (Bonshō) von Japan |
+| sfx-rock-1..2 | https://freesound.org/people/NeoSpica/sounds/512243/ | Rock Smash |
+| sfx-sheep-1 | https://freesound.org/people/esperar/sounds/171151/ | sheep 2.mp3 |
+| sfx-sheep-2 | https://freesound.org/people/esperar/sounds/171152/ | sheep 1 |
+| sfx-goat-1 | https://freesound.org/people/satoristudios3/sounds/677220/ | Nigerian Dwarf Buck Goat |
+| sfx-goat-2 | https://freesound.org/people/Kinoton/sounds/581240/ | Single Goat Bleating 2x |
+| sfx-crow-1 | https://freesound.org/people/qubodup/sounds/813115/ | Crow Caw |
+| sfx-crow-2 | https://freesound.org/people/Mish7913/sounds/741366/ | Hooded Crow: Cawing |
+| sfx-hiss-1 | https://freesound.org/people/Reitanna/sounds/343928/ | hiss3.wav |
+| sfx-hiss-2 | https://freesound.org/people/schreibsel/sounds/540162/ | Snake hissing.mp3 |
+| sfx-goblin-1 | https://freesound.org/people/qubodup/sounds/442817/ | Goblin Growl |
+| sfx-goblin-2 | https://freesound.org/people/qubodup/sounds/442816/ | Goblin Scream |
+| sfx-splash-1 | https://freesound.org/people/paulprit/sounds/507094/ | Fish Splashing Release 1 |
+| sfx-splash-2 | https://freesound.org/people/paulprit/sounds/507093/ | Fish Splashing Release 2 |
+| sfx-bite-1 | https://freesound.org/people/wadaltmon/sounds/275015/ | Bite (Apple) |
+| sfx-bite-2 | https://freesound.org/people/phatcorns/sounds/250106/ | Apple Bite |
+| sfx-bite-3 | https://freesound.org/people/steenish/sounds/528962/ | Crunch |
+| sfx-gulp-1 | https://freesound.org/people/OwlStorm/sounds/320139/ | Drink Sip and Swallow |
+| sfx-dig-1 | https://freesound.org/people/JeffPearson/sounds/849840/ | shoveling-dirt |
+| sfx-dig-2 | https://freesound.org/people/zepurple/sounds/540264/ | dig.wav |
+| sfx-gun-1..3 | https://opengameart.org/content/gunshots | Black Powder.wav |
+| sfx-air-1..3 | https://opengameart.org/content/swishes-sound-pack | swishes 4, 7, 9: the heavy ones |
+| sfx-airq-1..3 | same | swishes 10, 11, 12: the light ones |
+
+### Ours
+
+`sfx-string-1..2` are nobody's recording. They are a modelled gut bowstring,
+made for this world, and are under the project's own licence.
 
 Looked at and NOT used, because their pages say CC-BY rather than CC0:
 "Nature sounds pack" and "15 monster grunt/pain/death sounds".

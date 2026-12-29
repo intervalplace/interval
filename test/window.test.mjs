@@ -2519,12 +2519,15 @@ test('every way out of the creature draw leaves the canvas balanced', () => {
 test('a fire arrow burns, on the string and in the air', () => {
   assert.match(win, /const nockedIsFire = \(p\) =>/,
     'nothing works out whether what is nocked is a fire arrow')
-  // both tracers carry it, or one kind of shot burns and the other does not
+  // and asks what was CHOSEN first, as the engine does: an archer with both in
+  // the pack who had nocked the fire arrows was shown plain ones flying
+  assert.match(win, /if \(p\?\.nocked && has\(p\.nocked\)\) return p\.nocked === 'fire-arrows'/)
+  // one shaft for everybody's shot, read off the interval before it was loosed
   const pushes = [...win.matchAll(/arrowShots\.push\(\{[^}]*\}\)/g)].map((m) => m[0])
-  assert.ok(pushes.length >= 2, `expected the shot tracers; found ${pushes.length}`)
-  for (const p of pushes)
-    assert.match(p, /fire: nockedIsFire\(me\)/,
-      'a tracer is pushed without recording what was loosed:\n  ' + p)
+  assert.equal(pushes.length, 1, `expected the one shot tracer; found ${pushes.length}`)
+  assert.match(pushes[0], /fire: what2 === 'arrow' && nockedIsFire\(was2\)/,
+    'the tracer is pushed without recording what was loosed')
+  assert.doesNotMatch(win, /'arrowshot'/, 'a second, plain arrow is drawn over the first')
   // the tracer draws it differently
   assert.match(win, /if \(a2\.fire\) \{/, 'the tracer draws every arrow the same')
   // and the citizen has it on the string
@@ -2607,7 +2610,7 @@ test('a blow sounds like the weapon that struck it', () => {
     assert.ok(new RegExp("case '" + fam + "':").test(win), `no voice for a ${fam}`)
   // quickmetal and the great arms are told apart from iron
   assert.match(win, /const weaponMetal = \(it\) =>/, 'every weapon sounds the same metal')
-  assert.match(win, /if \(m === 'quick'\) tone/, 'quickmetal does not ring')
+  assert.match(win, /if \(m === 'quick' && !sample\('ring'[^\n]*\) tone/, 'quickmetal does not ring')
   // and your own blow is played, which is the sound that did not exist
   // §7ep: played when the weapon arrives rather than when the state does, off
   // the same constant the arm swings by. The weapon is
