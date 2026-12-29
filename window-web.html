@@ -6193,7 +6193,9 @@ function heldBow(cx, B, F, now = 0) {
 // weapon's own name when it is `selfAmmo`.
 const SELF_AMMO = new Set(['iron-javelin', 'steel-javelin', 'quick-javelin'])
 const ammoForItem = (it) => SELF_AMMO.has(it) ? it : (it === 'handgonne' ? 'shot' : 'arrows')
-const hasAmmoFor = (me, it) => me.inventory.some((sl) => sl?.item === ammoForItem(it))
+// and one that strings nothing is never empty
+const NO_AMMO = new Set(['hollow-bow'])
+const hasAmmoFor = (me, it) => NO_AMMO.has(it) || me.inventory.some((sl) => sl?.item === ammoForItem(it))
 // how far each weapon strikes, character for character from engine WEAPONS.
 // The window needs this to know where to STOP walking: a citizen who has
 // clicked a mob at nine tiles with the dragonbow should loose an arrow, not
@@ -8415,7 +8417,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b231'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b232'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -11040,6 +11042,7 @@ const shotKind = (p) => {
 // arrows and watched plain ones fly.
 const nockedIsFire = (p) => {
   try {
+    if (NO_AMMO.has(p?.equipment?.weapon?.item)) return false
     const has = (w) => (p?.inventory ?? []).some((sl) => sl && sl.item === w && (sl.qty ?? 1) > 0)
     if (p?.nocked && has(p.nocked)) return p.nocked === 'fire-arrows'
     return has('fire-arrows') && !has('arrows')
@@ -11208,11 +11211,40 @@ const wake = (S, F, item, t, span, r0, r1, rgb) => {
   lineOf(out, 'rgba(255,255,255,.75)', 1.4)
 }
 
+// when each blow of a burst gets there, in intervals: its cut or its shaft is
+// drawn by this and its number comes up by it
+const BURST_LANDS = { 'quick-dagger': (k) => 0.115 * (k + 1), 'horn-bow': (k) => 0.22 + k * 0.12 }
+// WHO STRUCK WHOM THIS INTERVAL, by the one struck: the weapon, and whether it
+// was shot. Two at once with different arms are nobody's in particular.
+function struckBy(prev, s) {
+  const out = {}
+  for (const [pid, p] of Object.entries(s.players ?? {})) {
+    const o = prev.players?.[pid]
+    if (!o || (p.lastSwing ?? -9) < s.tick || p.lastSwing === o.lastSwing) continue
+    const act = inAFight(p.action) ? p.action : o.action, id = act?.mobId ?? act?.targetId
+    const q = s.mobs?.[id] ?? prev.mobs?.[id] ?? s.players[id]
+    if (!q) continue
+    const item = p.equipment?.weapon?.item, shot = RANGED_ITEMS.has(item) && !beside(p, q)
+    const was = out[id]
+    out[id] = was ? { item: was.item === item ? item : null, shot: was.shot && shot } : { item, shot }
+  }
+  return out
+}
+// A BURST IS SHOWN BLOW BY BLOW, the misses with it, and only when the engine's
+// list accounts for the whole of what was lost. If the two disagree the drop is
+// the truth and one number says it. (More than was left is the blow that killed.)
+function burstOf(q, lost) {
+  const b = q?.blows
+  if (!Array.isArray(b) || b.length < 2) return null
+  const sum = b.reduce((t, x) => t + x, 0)
+  return sum === lost || (q.hp <= 0 && sum > lost) ? b : null
+}
+
 const GAMBIT_LOOK = {
   // FOUR CUTS, left standing in the air one over another until you can count them
   'quick-dagger': (e, t, S, G) => {
     for (let k = 0; k < GAMBIT_BLOWS['quick-dagger']; k++) {
-      const at = 0.115 * (k + 1), q = (t - at) / 0.75
+      const at = BURST_LANDS['quick-dagger'](k), q = (t - at) / 0.75
       if (t > at - 0.06 && t < at + 0.06) lineOf([[S.x + e.ux * 14, S.y + e.uy * 14 + (k % 2 ? 4 : -4)], [G.x, G.y + (k % 2 ? 4 : -4)]], 'rgba(150,232,255,.8)', 2.4)
       if (q < 0 || q > 1) continue
       const a = [-0.65, 0.65, -1.25, 0.12][k], f = 1 - q, len = 22 * Math.min(1, (t - at) / 0.05)
@@ -11282,7 +11314,7 @@ const GAMBIT_LOOK = {
   // THREE SHAFTS that part and meet again, and are left standing where they struck
   'horn-bow': (e, t, S, G) => {
     for (let k = 0; k < GAMBIT_BLOWS['horn-bow']; k++) {
-      const at = 0.1 + k * 0.12, q = (t - at) / 0.12, bow = [-20, 20, 0][k]
+      const at = BURST_LANDS['horn-bow'](k) - 0.12, q = (t - at) / 0.12, bow = [-20, 20, 0][k]
       if (q < 0) continue
       const spot = (v) => { const w = Math.sin(v * Math.PI) * bow, r = 16 + v * (e.d - 16)
         return [S.x + e.ux * r - e.uy * w, S.y - 2 + e.uy * r + e.ux * w] }
@@ -13061,11 +13093,18 @@ function _onState(s, worldId, local) {
     // game was effect, then cause. The number waits for the weapon now, off
     // the same constant the arm swings by.
     const lands = due(BLOW_LANDS)
+    const by = struckBy(prev, s)
+    const splatAll = (id, q, o2) => {
+      const lost = o2.hp - q.hp, b = burstOf(q, lost), hand = by[id], base = { x: q.x, y: q.y, me: id === myId, shot: hand?.shot === true }
+      if (b) b.forEach((amount, i) => splats.push({ ...base, amount, fan: (i - (b.length - 1) / 2) * 11, burst: true, row: i % 2,
+        at: due(BURST_LANDS[hand?.item]?.(i) ?? BLOW_LANDS + i * 0.07) }))
+      else if (lost > 0) splats.push({ ...base, amount: lost, at: lands })
+    }
     for (const [mid, m] of Object.entries(s.mobs)) {
       const o2 = prev.mobs?.[mid]
       // `m.hp >= 0` stood here, and a blow that takes more than is left puts a
       // beast below nought: the hit that killed it was the one with no number.
-      if (o2 && o2.hp > 0 && o2.hp > m.hp) splats.push({ x: m.x, y: m.y, amount: o2.hp - m.hp, at: lands })
+      if (o2 && o2.hp > 0) splatAll(mid, m, o2)
     }
     for (const [pid2, p2] of Object.entries(s.players)) {
       const o2 = prev.players?.[pid2]
@@ -13074,27 +13113,8 @@ function _onState(s, worldId, local) {
       const up2 = o2 ? p2.hp - o2.hp : 0
       if (up2 > 0 && o2.hp > 0 && ((o2.fedLeft ?? 0) > 0 || (p2.fedLeft ?? 0) > 0 || p2.lastMend === s.tick || up2 >= 5))
         splats.push({ x: p2.x, y: p2.y, me: pid2 === myId, amount: up2, heal: true, at: began + 80 })
-      if (!(o2 && o2.hp > p2.hp)) continue
-      // §7ca: SIX BLOWS, SIX SPLATS.
-      //
-      // A splat is made by diffing hitpoints between ticks, so a flurry of six
-      // came out as one number and a citizen could not tell a lucky burst from
-      // an even one. The engine reports each blow now, so show each blow --
-      // fanned around the target and staggered a few milliseconds apart so they
-      // read as a burst rather than a stack.
-      //
-      // Only when the list accounts for the whole drop. If a blow list and a
-      // hitpoint diff disagree, the diff is the truth and the fan is a guess:
-      // fall back to the single honest number.
-      const bl = Array.isArray(p2.blows) ? p2.blows.filter((b) => b > 0) : null
-      const sum = bl ? bl.reduce((t, b) => t + b, 0) : 0
-      if (bl && bl.length > 1 && sum === o2.hp - p2.hp) {
-        bl.forEach((b, i) => splats.push({
-          x: p2.x, y: p2.y, me: pid2 === myId, amount: b, at: lands + i * 70,
-          fan: (i - (bl.length - 1) / 2) * 11, burst: true }))
-      } else {
-        splats.push({ x: p2.x, y: p2.y, me: pid2 === myId, amount: o2.hp - p2.hp, at: lands })
-      }
+      // §7ca: and what they lost, each blow of a burst by itself
+      if (o2 && o2.hp > 0) splatAll(pid2, p2, o2)
     }
     // §6af: A GAMBIT LOOKS LIKE ONE.
     //
@@ -13134,7 +13154,8 @@ function _onState(s, worldId, local) {
     // found nothing saw an arm go through it and no word about why.
     for (const [tk, id2] of citizensMissed(prev, s)) {
       const q2 = tk === 'mob' ? s.mobs[id2] : s.players[id2]
-      splats.push({ x: q2.x, y: q2.y, me: tk === 'player' && id2 === myId, amount: 0, at: lands })
+      if (burstOf(q2, 0)) continue                     // each of those has been said
+      splats.push({ x: q2.x, y: q2.y, me: tk === 'player' && id2 === myId, amount: 0, at: lands, shot: by[id2]?.shot === true })
     }
   }
   if (!entered) updateGate(s, worldId)
@@ -16239,7 +16260,8 @@ function drawCitizen(X, Y, o) {
   // lands on, then snaps. The bow block used to compute this for itself and
   // now takes these. One clock for the whole archer, or the hands and the
   // string disagree by a frame and the arrow leaves before the fingers do.
-  const archer = o.shooting && !SHOT_WEAPONS.has(o.wepItem) && (!hurt || !!gPose)
+  // (and being struck does not put the shaft back on the string)
+  const archer = o.shooting && !SHOT_WEAPONS.has(o.wepItem)
   // a gambit's bow keeps the clock its shafts fly by: the horn-bow three times
   // inside a third of an interval, the dragonbow once and long
   const aT = !archer ? -1
@@ -22529,8 +22551,9 @@ function drawScene(now) {
       })
     }
   }
-  for (let i = splats.length - 1; i >= 0; i--) {
+  const drawSplats = (burst) => { for (let i = splats.length - 1; i >= 0; i--) {
     const sp = splats[i]
+    if (!!sp.burst !== burst) continue
     const age = now - sp.at
     // §7ep: NOT YET. A splat is timed to the moment the weapon arrives, so it
     // sits in the list with its moment still ahead of it. Without this the
@@ -22545,12 +22568,12 @@ function drawScene(now) {
     // spread them along an arc: one sits centred, several open out, and the
     // order is the order they landed
     const n = sp._n ?? 0, of = sp._of ?? 1
-    // §7ca: a burst opens wider than an ordinary cluster -- six numbers at
-    // thirteen apart overlap, and a flurry that reads as a smear is no better
-    // than the one number it replaced.
-    const spread = sp.fan !== undefined ? sp.fan * 1.6:
+    // §7ca: a burst is set out in two rows, every other blow in the upper, so
+    // that four numbers fit on the one who took them and not on whoever is
+    // standing beside.
+    const spread = sp.fan !== undefined ? sp.fan:
       of > 1 ? ((n - (of - 1) / 2) * 13) : 0
-    const lift = sp.burst ? Math.abs(sp.fan ?? 0) * 0.5 + 3:
+    const lift = sp.burst ? (sp.row ? 9 : -8):
       of > 1 ? Math.abs(n - (of - 1) / 2) * 4 : 0
     const up = 1 - Math.min(1, age / 600)
     const SX = px(sp.x) + 20 + spread, SY = py(sp.y) + 19 - lift - (1 - up * up) * 9
@@ -22561,7 +22584,7 @@ function drawScene(now) {
     // madder and what you give is in cream, so nobody has to work out whose.
     const gone = age > life - 200 ? (life - age) / 200 : 1
     const cut = 1 - age / 320
-    if (cut > 0 && !sp.heal && !sp.word) {
+    if (cut > 0 && !sp.heal && !sp.word && !sp.shot && !sp.burst) {   // a shaft makes no cut, and a gambit draws its own
       const L = (sp.amount ? 13 : 9) * Math.min(1, 0.4 + age / 70), W = (sp.amount ? 2.3 : 1.1) * cut
       cx.save(); cx.translate(px(sp.x) + 20 + spread, py(sp.y) + 19 - lift)
       cx.rotate(sp.me ? 0.75 : -0.75); cx.globalAlpha = Math.min(1, cut * 1.6)
@@ -22589,7 +22612,8 @@ function drawScene(now) {
       cx.fillStyle = sp.heal ? '#9be07a' : sp.me ? '#ff8069' : '#fff0cc'; cx.fillText(says, 0, 4.6)
     }
     cx.restore(); cx.globalAlpha = 1
-  }
+  } }
+  drawSplats(false)
 
   // rites: brief particle truths
   for (let i = effects.length - 1; i >= 0; i--) {
@@ -22948,6 +22972,7 @@ function drawScene(now) {
     }
   }
   drawBigActs(now)
+  drawSplats(true)     // over the shafts and cuts they belong to
   // floating xp drops (world coords, so drawn before restore)
   xpDrops = xpDrops.filter(d => now - d.at < 1100)
   for (const d of xpDrops) {

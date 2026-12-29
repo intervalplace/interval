@@ -6610,6 +6610,19 @@ function teachMelee(p, dmg, tick, every, dummy) {
   gainXp(p, 'prowess', dmg * XP_BLOW_SHARE);
 }
 
+// §7ca: what each blow of a gambit did to whoever it was thrown at, a miss
+// among them as nought. Held to eight, which is what a lawful state may carry,
+// so several gambits on one body in one interval cannot make an unlawful one.
+function tellBlow(q, dmg) {
+  if (!Array.isArray(q.blows)) q.blows = [];
+  if (q.blows.length < 8) q.blows.push(dmg);
+}
+function blowsFault(q) {
+  if (q.blows === undefined) return null;
+  if (!Array.isArray(q.blows) || q.blows.length > 8) return 'malformed blow list';
+  return q.blows.every((b) => isInt(b, 0, 1000)) ? null : 'malformed blow';
+}
+
 // §7t, THE OTHER HALF OF IT.
 //
 // `teachMelee` has carried the yard rule since the yard was built, and every
@@ -6672,9 +6685,10 @@ function beastGambit(s, beacon, pid, p, m, stats) {
   const unlit = stats?.unlit === true && w9.burns !== true;
   let total = 0;
   for (let b9 = 0; b9 < blows; b9++) {
-    if (roll(beacon, pid, 'gambit' + b9) >= accEff9) continue;
+    if (roll(beacon, pid, 'gambit' + b9) >= accEff9) { tellBlow(m, 0); continue; }
     const dmg = unlit ? 0 : warded ? 1 : whole9 ? maxHit9 : 1 + (roll(beacon, pid, 'specd' + b9) % maxHit9);
     m.health -= dmg;
+    tellBlow(m, dmg);
     total += dmg;
     if (w9.burns === true && dmg > 0) catchFire(m, s.tick, stats);
   }
@@ -9997,10 +10011,8 @@ function validateState(state) {
         && !(typeof p.following === 'string' && /^[a-z0-9_-]{1,96}$/i.test(p.following)))
       return 'malformed follow';
     // §7ca: what each blow of a flurry did, this interval only
-    if (p.blows !== undefined) {
-      if (!Array.isArray(p.blows) || p.blows.length > 8) return 'malformed blow list';
-      for (const b of p.blows) if (!isInt(b, 0, 1000)) return 'malformed blow';
-    }
+    const badBlows = blowsFault(p);
+    if (badBlows) return badBlows;
     if (p.brewing !== undefined) {
       if (typeof p.brewing !== 'object' || p.brewing === null) return 'malformed brewing';
       if (!ITEMS.has(p.brewing.kind)) return 'brewing an unknown thing';
@@ -10161,7 +10173,7 @@ function validateState(state) {
     // while it only ever answered a blow -- a clock of its own, so its swing
     // rate is its own and not the citizen's, and a memory of who hit it, so a
     // passive creature still fights back.
-    for (const mk of Object.keys(m)) if (!['health', 'hx', 'hy', 'respawnAt', 'type', 'x', 'y', 'rootedUntil', 'rootImmuneUntil', 'stilledUntil', 'stillImmuneUntil', 'stillAt', 'lastSwing', 'mad', 'heard', 'bound', 'quiver', 'burnUntil',
+    for (const mk of Object.keys(m)) if (!['health', 'hx', 'hy', 'respawnAt', 'type', 'x', 'y', 'rootedUntil', 'rootImmuneUntil', 'stilledUntil', 'stillImmuneUntil', 'stillAt', 'lastSwing', 'mad', 'heard', 'bound', 'quiver', 'burnUntil', 'blows',
       // §6ao (v6): the incursion carries a scaled body and its bounds -- a
       // maxHealth and def scaled to its target, the tick it must be gone by, its
       // leash and the tile it came from. Only an 'incursion' may bear them.
@@ -10192,6 +10204,8 @@ function validateState(state) {
     // §6ac: whom she has taken, and the arrows she took with them
     if (m.bound !== undefined && (typeof m.bound !== 'string' || !/^[0-9a-f]{64}$/.test(m.bound))) return 'malformed siren binding';
     if (m.quiver !== undefined && !isInt(m.quiver, 0, 100000)) return 'siren quiver out of bounds';
+    const badBlows = blowsFault(m);
+    if (badBlows) return badBlows;
     if (!isInt(m.x, 0, W - 1) || !isInt(m.y, 0, H - 1)) return 'mob out of bounds';
     if (!isInt(m.hx, 0, W - 1) || !isInt(m.hy, 0, H - 1)) return 'mob home out of bounds';
     if (!Number.isSafeInteger(m.health) || m.health < -1000 || m.health > 100000) return 'mob health out of bounds';
@@ -14188,6 +14202,7 @@ function nextState(state, inputs, _legacyBeacon) {
   // list only ever holds what happened THIS tick and cannot accumulate into
   // state that grows without bound.
   for (const [_pid, _p] of Object.entries(s.players)) if (_p.blows !== undefined) delete ownPlayer(s, _pid).blows;
+  for (const _m of Object.values(s.mobs)) if (_m.blows !== undefined) delete _m.blows;
   // §63: a reply is heard and then it is gone, counted from the interval this
   // step produces (s.tick is still the old one here). Written through
   // ownPlayer, because the record may still be shared with the state before.
@@ -16629,7 +16644,7 @@ function nextState(state, inputs, _legacyBeacon) {
           // recovery is neutral across armour), and 'true' was retired. The
           // clause outlived the name and was a trap: anything later called
           // 'true' would have quietly become unmissable.
-          if (roll(beacon, pid, 'gambit' + b9) >= accEff9) continue;
+          if (roll(beacon, pid, 'gambit' + b9) >= accEff9) { tellBlow(q, 0); continue; }
           // ARMOUR SOAKS AN ARROW, on a gambit exactly as on any other shot.
           //
           // This read `drawn9 ? 0`, so a drawn bow ignored armour entirely --
@@ -16660,8 +16675,7 @@ function nextState(state, inputs, _legacyBeacon) {
           // next tick. It is state, so it is in the hash and validated -- a
           // cosmetic that lies is worse than no cosmetic, and the only honest
           // way to show six numbers is for the engine to have said six.
-          if (!Array.isArray(q.blows)) q.blows = [];
-          q.blows.push(landed9);
+          tellBlow(q, landed9);
           if (woundCitizen(s, q, landed9))   // §6bw-ii: one interval, always
             announce(s, (q.name ?? 'A citizen') + ' is left standing with nothing to spare.');
           else if (q.health <= 0 && platedFromDeath(q))   // §6bw: the plate says no, once
@@ -18544,7 +18558,11 @@ function nextState(state, inputs, _legacyBeacon) {
         // empty one -- but on alternate draws nothing leaves it. The tick
         // decides which, not the citizen, so it cannot be timed: the Reading
         // Rule reaches arrows too.
-        const aSlot = p.inventory.findIndex(sl => sl?.item === ammoOf(p));
+        // A bow that strings nothing has no slot to spend, and the fight goes on.
+        // The citizens' half of this said so and this half did not, so a hollow
+        // bow loosed once at a beast and put itself down.
+        const aSlot = weaponOf(p)?.noAmmo === true ? -2
+          : p.inventory.findIndex(sl => sl?.item === ammoOf(p));
         gonneFired(s, beacon, pid, p);   // §6av
         if (aSlot === -1) { p.action = null; continue; }
         // alternate per DRAW, not per tick. `s.tick % 2` was in lockstep with the
@@ -18552,7 +18570,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // parity, so the test either always spared the arrow or never did. It
         // spent NOTHING over a hundred ticks of shooting. The swing ordinal is
         // what alternates.
-        if (!(weaponOf(p)?.thrift === true
+        if (aSlot >= 0 && !(weaponOf(p)?.thrift === true
               && Math.floor(s.tick / cadenceOf(p, weaponOf(p)?.every ?? 2)) % 2 === 1)) {
           p.inventory[aSlot].qty -= 1;
           if (p.inventory[aSlot].qty <= 0) p.inventory[aSlot] = null;

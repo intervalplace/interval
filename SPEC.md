@@ -10825,7 +10825,12 @@ cosmetic, and the only honest way to show six numbers is for the engine to have
 said six.
 
 Measured, a quick-dagger at level 90: `[10,6,8,7,4]` for 35, `[10,7,4]` for 21,
-`[6,2,4]` for 12. The misses show as absent entries, which is the truth.
+`[6,2,4]` for 12. A miss is written down as a nought, so the list is as long as
+the gambit was, up to eight.
+
+**A beast carries the same list.** A gambit thrown at one says what each blow did
+to it, by the same rule and cleared at the same moment, so a flurry on a troll
+is as many numbers as a flurry on a citizen.
 
 **And the window falls back when the two disagree.** If a blow list does not
 account for the whole hitpoint drop, the diff is the truth and the fan is a
@@ -16164,6 +16169,9 @@ tell a lucky burst from an even one, or see the two that missed.
 next tick. It is state, so it is in the hash and validated -- a
 cosmetic that lies is worse than no cosmetic, and the only honest
 way to show six numbers is for the engine to have said six.
+
+A blow that misses is in it as nought. A beast a gambit is thrown at carries the
+list as a citizen does, held to the same eight.
 
 ## 7cb. The Gibbet-dead
 

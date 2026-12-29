@@ -99,7 +99,9 @@ function sceneFor (word) {
     p.deed = word; SPELLS[word][1](s, me)
     return { me, before, after: JSON.parse(JSON.stringify(s)) }
   }
-  p.lastSwing = 606
+  // a weapon with no gambit is filmed at its ordinary blow, and an ordinary
+  // blow marks the clock where it is: ahead of it, the window draws no shot
+  p.lastSwing = E.WEAPONS[item]?.gambit ? 606 : 601
   // AND ON AN EXCHANGE TICK, or there is no swing to film.
   //
   // A blow lands every other interval, and the window draws the full strike
