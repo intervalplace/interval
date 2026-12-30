@@ -1177,6 +1177,12 @@ shows it at once.
 - **Whoever hits you does not choose your fight.** The world has a citizen
   answer the one who struck them. An attack, a gambit or a spell the citizen
   pressed on somebody else is carried out all the same.
+- **An attack walks into reach and no nearer.** The walk is planned to the nearest
+  tile the blow can be struck from, so a bow stops at the end of its range and a
+  sword beside its target. It is planned again when they move, and the blow is
+  sent for the interval the feet arrive in. A gambit and a spell walk the same
+  way. Fire arrows fall short of plain ones, and the walk knows it. One who steps
+  off as the blow is sent is gone after, not forgotten.
 - **A spell is held until it lands.** It walks into reach, is sent again if the
   world did not take it, and the fight it broke off is taken up again after.
 - **The gambit button is gold when one is set and at no other time.**

@@ -6218,7 +6218,9 @@ const SELF_AMMO = new Set(['iron-javelin', 'steel-javelin', 'quick-javelin'])
 const ammoForItem = (it) => SELF_AMMO.has(it) ? it : (it === 'handgonne' ? 'shot' : 'arrows')
 // and one that strings nothing is never empty
 const NO_AMMO = new Set(['hollow-bow'])
-const hasAmmoFor = (me, it) => NO_AMMO.has(it) || me.inventory.some((sl) => sl?.item === ammoForItem(it))
+// a quiver of nothing but fire arrows is not an empty one
+const hasAmmoFor = (me, it) => NO_AMMO.has(it) || me.inventory.some((sl) => sl && (sl.item === ammoForItem(it)
+  || ammoForItem(it) === 'arrows' && sl.item === 'fire-arrows'))
 // how far each weapon strikes, character for character from engine WEAPONS.
 // The window needs this to know where to STOP walking: a citizen who has
 // clicked a mob at nine tiles with the dragonbow should loose an arrow, not
@@ -8440,7 +8442,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b236'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b237'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9008,6 +9010,7 @@ const DIRS8 = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]
 
 // BFS over the whole grid: returns the first step of a shortest path to
 // any goal tile, or null if unreachable. 112 tiles: pathfinding is cheap.
+let _stuckTick = -9
 let _stuckKey = '', _stuckN = 0   // the same step from the same tile, how many times
 // a copy of the engine's NAME_STANDING; test/window.test.mjs reads both and
 // fails if they part
@@ -9143,6 +9146,73 @@ function walkBeside(me, x, y) {
 // and the fresh walk replaces the old action in the engine's one action slot.
 let walkGoal = null
 const TALKERS = new Set(['guard', 'smith', 'keeper'])
+// WALKING INTO REACH, AND NO NEARER.
+//
+// Every attack walked to a tile beside its target, in one long stride, and was
+// asked how far the weapon carried only when that stride ended: a bow walked in
+// well past its own range, and somebody who moved was walked to where they had
+// been. So the walk is planned to the nearest tile the blow can be struck from
+// and ends there, it is planned again when they move, and the blow is sent for
+// the interval the feet arrive in rather than the one after it is seen.
+//
+// where the citizen will stand when interval `tk` is worked, and how much of
+// the stride is left to them then
+function standingAt (s, me, tk) {
+  const L = moveLock, a = me.action?.type === 'walk' ? me.action : null
+  if (L?.from && L.tick >= s.tick) {
+    const n = Math.max(0, Math.min(L.run, tk - L.tick))
+    return { ...me, x: L.from.x + L.dx * n, y: L.from.y + L.dy * n, ahead: { dx: L.dx, dy: L.dy, n: L.run - n } }
+  }
+  if (!a) return { ...me, ahead: null }
+  const n = Math.max(0, Math.min(a.remaining, tk - s.tick))
+  return { ...me, x: me.x + a.dx * n, y: me.y + a.dy * n, ahead: { dx: a.dx, dy: a.dy, n: a.remaining - n } }
+}
+// the practice world works a deed in the interval it is standing in
+const footTick = () => inNought ? nought?.state.tick ?? null : nextTick()
+const afoot = (s, me) => standingAt(s, me, footTick() ?? s.tick)
+const orderReaches = (p, goal) => intent.kind === 'spellgo' ? !!castFor && castWithin(castFor.sp, p, goal) : gambitReaches(p, goal)
+function strikeTiles (s, me, goal) {
+  const r = intent.kind === 'spellgo' ? castFor?.sp.reach ?? 1 : strikeReach(me, goal), out = new Set()
+  for (let x = goal.x - r; x <= goal.x + r; x++) for (let y = goal.y - r; y <= goal.y + r; y++)
+    if (x >= 0 && x < W && y >= 0 && y < H && orderReaches({ ...me, x, y }, goal) && !blockedAt(s, x, y)) out.add(x + ',' + y)
+  return out
+}
+function closeIn (s, me) {
+  const o = intent, goal = s.mobs[o.id] ?? s.players[o.id]
+  if (!goal || !(goal.hp > 0)) {
+    if (o.kind !== 'prowess') feed(s.players[o.id] ? 'They are not there any more.' : 'It is not there any more.')
+    intent = null; return
+  }
+  if (o.kind === 'gambitmob' && !gambitArmed) { intent = null; return }        // it stood down on the way
+  if ((o.kind === 'prowess' || o.kind === 'pvpattack') && dryWeapon(me)) { feed(dryLine(dryWeapon(me))); intent = null; return }
+  if (o.kind === 'pvpattack' && !mayStrikeC(me, goal)) { feed('You may not strike a citizen here.'); intent = null; return }
+  if ((o.struck ?? -1) >= s.tick) return                                       // the blow is on its way
+  if (!ownKey && !inNought && moveLock) return                                 // cannot stamp: one settled step at a time
+  const tk = footTick(); if (tk === null) return
+  const at = standingAt(s, me, tk)
+  if (orderReaches(at, goal)) {
+    if (o.kind === 'spellgo') return                                           // holdCast sends it
+    if (o.kind === 'gambitmob') { intent = null; spendGambit(o.id); return }
+    // kept until the world says the fight began: somebody who steps away as
+    // the blow is sent is gone after, not forgotten
+    if ((o.tries = (o.tries ?? 0) + 1) > 6) { feed('You cannot get a blow in.'); intent = null; return }
+    if (!o.announced) {
+      o.announced = true
+      feed(o.kind === 'pvpattack' ? 'You turn on ' + callName(goal, o.id) + '. ' + whyStrike(me, goal)
+        : 'You attack the ' + say1(goal.type ?? 'creature') + '!')
+    }
+    o.struck = inNought ? tk : allocTick()
+    const a = o.kind === 'pvpattack' ? { do: 'attackp', targetId: o.id } : { do: 'prowess', mobId: o.id }
+    send({ ...a, _tick: o.struck })
+    return
+  }
+  const w = at.ahead
+  if (w && w.n > 0 && (walkGoal && walkGoal.x === goal.x && walkGoal.y === goal.y
+    || orderReaches({ ...at, x: at.x + w.dx * w.n, y: at.y + w.dy * w.n }, goal))) return
+  if (moveLock && moveLock.tick >= tk) return                                  // this interval has its step
+  o.tries = 0
+  stepToward(s, { ...at, action: null }, goal, strikeTiles(s, me, goal))
+}
 function stepToward(s, me, goal, reach, stampTick) {
   // §7ek: A NEW ERRAND ENDS A FOLLOW. The engine moves a follower one step a
   // tick toward whoever they are behind, and clears their action doing it ("a
@@ -9166,7 +9236,8 @@ function stepToward(s, me, goal, reach, stampTick) {
   // end beside it, rather than "You can't reach that." about open grass
   const sat = !reach && Object.values(s.mobs ?? {}).some((m) => (m.hp ?? m.health ?? 1) > 0 && m.x === goal.x && m.y === goal.y)
   if (sat && Math.max(Math.abs(me.x - goal.x), Math.abs(me.y - goal.y)) === 1) { intent = null; travelMark = null; return }
-  if (reach && TALKERS.has(goal.type)) {
+  if (reach instanceof Set) for (const k of reach) goals.add(k)
+  else if (reach && TALKERS.has(goal.type)) {
     // talk carries two tiles, and a keeper behind a stall may have no open
     // tile beside them at all: anywhere within earshot will do
     for (let mx = -2; mx <= 2; mx++) for (let my = -2; my <= 2; my++) {
@@ -9230,11 +9301,13 @@ function stepToward(s, me, goal, reach, stampTick) {
   // the world is refusing it for a reason this route does not know; say so and
   // stop, rather than stand in a gateway retrying in silence.
   const stuckKey = me.x + ',' + me.y + '>' + step.dx + ',' + step.dy
-  _stuckN = _stuckKey === stuckKey ? _stuckN + 1 : 1
+  _stuckN = _stuckKey === stuckKey && s.tick - _stuckTick < 5 ? _stuckN + 1 : 1   // not the same tile on another errand
+  _stuckTick = s.tick
   _stuckKey = stuckKey
   if (_stuckN > 4) { feed('Something is in the way.'); intent = null; travelMark = null; _stuckKey = ''; return }
   facing[myId] = step.dx !== 0 ? step.dx : (facing[myId] ?? 1)
-  moveLock = { x: me.x + step.dx, y: me.y + step.dy, tick: tk, until: tk + 2 }
+  moveLock = { x: me.x + step.dx, y: me.y + step.dy, tick: tk, until: tk + 2,
+    from: { x: me.x, y: me.y }, dx: step.dx, dy: step.dy, run: Math.min(step.run, WALK_MAX_STEPS) }
   // §5i: a straight run is ONE deed. `walk` takes its first step in the same
   // phase a `move` would, so the lock above is right either way; the rest of
   // the run is carried by the world without further input. A run of one stays
@@ -9266,11 +9339,12 @@ function legWaits (s, p) {
   return !!d && Math.abs(p.x - d.x) + Math.abs(p.y - d.y) === 1
 }
 function nudgeIntent () {
+  if (curState && ORDERS.has(intent?.kind)) { const m = curState.players[myId]; if (m) closeIn(curState, m); return }
   if (inNought || !curState || !intent || moveLock) return
   const meNow = curState.players[myId]; if (!meNow) return
   const g = intent.kind === 'walk' ? intent:
     intent.kind === 'pickup' ? curState.ground[intent.id]:
-    intent.kind === 'meet' || intent.kind === 'pvpattack' ? curState.players[intent.id]:
+    intent.kind === 'meet' ? curState.players[intent.id]:
     (curState.nodes[intent.id] ?? curState.mobs[intent.id] ?? curState.players[intent.id])
   if (!g || (meNow.x === g.x && meNow.y === g.y)) return
   stepToward(curState, meNow, g, intent.kind !== 'walk' && intent.kind !== 'pickup')
@@ -10292,8 +10366,17 @@ let gambitArmed = false
 // and nothing at all strikes the tile it stands on. Copied from `inReach`
 // rather than guessed, because a window that is more generous than the rule
 // sends deeds the pillar throws away without saying why.
+// A fire arrow falls short of a plain one, an empty bow has to be used up close,
+// and a beast that only steel can touch is touched from beside it.
+const FIRE_ARROW_REACH = 2
+function strikeReach (p, t) {
+  const it = p?.equipment?.weapon?.item
+  if (MOB_STATS[t?.type]?.meleeOnly || RANGED_ITEMS.has(it) && !hasAmmoFor(p, it)) return 1
+  const fire = RANGED_ITEMS.has(it) && ammoForItem(it) === 'arrows' && nockedIsFire(p)
+  return Math.max(1, reachOfItem(it) - (fire ? FIRE_ARROW_REACH : 0))
+}
 function gambitReaches (p, t) {
-  const r = reachOfItem(p?.equipment?.weapon?.item)
+  const r = strikeReach(p, t)
   const cheb = Math.max(Math.abs(p.x - t.x), Math.abs(p.y - t.y))
   if (cheb < 1) return false
   if (r <= 1) return Math.abs(p.x - t.x) + Math.abs(p.y - t.y) === 1
@@ -10349,7 +10432,7 @@ function spendGambit (tid, t) {
   const s = world, me = s?.players?.[myId]; if (!me) return
   if (gambitFor?.id === tid) return
   gambitFor = { id: tid, tries: 0, sent: -9, stopped: -9, held: me.lastSwing }
-  holdGambit(s, me)
+  holdGambit(s, afoot(s, me))
   if (gambitFor && gambitFor.sent < 0) feed('Your arm is still coming back. The gambit goes as soon as it does.')
 }
 // asked once at the press and once an interval after it
@@ -10702,6 +10785,12 @@ let moveLock = null // { x, y, until } the step in flight: plan nothing atop it
 let _movesDropped = 0   // footsteps lost to a full tick line; should stay near zero
 let lastStamped = 0 // the tick allocator: two inputs on one tick annihilate
 function allocTick() {
+  const t = nextTick()
+  if (t !== null) lastStamped = t
+  return t
+}
+// the interval the next deed would be stamped for, without taking it
+function nextTick() {
   // at most two ticks of lookahead. Beyond that, an eager clicker was
   // stamping ever-further futures: each impatient click made the world
   // LESS responsive. A saturated allocator drops the duplicate instead:
@@ -10723,9 +10812,7 @@ function allocTick() {
   const cur = ((inNought && lastLive) ? lastLive.tick : world?.tick) ?? 0
   if (lastStamped < cur || lastStamped > cur + 2) lastStamped = cur
   const t = Math.max(cur + 1, lastStamped + 1)
-  if (t > cur + 2) return null
-  lastStamped = t
-  return t
+  return t > cur + 2 ? null : t
 }
 function renderT(now) { // one clock for drawing AND clicking: what you see is what you hit
   if (tickOffset !== null && curState) {
@@ -13547,8 +13634,8 @@ function _onState(s, worldId, local) {
   // did not know, so it sent the claim, was refused in silence eight times and
   // then said "the census is not answering", which was false. Now it holds the
   // name, says once how it will come, and claims it the moment it can.
-  if (me && castFor) holdCast(s, me)
-  else if (me && gambitFor) holdGambit(s, me)
+  if (me && castFor) holdCast(s, afoot(s, me))
+  else if (me && gambitFor) holdGambit(s, afoot(s, me))
   else if (me && gambitArmed && !intent && foeOf(me.action)) spendGambit(foeOf(me.action))
   const nameWaits = !inNought && me && !me.name && (loginName || pendingName)
     && standingOf(me) < NAME_STANDING_W
@@ -13635,6 +13722,7 @@ function _onState(s, worldId, local) {
   else if (me && intent?.kind === 'prowess' && (me.action?.mobId === intent.id || !s.mobs[intent.id] || s.mobs[intent.id].hp <= 0)) {
     intent = null // the fight began, or the target is gone
   }
+  else if (me && intent?.kind === 'pvpattack' && me.action?.targetId === intent.id) intent = null
   // The ground was pressed while a blow was still on its way: nobody was at
   // work then, so nothing was stopped, and then the fight began and the walk
   // waited behind it. Against a butt, which never falls, that is for ever.
@@ -13644,14 +13732,15 @@ function _onState(s, worldId, local) {
   // SOMEBODY ELSE'S BLOW DOES NOT CHOOSE YOUR FIGHT. The world has you answer
   // whoever strikes you, and while you did the one you had pressed was
   // forgotten: the order stood and nothing carried it out.
-  else if (me && intent && (!me.action || ORDERS.has(intent.kind) && inAFight(me.action) && foeOf(me.action) !== intent.id)) {
+  else if (me && ORDERS.has(intent?.kind)) { if (foeOf(me.action) !== intent.id) closeIn(s, me) }
+  else if (me && intent && !me.action) {
     // one step at a time: a move sent last tick lands NEXT tick. Planning
     // from a position that is about to change sent the citizen in great
     // staircase circles, and slipped gathers in one tile off target.
     if (moveLock && ((me.x === moveLock.x && me.y === moveLock.y) || s.tick >= moveLock.until)) moveLock = null
     const goal = (intent.kind === 'walk' ? intent:
       intent.kind === 'pickup' ? s.ground[intent.id]:
-      intent.kind === 'meet' || intent.kind === 'pvpattack' ? s.players[intent.id]:
+      intent.kind === 'meet' ? s.players[intent.id]:
       (s.nodes[intent.id] ?? s.mobs[intent.id] ?? s.players[intent.id]))
     if (!goal) { intent = null }
     else if (moveLock) {
@@ -13680,48 +13769,12 @@ function _onState(s, worldId, local) {
       }
       // custodial windows cannot stamp ticks: they walk one settled step at a time
     }
-    // EVERY BOW, AT ITS OWN REACH.
-    //
-    // This read `=== 'wooden-bow'` and `<= 4`, both hardcoded. So a citizen
-    // holding a horn-bow, a crossbow, a sigil-bow or the dragonbow fell
-    // through to the melee branch and WALKED ALL THE WAY IN -- past nine
-    // tiles of perfectly good shooting, in the dragonbow's case, to punch
-    // something with a bow in their hands. The only way to shoot was to stand
-    // at the right distance first and then click, which is not a command
-    // anybody should have to compose.
-    // 20e: a gambit walked to is spent the moment it can be, which for a bow
-    // is from wherever the arrow carries. It never persists like a hunt does:
-    // the arm is spent once and the decision was taken before the walk.
-    // The condition carries the reach test rather than the body, because this
-    // chain ends in `stepToward`: a branch that merely declines to act eats
-    // the step as well, and the citizen stands where they were clicking at
-    // something across the yard.
-    else if (intent.kind === 'gambitmob'
-             && (!gambitArmed || goal.hp <= 0 || gambitReaches(me, goal))) {
-      if (goal.hp <= 0) feed('It is not there any more.')
-      else if (gambitArmed) spendGambit(intent.id, goal)
-      intent = null                                   // or it stood down on the way
-    }
-    else if (intent.kind === 'prowess'
-             && RANGED_ITEMS.has(me.equipment?.weapon?.item)
-             && hasAmmoFor(me, me.equipment?.weapon?.item)   // §6dg: arrows, shot or javelins
-             && Math.max(Math.abs(me.x - goal.x), Math.abs(me.y - goal.y))
-                <= reachOfItem(me.equipment?.weapon?.item)) {
-      send({ do: 'prowess', mobId: intent.id })
-      if (!intent.announced) { feed('You draw your bow at the ' + (s.mobs[intent.id]?.type ?? 'creature') + '!'); intent.announced = true }
-    }
-    else if ((intent.kind === 'prowess' || intent.kind === 'pvpattack') && dryWeapon(me)) {
-      feed(dryLine(dryWeapon(me))); intent = null
-    }
-    else if ((intent.kind === 'gather' || intent.kind === 'prowess' || intent.kind === 'gatherfire' || intent.kind === 'anvilgo' || intent.kind === 'meet' || intent.kind === 'plant' || intent.kind === 'harvest' || intent.kind === 'pvpattack' || intent.kind === 'use')
-             && ((intent.kind === 'prowess' || intent.kind === 'pvpattack')
-               ? meleeReaches(me, goal)
-               : intent.kind === 'use' && TALKERS.has(goal.type)
+    else if ((intent.kind === 'gather' || intent.kind === 'gatherfire' || intent.kind === 'anvilgo' || intent.kind === 'meet' || intent.kind === 'plant' || intent.kind === 'harvest' || intent.kind === 'use')
+             && (intent.kind === 'use' && TALKERS.has(goal.type)
                ? Math.max(Math.abs(me.x - goal.x), Math.abs(me.y - goal.y)) <= 2
                : Math.abs(me.x - goal.x) + Math.abs(me.y - goal.y) === 1)) {
       // arrived: engage automatically: clicking once was the whole command
-      if (intent.kind === 'pvpattack') { send({ do: 'attackp', targetId: intent.id }); intent = null }
-      else if (intent.kind === 'plant') { send({ do: 'plant', slot: intent.slot }); feed('You press a seed into the tilled earth.'); intent = null }
+      if (intent.kind === 'plant') { send({ do: 'plant', slot: intent.slot }); feed('You press a seed into the tilled earth.'); intent = null }
       else if (intent.kind === 'harvest') { send({ do: 'harvest', nodeId: intent.id }); feed('You gather the golden heads. The earth rests.'); intent = null }
       else if (intent.kind === 'gather' && intent.needs && !intent.needs.includes(me.equipment?.weapon?.item)) {
         // the tool is on its way up out of the pack
@@ -13729,12 +13782,6 @@ function _onState(s, worldId, local) {
         if (intent.waited > 6) { feed('You have not got the tool in your hand. Wield it first.'); intent = null }
       }
       else if (intent.kind === 'gather') { send({ do: 'gather', nodeId: intent.id }); feed(intent.msg); intent = null }
-      else if (intent.kind === 'prowess') {
-        // the hunt persists: keep the intent until the state confirms the
-        // fight began, so a goblin that steps at the tick boundary is chased
-        send({ do: 'prowess', mobId: intent.id })
-        if (!intent.announced) { feed('You attack the ' + say1(s.mobs[intent.id]?.type ?? 'creature') + '!'); intent.announced = true }
-      }
       else if (intent.kind === 'anvilgo') { smithBest(me); intent = null }
       else if (intent.kind === 'meet') { openTrade(intent.id); intent = null }
       else if (intent.kind === 'use') { const u = intent.id; intent = null; pressNodeNow(u) }
@@ -25320,7 +25367,8 @@ function speakAt(sp, targetId, t, me) {
   const was = intent?.kind === 'prowess' || intent?.kind === 'pvpattack' ? intent.id : foeOf(me.action)
   intent = null
   castFor = { sp, id: targetId, sent: -9, tries: 0, was }
-  holdCast(world, me)
+  holdCast(world, afoot(world, me))
+  if (intent?.kind === 'spellgo') nudgeIntent()
 }
 // §7ek: THE BOOK IS WHERE A SPELL IS CHOSEN, AND THE ONLY PLACE.
 //
@@ -25656,20 +25704,24 @@ function swearIt(c) {
 // menu, and choosing 'attack' left the gambit burning in the hand unspent.
 function openWithGambit (id, t, me) {
   if (!gambitArmed || !GAMBIT_OF[me.equipment?.weapon?.item]) return false
-  intent = null; gambitFor = null
-  if (gambitReaches(me, t)) spendGambit(id, t)
-  else intent = { kind: 'gambitmob', id }                     // walk in, then spend it
+  gambitFor = null
+  intent = { kind: 'gambitmob', id }                          // walk in, then spend it
+  nudgeIntent()
   return true
 }
+const whyStrike = (p, q) => (p.consignment && q.consignment) ? 'You are both carrying.' : 'The Wilds allow it.'
 function goForCitizen (pid) {
   const q2 = world?.players?.[pid], me2 = world?.players?.[myId]
   if (!me2) return
   if (!q2 || q2.hp <= 0) { feed('They are not there any more.'); return }
   if (openWithGambit(pid, q2, me2)) return
-  const why = (me2.consignment && q2.consignment) ? 'You are both carrying.' : 'The Wilds allow it.'
+  if (me2.action?.targetId === pid) return                    // already fighting them: silent
   if (dryWeapon(me2)) feed(dryLine(dryWeapon(me2)))
-  else if (meleeReaches(me2, q2)) { intent = null; send({ do: 'attackp', targetId: pid }); feed('You turn on ' + callName(q2, pid) + '. ' + why) }
-  else { intent = { kind: 'pvpattack', id: pid }; feed('You go for ' + callName(q2, pid) + '. ' + why) }
+  else {
+    intent = { kind: 'pvpattack', id: pid }
+    if (!meleeReaches(me2, q2)) { feed('You go for ' + callName(q2, pid) + '. ' + whyStrike(me2, q2)); intent.announced = true }
+    nudgeIntent()
+  }
 }
 function goForMob(id) {
   const m2 = world?.mobs?.[id]
@@ -25681,10 +25733,8 @@ function goForMob(id) {
   if (me2.action?.mobId === id) return                        // already fighting it: silent
   const dry = dryWeapon(me2)
   if (dry) { feed(dryLine(dry)); return }
-  if (meleeReaches(me2, m2)) {
-    intent = null                                             // or an old walk goes on after it
-    send({ do: 'prowess', mobId: id }); feed('You attack the ' + say1(m2.type) + '!')
-  } else intent = { kind: 'prowess', id }                      // hunt it down, then engage
+  intent = { kind: 'prowess', id }                            // hunt it down, then engage
+  nudgeIntent()
 }
 // §7ek: WHAT A CREATURE IS, ASKED OF THE CREATURE.
 //
@@ -27599,7 +27649,7 @@ function worldPress(e, asLeft) {
         intent = { kind: 'prowess', id: tgt[0] }
         feed('You set about the ' + (n.type === 'butt' ? 'butt' : 'pell') + '. It never hits back, and '
            + 'past the twentieth level it has nothing left to teach you.')
-        flashClick(n.x, n.y, false); return
+        flashClick(n.x, n.y, false); nudgeIntent(); return
       }
       if (n.type === 'palisade') { if (rightPress || !walkBeside(me, n.x, n.y)) feed('A palisade. Oak stakes, split and driven, with the tops cut to a point.'); return }
       if (n.type === 'signpost') { feed(n.text || 'The board is bare.'); return }

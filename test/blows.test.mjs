@@ -170,3 +170,85 @@ test('a hand cannon that bursts is shown and said, and one put away is not', () 
   assert.equal(seen(gun(23, 'handgonne', [null]), gun(23, null, [{ item: 'handgonne' }])), false)
   assert.match(win, /feed\('Your hand cannon bursts\./)
 })
+
+// THE LIVE WORLD WORKS A DEED AN INTERVAL OR TWO AFTER IT IS SENT, which the
+// practice world never does, so the walk into reach is played here with that
+// delay: the citizen's own functions, and a world that keeps the engine's rules
+// for a step, a stride and a blow.
+function chase ({ weapon, reach, theirs = () => [0, 0], from = 14, intervals = 40, late = 0 }) {
+  const cut = (a, b) => { const i = win.indexOf(a), j = win.indexOf(b, i); assert.ok(i > 0 && j > i, a); return win.slice(i, j) }
+  const code = [
+    cut('const FIRE_ARROW_REACH', '// THE SAME RULE FOR AN ORDINARY BLOW'),
+    cut('const ORDERS = new Set', 'function goOn'), cut('const foeOf =', '\n'), cut('const inAFight =', '\n'),
+    cut('function standingAt', '// §feel: ACT ON THE CLICK'), cut('function nextStep(', '// A CRAB IN THE DOORWAY'),
+    cut('function allocTick()', 'function renderT('),
+  ].join('\n')
+  const play = new Function('G', `
+    let world = null, inNought = false, nought = null, lastLive = null, ownKey = {}, moveLock = null, walkGoal = null, lastStamped = 0
+    let intent = null, castFor = null, gambitArmed = false, _stuckN = 0, _stuckKey = '', _stuckTick = -9, _movesDropped = 0, travelMark = null
+    let _fellOutTick = 0, _fellOutAt = 0
+    const window = {}, facing = {}, myId = 'me', W = 100, H = 100, WALK_MAX_STEPS = 512, TALKERS = new Set(), MOB_STATS = {}
+    const RANGED_ITEMS = new Set(['wooden-bow', 'dragonbow']), hasAmmoFor = () => true, ammoForItem = () => 'arrows', nockedIsFire = () => false
+    const reachOfItem = () => G.reach, dryWeapon = () => null, mayStrikeC = () => true, whyStrike = () => '', callName = () => 'them', say1 = String
+    const blockedAt = () => false, bareSite = () => null, inTheWay = () => null, feed = (t) => G.said.push(t), send = (a) => G.sent.push(a)
+    const spendGambit = () => {}, castWithin = () => false
+    ${code}
+    return {
+      go () { intent = { kind: 'pvpattack', id: 'them', announced: true }; closeIn(world, world.players.me) },
+      see (s) { world = s; const me = s.players.me
+        if (moveLock && ((me.x === moveLock.x && me.y === moveLock.y) || s.tick >= moveLock.until)) moveLock = null
+        if (intent && me.action?.targetId === intent.id) intent = null
+        else if (intent) closeIn(s, me) },
+    }`)
+  const G = { reach, said: [], sent: [] }, W9 = play(G)
+  let s = { tick: 100, mobs: {}, nodes: {}, ground: {}, players: {
+    me: { x: 20, y: 50, hp: 60, equipment: { weapon: { item: weapon } }, inventory: [], action: null },
+    them: { x: 20 + from, y: 50, hp: 60, inventory: [], action: null } } }
+  const gap = () => Math.max(Math.abs(s.players.me.x - s.players.them.x), Math.abs(s.players.me.y - s.players.them.y))
+  const queue = [], stood = []
+  const take = () => { for (const a of G.sent.splice(0)) queue.push(a) }
+  W9.see(s); W9.go(); take()
+  for (let i = 0; i < intervals; i++) {
+    const n = structuredClone(s), me = n.players.me, q = n.players.them
+    const now = queue.filter((a) => a._tick === s.tick); let stepped = false
+    assert.ok(now.length < 2, 'two deeds on one interval annihilate')
+    for (const a of now) {
+      if (a.do === 'move' || a.do === 'walk') {
+        me.x += a.dx; me.y += a.dy; stepped = true
+        me.action = a.do === 'walk' && a.steps > 1 ? { type: 'walk', dx: a.dx, dy: a.dy, remaining: a.steps - 1 } : null
+      } else {
+        const c = Math.max(Math.abs(me.x - q.x), Math.abs(me.y - q.y))
+        if (c >= 1 && (reach > 1 ? c <= reach : Math.abs(me.x - q.x) + Math.abs(me.y - q.y) === 1)) return { gap: c, at: i, said: G.said, stood, deeds: queue.length }
+      }
+    }
+    if (!stepped && me.action?.type === 'walk') {
+      const w = me.action; me.x += w.dx; me.y += w.dy
+      me.action = w.remaining > 1 ? { ...w, remaining: w.remaining - 1 } : null
+    }
+    const [dx, dy] = theirs(i); q.x += dx; q.y += dy
+    n.tick++; s = n; stood.push(gap())
+    W9.see(structuredClone(s)); take()
+  }
+  return { gap: null, stood, said: G.said, deeds: queue.length }
+}
+
+test('a far attack is struck from the edge of the reach, with no interval lost', () => {
+  for (const [weapon, reach] of [['wooden-bow', 4], ['dragonbow', 9], ['fire-siphon', 2], ['quick-sword', 1]]) {
+    const r = chase({ weapon, reach })
+    assert.equal(r.gap, reach, weapon + ' struck from ' + r.gap)
+    // one interval for the press to land, one a tile, and the blow in the next
+    assert.equal(r.at, 1 + (14 - reach), weapon + ' at ' + r.at + ' ' + r.stood)
+    assert.equal(r.deeds, 2, 'one stride and one blow')
+  }
+})
+
+test('somebody moving is walked to where they are, not where they were', () => {
+  const across = chase({ weapon: 'wooden-bow', reach: 4, theirs: (i) => i < 12 ? [0, 1] : [0, 0] })
+  assert.ok(across.gap >= 3, 'across: ' + across.gap + ' ' + across.stood)
+  const towards = chase({ weapon: 'wooden-bow', reach: 4, theirs: (i) => i < 8 ? [-1, 0] : [0, 0] })
+  assert.ok(towards.gap >= 2, 'towards: ' + towards.gap + ' ' + towards.stood)
+  const away = chase({ weapon: 'wooden-bow', reach: 4, theirs: (i) => i < 9 ? [1, 0] : [0, 0] })
+  assert.equal(away.gap, 4, 'away: ' + away.stood)
+  const pacing = chase({ weapon: 'wooden-bow', reach: 4, theirs: (i) => i % 4 < 2 ? [1, 0] : [-1, 0] })
+  assert.ok(pacing.gap >= 2, 'pacing: ' + pacing.gap + ' ' + pacing.stood)
+})
