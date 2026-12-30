@@ -100,7 +100,7 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
   const g = get().genesis
   const flags = { deathless: true, restless: false }
   const pins = {}                    // the levels asked for, which a ceiling must not take back
-  let mate = null, mateDeeds = [], foe = null, nth = 0
+  let mate = null, mateDeeds = [], gait = null, foe = null, nth = 0
   const said = (text) => post({ t: 'said', text })
   const hex = () => (PEN_ID + (++nth).toString(16).padStart(8, '0')).padEnd(64, '0')
   const idOf = (who) => who === 'mate' ? mate?.playerId : me
@@ -257,7 +257,38 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
     p.action = null
   })
 
-  const mateSays = (f) => mateDeeds.push(f)
+  // told to fight, follow or stand, the companion leaves off walking about
+  const mateSays = (f) => { if (['attackp', 'stop', 'follow'].includes(f.type)) gait = null; mateDeeds.push(f) }
+
+  // ---- somebody who will not stand still
+  //
+  // A citizen who is struck turns and fights, and one who is walking off is
+  // pressing a step every interval. So that is what the companion does: a
+  // signed step each interval, which the engine takes or refuses as it would
+  // anybody's.
+  const EIGHT = [...WAYS, [1, 1], [1, -1], [-1, 1], [-1, -1]]
+  const PACES = 4                    // tiles each way, walking to and fro
+  const RUN = 6, BREATH = 3          // running off, and the stop that lets a bow be tried again
+  const walkOn = () => {
+    const s = get(), c = s.players[mate.playerId], at = s.players[me], ok = open()
+    const can = ([dx, dy]) => ok(c.x + dx, c.y + dy) && E.inWilds(g, c.x + dx, c.y + dy)
+    if (gait.how === 'pace') {
+      // stood somewhere new, the walk is measured from there
+      const off = gait.home && Math.max(Math.abs(c.x - gait.home.x), Math.abs(c.y - gait.home.y))
+      if (!gait.home || off > PACES) {
+        gait.home = { x: c.x, y: c.y }
+        gait.way = Math.abs(c.x - at.x) >= Math.abs(c.y - at.y) ? [0, 1] : [1, 0]    // across the line of fire
+      }
+      const [dx, dy] = gait.way
+      const far = Math.max(Math.abs(c.x + dx - gait.home.x), Math.abs(c.y + dy - gait.home.y)) > PACES
+      if (far || !can(gait.way)) gait.way = [-dx || 0, -dy || 0]
+      return can(gait.way) ? gait.way : null
+    }
+    gait.n = (gait.n + 1) % (RUN + BREATH)
+    if (gait.n >= RUN) return null
+    const away = ([dx, dy]) => Math.hypot(c.x + dx - at.x, c.y + dy - at.y)
+    return EIGHT.filter(can).sort((a, b) => away(b) - away(a))[0] ?? null
+  }
 
   const OPS = {
     // ---- what you are
@@ -351,11 +382,11 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
         if (!mate) return
         const s = { ...get(), players: { ...get().players }, names: { ...get().names } }
         delete s.players[mate.playerId]; delete s.names.companion
-        set(s); mate = null; mateDeeds = []; letGo(); return
+        set(s); mate = null; mateDeeds = []; gait = null; letGo(); return
       }
       calling()
       const id = mate.playerId, at = get().players[me]
-      if (what === 'come') { const f = across(at, 1, open()); if (f) move(id, f) }
+      if (what === 'come') { gait = null; const f = across(at, 1, open()); if (f) move(id, f) }
       else if (what === 'wear') body(id, (p) => wear(p, item))
       else if (what === 'strip') body(id, (p) => { for (const k of Object.keys(p.equipment)) p.equipment[k] = null })
       else if (what === 'hurt') body(id, (p) => { p.health = E.maxHealth(p) >> 2 })
@@ -363,6 +394,8 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
       else if (what === 'strike') {
         const w = E.WEAPONS[get().players[id].equipment.weapon?.item] ?? {}
         const it = face('mate', 'me', reachFor(w)); if (it) mateSays({ type: 'attackp', targetId: it })
+      } else if (what === 'pace' || what === 'run') {
+        if (face('me', 'mate', 4)) gait = { how: what, n: -1 }
       } else if (what === 'stop') mateSays({ type: 'stop' })
       else if (what === 'follow') mateSays({ type: 'follow', targetId: me })
     },
@@ -391,13 +424,13 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
   }
   function unswear (p) { for (const k of ['calling', 'sworn', 'sworn_by']) delete p[k] }
 
-  let before = null
+  let before = null, mateWas = null
   return {
     get mate () { return mate?.playerId ?? null },
     op: (m) => { const f = Object.hasOwn(OPS, m.op) && OPS[m.op]; if (f && get().players[me]) f(m) },
     /** before an interval: what the companion does in it, and what need not be waited for */
     before () {
-      const s = get(); before = s.players[me]
+      const s = get(); before = s.players[me]; mateWas = mate && s.players[mate.playerId]
       if (flags.restless) body(me, (p) => {
         for (const k of RESTS) delete p[k]
         if ((p.lastSwing ?? 0) >= s.tick) delete p.lastSwing   // spent into the future by a gambit
@@ -410,7 +443,8 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
         if (c.trade?.with !== me) mateDeeds.push({ type: 'trade', with: me, slots: [], gold: 100 })
         else if (mine.trade.settled && !c.trade.settled) mateDeeds.push({ type: 'settle' })
       } else if (c.trade) mateDeeds.push({ type: 'untrade' })
-      const f = mateDeeds.shift() ?? (s.tick - c.lastInput > 200 ? { type: 'stop' } : null)
+      const step = gait && !mateDeeds.length && !c.trade && c.health > 0 ? walkOn() : null
+      const f = mateDeeds.shift() ?? (step ? { type: 'move', dx: step[0], dy: step[1] } : null) ?? (gait && c.action ? { type: 'stop' } : null) ?? (s.tick - c.lastInput > 200 ? { type: 'stop' } : null)
       if (f) ins.push(E.signInput({ worldId: wid, playerId: mate.playerId, tick: s.tick, ...f }, mate.privateKey))
       return ins
     },
@@ -421,6 +455,13 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
         const p = { ...before }; whole(p); p.action = null
         put('players', me, p)
         said('That would have killed you. You are whole again, because dying is off.')
+      }
+      // one who is there to be shot at is stood up again where they fell
+      const was = gait && mateWas, c = was && get().players[mate.playerId]
+      if (c && (c.health <= 0 || c.deadUntil > get().tick)) {
+        const q = { ...was }; whole(q); q.action = null; q.lastInput = get().tick
+        put('players', mate.playerId, q)
+        said('That would have killed the companion. They are whole again, and still moving.')
       }
       const p = get().players[me]
       if (p && Object.entries(pins).some(([k, xp]) => (p.skills[k] ?? 0) < xp))

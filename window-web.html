@@ -265,6 +265,30 @@
   #sandpan .srow3 { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
   #sandpan .srow3 > span { flex: 1 1 auto; } #sandpan .srow3 b { color: var(--gold); }
   #sandpan .srow3 button { padding: 5px 7px; min-width: 32px; }
+  /* THE SKILL GUIDE: a board over the world, the panel's own cells in it */
+  #skillguide { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; box-sizing: border-box;
+    width: min(94%, 660px); max-height: 84%; overflow-y: auto; padding: 14px 16px 16px; color: var(--parch); font: 12px/1.45 Verdana, Geneva, sans-serif; }
+  #skillguide .gtop { display: flex; align-items: center; gap: 10px; }
+  #skillguide .skico { width: 34px; height: 34px; margin: 0; }
+  #skillguide .gtop b { font-size: 19px; color: var(--gold-hi); } #skillguide .gtop span { font-size: 13px; flex: 1; padding-top: 4px; }
+  #skillguide button { background: var(--cell); color: var(--parch); border: 1.5px solid var(--ink); border-radius: 7px; padding: 7px 12px; margin: 0;
+    font: 12px Verdana, Geneva, sans-serif; letter-spacing: 0; cursor: pointer; }
+  #skillguide button:hover { border-color: var(--gold); }
+  #skillguide #skgx { font-size: 19px; line-height: 1; width: 34px; height: 34px; padding: 0; }
+  #skillguide .gbar { height: 8px; margin-top: 10px; background: var(--ink); border-radius: 4px; overflow: hidden; }
+  #skillguide .gbar i { display: block; height: 100%; background: var(--gold); border-radius: 4px; }
+  #skillguide .gxp { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; color: var(--dim); }
+  #skillguide p { margin: 8px 0 0; }
+  #skillguide h3 { margin: 16px 0 6px; font-size: 12.5px; font-weight: bold; color: var(--gold-hi); letter-spacing: 0; text-transform: none; }
+  #skillguide .ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(188px, 46%), 1fr)); gap: 4px; }
+  #skillguide .ggrid div { display: flex; align-items: center; gap: 7px; min-height: 38px; box-sizing: border-box; padding: 3px 7px;
+    background: #2c2215; border: 1.5px solid var(--ink); border-radius: 7px; color: var(--dim); }
+  #skillguide .ggrid b { flex: none; min-width: 24px; text-align: right; } #skillguide .ggrid img { flex: none; opacity: .5; }
+  #skillguide .ggrid span { line-height: 1.25; } #skillguide .ggrid small { display: block; font-size: 10px; color: var(--dim); }
+  #skillguide .ggrid .got { background: var(--cell); color: var(--parch); } #skillguide .ggrid .got b { color: var(--gold-hi); }
+  #skillguide .ggrid .got img, #skillguide .ggrid .next img { opacity: 1; }
+  #skillguide .ggrid .next { border-color: var(--gold); color: var(--parch); }
+  #skillguide .gswear { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .wslot.empty .wlabel { opacity: .62; }
   .wslot .wlabel { position: absolute; bottom: 1px; left: 0; right: 0; font-size: 6px;
                    color: var(--dim); text-align: center; letter-spacing: .02em; }
@@ -805,7 +829,7 @@ function configure(opts = {}) {
   _roads4 = null
   _wallSet = null
   _signs = null
-  _wallTick = -1; _signTick = -1
+  _wallOf = null; _signOf = null
   return { W, H, GEN, GSEED }
 }
 const dims = () => ({ W, H, GEN, GSEED })
@@ -2496,10 +2520,10 @@ function isFountain4(x, y) {
   _fountCache.set(k, out)
   return out
 }
-// Where are the walls? Rebuilt only when the tick changes, because the draw
-// loop asks four times per wall and a full node scan per query would be
-// thousands of scans a frame.
-let _wallSet = null, _houseWalls = null, _wallTick = -1
+// Where are the walls? Rebuilt only when something standing changes, because
+// the draw loop asks four times per wall and a full node scan per query would
+// be thousands of scans a frame.
+let _wallSet = null, _houseWalls = null, _wallOf = null
 // §7f-ii: A PALISADE JOINS A PALISADE.
 //
 // This indexed `type === 'wall'` and nothing else, while the drawing branch
@@ -2515,14 +2539,14 @@ let _wallSet = null, _houseWalls = null, _wallTick = -1
 const JOINS = new Set(['wall', 'palisade', 'gate'])
 function wallAt(st, x, y) {
   if (!st || !st.nodes) return false
-  if (_wallTick !== st.tick || _wallSet === null) {
+  if (_wallOf !== st.nodes || _wallSet === null) {
     _wallSet = new Set(); _houseWalls = new Set()
     for (const k in st.nodes) {
       const q = st.nodes[k]
       if (JOINS.has(q.type)) _wallSet.add(q.x + ',' + q.y)
       if (q.type === 'wall') _houseWalls.add(q.x + ',' + q.y)
     }
-    _wallTick = st.tick
+    _wallOf = st.nodes
   }
   return _wallSet.has(x + ',' + y)
 }
@@ -2556,10 +2580,10 @@ function wallJoins(st, x, y, dx, dy) {
 // per frame: the first fence index was rebuilt on every draw and that is a
 // scan of every node on the island sixty times a second.
 const _runSets = new Map()
-let _runTick = -1
+let _runOf = null
 function runSet(st, name, kinds) {
   if (!st || !st.nodes) return null
-  if (_runTick !== st.tick) { _runSets.clear(); _runTick = st.tick }
+  if (_runOf !== st.nodes) { _runSets.clear(); _runOf = st.nodes }
   let S = _runSets.get(name)
   if (!S) {
     S = new Set()
@@ -2609,8 +2633,8 @@ function runWays(st, name, own, joins, x, y) {
     toL: l, toR: r, toU: u, toD: d }
 }
 // and the same question for the lighter boundaries, which join each other
-// and anything heavier. One index, rebuilt when the interval changes.
-let _fenceSet = null, _fenceTick = -1
+// and anything heavier. One index, rebuilt when something standing changes.
+let _fenceSet = null, _fenceOf = null
 const FENCE_JOINS = new Set(['fence', 'hedge', 'wall', 'palisade', 'gate'])
 // a railing joins a railing and the stonework it is set into, and nothing
 // else: an iron fence does not continue into a hedge.
@@ -2624,10 +2648,10 @@ const HEDGE_OWN = new Set(['hedge'])
 const RAIL_OWN = new Set(['railing'])
 function fenceAt(st, x, y) {
   if (!st || !st.nodes) return false
-  if (_fenceTick !== st.tick || _fenceSet === null) {
+  if (_fenceOf !== st.nodes || _fenceSet === null) {
     _fenceSet = new Set()
     for (const k in st.nodes) { const q = st.nodes[k]; if (FENCE_JOINS.has(q.type)) _fenceSet.add(q.x + ',' + q.y) }
-    _fenceTick = st.tick
+    _fenceOf = st.nodes
   }
   return _fenceSet.has(x + ',' + y)
 }
@@ -2640,10 +2664,10 @@ function fenceAt(st, x, y) {
 // Built ONCE per tick as a map from the shop tile to its door, rather than
 // scanning every node for every room of every town -- that first version was
 // 367ms a call, which is most of a tick spent deciding where to hang a sign.
-let _signs = null, _signTick = -1
+let _signs = null, _signOf = null
 function shopDoors4(st) {
   if (!st || !st.nodes) return _signs ?? new Map()
-  if (_signTick === st.tick && _signs) return _signs
+  if (_signOf === st.nodes && _signs) return _signs
   const out = new Map()
   // one pass over the nodes, bucketed by town
   const shops = []
@@ -2679,7 +2703,7 @@ function shopDoors4(st) {
       if (door) for (const q of inside) out.set(q.x + ',' + q.y, door)
     }
   }
-  _signTick = st.tick; _signs = out
+  _signOf = st.nodes; _signs = out
   return out
 }
 // A keeper's trade. The id carries it where the generator wrote one; where
@@ -5928,15 +5952,75 @@ const CALLINGS_OF = {
 const SWORN_SKILL = Object.fromEntries(
   Object.entries(CALLINGS_OF).flatMap(([skill, callings]) => callings.map((c) => [c, skill])))
 const SKILL_NOTE = {
-  woodcraft: 'The axe, the bench and the fire. Fell, saw, fletch and light: one trade, because nobody fells a tree for the sake of holding logs.',
-  earthcraft: 'The seam and the anvil. Ore has no use unmelted, and the one who went to the crags for it should not have to hand it over to make it useful.',
-  shorecraft: 'The rod and the pan. Nobody fishes in order to carry a raw fish home.',
-  hearthcraft: 'The field and the pot. The grain ends up at the hearth either way. (Your brewing pot is not this level: it is a thing you raised.)',
-  prowess: 'One ladder for the whole of close fighting. A blow you land pays it and so does one you wear. Your frame is FLAT at sixty-four: it is not a skill and never rises.',
-  marksmanship: 'Every drawn arm, bow, crossbow, handgonne, javelin. Distance is the trade.',
-  sorcery: 'The trade of refusing combat. It gates the sigil spells, below.',
-  wayfaring: 'Going out and coming back. A survey flag you stand on pays it, the far ones more; so does weight carried across ground you have. Gates one thing, below.',
-  mourning: 'The only trade paid in what it COST you. An offering is gone: nobody gets it, and the same gift twice is worth less. What it buys is what survives you.',
+  woodcraft: 'Felling trees, making bows, arrows and staves, and keeping fires.',
+  earthcraft: 'Mining ore, melting it and forging gear.',
+  shorecraft: 'Catching fish and cooking it.',
+  hearthcraft: 'Growing grain and brewing.',
+  prowess: 'Fighting up close. It rises when you land a blow and when you take one.',
+  marksmanship: 'Fighting from a distance, with bows, crossbows, javelins and the handgonne.',
+  sorcery: 'Casting spells, and working quick metal at the anvil.',
+  wayfaring: 'Reaching the survey flags and hauling goods between towns.',
+  mourning: 'Burying the dead and leaving offerings.',
+}
+// WHAT A GATE IS CALLED IN THE GUIDE. The engine's table is one line of prose a
+// gate ("the coal seams open to your pick"), and a list of fifty of those has
+// to be read. The guide says the thing, shows it, and sorts it by what you do
+// with it. A line it has no word for is printed as the engine wrote it.
+const GUIDE_WORD = {
+  'the oak groves open to your axe': ['gather', 'oak', 'oak-logs'],
+  'the ironbark stands': ['gather', 'ironbark', 'ironbark'],
+  'the heartwood of the deep Greenwood': ['gather', 'heartwood', 'heartwood', 'in the deep Greenwood'],
+  'the gallows-oaks of the Wilds': ['gather', 'gallows oak', 'heartwood', 'in the Wilds'],
+  'the coal seams open to your pick': ['gather', 'coal', 'coal'],
+  'the brimstone vents of the Crags': ['gather', 'brimstone', 'brimstone', 'in the Crags'],
+  'the quick-rocks of the Wilds open to your pick': ['gather', 'quick stone', 'quick-stone', 'in the Wilds'],
+  'the gold seam will answer you': ['gather', 'gold ore', 'gold-ore'],
+  'the mother lode, deep in the Wilds': ['gather', 'the mother lode', 'quick-stone', 'deep in the Wilds'],
+  'the muck heaps of the farm country': ['gather', 'muck', '', 'in the farm country'],
+  'the eel runs': ['gather', 'eels', 'eel'],
+  'the deep fish of the Wilds water': ['gather', 'deep fish', 'deep-fish', 'in the Wilds'],
+  'the drowned shoal under the gibbet': ['gather', 'the gibbet shoal', 'deep-fish'],
+  'you may cook the deep fish': ['make', 'cooked deep fish', 'cooked-deep-fish'],
+  'a deep fish makes a DEEP BROTH': ['make', 'deep broth', 'deep-broth'],
+  'a fuller sheaf from every row': ['gain', 'more grain from each row', 'grain'],
+  'a pot gives up more than it used to': ['gain', 'more ale from each pot', 'ale'],
+  'more arrows from the same bone': ['gain', 'more arrows from each bone', 'arrows'],
+  'any rumour yields a chart': ['gain', 'a chart from every rumour', 'chart'],
+  'the dearest priced thing you carry survives your death': ['gain', 'keep your most valuable thing when you die'],
+  'the two dearest do': ['gain', 'keep your two most valuable things when you die'],
+  'kindle a watchfire': ['make', 'a watchfire', 'logs'],
+  'transmute': ['cast', 'transmute', 'gold-coin'], 'mend': ['cast', 'mend', 'sigil'], 'the stilling': ['cast', 'the stilling', 'sigil'],
+  'the rot, from the barrow-work': ['cast', 'the rot', 'bone-staff', 'barrow book'],
+  'the taking, from the barrow-work': ['cast', 'the taking', 'bone-staff', 'barrow book'],
+  'the waking, from the barrow-work': ['cast', 'the waking', 'bone-staff', 'barrow book'],
+  'the withering, from the barrow-work': ['cast', 'the withering', 'bone-staff', 'barrow book'],
+}
+// Gates the world keeps and the engine's own table leaves out, and what each
+// trade can do from the first day.
+const GUIDE_MORE = {
+  woodcraft: [[1, 'gather', 'wood', 'logs'], [1, 'make', 'wooden bow', 'wooden-bow'], [1, 'make', 'arrows', 'arrows'], [1, 'make', 'staff', 'staff'],
+    [1, 'make', 'wand', 'wand'], [1, 'make', 'torch', 'torch'], [24, 'make', 'fire arrows', 'fire-arrows']],
+  earthcraft: [[1, 'gather', 'iron ore', 'ore']],
+  shorecraft: [[1, 'gather', 'fish', 'raw-fish'], [1, 'make', 'cooked fish', 'cooked-fish']],
+  hearthcraft: [[1, 'gather', 'grain', 'grain'], [1, 'make', 'ale', 'ale'], [45, 'make', 'plant a grove', 'sapling']],
+  sorcery: [[75, 'cast', 'mend another', 'wand']],
+  wayfaring: [[90, 'make', 'charter', 'charter']],
+}
+const GUIDE_HEAD = { gather: 'Gather', make: 'Make', use: 'Wear and wield', cast: 'Cast', gain: 'Gain', other: 'Other' }
+function guideRows(skill) {
+  const out = []
+  const add = (lvl, kind, name, icon, small) => out.push({ lvl, kind, name, icon, small })
+  for (const r of SKILL_UNLOCKS[skill] ?? []) {
+    // either shape: the engine's {level, text}, or the [level, text] of the resync
+    const [l, t] = Array.isArray(r) ? r : [r.level, r.text]
+    const m = /^(forge|shape|take up) the ([a-z ]+?)(?: \((.+)\))?$/.exec(t)
+    if (GUIDE_WORD[t]) add(l, ...GUIDE_WORD[t])
+    else if (t === 'the heartwood bow and the heartwood staff') for (const w of ['heartwood-bow', 'heartwood-staff']) add(l, 'make', say1(w), w)
+    else if (m) add(l, m[1] === 'take up' ? 'use' : 'make', m[2], m[2].replace(/ /g, '-'), m[3] && 'and ' + m[3])
+    else add(l, 'other', t)
+  }
+  for (const r of GUIDE_MORE[skill] ?? []) add(...r)
+  return out.sort((a, b) => a.lvl - b.lvl)
 }
 // §5m: THE NINE, in the engine's SKILLS order. This carried all eighteen old
 // names mapped onto the new ones, so it listed woodcraft three times, prowess
@@ -7739,7 +7823,7 @@ const SAMPLE_SETS = {
   stepgrass: 4, stepwood: 3, stepstone: 3,
   bear: 2, wolf: 3, troll: 3, roar: 3, bug: 4, undead: 4, boar: 3,
   pain: 6, death: 3, fire: 1,
-  bow: 3, string: 2, arrow: 3, air: 3, airq: 3, gun: 3, flame: 2, fireball: 1, ring: 2, bell: 1, rock: 2,
+  bow: 3, string: 2, arrow: 3, air: 3, airq: 3, gun: 3, flame: 2, fireball: 1, ring: 2, bell: 1, level: 1, rock: 2,
   sheep: 2, goat: 2, crow: 2, hiss: 2, goblin: 2, splash: 2, bite: 3, gulp: 1, dig: 2,
   'bed-birds': 1, 'bed-river': 1, 'bed-wind': 1,
 }
@@ -7763,7 +7847,7 @@ function sample(set, vol = 0.5, o = {}) {
   if (!list || !list.length) return false
   const src = AC.createBufferSource()
   src.buffer = list[(Math.random() * list.length) | 0]
-  src.playbackRate.value = (o.rate ?? 1) * (0.94 + Math.random() * 0.12)
+  src.playbackRate.value = (o.rate ?? 1) * (o.true ? 1 : 0.94 + Math.random() * 0.12)   // `true`: a tune keeps its pitch
   const g = AC.createGain(); g.gain.value = vol * _loud
   // `low`: heard through distance or a wall, with the top taken off it
   if (o.low) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.low; src.connect(f); f.connect(g) }
@@ -7774,8 +7858,9 @@ function sample(set, vol = 0.5, o = {}) {
 }
 
 const SFX = {
-  logs:   () => { if (sample('chop', 0.55)) return; thud(0.08, 0.16); tone(190, 0.09, { type: 'square', vol: 0.045, glide: 120 }) },
-  ore:    () => { if (sample('mine', 0.5)) return; thud(0.06, 0.13, 0, true); tone(900, 0.06, { type: 'square', vol: 0.035, glide: 500 }) },
+  // a length of wood coming away: the strokes that felled it are `strokeHeard`
+  logs:   () => { if (sample('woodh', 0.45)) return; thud(0.08, 0.16); tone(190, 0.09, { type: 'square', vol: 0.045, glide: 120 }) },
+  ore:    () => { if (sample('rock', 0.4)) return; thud(0.06, 0.13, 0, true); tone(900, 0.06, { type: 'square', vol: 0.035, glide: 500 }) },
   'raw-fish': () => { if (sample('splash', 0.4)) return; tone(300, 0.16, { type: 'sine', vol: 0.07, glide: 90 }); thud(0.12, 0.05, 0.02, true) },
   'cooked-fish': () => { tone(520, 0.1, { vol: 0.05 }); tone(660, 0.12, { vol: 0.05, at: 0.09 }) },
   'charred-fish': () => { thud(0.3, 0.06, 0, true); tone(140, 0.25, { type: 'sawtooth', vol: 0.02, glide: 60 }) },
@@ -7788,12 +7873,43 @@ const SFX = {
   trade:  () => { if (sample('coins', 0.45)) return; tone(880, 0.09, { vol: 0.06 }); tone(1320, 0.14, { vol: 0.06, at: 0.09 }) },
   smith:  () => { if (sample('light', 0.4)) { sample('light', 0.3, { at: 0.16, rate: 1.05 }); return }
     tone(1400, 0.05, { type: 'square', vol: 0.05, glide: 900 }); thud(0.05, 0.1, 0, true); tone(1400, 0.05, { type: 'square', vol: 0.04, glide: 900, at: 0.16 }) },
-  levelup: () => { // the little fanfare you'll hum later
-    tone(523, 0.14, { vol: 0.09 }); tone(659, 0.14, { vol: 0.09, at: 0.13 })
-    tone(784, 0.16, { vol: 0.09, at: 0.26 }); tone(1047, 0.34, { vol: 0.1, at: 0.4 })
-    tone(784, 0.3, { vol: 0.04, at: 0.4 })
-  },
+  // a harp, struck low and answered above it: see audio/README.md
+  levelup: () => { if (sample('level', 0.55, { true: 1 })) return
+    for (const [f, at] of [[293.7, 0], [440, 0.32]])
+      for (const [k, v, d] of [[1, 0.1, 1.5], [2, 0.045, 0.9], [2.76, 0.02, 0.5]]) tone(f * k, d, { type: 'sine', vol: v, at }) },
   chat:   () => tone(700, 0.05, { type: 'sine', vol: 0.03 }),
+}
+// Every wood, stone and fish, and not only the first of each: these were keyed
+// by the item's own name, so ironbark came away from the tree in silence.
+for (const [as, them] of [['logs', ['oak-logs', 'ironbark', 'heartwood']],
+  ['ore', ['iron-ore', 'coal', 'gold-ore', 'quick-stone', 'brimstone', 'rubble']],
+  ['raw-fish', ['deep-fish', 'eel']]]) for (const k of them) SFX[k] = SFX[as]
+// THE STROKE OF AN AXE OR A PICK, heard as it bites. Felling a tree was silent
+// from the first swing to the log, and then the log crackled like a hearth,
+// because it was the lesson in woodcraft that was given the sound and not the
+// work. One noise to each swing of the arm, fainter from further off.
+const _strokeP = {}
+// A level is seen and heard by everybody near it, and not only by whoever
+// gained it. The skills of the citizens in view are sent with them.
+const RISE_MS = 2600
+function levelSeen (pid, old, p) {
+  if (!old.skills || !p.skills) return
+  for (const k in p.skills) if (p.skills[k] > old.skills[k] && XP_TO_LVL(p.skills[k]) > XP_TO_LVL(old.skills[k])) {
+    rose[pid] = { skill: k, at: performance.now() }
+    const me = curState?.players?.[myId], d = me ? Math.max(Math.abs(p.x - me.x), Math.abs(p.y - me.y)) : 99
+    if (pid !== myId) heard(0.6 * (1 - d / 14), SFX.levelup)
+  }
+}
+function strokeHeard (pid, tool, p) {
+  const was = _strokeP[pid]; _strokeP[pid] = { p, at: performance.now() }
+  if (!was || performance.now() - was.at > 300 || !(was.p < 0.68 && p >= 0.68)) return
+  const me = curState?.players?.[myId], q = curState?.players?.[pid]
+  if (!me || !q) return
+  const d = Math.max(Math.abs(q.x - me.x), Math.abs(q.y - me.y))
+  heard(pid === myId ? 1 : 0.55 * (1 - d / 12), () => {
+    if (tool === 'pick') { if (!sample('mine', 0.42)) { thud(0.06, 0.13, 0, true); tone(900, 0.06, { type: 'square', vol: 0.035, glide: 500 }) } }
+    else if (!sample('chop', 0.5)) { thud(0.08, 0.16); tone(190, 0.09, { type: 'square', vol: 0.045, glide: 120 }) }
+  })
 }
 // §7el: WHAT A BLOW SOUNDS LIKE, AND IT IS NOT ONE SOUND.
 //
@@ -8442,7 +8558,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b237'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b238'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9128,8 +9244,7 @@ function walkBeside(me, x, y) {
   if (!near || (near.x === me.x && near.y === me.y)) return false
   flashClick(near.x, near.y, false)
   intent = { kind: 'walk', x: near.x, y: near.y }
-  if (me.action && me.action.type !== 'walk') send({ do: 'stop' })
-  else nudgeIntent()
+  nudgeIntent()
   return true
 }
 
@@ -9213,6 +9328,24 @@ function closeIn (s, me) {
   o.tries = 0
   stepToward(s, { ...at, action: null }, goal, strikeTiles(s, me, goal))
 }
+// A NEW PRESS TURNS YOU AT ONCE, wherever you were going and whatever you were
+// doing. A walk takes the place of a fight or of another walk in the engine's
+// one action slot, so there is nothing to stop first and nothing to wait out:
+// the second press used to stand behind the first walk until it had been
+// walked to the end, and a press in a fight spent an interval letting go.
+function travel (s, me, goal, reach) {
+  if (me.following) return stepToward(s, me, goal, reach)                       // falling out comes first, and waits on no step
+  if (!ownKey && !inNought && moveLock) return                                 // cannot stamp: one settled step at a time
+  const tk = footTick()
+  if (tk === null || moveLock && moveLock.tick >= tk) return                   // this interval has its step
+  const carried = me.action?.type === 'walk' || moveLock?.tick >= s.tick
+  if (carried && walkGoal && walkGoal.x === goal.x && walkGoal.y === goal.y) return
+  const o = intent, at = standingAt(s, me, tk)
+  if (stepToward(s, { ...at, action: null }, goal, reach) !== 'arrived') return
+  // there already: all that is left is to stand still
+  if (!me.action && !(at.ahead?.n > 0) || s.tick - (o.stopped ?? -9) <= 1) return
+  o.stopped = s.tick; send({ do: 'stop' })
+}
 function stepToward(s, me, goal, reach, stampTick) {
   // §7ek: A NEW ERRAND ENDS A FOLLOW. The engine moves a follower one step a
   // tick toward whoever they are behind, and clears their action doing it ("a
@@ -9268,7 +9401,7 @@ function stepToward(s, me, goal, reach, stampTick) {
   // per reason, where somebody mending the walk will look.
   const why = (m) => { if (window._walkWhy !== m) { window._walkWhy = m; try { console.debug('walk: ' + m) } catch {} } }
   if (step === null) { why('no path to that tile'); feed(inTheWay(s, me, goals) ?? "You can't reach that."); intent = null; travelMark = null; return }
-  if (step === 'arrived') { why('already standing there'); return }
+  if (step === 'arrived') { why('already standing there'); return step }
   // §0: WHICH WORLD IS THIS STEP FOR? A footstep in Nought goes to the LOCAL
   // island and never touches Tallyholm, so allocating it out of Tallyholm's
   // two-tick line was asking the wrong world for permission -- and getting
@@ -9329,10 +9462,8 @@ function stepToward(s, me, goal, reach, stampTick) {
 // the journey from the next state on, and the walkGoal/moveLock guards keep it
 // from sending the same step twice (two inputs on one interval annihilate).
 //
-// Guarded hard: never in Nought (that world is local -- there is no lag to
-// hide), never without a state to plan against, and never while a step is still
-// in flight (moveLock), because the world has not yet said where that step put
-// us. A walk input replaces the one action slot, so it needs no separate stop.
+// `travel` holds the guards: never two steps on one interval, and never the
+// same walk sent again while it is carrying us.
 let legAsked = null
 function legWaits (s, p) {
   const c = p.consignment, d = c?.route?.[c.leg] ? s.nodes[c.route[c.leg]] : null
@@ -9340,14 +9471,13 @@ function legWaits (s, p) {
 }
 function nudgeIntent () {
   if (curState && ORDERS.has(intent?.kind)) { const m = curState.players[myId]; if (m) closeIn(curState, m); return }
-  if (inNought || !curState || !intent || moveLock) return
+  if (!curState || !intent) return
   const meNow = curState.players[myId]; if (!meNow) return
   const g = intent.kind === 'walk' ? intent:
     intent.kind === 'pickup' ? curState.ground[intent.id]:
     intent.kind === 'meet' ? curState.players[intent.id]:
     (curState.nodes[intent.id] ?? curState.mobs[intent.id] ?? curState.players[intent.id])
-  if (!g || (meNow.x === g.x && meNow.y === g.y)) return
-  stepToward(curState, meNow, g, intent.kind !== 'walk' && intent.kind !== 'pickup')
+  if (g) travel(curState, meNow, g, intent.kind !== 'walk' && intent.kind !== 'pickup')
 }
 
 // §6ad: THE FORGE MENU.
@@ -9766,14 +9896,30 @@ function vApplyTick (state, deltas) {
 function vClone (o) {
   try { return structuredClone(o) } catch (e) { return JSON.parse(JSON.stringify(o)) }
 }
+// The next interval's world. What stands on the island is ten thousand things
+// and in most intervals not one of them has changed, so the same object is
+// handed on when none has, and only what did change is copied when one has.
+// Copying the lot, and indexing it all again because it was a new object, was
+// a held picture once an interval, all the way down every road.
+function vNext (held, deltas) {
+  const { nodes, ...rest } = held, next = vClone(rest), moved = new Set()
+  for (const d of deltas) { for (const id in d.nodes ?? {}) moved.add(id); for (const id of d.nodesGone ?? []) moved.add(id) }
+  next.nodes = moved.size ? { ...nodes } : nodes
+  for (const id of moved) if (nodes?.[id]) next.nodes[id] = vClone(nodes[id])
+  return vApplyTick(next, deltas)
+}
 // A citizen who walks far enough leaves zones behind with no message saying
 // so. Sweep what is no longer watched, or the window accumulates ghosts.
 function vEvictOutside (state, watched) {
   for (var k = 0; k < VZONED.length; k++) {
-    var m = state[VZONED[k]]; if (!m) continue;
+    var m = state[VZONED[k]], own = false; if (!m) continue;
     for (var id in m) {
       var e = m[id];
-      if (watched.indexOf(((e.y / VZONE) | 0) * 100000 + ((e.x / VZONE) | 0)) < 0) delete m[id];
+      if (watched.indexOf(((e.y / VZONE) | 0) * 100000 + ((e.x / VZONE) | 0)) < 0) {
+        // the last interval may be holding this same map, so a copy loses them
+        if (!own) { state[VZONED[k]] = Object.assign({}, m); own = true; }
+        delete state[VZONED[k]][id];
+      }
     }
   }
   return state;
@@ -9846,8 +9992,7 @@ function onMessage (ev) {
     // leaves last tick's object whole to be prevState, exactly as a full 'state'
     // frame is a fresh object. (A 'state' frame already worked; only patches,
     // which are most ticks, teleported.)
-    const next = vClone(_held)
-    vApplyTick(next, m.d);
+    const next = vNext(_held, m.d)
     var _me = next.players && next.players[realId || myId];
     if (_me) vEvictOutside(next, vZonesAround(_me.x, _me.y));
     _held = next;
@@ -10170,7 +10315,8 @@ const beastBlow = (id, now) => {
   const left = 1 - BLOW_LANDS, room = 1 - BLOW_ANSWER
   return b < BLOW_LANDS ? blowAt(b, 0) : blowAt(Math.min(1, BLOW_LANDS + (b - BLOW_LANDS) * left / room), 0)
 }
-let celebrate = null  // { text, at }: level-up banner + sparks
+let celebrate = null  // { text, at }: level-up banner
+const rose = {}       // pid -> { skill, at }: whoever near you has just gone up a level
 let announceShow = null, announceQueue = [], _lastAnnounceTick = null // global milestone cries
 // WHAT IS SAID IS ONE COLOUR, over the head and in the box beside it: the
 // palette's parchment, a shade paler than what the world itself says. It was
@@ -10781,6 +10927,7 @@ function drawTravel(s) {
 let pendingLight = null // { slot, tick } while coaxing a fire
 let _invSig = '', _wornSig = '', _namedItem = '' // last-rendered inventory signature: only rebuild slots on change (keeps taps responsive)
 let nameTries = 0
+let _arrived = -9       // when a walk that was asked for ended
 let moveLock = null // { x, y, until } the step in flight: plan nothing atop it
 let _movesDropped = 0   // footsteps lost to a full tick line; should stay near zero
 let lastStamped = 0 // the tick allocator: two inputs on one tick annihilate
@@ -12383,6 +12530,8 @@ const SAND_DRAW = {
     const b = (w, said) => sandBtn('mate', w, said)
     return sandNote('Somebody to trade with, fight, heal and be hit by. They agree to any trade.')
       + sandBar(b('come', 'Come here'), b('follow', 'Follow me'), b('strike', 'Fight me'), b('stop', 'Stop'))
+      + sandBar(b('pace', 'Walk to and fro'), b('run', 'Run from me'))
+      + sandNote('For trying a bow, a spell or a gambit on somebody moving. They keep moving when they are struck, until you press Stop.')
       + sandBar(b('hurt', 'Be wounded'), b('heal', 'Be whole'), b('strip', 'Take everything off'), b('away', 'Go away'))
       + sandNote('To dress them, choose "For the companion" under Gear.')
   },
@@ -12446,7 +12595,8 @@ const SAND_ACT = {
   walked: () => sandDo('walked', { countries: Object.keys(REGION_NAMES) }),
   book: (a) => sandDo('book', { to: a }),
   clear: () => sandDo('clear'), beast: (a) => sandDo('beast', { type: a }),
-  mate: (a) => sandDo('mate', { what: a }),
+  // set moving, they are who the next weapon or spell is for
+  mate: (a) => { if (a === 'pace' || a === 'run') { SAND.foe = 'mate'; SAND.who = 'me' } sandDo('mate', { what: a }) },
   go: (a) => { const [x, y] = a.split(' '); intent = null; sandDo('go', { x: +x, y: +y }) },
   wilds: () => { intent = null; sandDo('wilds') },
   kind: (a) => { const [type, kind] = a.split(' '); intent = null; sandDo('kind', { type, kind }) },
@@ -13475,6 +13625,7 @@ function _onState(s, worldId, local) {
   }
   if (prevState) for (const pid in s.players) {
     const o = prevState.players[pid]
+    if (o) levelSeen(pid, o, s.players[pid])
     // §7ep: the recoil waits for whatever struck it, the same way the beast's
     // flinch waits for your sword.
     if (o && s.players[pid].hp < o.hp)
@@ -13723,17 +13874,14 @@ function _onState(s, worldId, local) {
     intent = null // the fight began, or the target is gone
   }
   else if (me && intent?.kind === 'pvpattack' && me.action?.targetId === intent.id) intent = null
-  // The ground was pressed while a blow was still on its way: nobody was at
-  // work then, so nothing was stopped, and then the fight began and the walk
-  // waited behind it. Against a butt, which never falls, that is for ever.
-  else if (me && intent?.kind === 'walk' && me.action && me.action.type !== 'walk') {
-    if (s.tick - (intent.stopped ?? -9) > 1) { intent.stopped = s.tick; send({ do: 'stop' }) }
-  }
   // SOMEBODY ELSE'S BLOW DOES NOT CHOOSE YOUR FIGHT. The world has you answer
   // whoever strikes you, and while you did the one you had pressed was
   // forgotten: the order stood and nothing carried it out.
   else if (me && ORDERS.has(intent?.kind)) { if (foeOf(me.action) !== intent.id) closeIn(s, me) }
-  else if (me && intent && !me.action) {
+  // AND IT DOES NOT TURN YOU BACK. The same answer lands on somebody walking
+  // away, and takes the walk's place: the errand is picked up again at once. A
+  // press on the ground outranks any work at all.
+  else if (me && intent && (!me.action || me.action.type === 'walk' || foeOf(me.action) || intent.kind === 'walk')) {
     // one step at a time: a move sent last tick lands NEXT tick. Planning
     // from a position that is about to change sent the citizen in great
     // staircase circles, and slipped gathers in one tile off target.
@@ -13743,30 +13891,14 @@ function _onState(s, worldId, local) {
       intent.kind === 'meet' ? s.players[intent.id]:
       (s.nodes[intent.id] ?? s.mobs[intent.id] ?? s.players[intent.id]))
     if (!goal) { intent = null }
-    else if (moveLock) {
-      // a step is in flight: keep walking without waiting for it to land.
-      // Plan the NEXT step from the tile we are about to occupy, stamped
-      // for the following tick: continuous motion, no stutter, no drift.
-      // §5i-ii: BUT NOT WHILE A WALK IS CARRYING US.
-      //
-      // A `walk` is one input that moves a citizen for many intervals. On the
-      // state right after it is sent the action has not landed yet -- the input
-      // is still in flight -- so `me.action` is null and the guard at the top
-      // of stepToward does not catch it. This branch then planned from the
-      // ghost and sent a SECOND walk over the top of the first, and the engine
-      // has one action slot, so the new walk replaced the old one mid-stride.
-      // Repeated every state, that is a citizen restarting their journey once a
-      // second: the stutter, and the whole saving of batching thrown away.
-      //
-      // `walkGoal` is set the moment a walk is sent, which is exactly the gap
-      // the action has not filled yet.
-      if (ownKey && !walkGoal) {
-        const ghost = { ...me, x: moveLock.x, y: moveLock.y }
-        // pickup and walk mean STANDING ON the goal; everything else means
-        // standing beside it. Getting this wrong marched the citizen on and
-        // off the bones forever, a graveside indecision.
-        stepToward(s, ghost, goal, intent.kind !== 'walk' && intent.kind !== 'pickup')
-      }
+    else if (moveLock || me.action?.type === 'walk') {
+      // a step is in flight, or a walk is: keep on without waiting for it to
+      // land. `travel` plans from the tile we are about to stand on, stamped
+      // for the interval after, and leaves a walk to the same place alone.
+      // pickup and walk mean STANDING ON the goal; everything else means
+      // standing beside it. Getting this wrong marched the citizen on and
+      // off the bones forever, a graveside indecision.
+      travel(s, me, goal, intent.kind !== 'walk' && intent.kind !== 'pickup')
       // custodial windows cannot stamp ticks: they walk one settled step at a time
     }
     else if ((intent.kind === 'gather' || intent.kind === 'gatherfire' || intent.kind === 'anvilgo' || intent.kind === 'meet' || intent.kind === 'plant' || intent.kind === 'harvest' || intent.kind === 'use')
@@ -13798,10 +13930,10 @@ function _onState(s, worldId, local) {
         const gid = intent.id
         intent = null
         takeGround(gid, g2)
-      } else stepToward(s, me, g2, false)
+      } else travel(s, me, g2, false)
     } else {
-      stepToward(s, me, goal, intent.kind !== 'walk')
-      if (intent?.kind === 'walk' && me.x === goal.x && me.y === goal.y) intent = null
+      travel(s, me, goal, intent.kind !== 'walk')
+      if (intent?.kind === 'walk' && me.x === goal.x && me.y === goal.y && !me.action) { intent = null; _arrived = s.tick }
     }
   }
   try { lootTick(s, me) } catch (e) { console.debug('loot: ' + e) }
@@ -13852,8 +13984,9 @@ function _onState(s, worldId, local) {
     }
     for (const k in me.skills) if (me.skills[k] > old.skills[k]) {
       const l1 = XP_TO_LVL(old.skills[k]), l2 = XP_TO_LVL(me.skills[k])
-      if (k === 'earthcraft' && me.skills[k] > old.skills[k]) SFX.smith()
-      if (k === 'woodcraft' && me.skills[k] > old.skills[k]) SFX.fire()
+      // the anvil, and not the pick: a miner learns earthcraft too. A fire is
+      // heard when it is lit (ACTION_VOICE), and woodcraft is mostly felling
+      if (k === 'earthcraft' && me.skills[k] > old.skills[k] && old.action?.type !== 'gather') SFX.smith()
       if (k === 'mourning' && me.skills[k] > old.skills[k]) { tone(520, 0.3, { type: 'sine', vol: 0.05 }); tone(390, 0.4, { type: 'sine', vol: 0.04, at: 0.05 }) }
       if (!['prowess', 'prowess', 'prowess', 'marksmanship'].includes(k)) { // combat trains QUIETLY, ranged included: the arrow is the feedback now
         // §7ek: AND WHICH TRADE IT WENT TO. "+20 xp" in a world with eighteen
@@ -13983,7 +14116,7 @@ function _onState(s, worldId, local) {
     // window was the one asking for it. Neither of you having died is the whole
     // of the condition; the rest was already right.
     const iDied = (me.deadUntil ?? 0) > s.tick || (prev?.players?.[myId]?.hp ?? 1) <= 0 || me.hp <= 0
-    if (old.action?.type === 'attackp' && !me.action && intent === null && !gambitFor && !castFor && _castAt !== s.tick && !((me.lastSwing ?? -9) > s.tick) && !iDied) {   // a gambit ends the fight by itself, and so does a spell
+    if (old.action?.type === 'attackp' && !me.action && intent === null && _arrived !== s.tick && !gambitFor && !castFor && _castAt !== s.tick && !((me.lastSwing ?? -9) > s.tick) && !iDied) {   // a gambit ends the fight by itself, and so does a spell
       const tid2 = old.action.targetId
       const q2 = s.players[tid2]
       const theyDied = q2 && ((q2.deadUntil ?? 0) > s.tick
@@ -16012,26 +16145,48 @@ function ensureGroundCache() {
   const M = 2
   const ox = Math.max(0, Math.floor(cam.x) - M), oy = Math.max(0, Math.floor(cam.y) - M)
   const cw = Math.ceil(VIEW_W) + M * 2 + 2, ch = Math.ceil(VIEW_H) + M * 2 + 2
-  const key = ox + ':' + oy + ':' + cw + ':' + ch + (inWinter() ? ':snow' : '')
+  const winter = inWinter()
+  const key = ox + ':' + oy + ':' + cw + ':' + ch + (winter ? ':snow' : '')
   if (key !== gCacheKey) {
-    gCacheKey = key
+    // THE GROUND IS MOVED ALONG, NOT PAINTED AGAIN. Every tile crossed painted
+    // the whole view afresh, four hundred tiles for the sake of one new row,
+    // and the picture stood still while it did it: once an interval, for as
+    // long as anybody walked. What is already painted slides over, and only
+    // the strip that has come into view is painted.
+    const was = gCacheKey ? _gAt : null, dx = was ? ox - was.ox : 0, dy = was ? oy - was.oy : 0
+    const slide = was && was.cw === cw && was.ch === ch && was.winter === winter && Math.abs(dx) < cw && Math.abs(dy) < ch
+    gCacheKey = key; _gAt = { ox, oy, cw, ch, winter }
     // both sides: on a phone the view changes height and keeps its width
     if (ground.width !== cw * TILE || ground.height !== ch * TILE) { ground.width = cw * TILE; ground.height = ch * TILE }
     const gg = ground.getContext('2d')
-    gg.clearRect(0, 0, ground.width, ground.height)
+    if (slide) { gg.globalCompositeOperation = 'copy'; gg.drawImage(ground, -dx * TILE, -dy * TILE); gg.globalCompositeOperation = 'source-over' }
+    else gg.clearRect(0, 0, ground.width, ground.height)
     gg.save(); gg.translate(-ox * TILE, -oy * TILE)
-    for (let y = oy; y < Math.min(H, oy + ch); y++) for (let x = ox; x < Math.min(W, ox + cw); x++) paintGroundTile(gg, x, y)
+    if (!slide) bakeGround(gg, ox, oy, ox + cw, oy + ch)
+    else {
+      if (dx) bakeGround(gg, dx > 0 ? ox + cw - dx : ox, oy, dx > 0 ? ox + cw : ox - dx, oy + ch)
+      if (dy) bakeGround(gg, ox, dy > 0 ? oy + ch - dy : oy, ox + cw, dy > 0 ? oy + ch : oy - dy)
+    }
+    gg.restore()
     // and which tiles have something standing up off them, for the frame
     groundLive.length = 0
     if (HD) for (let y = oy; y < Math.min(H, oy + ch); y++) for (let x = ox; x < Math.min(W, ox + cw); x++) {
       const t = terrainOf(x, y); if (LIVE_GROUND.has(t) && !groundWalled(x, y)) groundLive.push(x, y, t)   // nothing grows on a rock face
     }
-    for (let y = oy; y < Math.min(H, oy + ch); y++) for (let x = ox; x < Math.min(W, ox + cw); x++) {
-      paintSeam(gg, x, y, x, y + 1, true); paintSeam(gg, x, y, x + 1, y, false)
-    }
-    gg.restore()
   }
   return { ox, oy }
+}
+// paint tiles x0..x1, y0..y1 and nothing outside them. The tiles round about are
+// painted too, because a tuft or a seam leans over the join.
+let _gAt = null   // the patch the canvas holds: { ox, oy, cw, ch, winter }
+function bakeGround (gg, x0, y0, x1, y1) {
+  gg.save(); gg.beginPath(); gg.rect(x0 * TILE, y0 * TILE, (x1 - x0) * TILE, (y1 - y0) * TILE); gg.clip()
+  const ax = Math.max(0, x0 - 2), ay = Math.max(0, y0 - 2), bx = Math.min(W, x1 + 2), by = Math.min(H, y1 + 2)
+  for (let y = ay; y < by; y++) for (let x = ax; x < bx; x++) paintGroundTile(gg, x, y)
+  for (let y = ay; y < by; y++) for (let x = ax; x < bx; x++) {
+    paintSeam(gg, x, y, x, y + 1, true); paintSeam(gg, x, y, x + 1, y, false)
+  }
+  gg.restore()
 }
 
 // a smith looks to his anvil, which is not always on his right
@@ -16392,6 +16547,7 @@ function drawCitizen(X, Y, o) {
   // a pick or an axe: lift, blow, jolt (see the note where the tool is drawn)
   const heavy = o.anim === 'gather' && (o.tool === 'pick' || o.tool === 'axe')
   const heavyP = heavy ? ((o.now + (X * 7.3)) % (o.tool === 'pick' ? 1000 : 860)) / (o.tool === 'pick' ? 1000 : 860) : 0
+  if (heavy && o.stroke) strokeHeard(o.stroke, o.tool, heavyP)
   const heavyA = !heavy ? 0
     : heavyP < 0.56 ? -1.0 - 2.4 * (1 - Math.pow(1 - heavyP / 0.56, 2))            // the lift
     : heavyP < 0.68 ? -3.4 + 2.45 * Math.pow((heavyP - 0.56) / 0.12, 2)            // the blow
@@ -17484,9 +17640,10 @@ function drawCitizen(X, Y, o) {
   // about them, and with the name gone from everyday view (§7ef) there is
   // nothing left to push it away. Six pixels of air, and the name above that
   // when it is asked for.
-  cx.fillStyle = o.mine ? '#ffffff' : '#e2b63e'
-  cx.font = 'bold 10px Verdana'; cx.textAlign = 'center'
-  cx.fillText(o.name, X + 20, Y - 7)
+  if (o.name) {
+    cx.font = 'bold 10px Verdana'; cx.textAlign = 'center'
+    wordOver(o.name, X + 20, Y - 7, o.mine ? '#ffffff' : '#e2b63e', undefined, undefined, !!o.player && isDarkAt(o.player.x, o.player.y))
+  }
   // §7ef: AND A CITIZEN'S ON THE SAME TERMS. This read `o.hp < o.maxHp`, so a
   // citizen who took one blow and walked away wore a bar until they healed.
   // Eight seconds from the last wound, or while they are in a fight.
@@ -17494,6 +17651,39 @@ function drawCitizen(X, Y, o) {
       || o.anim === 'fight') {
     healthBar(X + 20, Y - 2.4, 18, o.pid, o.hp, o.maxHp, now)
   }
+}
+
+// WORDS GO ON THEIR OWN GLASS. Anything written into the world picture went out
+// through the light pass with it: the night dimmed it, the glow smeared it, and
+// a name over your own head was a pale blur on the snow. So a word is noted
+// where it stands and written after the light, at the screen's own sharpness.
+// In a cave it stays in the picture, because the dark hides names as well.
+let words9 = [], wordsCv = null, wordsWere = false
+function wordOver (text, x, y, ink, edge = 'rgba(24,18,10,0.85)', wide = 3, dark = false) {
+  if (dark || cx.canvas !== cv) {
+    cx.lineJoin = 'round'; cx.strokeStyle = edge; cx.lineWidth = wide; cx.strokeText(text, x, y)
+    cx.fillStyle = ink; cx.fillText(text, x, y)
+    return
+  }
+  words9.push({ text, x, y, ink, edge, wide, font: cx.font, m: cx.getTransform(), a: cx.globalAlpha })
+}
+function drawWords () {
+  if (!words9.length && !wordsWere) return
+  if (!wordsCv) {
+    wordsCv = document.createElement('canvas'); wordsCv.id = 'wordglass'
+    wordsCv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;background:transparent'
+    sunCv.before(wordsCv)                                     // under the little map
+  }
+  if (wordsCv.width !== cv.width || wordsCv.height !== cv.height) { wordsCv.width = cv.width; wordsCv.height = cv.height }
+  const g = wordsCv.getContext('2d')
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, wordsCv.width, wordsCv.height)
+  g.textAlign = 'center'; g.lineJoin = 'round'
+  for (const w of words9) {
+    g.setTransform(w.m); g.globalAlpha = w.a; g.font = w.font
+    g.strokeStyle = w.edge; g.lineWidth = w.wide; g.strokeText(w.text, w.x, w.y)
+    g.fillStyle = w.ink; g.fillText(w.text, w.x, w.y)
+  }
+  wordsWere = words9.length > 0; words9 = []
 }
 
 let sunDirX = 0, shadowLen = 0
@@ -17740,6 +17930,7 @@ function drawHopper(L, X, Y, lift, stretch) {
 }
 function drawScene(now) {
   const s = curState; if (!s || !groundReady) return
+  words9 = []   // a frame that threw leaves its words behind
   cx.setTransform(ZR, 0, 0, ZR, 0, 0) // the whole frame, a step closer (and in HD, twice as fine)
   // render on the tick timeline, one tick behind the newest state: the
   // sprite walks from prevState to curState exactly as the clock crosses
@@ -20950,8 +21141,7 @@ function drawScene(now) {
       cx.drawImage(itemSprite(g2.item), px(g2.x) + 10, py(g2.y) + 12, 20, 20)
       cx.font = '6.5px Verdana'; cx.textAlign = 'center'
       const ly = py(g2.y) + 38 + sIdx * 7
-      cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillText(say1(g2.item), px(g2.x) + 20.5, ly + 0.5)
-      cx.fillStyle = '#d9c9a3'; cx.fillText(say1(g2.item), px(g2.x) + 20, ly)
+      wordOver(say1(g2.item), px(g2.x) + 20, ly, '#d9c9a3', undefined, 2, isDarkAt(g2.x, g2.y))
       const X = px(g2.x), Y = py(g2.y)
       const fading = g2.expiresAt - s.tick < 16
       // §6bn: A SEALED PILE SAYS SO WHERE IT LIES. A vigil is a public act --
@@ -21218,8 +21408,7 @@ function drawScene(now) {
         // its hyphen in the only place the world ever says its name.
         const plate = say1(m.type)
         const nameY = BAR_HIGH[m.type] ?? -3   // clear of its own bar
-        cx.fillStyle = 'rgba(0,0,0,.45)'; cx.fillText(plate, X + 20.7, Y + nameY + 0.7)
-        cx.fillStyle = '#ffe08a'; cx.fillText(plate, X + 20, Y + nameY)
+        wordOver(plate, X + 20, Y + nameY, '#ffe08a', undefined, 2, isDarkAt(m.x, m.y))
       }
       // the arm of whatever has one, and how it stands: up, if it is fighting
       const blow = beastBlow(id, now), up = engaged || !!m.mad
@@ -22574,7 +22763,7 @@ function drawScene(now) {
       mounted: mountedNow(pid, p, now),
       hauling: !!p.consignment,
       haulLoad: p.consignment ? (p.consignment.items ?? []).filter(Boolean).length : 0,
-        sword: wep === 'iron-sword', wepItem: wep, ironTool,
+        sword: wep === 'iron-sword', wepItem: wep, ironTool, stroke: pid,
         deed: at9?.verb ?? act, workAt: at9 ? performance.now() - at9.from : undefined,
         // A COMMA, NOT AN INTERPUNCT. "Rosamund, banker (412)" is a person
         // with a job; "Rosamund . banker (412)" is two fields in a table. The
@@ -22761,19 +22950,18 @@ function drawScene(now) {
     cx.globalAlpha = gone
     const big = 1 + 0.55 * Math.max(0, 1 - age / 130) ** 2
     cx.save(); cx.translate(SX, SY); cx.scale(big, big)
-    cx.textAlign = 'center'; cx.lineJoin = 'round'
-    cx.strokeStyle = '#1c120a'
+    cx.textAlign = 'center'
+    const inDark = isDarkAt(Math.round(sp.x), Math.round(sp.y))
     if (sp.word) {
-      cx.font = 'italic 10.5px Georgia, serif'; cx.lineWidth = 2.8
-      cx.strokeText(sp.word, 0, 3); cx.fillStyle = '#e8e2d0'; cx.fillText(sp.word, 0, 3)
+      cx.font = 'italic 10.5px Georgia, serif'
+      wordOver(sp.word, 0, 3, '#e8e2d0', '#1c120a', 2.8, inDark)
     } else if (sp.amount === 0) {
-      cx.font = 'italic 9.5px Georgia, serif'; cx.lineWidth = 2.4
-      cx.strokeText('miss', 0, 3); cx.fillStyle = '#d9dccf'; cx.fillText('miss', 0, 3)
+      cx.font = 'italic 9.5px Georgia, serif'
+      wordOver('miss', 0, 3, '#d9dccf', '#1c120a', 2.4, inDark)
     } else {
-      cx.font = 'bold ' + (sp.amount >= 20 ? 17 : 13) + 'px Georgia, serif'; cx.lineWidth = 3.4
+      cx.font = 'bold ' + (sp.amount >= 20 ? 17 : 13) + 'px Georgia, serif'
       const says = sp.heal ? '+' + sp.amount : sp.amount
-      cx.strokeText(says, 0, 4.6)
-      cx.fillStyle = sp.heal ? '#9be07a' : sp.me ? '#ff8069' : '#fff0cc'; cx.fillText(says, 0, 4.6)
+      wordOver(says, 0, 4.6, sp.heal ? '#9be07a' : sp.me ? '#ff8069' : '#fff0cc', '#1c120a', 3.4, inDark)
     }
     cx.restore(); cx.globalAlpha = 1
   } }
@@ -22853,18 +23041,14 @@ function drawScene(now) {
     const o = prevState?.players[pid]
     const at2 = lerpPos(o, p, t)
     const bx2 = px(at2.x) + 20
-    const by2 = py(at2.y) - 12
+    const by2 = py(at2.y) - (hoverT && hoverT.x === p.x && hoverT.y === p.y ? 24 : 12)   // over the name, if that is shown
     cx.globalAlpha = now - b.at > stay - 600 ? (stay - (now - b.at)) / 600 : 1
-    cx.fillStyle = SPOKEN; cx.font = 'bold 11px Verdana'; cx.textAlign = 'center'
+    cx.font = 'bold 11px Verdana'; cx.textAlign = 'center'
     const lines = b.lines ??= speechLines(b.text)
     const m = cx.getTransform()
     const half = Math.max(...lines.map((l) => cx.measureText(l).width)) / 2 + 4
     const at = Math.max(half - m.e / m.a, Math.min((cv.width - m.e) / m.a - half, bx2))
-    cx.strokeStyle = 'rgba(24,18,10,0.85)'; cx.lineWidth = 3; cx.lineJoin = 'round'
-    lines.forEach((l, i) => {
-      const y = by2 - (lines.length - 1 - i) * 13
-      cx.strokeText(l, at, y); cx.fillText(l, at, y)
-    })
+    lines.forEach((l, i) => wordOver(l, at, by2 - (lines.length - 1 - i) * 13, SPOKEN, undefined, 3, isDarkAt(p.x, p.y)))
     cx.globalAlpha = 1
   }
 
@@ -23122,15 +23306,9 @@ function drawScene(now) {
         const pointed = hoverT && hoverT.x === n.x && (hoverT.y === n.y
           || (famOf(n.type) === 'tree' && hoverT.y === n.y - 1 && !_hoverHasNode))
         if (!pointed && !(COARSE && d <= 1)) continue
-        const fade = 1
         // above the crown for a tree, which stands a tile and a half tall now
         const LX = px(n.x) + 20, LY = py(n.y) - (famOf(n.type) === 'tree' ? 18 : 2)
-        cx.fillStyle = 'rgba(0,0,0,' + (0.55 * fade) + ')'
-        const w = cx.measureText(nm).width
-        cx.fillRect(LX - w / 2 - 3, LY - 9, w + 6, 12)
-        cx.fillStyle = (n.depletedUntil ?? 0) > (world.tick ?? 0)
-          ? 'rgba(150,140,120,' + fade + ')' : 'rgba(226,214,180,' + fade + ')'
-        cx.fillText(nm, LX, LY)
+        wordOver(nm, LX, LY, (n.depletedUntil ?? 0) > (world.tick ?? 0) ? '#968c78' : '#e2d6b4', undefined, 3, isDarkAt(n.x, n.y))
       }
       cx.textAlign = 'left'
     }
@@ -23142,30 +23320,37 @@ function drawScene(now) {
   for (const d of xpDrops) {
     const age = (now - d.at) / 1100
     cx.globalAlpha = 1 - age
-    cx.fillStyle = '#e2b63e'; cx.font = 'bold 11px Verdana'; cx.textAlign = 'center'
-    cx.fillText('+' + d.amt + ' ' + (d.skill ?? 'xp'), px(d.x) + 20, py(d.y) - 6 - age * 16)
+    cx.font = 'bold 11px Verdana'; cx.textAlign = 'center'
+    wordOver('+' + d.amt + ' ' + (d.skill ?? 'xp'), px(d.x) + 20, py(d.y) - 6 - age * 16, '#e2b63e')
     cx.globalAlpha = 1
   }
 
   cx.restore()
 
-  // level-up: fireworks over your head + a banner, ~2.4s
-  if (celebrate && now - celebrate.at < 2400) {
-    const age = (now - celebrate.at) / 2400
-    const meC = s.players[myId]
-    if (meC) {
-      const bx = px(meC.x - cam.x) + 20, by = py(meC.y - cam.y) + 6
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2 + i
-        const d = age * 26 + (i % 3) * 4
-        cx.fillStyle = ['#e2b63e', '#ff6b35', '#fff'][i % 3]
-        cx.globalAlpha = 1 - age
-        cx.fillRect(bx + Math.cos(a) * d, by + Math.sin(a) * d - age * 14, 2.4, 2.4)
-      }
-      cx.globalAlpha = 1
+  // A LEVEL, on whoever gained it, for everybody who can see them: a gold ring
+  // is drawn once round them in the time of one interval, and the mark of the
+  // skill comes up over their head.
+  for (const pid in rose) {
+    const p = s.players[pid], ms = now - rose[pid].at
+    if (!p || ms > RISE_MS) { delete rose[pid]; continue }
+    const at = lerpPos(prevState?.players[pid], p, t)
+    const bx = px(at.x - cam.x) + 20, by = py(at.y - cam.y) + 20
+    const round = Math.min(1, ms / TICK_MS), up = 1 - Math.pow(1 - Math.min(1, ms / 450), 3)
+    cx.save(); cx.lineCap = 'round'
+    cx.globalAlpha = Math.min(1, (RISE_MS - ms) / 500)
+    for (const [wide, ink] of [[6, '#120c06'], [3, '#e2b63e']]) {
+      cx.strokeStyle = ink; cx.lineWidth = wide
+      cx.beginPath(); cx.arc(bx, by, 27, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * round); cx.stroke()
     }
-    // banner rectangle now drawn on the topmost overlay (drawBanner) so it rides above GL + minimap
-  } else if (celebrate && now - celebrate.at >= 2400) celebrate = null
+    const mark = skillIcon(rose[pid].skill), my = by - 26 - 22 * up
+    cx.fillStyle = '#241b10'; cx.strokeStyle = '#120c06'; cx.lineWidth = 2
+    cx.beginPath(); cx.arc(bx, my, 13, 0, Math.PI * 2); cx.fill(); cx.stroke()
+    cx.strokeStyle = '#e2b63e'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(bx, my, 12, 0, Math.PI * 2); cx.stroke()
+    if (mark?.complete && mark.naturalWidth) cx.drawImage(mark, bx - 9, my - 9, 18, 18)
+    cx.restore()
+  }
+  // the banner is drawn on the topmost overlay (drawBanner), over the little map
+  if (celebrate && now - celebrate.at >= 2400) celebrate = null
 
   // ---- clouds: three soft shadows crossing the land, day only ----
   {
@@ -23306,6 +23491,7 @@ function drawScene(now) {
 
   cx.setTransform(1, 0, 0, 1, 0, 0) // the panel world ends; flat space resumes
   if (GLON) glComposite(now)
+  drawWords()
   drawSunMap(s, now)
   drawTravel(curState ?? world)
   drawBanner(now)
@@ -23868,134 +24054,50 @@ document.getElementById('equip').addEventListener('click', () => {
 // mining from seventy-eight to ninety-two could not find out what waited at
 // ninety-two without leaving the game.
 function openSkillGuide(skill) {
-  document.getElementById('skillguide')?.remove()
-  const me = world?.players?.[myId]
-  const lvl = XP_TO_LVL(me?.skills?.[skill] ?? 0)
-  const xp = me?.skills?.[skill] ?? 0
-  // either shape: the engine's {level, text} or the [level, text] the resync
-  // once turned it into. The table is in the engine's shape now and this read
-  // it as pairs, so pressing most skills threw instead of opening the guide.
-  const rows = (SKILL_UNLOCKS[skill] ?? []).map((r) => Array.isArray(r) ? r : [r.level, r.text])
+  const was = document.getElementById('skillguide')
+  was?.remove()
+  if (was?.dataset?.of === skill) return                     // the same row again puts it away
+  const me = meNow9()
+  const xp = me?.skills?.[skill] ?? 0, lvl = XP_TO_LVL(xp)
+  const rows = guideRows(skill), next = rows.find((r) => r.lvl > lvl)?.lvl
+  const top = lvl + 1 >= XP_TABLE.length
+  const part = top ? 100 : Math.floor(100 * (xp - XP_TABLE[lvl]) / (XP_TABLE[lvl + 1] - XP_TABLE[lvl]))
   const box = document.createElement('div')
-  box.id = 'skillguide'
-  box.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);'
-    + 'z-index:60;background:#241f18;border:3px solid #8a6f45;padding:10px 12px;'
-    + 'max-height:78%;overflow-y:auto;min-width:340px;max-width:min(92vw,520px);'
-    + 'font:12px Verdana;color:#e2d6b8'
-  const toNext = lvl >= MASTERY ? null : XP_TABLE[lvl + 1] - xp
-  let html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'
-    + '<b style="color:#e2b63e">' + skill.toUpperCase() + ', ' + lvl + '</b>'
-    + (CALLINGS_OF[skill] ? '<span style="color:#8a7f68;font-size:10px;margin-left:8px">'
-      + CALLINGS_OF[skill].join(', ') + '</span>' : '')
-    + '<span id="skgx" style="cursor:pointer;color:#a89a7c;padding:0 6px">close</span></div>'
-    + '<div style="color:#8a7f68;font-size:10px;margin-bottom:8px">'
-    + xp.toLocaleString() + ' experience'
-    // §5k: the ceiling, said where the bar is, because a citizen who does not
-    // know they stop at fifty will think the world broke
-    + (() => { const m = world && world.players && world.players[myId]
-        const cap = capOfSkill(m, skill)
-        return cap === 0 ? ', <span style="color:#e2b63e">no ceiling: yours</span>':
-          ', stops at ' + cap + (m && m.calling ? ', sworn elsewhere' : ' until you swear') })()
-    + (toNext === null ? ', mastered' : ', ' + toNext.toLocaleString() + ' to ' + (lvl + 1))
-    + '</div>'
-  if (SKILL_NOTE[skill]) {
-    html += '<div style="color:#a89a7c;font-size:10px;margin:0 0 8px;line-height:1.5">'
-      + SKILL_NOTE[skill] + '</div>'
+  box.id = 'skillguide'; box.className = 'stone floats'; box.dataset.of = skill
+  let html = '<div class="gtop"><svg class="skico" width="34" height="34" viewBox="0 0 10 10"><use href="#sk-' + skill + '"/></svg>'
+    + '<b>' + cap1(skill) + '</b><span>level ' + lvl + '</span>'
+    + '<button type="button" id="skgx" aria-label="close">\u00d7</button></div>'
+    + '<div class="gbar"><i style="width:' + part + '%"></i></div>'
+    + '<div class="gxp"><span>' + xp.toLocaleString() + ' xp</span><span>'
+    + (top ? '' : (XP_TABLE[lvl + 1] - xp).toLocaleString() + ' to level ' + (lvl + 1)) + '</span></div>'
+    + (SKILL_NOTE[skill] ? '<p>' + SKILL_NOTE[skill] + '</p>' : '')
+  for (const kind of Object.keys(GUIDE_HEAD)) {
+    const of = rows.filter((r) => r.kind === kind)
+    if (!of.length) continue
+    html += '<h3>' + GUIDE_HEAD[kind] + '</h3><div class="ggrid">' + of.map((r) =>
+      '<div class="' + (r.lvl <= lvl ? 'got' : r.lvl === next ? 'next' : '') + '"><b>' + r.lvl + '</b>'
+      + (r.icon ? ICONS[r.icon] : '') + '<span>' + cap1(r.name) + (r.small ? '<small>' + r.small + '</small>' : '') + '</span></div>').join('') + '</div>'
   }
-  if (!rows.length) {
-    html += '<div style="color:#8a7f68;font-size:11px">Nothing in this world is locked behind it.</div>'
-  } else {
-    const done = rows.filter(([l]) => l <= lvl), todo = rows.filter(([l]) => l > lvl)
-    const line = ([l, t], open) => '<div style="display:flex;gap:8px;padding:2px 0;'
-      + (open ? 'color:#8a7f68' : 'color:#e2d6b8') + '">'
-      + '<b style="min-width:26px;text-align:right;'
-      + (open ? 'color:#6e6355' : 'color:#e2b63e') + '">' + l + '</b>'
-      + '<span>' + t + '</span></div>'
-    if (todo.length) {
-      html += '<div style="color:#8a7f68;margin:4px 0 2px;letter-spacing:1px;font-size:10px">AHEAD</div>'
-        + todo.map((r) => line(r, false)).join('')
-    }
-    if (done.length) {
-      html += '<div style="color:#8a7f68;margin:10px 0 2px;letter-spacing:1px;font-size:10px">OPEN TO YOU</div>'
-        + done.map((r) => line(r, true)).join('')
-    }
-  }
-  // §6bv again, said to the citizen rather than to the maintainer: the guide
-  // is deliberately incomplete, and saying so is part of the design.
-  html += '<div style="color:#6e6355;font-size:9px;margin-top:10px;line-height:1.5;border-top:1px solid #3a3126;padding-top:6px">'
-    + 'Gates only. What a seam YIELDS, how often the rare thing answers, what a '
-    + 'blow is worth: those are not here, and they are not hidden either. '
-    + 'Stand at a tree and count.</div>'
-  // §7ek: AND THE OATH, WHICH COULD NOT BE SWORN FROM THIS WINDOW AT ALL.
-  //
-  // One mastery to a citizen is the centre of this world, and `swear` has sat
-  // in the act ladder since §5w with nothing anywhere that sends it. So the
-  // bar stopped at fifty, the guide said "until you swear", and there was no
-  // way to swear: a citizen read that line and concluded the world was
-  // broken. A check for this passed the whole time, because what it checked
-  // was that the LADDER carried the word.
-  //
-  // It belongs in the guide, because the guide is where a trade's callings are
-  // already named and where the ceiling is already explained. The engine wants
-  // the level, and it wants the citizen to have SEEN something of the island
-  // first -- five countries walked, which is travel and not a level.
+  // THE OATH is sworn from here: the ceiling is this trade's, and so are the
+  // callings. The engine wants the level and some of the island walked first.
   const callings = CALLINGS_OF[skill] ?? []
-  if (callings.length && meNow9()) {
-    const m9 = meNow9()
-    const walked = (m9.walked?.length ?? 0)
-    const sworn = typeof m9.calling === 'string'
-    {
-      let h2 = '<div style="border-top:1px solid #3a3126;margin-top:10px;padding-top:8px">'
-        + '<div style="color:#e2b63e;font-size:10px;letter-spacing:1.4px;margin-bottom:4px">'
-        + 'THE OATH</div>'
-      if (sworn) {
-        h2 += '<div style="color:#8a7f68;font-size:10px;line-height:1.5">You are sworn '
-          + say1(m9.calling) + '. One mastery to a citizen, and it is said once.</div>'
-      } else if (lvl < SWEAR_LEVEL) {
-        h2 += '<div style="color:#8a7f68;font-size:10px;line-height:1.5">'
-          + say1(skill) + ' ' + SWEAR_LEVEL + ' opens '
-          + callings.join(', ') + '. You have ' + lvl + '.</div>'
-      } else if (walked < SWEAR_COUNTRIES_W) {
-        h2 += '<div style="color:#8a7f68;font-size:10px;line-height:1.5">'
-          + 'You have the trade for ' + callings.join(', ') + '. Before you may swear it you '
-          + 'have to have seen something of the island: ' + SWEAR_COUNTRIES_W
-          + ' countries walked, and you have walked ' + walked + '.</div>'
-      } else {
-        h2 += '<div style="color:#a89a7c;font-size:10px;line-height:1.5;margin-bottom:5px">'
-          + 'Said once, and never again. Your own trade loses its ceiling; every other '
-          + 'trade stops at ' + CAP_OTHER + ' for the rest of your life.</div>'
-          + callings.map((c) => '<button data-swear="' + c + '" style="' + BTN
-            + 'margin:2px 4px 2px 0">swear ' + say1(c) + '</button>').join('')
-      }
-      html += h2 + '</div>'
-    }
+  if (callings.length && me) {
+    const walked = me.walked?.length ?? 0, sworn = typeof me.calling === 'string', cap = capOfSkill(me, skill)
+    const names = callings.map(say1).join(callings.length > 2 ? ', ' : ' or ').replace(/, ([^,]+)$/, ' or $1')
+    html += '<h3>Calling</h3><p>'
+      + (sworn ? 'You are a sworn ' + say1(me.calling) + '. ' + (cap === 0 ? 'This skill has no limit.' : 'This skill stops at level ' + cap + '.')
+        : 'This skill stops at level ' + cap + ' until you swear a calling: ' + names + '. '
+          + (lvl < SWEAR_LEVEL ? 'You can swear at level ' + SWEAR_LEVEL + '.'
+            : walked < SWEAR_COUNTRIES_W ? 'First visit ' + SWEAR_COUNTRIES_W + ' countries. You have visited ' + walked + '.'
+            : 'You can only swear once. Your other skills will stop at level ' + CAP_OTHER + '.'))
+      + '</p>'
+    if (!sworn && lvl >= SWEAR_LEVEL && walked >= SWEAR_COUNTRIES_W)
+      html += '<div class="gswear">' + callings.map((c) => '<button type="button" data-swear="' + c + '">Swear ' + say1(c) + '</button>').join('') + '</div>'
   }
   box.innerHTML = html
   document.getElementById('view')?.parentNode?.appendChild(box) ?? document.body.appendChild(box)
   box.querySelector('#skgx').onclick = () => box.remove()
-  // §5w: AN ATTESTED SWEARING, where there is somebody to attest it. A citizen
-  // may name the master who took them on and the mark goes into the record for
-  // ever; unattested swearing stays legal, because the first forester has
-  // nobody. So the window asks only when the answer could be yes.
-  for (const b of box.querySelectorAll('[data-swear]')) b.onclick = () => {
-    const c = b.dataset.swear
-    const m9 = meNow9()
-    const master = Object.entries(world?.players ?? {}).find(([pid2, q]) =>
-      pid2 !== myId && typeof q.calling === 'string'
-      && Object.prototype.hasOwnProperty.call(q.apprentices ?? {}, myId))
-    box.remove()
-    chooseAction([
-      { head: 'swear ' + say1(c) + ', once and for ever' },
-      ...(master ? [{ label: 'swear it, and name ' + callName(master[1], master[0])
-          + ' as the one who taught you',
-        act: () => { send({ do: 'swear', calling: c, attester: master[0] })
-          feed('You swear ' + say1(c) + ', attested. The mark is in the record for good.') } }] : []),
-      { label: master ? 'swear it unattested' : 'swear it',
-        act: () => { send({ do: 'swear', calling: c })
-          feed('You swear ' + say1(c) + '. It is said once.') } },
-      { label: 'not yet', act: () => {} },
-    ])
-  }
+  for (const b of box.querySelectorAll('[data-swear]')) b.onclick = () => { box.remove(); swearIt(b.dataset.swear) }
 }
 // the citizen, where the guide needs them: written as a call so the guide can
 // be opened before a state has arrived without throwing
@@ -25664,7 +25766,7 @@ function oathOpts(me) {
       const crafts = [...new Set(ready.map((r) => r.skill))]
       // this stopped at the first eight, so a citizen good at everything was
       // never offered fighter, archer or sorcerer. A long list goes by trade.
-      chooseAction([{ head: 'said once, and never again' },
+      chooseAction([{ head: 'swear a calling? You can only do this once' },
         ...(ready.length <= 8 ? ready.map(row) : crafts.map((k) => ({ label: 'on your ' + k,
           act: () => chooseAction([{ head: 'on your ' + k }, ...ready.filter((r) => r.skill === k).map(row), notYet]) }))),
         notYet])
@@ -25678,14 +25780,14 @@ function swearIt(c) {
     pid2 !== myId && typeof q.calling === 'string'
     && Object.prototype.hasOwnProperty.call(q.apprentices ?? {}, myId))
   chooseAction([
-    { head: 'swear ' + say1(c) + ', once and for ever' },
+    { head: 'swear ' + say1(c) + '? You can only do this once' },
     ...(master ? [{ label: 'swear it, and name ' + callName(master[1], master[0])
         + ' as the one who taught you',
       act: () => { send({ do: 'swear', calling: c, attester: master[0] })
-        feed('You swear ' + say1(c) + ', attested. The mark is in the record for good.') } }] : []),
-    { label: master ? 'swear it unattested' : 'swear it',
+        feed('You are a sworn ' + say1(c) + ' now, taught by ' + callName(master[1], master[0]) + '.') } }] : []),
+    { label: master ? 'swear it without naming them' : 'swear it',
       act: () => { send({ do: 'swear', calling: c })
-        feed('You swear ' + say1(c) + '. It is said once.') } },
+        feed('You are a sworn ' + say1(c) + ' now.') } },
     { label: 'not yet', act: () => {} },
   ])
 }
@@ -28439,11 +28541,8 @@ function worldPress(e, asLeft) {
   }
   flashClick(x, y, false)
   intent = { kind: 'walk', x, y }
-  // §feel: a walk replaces the one action slot, so it needs no stop and can go
-  // NOW; only a non-walk deed (a gather, a fight) is cancelled first, and that
-  // rarer case keeps its old one-tick handoff through onState.
-  if (me.action && me.action.type !== 'walk') send({ do: 'stop' })
-  else nudgeIntent()
+  // §feel: a walk replaces the one action slot, so it needs no stop and goes NOW
+  nudgeIntent()
 }
 // §7ei: `_pressTile` lives for the length of one press. Both doors clear it
 // in a `finally`, because a branch that throws would otherwise leave every

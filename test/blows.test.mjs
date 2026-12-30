@@ -17,7 +17,8 @@ function stand(foe, weapon) {
   const [id, m] = Object.entries(s.mobs).find(([, b]) => b.type === 'dragon')
   const at = foe === 'beast' ? m : { x: 6, y: 6 }   // the Wilds, where a citizen may be struck
   E.addPlayer(s, who.playerId, at.x, at.y)
-  E.addPlayer(s, other.playerId, at.x + 1, at.y)
+  // far from a beast: burned beside it they strike back, and their blow is counted as ours
+  E.addPlayer(s, other.playerId, foe === 'beast' ? 6 : at.x + 1, foe === 'beast' ? 6 : at.y)
   for (const p of [s.players[who.playerId], s.players[other.playerId]]) {
     for (const k of ['prowess', 'marksmanship']) p.skills[k] = E.XP_TABLE[40]
     p.inventory.fill(null)
@@ -38,6 +39,8 @@ for (const foe of ['beast', 'citizen']) for (const weapon of ['quick-dagger', 'h
     for (let i = 0; i < 300 && seen.length < 12; i++) {
       for (const p of Object.values(s.players)) p.health = 90
       of(s).health = foe === 'beast' ? 300 : 90
+      // a dagger reaches the tile beside, not the corner and not its own: go with the beast
+      if (foe === 'beast') Object.assign(s.players[c.who.playerId], { x: of(s).x + 1, y: of(s).y })
       const was = of(s).health, last = s.players[c.who.playerId].lastSwing
       s = E.nextState(s, [press(c, s, 'gambit')])
       assert.equal(E.validateState(s) ?? null, null)
@@ -175,7 +178,7 @@ test('a hand cannon that bursts is shown and said, and one put away is not', () 
 // practice world never does, so the walk into reach is played here with that
 // delay: the citizen's own functions, and a world that keeps the engine's rules
 // for a step, a stride and a blow.
-function chase ({ weapon, reach, theirs = () => [0, 0], from = 14, intervals = 40, late = 0 }) {
+function hands (G) {
   const cut = (a, b) => { const i = win.indexOf(a), j = win.indexOf(b, i); assert.ok(i > 0 && j > i, a); return win.slice(i, j) }
   const code = [
     cut('const FIRE_ARROW_REACH', '// THE SAME RULE FOR AN ORDINARY BLOW'),
@@ -183,7 +186,7 @@ function chase ({ weapon, reach, theirs = () => [0, 0], from = 14, intervals = 4
     cut('function standingAt', '// §feel: ACT ON THE CLICK'), cut('function nextStep(', '// A CRAB IN THE DOORWAY'),
     cut('function allocTick()', 'function renderT('),
   ].join('\n')
-  const play = new Function('G', `
+  return new Function('G', `
     let world = null, inNought = false, nought = null, lastLive = null, ownKey = {}, moveLock = null, walkGoal = null, lastStamped = 0
     let intent = null, castFor = null, gambitArmed = false, _stuckN = 0, _stuckKey = '', _stuckTick = -9, _movesDropped = 0, travelMark = null
     let _fellOutTick = 0, _fellOutAt = 0
@@ -195,12 +198,17 @@ function chase ({ weapon, reach, theirs = () => [0, 0], from = 14, intervals = 4
     ${code}
     return {
       go () { intent = { kind: 'pvpattack', id: 'them', announced: true }; closeIn(world, world.players.me) },
+      walk (x, y) { intent = { kind: 'walk', x, y }; travel(world, world.players.me, intent, false) },
       see (s) { world = s; const me = s.players.me
         if (moveLock && ((me.x === moveLock.x && me.y === moveLock.y) || s.tick >= moveLock.until)) moveLock = null
-        if (intent && me.action?.targetId === intent.id) intent = null
+        if (intent?.id && me.action?.targetId === intent.id) intent = null
+        else if (intent?.kind === 'walk') { travel(s, me, intent, false)
+          if (intent && me.x === intent.x && me.y === intent.y && !me.action) intent = null }
         else if (intent) closeIn(s, me) },
-    }`)
-  const G = { reach, said: [], sent: [] }, W9 = play(G)
+    }`)(G)
+}
+function chase ({ weapon, reach, theirs = () => [0, 0], from = 14, intervals = 40 }) {
+  const G = { reach, said: [], sent: [] }, W9 = hands(G)
   let s = { tick: 100, mobs: {}, nodes: {}, ground: {}, players: {
     me: { x: 20, y: 50, hp: 60, equipment: { weapon: { item: weapon } }, inventory: [], action: null },
     them: { x: 20 + from, y: 50, hp: 60, inventory: [], action: null } } }
@@ -251,4 +259,50 @@ test('somebody moving is walked to where they are, not where they were', () => {
   assert.equal(away.gap, 4, 'away: ' + away.stood)
   const pacing = chase({ weapon: 'wooden-bow', reach: 4, theirs: (i) => i % 4 < 2 ? [1, 0] : [-1, 0] })
   assert.ok(pacing.gap >= 2, 'pacing: ' + pacing.gap + ' ' + pacing.stood)
+})
+
+// "I first walk the original spot I clicked and then walk to the second spot.
+// And I can't even interrupt it."
+function stroll (presses, { action = null, struckAt = -1, intervals = 14 } = {}) {
+  const G = { reach: 1, said: [], sent: [] }, W9 = hands(G), queue = [], path = []
+  let s = { tick: 100, mobs: {}, nodes: {}, ground: {}, players: {
+    me: { x: 20, y: 50, hp: 60, equipment: {}, inventory: [], action } } }
+  const take = () => { for (const a of G.sent.splice(0)) queue.push(a) }
+  W9.see(structuredClone(s))
+  for (let i = 0; i < intervals; i++) {
+    for (const [x, y] of presses[i] ?? []) { W9.walk(x, y); take() }
+    s = structuredClone(s)
+    const me = s.players.me, now = queue.filter((a) => (a._tick ?? s.tick + 1) === s.tick)
+    assert.ok(now.length < 2, 'two deeds on one interval annihilate')
+    const w = now[0]?.dx !== undefined ? { ...now[0], remaining: now[0].steps ?? 1 } : now.length ? null : me.action
+    if (w?.dx !== undefined) { me.x += w.dx; me.y += w.dy
+      me.action = w.remaining > 1 ? { type: 'walk', dx: w.dx, dy: w.dy, remaining: w.remaining - 1 } : null }
+    if (i === struckAt) me.action = { type: 'attackp', targetId: 'them' }
+    s.tick++; path.push([me.x, me.y])
+    W9.see(structuredClone(s)); take()
+  }
+  return { path, deeds: queue.length }
+}
+
+test('a second press on the ground turns you at once', () => {
+  // the first press lands an interval after it is made, in a fight or out of one
+  for (const action of [null, { type: 'attackp', targetId: 'them' }]) {
+    const one = stroll({ 0: [[30, 50]] }, { action })
+    assert.deepEqual(one.path.slice(0, 3), [[20, 50], [21, 50], [22, 50]], 'the first step is not held up')
+    assert.deepEqual(one.path.at(-1), [30, 50]); assert.equal(one.deeds, 1, 'and it is one walk')
+    // turned in mid walk
+    const two = stroll({ 0: [[30, 50]], 4: [[20, 40]] }, { action, intervals: 24 })
+    assert.ok(Math.max(...two.path.map((p) => p[0])) <= 25, 'walked on to ' + JSON.stringify(two.path))
+    assert.deepEqual(two.path.at(-1), [20, 40])
+    // and pressed again before the first had even begun
+    const quick = stroll({ 0: [[30, 50], [10, 50]] }, { action, intervals: 18 })
+    assert.ok(Math.max(...quick.path.map((p) => p[0])) <= 21, 'walked to the first: ' + JSON.stringify(quick.path))
+    assert.deepEqual(quick.path.at(-1), [10, 50])
+  }
+})
+
+test('being struck does not end a walk', () => {
+  const r = stroll({ 0: [[30, 50]] }, { struckAt: 4, intervals: 16 })
+  assert.deepEqual(r.path.at(-1), [30, 50])
+  assert.ok(r.path.findIndex((p) => p[0] === 30) <= 11, JSON.stringify(r.path))
 })

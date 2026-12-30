@@ -121,6 +121,14 @@ held.
 | sfx-air-1..3 | https://opengameart.org/content/swishes-sound-pack | swishes 4, 7, 9: the heavy ones |
 | sfx-airq-1..3 | same | swishes 10, 11, 12: the light ones |
 
+### VSCO 2 Community Edition
+
+`sfx-level-1` is played by us on real strings: single harp notes and one
+glockenspiel note from VSCO 2 CE, set in D with the town's music, with a little
+hall round them. https://github.com/sgossner/VSCO-2-CE, whose LICENSE file is
+"CC0 1.0 Universal", read on 2026-12-30. Notes used: `Strings/Harp/KSHarp_`
+D2, A2, D4, A4, C5, E5 and D6 `_mf`, and `Percussion/Glock/glock_medium_C6`.
+
 ### Ours
 
 `sfx-string-1..2` are nobody's recording. They are a modelled gut bowstring,

@@ -144,3 +144,57 @@ test('the clock moves on, the companion trades and goes away, the pack takes wha
   for (const op of ['empty', 'strip', 'hurt', 'heal']) { s.say(op); s.good(op) }
   s.say('gold', { n: 1e6 }); s.say('walked', { countries: ['moor', 'fens'] }); s.good('gold and roads')
 })
+
+test('the companion goes on moving while they are shot at, and stops when told', () => {
+  for (const what of ['pace', 'run']) {
+    const s = sit(); s.say('mate', { what }); s.good(what)
+    assert.ok(E.inWilds(g, s.me().x, s.me().y), 'where one citizen may strike another')
+    s.say('gambit', { weapon: 'horn-bow', on: 'mate' }); s.good('a bow in hand')
+    let steps = 0, shots = 0
+    for (let i = 0; i < 60; i++) {
+      const was = s.mate(), tick = s.n.state.tick
+      if (i % 5 === 0) s.n.deed({ type: 'attackp', targetId: s.n.mate })
+      s.n.tick()
+      if (s.mate().x !== was.x || s.mate().y !== was.y) steps++
+      if (s.me().lastSwing >= tick) shots++
+      assert.ok(s.mate().health > 0 && E.inWilds(g, s.mate().x, s.mate().y))
+    }
+    s.good('shot at ' + what)
+    assert.ok(steps > 30, what + ' took ' + steps + ' steps')
+    assert.ok(shots > (what === 'pace' ? 3 : 0), what + ' was shot at ' + shots + ' times')
+    s.say('mate', { what: 'stop' }); s.n.tick()
+    const { x, y } = s.mate(); for (let i = 0; i < 5; i++) s.n.tick()
+    assert.deepEqual([s.mate().x, s.mate().y], [x, y], 'stopped')
+  }
+})
+
+test('the skill guide has a word for everything the engine opens, at the level it opens', () => {
+  const cut = (a, b) => { const i = win.indexOf(a); assert.ok(i > 0, a); return win.slice(i, win.indexOf(b, i) + b.length) }
+  const rows = new Function('say1', cut('const SKILL_UNLOCKS = ', '\n}\n') + cut('const GUIDE_WORD = {', '\n}\n')
+    + cut('const GUIDE_MORE = {', '\n}\n') + cut('function guideRows(', '\n}\n') + 'return guideRows')((w) => w.replace(/-/g, ' '))
+  const src = readFileSync(new URL('../engine.js', import.meta.url), 'utf8')
+  const said = (k) => Number(new RegExp('\\b' + k + ' = (\\d+)').exec(src)[1])
+  for (const skill of E.SKILLS) {
+    const l = rows(skill)
+    assert.ok(l.length, skill + ' opens nothing')
+    assert.deepEqual(l.filter((r) => r.kind === 'other').map((r) => r.name), [], skill)
+  }
+  const at = (skill, name) => rows(skill).find((r) => r.name === name)?.lvl
+  assert.equal(at('hearthcraft', 'plant a grove'), E.GROVE_PLANT_LEVEL)
+  assert.equal(at('sorcery', 'mend another'), said('MENDP_REQ'))
+  assert.equal(at('wayfaring', 'charter'), said('CHARTER_LEVEL'))
+})
+
+test('a level is seen on whoever gained it', () => {
+  const i = win.indexOf('function levelSeen ('), fn = win.slice(i, win.indexOf('\n}\n', i) + 3)
+  const rose = {}, loud = []
+  const seen = new Function('rose', 'loud', 'XP_TO_LVL', `const curState = { players: { me: { x: 0, y: 0 } } }, myId = 'me',
+    SFX = {}, heard = (k) => loud.push(k); ${fn}; return levelSeen`)(rose, loud, E.levelOf ?? ((x) => E.XP_TABLE.findLastIndex((v) => v <= x)))
+  const xp = (n) => ({ skills: { woodcraft: n } }), at = { x: 7, y: 0 }
+  seen('them', xp(E.XP_TABLE[9]), { ...at, ...xp(E.XP_TABLE[9] + 1) })
+  assert.deepEqual(rose, {}, 'a little experience is not a level')
+  seen('them', xp(E.XP_TABLE[9]), { ...at, ...xp(E.XP_TABLE[10]) })
+  assert.equal(rose.them.skill, 'woodcraft'); assert.ok(loud[0] > 0 && loud[0] < 0.6, 'fainter from further off')
+  seen('me', xp(E.XP_TABLE[9]), { ...at, ...xp(E.XP_TABLE[10]) })
+  assert.equal(rose.me.skill, 'woodcraft'); assert.equal(loud.length, 1, 'your own is played with the banner')
+})

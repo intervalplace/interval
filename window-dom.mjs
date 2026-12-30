@@ -223,7 +223,7 @@ export const penRect = []
 const ctx2d = () => {
   const o = { measureText: () => ({ width: 10 }), canvas: null,
   fillText: (t) => { penSaid.push(String(t)) },
-  strokeText: (t) => { penSaid.push(String(t)) },
+  strokeText: () => {},   // the outline of a word that is filled next: one word, not two
   fillRect: (x, y, w, h) => { penInk.push(String(o.fillStyle ?? ''))
     if (Number.isFinite(w) && Number.isFinite(h)) penRect.push([+x, +y, +w, +h]) },
   strokeRect: (x, y, w, h) => {

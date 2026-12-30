@@ -2016,7 +2016,7 @@ test('a creature only says what it is when asked, or when it is in a fight', () 
   assert.match(seg, /if \(\(_hov \|\| engaged \|\| _hurt\) && !_dying\) \{/,
     'the plate must be gated on pointed-at, fighting or wounded')
   // and the text may only be painted INSIDE it: find the gate's braces and
-  // check every fillText between here and the end of the creature falls in
+  // check every write between here and the end of the creature falls in
   const gate = seg.indexOf('if ((_hov || engaged || _hurt) && !_dying) {')
   let depth = 0, end = gate
   for (let i = seg.indexOf('{', gate); i < seg.length; i++) {
@@ -2024,9 +2024,9 @@ test('a creature only says what it is when asked, or when it is in a fight', () 
     else if (seg[i] === '}') { depth--; if (!depth) { end = i; break } }
   }
   const before = seg.slice(0, gate)
-  assert.ok(!/fillText\(plate/.test(before),
+  assert.ok(!/(fillText|wordOver)\(plate/.test(before),
     'the plate is painted before the gate, so the gate does nothing')
-  assert.match(seg.slice(gate, end), /fillText\(plate/,
+  assert.match(seg.slice(gate, end), /wordOver\(plate/,
     'the gate should be what the plate is painted inside')
 })
 

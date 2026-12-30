@@ -1148,6 +1148,11 @@ the player's own press, on the same button it will be in the world.
 What it lists is read off the tables the window already plays by. Do not keep a
 list for it by hand.
 
+The companion can be set walking to and fro, or running off and stopping for
+breath, so a weapon or a spell can be tried on somebody moving. They press a
+step every interval, as a citizen walking away does, which is why being struck
+does not turn them. Stood in the Wilds, and stood up again if they fall.
+
 A deed done in Nought is heard and shown when it is pressed, as in the world.
 
 ## One fight, told once
@@ -1190,3 +1195,12 @@ shows it at once.
   owner is told. Nothing says beforehand when it will.
 - **A press that is refused says why over the citizen's head,** because a line
   said twice in the feed is one line. A meal given back shows as it comes.
+- **A level is seen and heard by everybody near.** A ring is drawn once round
+  whoever gained it and the mark of the skill comes up over their head. The
+  banner is the citizen's own.
+- **The skill guide is a list of things, not of sentences.** What a level opens is
+  sorted by what is done with it, with its picture and its level. A new line in
+  the engine's table needs a word in `GUIDE_WORD`, and a test says so.
+- **Words over the world are written after the light.** Names, speech, damage and
+  what was gained go on a canvas of their own, so night and glow do not soften
+  them. In a cave they stay in the picture, and a name in the dark stays dark.
