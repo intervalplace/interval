@@ -107,6 +107,15 @@ centre (§1) actually means, and it is a better thing than a label saying
 somebody is standing there. Hover for who they are; speak to be known. The
 camera follows your own citizen, so you do not need a label to find yourself.
 
+**The picture leans toward a foe who is past its edge.** A dragonbow reaches nine
+tiles and the view does not, so a shot went off the screen and whoever it hit was
+struck from nowhere. While you are fighting somebody beyond the edge, or they are
+fighting you, the camera leans just far enough to show them, and settles back on
+you when it is over. It shows nobody else's fight and widens nothing.
+
+**A gambit that is ready stays ready through a spell.** A mend uses the arm, so
+the gambit goes later, when the arm is back; it is not put down by it.
+
 
 ## 7eh. A creature faces the way it is going
 
@@ -167,6 +176,18 @@ the right button.** The word for each is the plain verb for what the branch
 already does, taken from the sentence the window already feeds when it does
 it: the bell "goes out over the whole town", so you ring it; the pell "takes
 a BLOW", so you strike it; the sigil "is made". Nothing is invented.
+
+**From a distance the right button opens the list where you stand.** A hearth, a
+furnace, a hoard, a house, a pot and five others walked you up to them first on
+either button, so from any distance the right button was the left one. The list
+opens at once now; a row that needs you there walks you there and is done on
+arrival, against what is true by then. `walk here` on something that fills its
+own tile walks up beside it.
+
+**One mark, on the ground.** A ring under the feet of whatever was pressed:
+gold for going, ember for a deed, quieter while the work goes on, larger for a
+far place. It closes in at the press and then keeps still, and it is drawn
+beneath everything that stands. No mark says how long the walk will take.
 
 **A phone has no right button, so the long press is the right button.**
 `contextmenu` is a desktop event. Android Chrome happens to fire it on a long

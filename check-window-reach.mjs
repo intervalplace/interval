@@ -408,6 +408,36 @@ ok(ONE_ONLY.length === 0, ONE_ONLY.length
   ? ONE_ONLY.length + ' offer one choice, so the right button is the left button: ' + ONE_ONLY.join(', ')
   : 'and every one offers at least two things')
 
+console.log('\n--- 2a. and from across the room ---')
+{
+  // THE RIGHT BUTTON WAS THE LEFT ONE FROM ANY DISTANCE. Section 2 stands the
+  // citizen beside everything, so it never saw a hearth walk you up to it
+  // instead of opening its list.
+  const walked = []
+  for (const type of NODE_TYPES) {
+    const s = fresh()
+    E.addNode(s, 'n1', type, 15, 10)
+    if (type === 'stall' || type === 'market') s.nodes.n1.kind = 'arms'
+    if (type === 'keeper' || type === 'guard' || type === 'crier') s.nodes.n1.name = 'somebody'
+    ctx.__h.set(s, ID)
+    const before = sent.length
+    ctx.__h.press(15, 10, true)
+    if (!takeMenu() || sent.length !== before || ctx.__h.intent()) walked.push(type)
+  }
+  ok(walked.length === 0, walked.length
+    ? walked.length + ' answer the right button from afar with a deed or a walk: ' + walked.join(', ')
+    : 'all ' + NODE_TYPES.length + ' open a menu from five tiles off, and do nothing else')
+
+  const s = fresh()
+  E.addNode(s, 'n1', 'tree', 15, 10)
+  ctx.__h.set(s, ID)
+  ctx.__h.press(15, 10, true)
+  takeMenu().find((o) => o && o.label === 'walk here').act()
+  const w = ctx.__h.intent()
+  ok(w?.kind === 'walk' && Math.max(Math.abs(w.x - 15), Math.abs(w.y - 10)) === 1,
+    'walk here, on a tree, walks up to the tree: ' + JSON.stringify(w))
+}
+
 console.log('\n--- 2b. and so does everything else you can press ---')
 {
   // A NODE IS NOT THE ONLY THING UNDER A CURSOR. The same question has to be

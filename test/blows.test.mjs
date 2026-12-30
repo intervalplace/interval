@@ -183,7 +183,7 @@ function hands (G) {
   const code = [
     cut('const FIRE_ARROW_REACH', '// THE SAME RULE FOR AN ORDINARY BLOW'),
     cut('const ORDERS = new Set', 'function goOn'), cut('const foeOf =', '\n'), cut('const inAFight =', '\n'),
-    cut('function standingAt', '// §feel: ACT ON THE CLICK'), cut('function nextStep(', '// A CRAB IN THE DOORWAY'),
+    cut('function standingAt', '// §feel: ACT ON THE CLICK'), cut('const DIRS8 =', '\n'), cut('function walledIn(', '// A CRAB IN THE DOORWAY'),
     cut('function allocTick()', 'function renderT('),
   ].join('\n')
   return new Function('G', `
@@ -283,6 +283,29 @@ function stroll (presses, { action = null, struckAt = -1, intervals = 14 } = {})
   }
   return { path, deeds: queue.length }
 }
+
+test('the picture leans to a foe past its edge, and keeps you both in it', () => {
+  const i = win.indexOf('const LEAN_FAR'), code = win.slice(i, win.indexOf('function drawScene(', i))
+  const L = new Function(`let VIEW_W = 1, VIEW_H = 1
+    const myId = 'me', foeOf = (a) => a?.targetId ?? null, phoneQ = {}
+    ${code}
+    return (w, h, s) => { VIEW_W = w; VIEW_H = h; phoneQ.matches = w < 15; _lean = { x: 0, y: 0, at: 0 }
+      for (let t = 0; t < 9000; t += 100) leanTo(s, s.players.me, t); return _lean }`)()
+  const at = (dx, dy, mine, theirs) => ({ mobs: {}, players: {
+    me: { x: 50, y: 50, action: mine }, them: { x: 50 + dx, y: 50 + dy, action: theirs } } })
+  const hit = { targetId: 'them' }, struck = { targetId: 'me' }
+  for (const [w, h] of [[17.95, 14.9], [13.46, 10.67]]) {
+    for (const [dx, dy] of [[0, 9], [0, -9], [9, 0], [-9, -9]]) for (const who of [[hit, null], [null, struck]]) {
+      const l = L(w, h, at(dx, dy, ...who))
+      for (const [d, view, by] of [[dx, w, l.x], [dy, h, l.y]]) {
+        assert.ok(Math.abs(d - by) < view / 2 - 0.5, 'the foe is in it')
+        assert.ok(Math.abs(by) < view / 2 - 0.5, 'and so are you')
+      }
+    }
+    // not for somebody close, nor somebody you are not fighting, nor one long gone
+    for (const s of [at(0, 3, hit), at(0, 9), at(0, 30, hit)]) { const l = L(w, h, s); assert.ok(!l.x && !l.y) }
+  }
+})
 
 test('a second press on the ground turns you at once', () => {
   // the first press lands an interval after it is made, in a fight or out of one
