@@ -2,16 +2,28 @@
 
 `theme-*.m4a` are the music, and `xmas-theme-*.m4a` their winter versions,
 played from the first of December to the tenth of January (WINDOW.md
-§7ep-vii); both sets are the founder's own. Everything named `sfx-*.m4a` is a sound effect
-the flat window plays; the window keeps them out of the music list by that
-prefix.
+§7ep-vii); both sets are composed by the founder, Mats Heming Julner, and are
+stereo AAC at about 256 kbps. What they are played with is under "The music".
+Everything named `sfx-*.m4a` is a sound effect the flat window plays; the
+window keeps them out of the music list by that prefix.
 
-All of them are AAC in `.m4a`, mono, 64 kbps (the beds 48 kbps), because
+All the effects are AAC in `.m4a`, mono, 64 kbps (the beds 48 kbps), because
 Safari, and so every browser on an iPhone, may not decode Ogg at all. The
 originals were Ogg, WAV or MP3 and were re-encoded; nothing else about the
 Kenney files was changed. The OpenGameArt one-shots were also evened in
 loudness (EBU R128, -18 LUFS), and the beds are thirty-second excerpts of
 much longer recordings, at -26 LUFS with a 1.5 second fade at each end.
+
+## The music
+
+As the CREDITS.txt that came with the tracks has it, 2026-12-29:
+
+- Music composed by Mats Heming Julner.
+- Orchestral samples: Sonatina Symphonic Orchestra by Mattias Westlund,
+  Creative Commons Sampling Plus 1.0. NOT CC0: it asks to be credited.
+- Sleigh bells in the winter set: Versilian Community Sample Library, CC0.
+
+`flat` and `deep` are the same piece. Each file carries its title and credits.
 
 ## The sound effects are CC0
 
