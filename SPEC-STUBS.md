@@ -1929,16 +1929,14 @@ CHANCE, and the flail goes round that. A citizen in a full quick suit is as
 easy to hit with a flail as a naked one -- which is what the weapon has
 always meant, expressed in the new currency.
 
-## 6y. The Sigil-bow Spends Half The Arrows
+## 6y. The Sigil-bow Ignores Armour
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17489` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js` by `spec-stubs.mjs`.
 
-§6y: THE SIGIL-BOW SPENDS HALF THE ARROWS.
+§6y: THE SIGIL-BOW IGNORES ARMOUR.
 
-A quiver must still be in the pack -- you cannot shoot from an
-empty one -- but on alternate draws nothing leaves it. The tick
-decides which, not the citizen, so it cannot be timed: the Reading
-Rule reaches arrows too.
+What the target wears is left out of the roll, exactly as for the flail. It
+spends an arrow on every draw, like any other bow.
 
 ## 7ab. The Moorgrave
 

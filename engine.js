@@ -1144,8 +1144,8 @@ const WIELD_REQS = {
   // and fifteen, where a citizen fighting crabs had worn the same iron since
   // their first afternoon and would go on wearing it until thirty-two.
   'shell-helm': { prowess: 15 }, 'shell-plate': { prowess: 15 },
-  // §6y: sigils bound to the limbs. The draw is half the arrows, and half of
-  // nothing is still nothing, so it asks a real bow-arm first.
+  // §6y: sigils bound to the limbs, and a shot that armour does not stop. It
+  // asks a real bow-arm first.
   'sigil-bow': { marksmanship: 30, sorcery: 20 },
   'heartwood-bow': { marksmanship: 40 },
   // §6ae AGAIN, AND IT WAS MISSED. The heartwood bow is fletched at ninety and
@@ -3772,26 +3772,20 @@ const WEAPONS = {
   // heavy, and the most accurate thing in the world. It reaches less far
   // than a horn-bow, because a bow's arc is a bow's arc.
   'crossbow':      { hit: 11, every: 3, reach: 4, acc: 21, ranged: true },
-  // THE SIGIL-BOW (spec 6y): the bow that does not eat.
+  // THE SIGIL-BOW (spec 6y): the bow that armour does not stop.
   //
-  // Arrows are the whole cost of shooting -- one per draw, hit or miss -- and
-  // running out ends the action where you stand. That is ranged's only real
-  // price, and every bow so far paid it identically. This one pays HALF.
+  // `pierces`, the flail's own word: what the target wears is left out of the
+  // roll. It hits for three less than the horn-bow it is made from and has no
+  // gambit, so against bare skin and against every beast it is the worse bow,
+  // and it is carried for one thing: somebody in plate who cannot be closed
+  // with. The flail is still the better answer for anybody who can reach them.
   //
-  // Which makes it the third feel in the line rather than a fourth set of
-  // numbers: a horn-bow is balanced, a crossbow is slow and heavy, and this
-  // is the one you carry when you are going somewhere you cannot restock. In
-  // the Wilds that is the difference between a trip and a raid.
+  // FIVE IS MEASURED. At four a heartwood bow does as well against a quick
+  // suit; at six this beats the dragonbow at it.
   //
-  // Its damage sits between horn and dragon, and deliberately no higher: it
-  // buys ENDURANCE, not force.
-  // Identical to the horn-bow it was made from -- hit, speed, reach, accuracy
-  // all the same -- and it spends half the arrows. Imbuing does not make a bow
-  // hit harder; it makes it thrifty. The first numbers here were hit 3, reach
-  // 6, acc +8, which made it strictly better than the bow it consumed: more
-  // damage, further, more accurate AND cheaper to feed. That is not a choice,
-  // it is just the next tier, and the ranged line already had three of those.
-  'sigil-bow':     { hit: 8, every: 2, reach: 5, acc: 0, ranged: true, thrift: true },
+  // It used to spare every other arrow instead. An arrow costs one gold and
+  // five hundred of them take one slot, so that bought nothing.
+  'sigil-bow':     { hit: 5, every: 2, reach: 5, acc: 0, ranged: true, pierces: true },
   // §6ad: THE HEARTWOOD BOW, and the only good bow anybody can MAKE.
   //
   // Every other is found, imbued, forged or unique -- woodcraft topped out at
@@ -6556,10 +6550,10 @@ function normalizeInput(fields) {
 // on. Measured over forty intervals with a quick-javelin: strength +96, attack
 // +0.
 //
-// §6y caught this exact error for the sigil-bow's arrows -- "`s.tick % 2` was
+// An earlier rule caught this exact error for the sigil-bow's arrows -- "`s.tick % 2` was
 // in lockstep with the bow's own `every: 2` cadence, it only ever loosed on
 // ticks of one parity" -- and the same sentence was true two hundred lines
-// away about experience, where nobody looked. The fix is the one §6y already
+// away about experience, where nobody looked. The fix is the one already
 // found: THE SWING ORDINAL IS WHAT ALTERNATES.
 //
 // Odd cadences were unaffected, which is why a crossbow never showed it. Most
@@ -18282,13 +18276,7 @@ function nextState(state, inputs, _legacyBeacon) {
             : p.inventory.findIndex(sl => sl?.item === ammoOf(p));
           gonneFired(s, beacon, pid, p);   // §6av: loud, and it may burst
           if (aSlot === -1) { p.action = null; continue; }
-          // alternate per DRAW, not per tick. `s.tick % 2` was in lockstep with the
-        // bow's own `every: 2` cadence -- it only ever loosed on ticks of one
-        // parity, so the test either always spared the arrow or never did. It
-        // spent NOTHING over a hundred ticks of shooting. The swing ordinal is
-        // what alternates.
-        if (aSlot >= 0 && !(weaponOf(p)?.thrift === true
-              && Math.floor(s.tick / cadenceOf(p, weaponOf(p)?.every ?? 2)) % 2 === 1)) {   // §6y, §6aq
+        if (aSlot >= 0) {
             p.inventory[aSlot].qty -= 1;
             if (p.inventory[aSlot].qty <= 0) p.inventory[aSlot] = null;
           }
@@ -18321,7 +18309,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // so the plate counts twice. Against bare skin the term is zero either
         // way and it loses nothing.
         const Tp = hitChance256(lvl2, defL, accOf(p, q),   // §6dh, §5r
-          weaponOf(p)?.pierces === true ? 0
+          weaponOf(p)?.pierces === true && !clubbed(p, q) ? 0   // §6y: the arrow, not the stave
             : firingFire(p) ? guardOf(q) * FIRE_ARROW_SOAK
             : guardOf(q)); // §6x-ii, §5r
         if (roll(beacon, pid, 'atk') < Tp) {
@@ -18552,12 +18540,6 @@ function nextState(state, inputs, _legacyBeacon) {
       // half below, where no siphon ever goes, so a beast was burned for nothing.
       burnFuel(p);
       if (bowDrawn) { // ranged (spec 6j): every draw costs an arrow, hit or miss
-        // §6y: THE SIGIL-BOW SPENDS HALF THE ARROWS.
-        //
-        // A quiver must still be in the pack -- you cannot shoot from an
-        // empty one -- but on alternate draws nothing leaves it. The tick
-        // decides which, not the citizen, so it cannot be timed: the Reading
-        // Rule reaches arrows too.
         // A bow that strings nothing has no slot to spend, and the fight goes on.
         // The citizens' half of this said so and this half did not, so a hollow
         // bow loosed once at a beast and put itself down.
@@ -18565,13 +18547,7 @@ function nextState(state, inputs, _legacyBeacon) {
           : p.inventory.findIndex(sl => sl?.item === ammoOf(p));
         gonneFired(s, beacon, pid, p);   // §6av
         if (aSlot === -1) { p.action = null; continue; }
-        // alternate per DRAW, not per tick. `s.tick % 2` was in lockstep with the
-        // bow's own `every: 2` cadence -- it only ever loosed on ticks of one
-        // parity, so the test either always spared the arrow or never did. It
-        // spent NOTHING over a hundred ticks of shooting. The swing ordinal is
-        // what alternates.
-        if (aSlot >= 0 && !(weaponOf(p)?.thrift === true
-              && Math.floor(s.tick / cadenceOf(p, weaponOf(p)?.every ?? 2)) % 2 === 1)) {
+        if (aSlot >= 0) {
           p.inventory[aSlot].qty -= 1;
           if (p.inventory[aSlot].qty <= 0) p.inventory[aSlot] = null;
         }

@@ -103,3 +103,39 @@ test('the window shows a burst blow by blow only when it adds up', () => {
   assert.equal(burstOf({ hp: 9, blows: [7] }, 7), null)
   assert.equal(burstOf({ hp: 9 }, 7), null)
 })
+
+// the same two citizens under the same beacon, in a quick suit and out of it.
+// A small bare field, because the island is slow and nothing on it is asked.
+function shots(weapon, gap) {
+  const fg = E.makeGenesis('shots', 'a'.repeat(64), 0, 60, 40), FID = E.worldId(fg), field = E.newWorld(fg)
+  const who = E.generateIdentity(), other = E.generateIdentity()
+  E.addPlayer(field, who.playerId, 20, 20)
+  E.addPlayer(field, other.playerId, 20 + gap, 20)
+  for (const p of Object.values(field.players)) {
+    for (const k of ['prowess', 'marksmanship']) p.skills[k] = E.XP_TABLE[40]
+    p.inventory.fill(null)
+  }
+  field.players[who.playerId].equipment.weapon = { item: weapon, qty: 1 }
+  field.players[who.playerId].inventory[0] = { item: 'arrows', qty: 500 }
+  const run = (suit) => {
+    let s = structuredClone(field)
+    const seen = []
+    for (const item of suit) s.players[other.playerId].equipment[item === 'quick-helm' ? 'head' : 'body'] = { item, qty: 1 }
+    for (let i = 0; i < 160; i++) {
+      for (const p of Object.values(s.players)) p.health = 60
+      s.players[other.playerId].action = null
+      s = E.nextState(s, [E.signInput({ worldId: FID, playerId: who.playerId, tick: s.tick, type: 'attackp', targetId: other.playerId }, who.privateKey)])
+      seen.push(s.players[other.playerId].health)
+    }
+    return { seen, left: s.players[who.playerId].inventory[0].qty }
+  }
+  return { suited: run(['quick-helm', 'quick-plate']), bare: run([]) }
+}
+test('a sigil bow shoots a quick suit as if it were not there, and spends every arrow', () => {
+  const sig = shots('sigil-bow', 3), horn = shots('horn-bow', 3), club = shots('sigil-bow', 1)
+  assert.ok(sig.bare.seen.some((h) => h < 60), 'nothing landed')
+  assert.deepEqual(sig.suited, sig.bare)
+  assert.notDeepEqual(horn.suited.seen, horn.bare.seen, 'a suit did nothing against a horn bow')
+  assert.equal(sig.bare.left, 420, 'eighty shots are eighty arrows')
+  assert.notDeepEqual(club.suited.seen, club.bare.seen, 'swung as a club it still went through the suit')
+})

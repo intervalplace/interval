@@ -2723,10 +2723,10 @@ The table below is GENERATED from the engine. Do not edit by hand: run
 `node spec-tables.mjs --write`.
 
 <!-- BEGIN GENERATED: nodes -->
-66 constitutional node types. A node of any other type is
+67 constitutional node types. A node of any other type is
 contraband and the state carrying it is invalid.
 
-`altar`, `anvil`, `banner`, `bell`, `bellwork`, `brewpot`, `brimstone-vent`, `butt`, `campfire`, `cart`, `coal-rock`, `crier`, `dedication`, `deep-fish-spot`, `dummy`, `eel-buck`, `eel-spot`, `fence`, `ferry`, `fire`, `fishing-spot`, `fountain`, `furnace`, `gallows-oak`, `gibbet-shoal`, `gold-rock`, `grove-plot`, `guard`, `hearth`, `heartwood-tree`, `hedge`, `hoard`, `house`, `iron-rock`, `ironbark-tree`, `keeper`, `landmark`, `looking-glass`, `market`, `mother-lode`, `muck-heap`, `oak-tree`, `ossuary`, `palisade`, `plot`, `quick-rock`, `railing`, `rock`, `rockfall`, `salt-pan`, `sawpit`, `signpost`, `smith`, `smokerack`, `span`, `spanwork`, `stall`, `stamp`, `store`, `tollgate`, `tree`, `vault`, `wall`, `watchfire`, `waystone`, `well`.
+`altar`, `anvil`, `banner`, `bell`, `bellwork`, `brewpot`, `brimstone-vent`, `butt`, `campfire`, `cart`, `coal-rock`, `crier`, `dedication`, `deep-fish-spot`, `dummy`, `eel-buck`, `eel-spot`, `fence`, `ferry`, `fire`, `fishing-spot`, `fountain`, `furnace`, `gallows-oak`, `gibbet-shoal`, `gold-rock`, `grove-plot`, `guard`, `hearth`, `heartwood-tree`, `hedge`, `hoard`, `house`, `iron-rock`, `ironbark-tree`, `keeper`, `landmark`, `looking-glass`, `market`, `midwinter-fire`, `mother-lode`, `muck-heap`, `oak-tree`, `ossuary`, `palisade`, `plot`, `quick-rock`, `railing`, `rock`, `rockfall`, `salt-pan`, `sawpit`, `signpost`, `smith`, `smokerack`, `span`, `spanwork`, `stall`, `stamp`, `store`, `tollgate`, `tree`, `vault`, `wall`, `watchfire`, `waystone`, `well`.
 <!-- END GENERATED: nodes -->
 
 A node is `{type, x, y, depletedUntil}`. Types: `tree`, `rock`,
@@ -3527,10 +3527,10 @@ per cent to strength, for the life of that citizen, decided by nothing but
 which tick their first blow happened to fall on. Measured over forty intervals
 with a quick-javelin: **strength +96, attack +0.**
 
-§6y caught this exact error for the sigil-bow's arrows, *"`s.tick % 2` was in
+An earlier rule caught this exact error for the sigil-bow's arrows, *"`s.tick % 2` was in
 lockstep with the bow's own `every: 2` cadence; it only ever loosed on ticks of
 one parity"*, and the identical sentence was true two hundred lines away about
-experience, where nobody looked. The fix is the one §6y already found: **the
+experience, where nobody looked. The fix is the one found there: **the
 swing ordinal is what alternates.** Odd cadences were never affected, which is
 why a crossbow never showed it, and why almost nothing in this world would have.
 
@@ -4890,10 +4890,10 @@ unknown one.
 | Slot | Items |
 |---|---|
 | `weapon` | `barb`, `bare-blade`, `bone-spear`, `bone-staff`, `crossbow`, `dragonbow`, `fire-siphon`, `gold-bar`, `gold-chain`, `goo-staff`, `great-crossbow`, `great-hatchet`, `great-mell`, `great-pickaxe`, `great-sword`, `handgonne`, `heartwood-bow`, `heartwood-rod`, `heartwood-staff`, `hollow-bow`, `horn-bow`, `iron`, `iron-dagger`, `iron-hatchet`, `iron-javelin`, `iron-mell`, `iron-pickaxe`, `iron-spear`, `iron-sword`, `ironbark-rod`, `oak-rod`, `old-chain`, `quick-alloy`, `quick-dagger`, `quick-flail`, `quick-grit`, `quick-hatchet`, `quick-ingot`, `quick-javelin`, `quick-mell`, `quick-pickaxe`, `quick-spear`, `quick-sword`, `rod`, `shot`, `sigil-bow`, `spade`, `staff`, `steel`, `steel-dagger`, `steel-hatchet`, `steel-javelin`, `steel-mell`, `steel-pickaxe`, `steel-spear`, `steel-sword`, `torch`, `wand`, `wooden-bow` |
-| `head` | `cinder-crown`, `gold-helm`, `great-helm`, `hare-mask`, `hart-mask`, `iron-helm`, `quick-helm`, `raven-mask`, `shell-helm`, `steel-helm`, `wolf-mask` |
-| `body` | `gold-plate`, `great-plate`, `iron-plate`, `king-shroud`, `quick-plate`, `shell-plate`, `steel-plate` |
-| `offhand` | `horn`, `iron-shield`, `quick-shield`, `steel-shield` |
-| `legs` | `gold-legs` |
+| `head` | `candle-crown`, `cinder-crown`, `gold-helm`, `great-helm`, `hare-mask`, `hart-mask`, `holly-crown`, `iron-helm`, `quick-helm`, `raven-mask`, `red-wool-cap`, `shell-helm`, `steel-helm`, `wolf-mask` |
+| `body` | `gold-plate`, `great-plate`, `iron-plate`, `king-shroud`, `knitted-jumper`, `quick-plate`, `shell-plate`, `steel-plate`, `winter-cloak` |
+| `offhand` | `horn`, `iron-shield`, `midwinter-lantern`, `quick-shield`, `singers-star`, `sleigh-bell`, `steel-shield`, `straw-goat` |
+| `legs` | `felt-boots`, `gold-legs` |
 <!-- END GENERATED: equipment -->
 
 `equipment.weapon` holds at most one wielded item. Wielded gear is
@@ -5540,7 +5540,7 @@ since soak is zero everywhere (§6ap).
 | `quick-mell` | hit 13 · every 2 · reach 1 · acc -12 | prowess 55 |
 | `quick-spear` | hit 9 · every 2 · reach 2 · acc 0 | prowess 50 |
 | `quick-sword` | hit 4 · every 2 · reach 1 · acc 0 | prowess 50 |
-| `sigil-bow` | hit 8 · every 2 · reach 5 · acc 0 | marksmanship 30, sorcery 20 |
+| `sigil-bow` | hit 5 · every 2 · reach 5 · acc 0 · pierces | marksmanship 30, sorcery 20 |
 | `spade` | hit 0 · every 3 · reach 1 · acc -8 | , |
 | `steel-dagger` | hit 1 · every 2 · reach 1 · acc 14 | prowess 35 |
 | `steel-javelin` | hit 3 · every 2 · reach 3 · acc 0 | marksmanship 15 |
@@ -6561,23 +6561,40 @@ less far than a horn-bow, because a bow's arc is a bow's arc.
 
 ### The sigil-bow: imbued, not made
 
-Arrows are the whole cost of shooting, one per draw, hit or miss, and
-running out ends the action where you stand. Every bow paid that identically.
-This one pays **half**.
+An armour answer that shoots. A flail goes round plate and has to be standing
+next to it; the sigil-bow does the same from five tiles, and is paid for in
+force.
 
 ```
-sigil-bow   hit 2 · every 2 · reach 5 · acc 0 · ranged · thrift
+sigil-bow   hit 5 · every 2 · reach 5 · acc 0 · ranged · pierces
 ```
 
-Identical to the horn-bow it was made from. Imbuing does not make a bow hit
-harder; it makes it thrifty. So it is the third *feel* in the line rather
-than a fourth set of numbers: the bow you carry when you are going somewhere
-you cannot restock, which in the Wilds is the difference between a trip and a
-raid.
+`pierces` is the flail's word and means the same thing: what the target wears,
+and a warden's guard, are left out of the roll. A shield still takes its part
+of the blow. It is the arrow that does it: swung at somebody adjacent, the bow is a
+club like any other and armour counts. It hits for three less than the horn-bow it is made from and has
+no gambit, so against bare skin, and against every beast, whose armour no arrow
+rolls against, it is the worse bow. **An answer to one thing, not an upgrade to
+everything.**
 
-The sparing alternates per **draw**, not per tick, a bow with `every: 2`
-only ever looses on ticks of one parity, so a tick test either spares every
-arrow or none.
+Median intervals to bring down one citizen, both at sixty, nobody eating:
+
+| | bare | steel suit | quick suit |
+|---|---|---|---|
+| horn-bow | 36 | 52 | 58 |
+| heartwood-bow | 30 | 44 | 50 |
+| dragonbow | 26 | 38 | 42 |
+| quick-flail, adjacent | 34 | 34 | 34 |
+| sigil-bow | 44 | 44 | 44 |
+
+At a hit of four a heartwood-bow does as well against a quick suit; at six this
+beats the dragonbow at it. So it is five.
+
+A fire arrow counts armour double, and from this bow it counts none. It still
+does not catch on a citizen in a full suit.
+
+*It used to spare every other arrow instead. An arrow costs one gold and
+hundreds take one slot, so the sparing bought nothing.*
 
 ### Making them, and being allowed to
 
@@ -10842,7 +10859,7 @@ Considered and declined. RuneScape's 2011 change bought finer granularity, and
 this world does not need it for two reasons.
 
 **Combat here is differentiated by cadence, reach, the accuracy RATIO, and by
-flags -- pierces, burns, breaks, thrift, noAmmo -- not by fine damage steps.** A
+flags -- pierces, burns, breaks, noAmmo -- not by fine damage steps.** A
 mell answers plate by hitting harder than armour can absorb; a flail answers it
 by ignoring the term entirely; a fire arrow by doubling it. None of those get
 sharper at ten times the scale.
@@ -15028,16 +15045,14 @@ CHANCE, and the flail goes round that. A citizen in a full quick suit is as
 easy to hit with a flail as a naked one -- which is what the weapon has
 always meant, expressed in the new currency.
 
-## 6y. The Sigil-bow Spends Half The Arrows
+## 6y. The Sigil-bow Ignores Armour
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17556` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js` by `spec-stubs.mjs`.
 
-§6y: THE SIGIL-BOW SPENDS HALF THE ARROWS.
+§6y: THE SIGIL-BOW IGNORES ARMOUR.
 
-A quiver must still be in the pack -- you cannot shoot from an
-empty one -- but on alternate draws nothing leaves it. The tick
-decides which, not the citizen, so it cannot be timed: the Reading
-Rule reaches arrows too.
+What the target wears is left out of the roll, exactly as for the flail. It
+spends an arrow on every draw, like any other bow.
 
 ## 7ab. The Moorgrave
 
