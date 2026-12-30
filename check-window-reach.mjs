@@ -2301,8 +2301,9 @@ console.log('\n--- 8t. a gambit can be spent in the training yard ---')
         + ' and the goblin ' + (hurt ? 'was hurt' : 'was untouched'))
     ctx.__h.leaveNought()
   }
-  // AND THE RIGHT BUTTON OFFERS IT BY NAME without doing the left one's work,
-  // which is 7ek: a menu lists what is available and presses nothing itself.
+  // AND THE RIGHT BUTTON HAS ONE ROW FOR IT, which is 'attack': a gambit is the
+  // blow an attack opens with and not a second thing to choose. The menu itself
+  // presses nothing, which is 7ek.
   {
     const st = yard()
     ctx.__h.set(st, ID)
@@ -2311,11 +2312,14 @@ console.log('\n--- 8t. a gambit can be spent in the training yard ---')
     const g9 = ctx.__h.spy()
     ctx.__h.press(10, 13, true)
     const opts = g9() ?? []
-    const row = opts.find((o) => o && /gambit/.test(o.label ?? ''))
-    ok(!!row && !sent.some((a) => a && a.do === 'gambit'),
-      row ? 'the right button offers the gambit by name and sends nothing on its own'
+    const rows = opts.filter((o) => o && /gambit|^attack/.test(o.label ?? ''))
+    ok(rows.length === 1 && rows[0].label === 'attack' && !sent.some((a) => a && a.do === 'gambit'),
+      rows.length === 1 ? 'the right button offers one attack and sends nothing on its own'
         : 'a right press on the butt with a gambit armed offered: '
           + opts.map((o) => o && (o.label ?? o.head)).join(', '))
+    ctx.__h.clearIntent(); rows[0]?.act?.()
+    ok(sent.some((a) => a && a.do === 'gambit') || ctx.__h.intent()?.kind === 'gambitmob',
+      'and attacking with the gambit set is the gambit')
     // and it is NOT offered when there is nothing to offer
     const g8 = ctx.__h.spy()
     armTo(false)                                          // stand down

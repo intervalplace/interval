@@ -2635,9 +2635,9 @@ test('a fight is drawn, heard and faced as one thing', () => {
 test('a gambit pressed in a fight is held until the arm can spend it', () => {
   const at = win.indexOf('function holdGambit (')
   assert.ok(at > 0, 'the gambit is sent once and forgotten')
-  const run = new Function('state', `let gambitArmed = true, intent = null, gambitFor = { id: 'm', tries: 0, sent: -9, stopped: -9, held: 0, fought: false }
+  const run = new Function('state', `let gambitArmed = true, intent = null, myGambit = null, gambitFor = { id: 'm', tries: 0, sent: -9, stopped: -9, held: 0 }
     const sent = [], GAMBIT_OF = { d: 'flurry' }, GAMBIT_REC = { d: { every: 2 } }, feed = () => {}, dryWeapon = () => null, dryLine = () => '',
-      gambitReaches = () => true, inAFight = (a) => a?.type === 'attack', send = (a) => sent.push(a.do),
+      gambitReaches = () => true, inAFight = (a) => a?.type === 'attack', foeOf = (a) => a?.mobId, goOn = () => {}, send = (a) => sent.push(a.do),
       gambitDrop = () => { gambitFor = null }
     ${win.slice(at, win.indexOf('\n}\n', at) + 3)}
     return state.map((x) => { sent.length = 0; holdGambit({ tick: x.tick, mobs: { m: { hp: 5 } }, players: {} }, { lastSwing: x.last, action: x.act, equipment: { weapon: { item: 'd' } } }); return sent.join() + (gambitArmed ? '' : ' spent') })`)

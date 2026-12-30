@@ -139,3 +139,34 @@ test('a sigil bow shoots a quick suit as if it were not there, and spends every 
   assert.equal(sig.bare.left, 420, 'eighty shots are eighty arrows')
   assert.notDeepEqual(club.suited.seen, club.bare.seen, 'swung as a club it still went through the suit')
 })
+
+test('a blow that both begins the fight and ends it is still thrown at what it killed', () => {
+  // neither state names the target then, and a gambit went off behind the
+  // citizen's back: the body it fell on is the only thing that says
+  const win = fs.readFileSync(new URL('../window-web.html', import.meta.url), 'utf8')
+  const i = win.indexOf('function foughtNow('), body = win.slice(i, win.indexOf('\n}', i) + 2)
+  const fought = new Function('inAFight', 'reachOfItem', body + '; return foughtNow')(
+    (a) => a?.type === 'attack' || a?.type === 'attackp', () => 5)
+  const me = { x: 10, y: 10, hp: 50, action: null, equipment: { weapon: { item: 'horn-bow' } } }
+  const at = (x, hp) => ({ x, y: 10, hp })
+  const prev = { players: { me, other: at(13, 40) }, mobs: { west: at(7, 9), east: at(11, 9), far: at(30, 9) } }
+  const after = (mobs, other = 40, was = null) => fought('me', me,
+    { ...prev, players: { ...prev.players, me: { ...me, action: was } } }, { players: { me, other: at(13, other) }, mobs })
+  assert.deepEqual(after({ west: at(7, 0), east: at(11, 9), far: at(30, 0) }), { type: 'attack', mobId: 'west' })
+  assert.deepEqual(after({ east: at(11, 9), far: at(30, 9) }), { type: 'attack', mobId: 'west' }, 'a body already cleared away')
+  assert.deepEqual(after(prev.mobs, 0), { type: 'attackp', targetId: 'other' })
+  assert.equal(after(prev.mobs), null, 'nobody was hurt')
+  // the fight they were in is believed over a nearer body somebody else hurt
+  const was = { type: 'attack', mobId: 'west' }
+  assert.equal(after({ west: at(7, 0), east: at(11, 3), far: at(30, 9) }, 40, was), was)
+})
+
+test('a hand cannon that bursts is shown and said, and one put away is not', () => {
+  const win = fs.readFileSync(new URL('../window-web.html', import.meta.url), 'utf8')
+  const seen = new Function(/const burstSeen = [\s\S]*?\n(?=const BURST_AT)/.exec(win)[0] + 'return burstSeen')()
+  const gun = (n, w, inv = []) => ({ equipment: { weapon: w && { item: w } }, shotsFired: n, inventory: inv })
+  assert.equal(seen(gun(23, 'handgonne'), gun(24, null)), true)
+  assert.equal(seen(gun(23, 'handgonne'), gun(24, 'handgonne')), false)
+  assert.equal(seen(gun(23, 'handgonne', [null]), gun(23, null, [{ item: 'handgonne' }])), false)
+  assert.match(win, /feed\('Your hand cannon bursts\./)
+})

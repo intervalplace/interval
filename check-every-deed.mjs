@@ -184,6 +184,17 @@ await T('swear attested','swear',async()=>{await sit(two({skills:{[E.SWORN[cal].
 const wild=(()=>{for(let y=0;y<g.worldH;y++)for(let x=0;x<g.worldW;x++)if(free(x,y)&&free(x+1,y)&&E.inWilds(g,x,y)&&E.inWilds(g,x+1,y)&&!Object.values(W.mobs).some(m=>Math.hypot(m.x-x,m.y-y)<15))return{x,y}})()
 await T('attack a citizen','attackp',async()=>{await sit({...wild,lvl:99,worn:{weapon:'iron-sword'},others:[{x:wild.x+1,y:wild.y,lvl:99,me:{name:'Another'}}]}); choose([wild.x+1,wild.y],/attack/); await run(10); return st().players[A].health<E.maxHealth(st().players[A])})
 await T('gambit a citizen','gambit',async()=>{await sit({...wild,lvl:99,worn:{weapon:GW[0]},others:[{x:wild.x+1,y:wild.y,lvl:99,me:{name:'Another'}}]}); if(!h.armed())doc.getElementById('gambitbtn').click(); L(wild.x+1,wild.y); await run(5); if(h.armed())doc.getElementById('gambitbtn').click(); return true})
+// An attack opens with the gambit when one is set and goes on after it, and is
+// not taken over by whoever else is hitting you. Nor is a spell.
+const fray=(()=>{for(let y=5;y<g.worldH-5;y++)for(let x=8;x<g.worldW-8;x++){let k=E.inWilds(g,x,y);for(let i=-6;i<7&&k;i++)for(let j=-2;j<3&&k;j++)k=free(x+i,y+j);if(k)return{x,y}}})()
+const steel={body:'steel-plate'}, setG=(v)=>{if(h.armed()!==v)doc.getElementById('gambitbtn').click()}
+// (sat down twice: the window goes after whoever the last one left it fighting)
+const joined=async(dx,o)=>{await sit({...fray,beasts:false}); await run(1); await sit({...fray,beasts:false,worn:{weapon:'quick-dagger',...steel},...o,others:[{x:fray.x+dx,y:fray.y,worn:steel,me:{name:'Aa'}},{x:fray.x-1,y:fray.y,worn:steel,me:{name:'Bb'}}]})}
+const onMe=()=>other(2,{type:'attackp',targetId:ID})
+await T('attack opens with a set gambit and goes on','gambit',async()=>{await joined(1); setG(true); const m=menu([fray.x+1,fray.y]); const one=labels(m).filter(l=>/attack|gambit/.test(l)).length===1; pick(m,/^attack/); await run(4); return one&&P().action?.targetId===A&&!h.armed()})
+await T('a set gambit goes at whoever began','gambit',async()=>{await joined(4); setG(true); onMe(); await run(7); const r=P().action?.targetId===B&&!h.armed(); setG(false); return r})
+await T('attack one while another hits you','attackp',async()=>{await joined(4); onMe(); await run(2); const was=P().action?.targetId; pick(menu([fray.x+4,fray.y]),/^attack/); await run(7); return was===B&&P().action?.targetId===A})
+await T('walk in and cast while another hits you','withering',async()=>{await joined(5,{worn:{weapon:'bone-staff',...steel},pack:Array(12).fill('sigil'),me:{turned:true,book:'barrow',calling:'sorcerer'}}); onMe(); await run(2); [...doc.querySelectorAll('[data-sp]')].find(e=>/withering/.test(e.getAttribute('title')||'')).click(); L(fray.x+5,fray.y); await run(8); return true})
 await T('unload','unload',async()=>{const q=wild; await sit({...q,nodes:{ct:{type:'cart',x:q.x-1,y:q.y,shelf:{'gold-bar':2},until:W.tick+9999}}}); choose([q.x-1,q.y],/take the/); await run(3); return has('gold-bar')>0})
 await T('stint','stint',async()=>{await sit({...field}); const e=doc.getElementById('mystint'); e.click(); pick(takeMenu(),/15 minutes/); await run(3); return !!P().stint})
 const threw=[...new Set(winErrors)]

@@ -105,16 +105,15 @@
   #gambitbtn { position: absolute; right: 14px; bottom: 14px; z-index: 5; display: flex;
     align-items: center; gap: 10px; min-height: 56px; padding: 7px 16px 7px 9px; cursor: pointer;
     font: inherit; text-align: left; color: var(--parch); background: var(--board);
-    border: 2px solid var(--gold-hi); border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
+    border: 2px solid var(--edge); border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
   #gambitbtn[hidden] { display: none; }
   #gambitbtn .gi { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 7px; background: var(--cell); }
   #gambitbtn .gi svg, #gambitbtn .gi img { width: 32px; height: 32px; margin: 0; }
-  #gambitbtn b { display: block; font-size: 17px; line-height: 1.15; color: var(--gold-hi); }
+  #gambitbtn b { display: block; font-size: 17px; line-height: 1.15; color: var(--parch); }
   #gambitbtn small { display: block; font-size: 11.5px; line-height: 1.25; }
   #gambitbtn:hover { background: var(--cell); }
-  #gambitbtn.resting { border-color: var(--edge); }
   #gambitbtn.resting b { color: var(--dim); }
-  #gambitbtn.armed { background: var(--gold-hi); color: var(--ink); box-shadow: 0 0 0 3px rgba(226,182,62,.35), 0 0 22px rgba(226,182,62,.6); }
+  #gambitbtn.armed { background: var(--gold-hi); border-color: var(--gold-hi); color: var(--ink); box-shadow: 0 0 0 3px rgba(226,182,62,.35), 0 0 22px rgba(226,182,62,.6); }
   #gambitbtn.armed b { color: var(--ink); }
   @media (max-width: 900px) { #gambitbtn { right: 8px; bottom: 8px; min-height: 48px; padding: 4px 12px 4px 6px; } }
   @media (max-width: 640px) { .skico { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; } }
@@ -8441,7 +8440,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b234'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b236'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8492,6 +8491,31 @@ const onACreature = (a) => a?.type === 'attack'
 // mending spend the arm too, and neither is a blow.
 const swungNow = (p, s) => (p?.lastSwing ?? -9) === s.tick && p.lastAte !== s.tick && p.lastMend !== s.tick
 const beside = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) <= 1
+// THE FIGHT A BLOW BELONGED TO. The action says it, unless the blow ended the
+// fight, and then the interval before says it, unless the blow also BEGAN it:
+// a first blow that kills is named in neither, and a gambit thrown from
+// standing went off the way they happened to be facing, away from what it
+// killed. The body it fell on still says so: the nearest one hurt in reach, or
+// the one with a miss written on it. Your own is known, because you threw it.
+function foughtNow(pid, p, prev, s) {
+  if (inAFight(p.action)) return p.action
+  const old = prev?.players?.[pid]?.action
+  if (!prev) return null
+  const reach = reachOfItem(p.equipment?.weapon?.item)
+  let best = null, far = Infinity
+  const look = (was, is, act) => {
+    for (const [id, q] of Object.entries(was ?? {})) {
+      if (id === pid || !(q.hp > 0) || (is?.[id] && !(is[id].hp < q.hp) && !is[id].blows?.length)) continue
+      const d = Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)), a = act(id)
+      if (d > reach + 1) continue
+      if (inAFight(old) && old.type === a.type && (old.mobId ?? old.targetId) === id) { best = old; far = -1 }
+      else if (d < far) { best = a; far = d }
+    }
+  }
+  look(prev.mobs, s.mobs, (id) => ({ type: 'attack', mobId: id }))
+  look(prev.players, s.players, (id) => ({ type: 'attackp', targetId: id }))
+  return best ?? (inAFight(old) ? old : null)
+}
 const DOING_MS = 1150
 const _doings = {}            // pid -> { verb, from, at, dx, dy }
 // The world's own verb on the left; nothing here invents a word.
@@ -10305,12 +10329,26 @@ const dryLine = (d) => 'Your ' + d.weapon + ' is dry. It burns ' + d.fuel + ', a
 // A world founded before the rest was counted that way asks for one interval
 // more, and an arm that is fighting never has it. So if the first is refused
 // the last swing is held back: `stop`, then the gambit.
-let gambitFor = null           // { id, tries, sent, stopped, fought, held }
+//
+// AND IT IS AN ATTACK. It opens the fight and the fight goes on after it, on a
+// beast and on a citizen alike, and one set while somebody is already at you is
+// thrown at them: it is the next blow, whoever began.
+let gambitFor = null           // { id, tries, sent, stopped, held }
+let myGambit = null            // { id, tick }: whom the last was thrown at, which a miss leaves no mark of
+const foeOf = (a) => inAFight(a) ? (a.mobId ?? a.targetId) : null
+// back to the fight something of your own interrupted
+const ORDERS = new Set(['prowess', 'pvpattack', 'gambitmob', 'spellgo'])
+function goOn (s, me, id) {
+  const q = s.mobs[id] ?? s.players[id]
+  if (intent || !q || !(q.hp > 0) || foeOf(me.action) === id) return
+  if (s.mobs[id]) intent = { kind: 'prowess', id, announced: true }
+  else if (mayStrikeC(me, q)) intent = { kind: 'pvpattack', id }
+}
 const gambitDrop = () => { gambitFor = null; if (intent?.kind === 'gambitmob') intent = null }
 function spendGambit (tid, t) {
-  const s = curState ?? world, me = s?.players?.[myId]; if (!me) return
+  const s = world, me = s?.players?.[myId]; if (!me) return
   if (gambitFor?.id === tid) return
-  gambitFor = { id: tid, tries: 0, sent: -9, stopped: -9, held: me.lastSwing, fought: me.action?.type === 'attackp' && me.action.targetId === tid }
+  gambitFor = { id: tid, tries: 0, sent: -9, stopped: -9, held: me.lastSwing }
   holdGambit(s, me)
   if (gambitFor && gambitFor.sent < 0) feed('Your arm is still coming back. The gambit goes as soon as it does.')
 }
@@ -10322,22 +10360,20 @@ function holdGambit (s, me) {
   if (g.sent >= 0 && last > s.tick && last !== g.held) {              // it went
     gambitArmed = false; gambitDrop()
     feed('You strike off the rhythm.')
-    // a gambit on a beast goes on with the fight and one on a citizen does not
-    const q = s.players[g.id]
-    if (g.fought && q && q.hp > 0 && !me.action && !intent) intent = { kind: 'pvpattack', id: g.id }
+    goOn(s, me, g.id)
     return
   }
   const goal = s.mobs[g.id] ?? s.players[g.id]
-  if (!goal || !(goal.hp > 0)) { gambitDrop(); feed('It is not there any more.'); return }
+  if (!goal || goal.hp <= 0) { gambitDrop(); feed('It is not there any more.'); return }
   if (intent && intent.kind !== 'gambitmob' && intent.id !== g.id) { gambitDrop(); return }   // they have gone to do something else
   if (dryWeapon(me)) { gambitArmed = false; gambitDrop(); feed(dryLine(dryWeapon(me))); return }
-  if (!gambitReaches(me, goal)) { if (!me.action) intent = { kind: 'gambitmob', id: g.id }; return }
+  if (!gambitReaches(me, goal)) { if (!me.action || foeOf(me.action) !== g.id) intent = { kind: 'gambitmob', id: g.id }; return }
   intent = null
   const every = GAMBIT_REC[it]?.every ?? 2
   if (s.tick - g.sent < 2) return                                     // on its way
   if (last <= s.tick && (kind === 'now' || s.tick - last >= (g.tries ? every : every - 1))) {
-    if (g.tries++ >= 4) { gambitArmed = false; gambitDrop(); feed('The gambit will not go here.'); return }
-    g.sent = s.tick; send({ do: 'gambit', targetId: g.id })
+    if (g.tries++ >= 4) { gambitArmed = false; gambitDrop(); feed('The gambit will not go here.'); goOn(s, me, g.id); return }
+    g.sent = s.tick; myGambit = { id: g.id, tick: s.tick }; send({ do: 'gambit', targetId: g.id })
   } else if (inAFight(me.action) && last <= s.tick && s.tick - last >= every - 1 && s.tick - g.stopped > 1) {
     g.stopped = s.tick; send({ do: 'stop' })
   }
@@ -10528,7 +10564,7 @@ function drawGoalMarker(s, tNow) {
   if (intent.kind === 'walk') { gx = intent.x; gy = intent.y; isAct = false }
   else if (intent.kind === 'pickup') { const g2 = s.ground[intent.id]; if (g2) { gx = g2.x; gy = g2.y } }
   else if (intent.kind === 'prowess' || intent.kind === 'meet' || intent.kind === 'pvpattack'
-           || intent.kind === 'gambitmob') {
+           || intent.kind === 'gambitmob' || intent.kind === 'spellgo') {
     const e2 = s.mobs[intent.id] ?? s.players[intent.id]
     if (e2) {
       const o2 = (s.mobs[intent.id] ? prevState?.mobs?.[intent.id] : prevState?.players?.[intent.id])
@@ -11631,6 +11667,41 @@ function spellMark(spell, pid, p, prev, s) {
   }
   return null
 }
+// THE HAND CANNON BURSTS. It was only gone: the engine takes a spent barrel out
+// of the hand and says nothing, and a citizen found themselves striking with
+// their fists. The world does not name it, but a shot counted and an empty hand
+// with no gun put away is nothing else.
+const burstSeen = (o, p) => o?.equipment?.weapon?.item === 'handgonne' && !p.equipment?.weapon
+  && (p.shotsFired ?? 0) > (o.shotsFired ?? 0)
+  && !(p.inventory ?? []).some((sl, i) => sl?.item === 'handgonne' && o.inventory?.[i]?.item !== 'handgonne')
+const BURST_AT = 0.4                                 // of the interval: where its shot leaves
+const _burstAt = {}                                  // pid -> when the barrel goes
+function gonneBurst (e, t, S) {
+  const x = S.x + e.F * 13, y = S.y - 3
+  if (t < BURST_AT) { orb(x, y, 5 + 5 * t / BURST_AT, '255,190,90', 0.7 * t / BURST_AT); return }
+  const u = t - BURST_AT, b = Math.min(1, u / 0.22), q = Math.min(1, u / 1.5)
+  for (let k = 0; k < 16; k++) {                     // the smoke, all ways at once
+    const a = k * 2.4, r = Math.pow(q, 0.4) * (10 + (k * 11) % 26)
+    dot(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8 - q * 24, 5 + Math.pow(q, 0.5) * (8 + k % 6), 'rgba(' + (k % 3 ? '92,86,80' : '176,168,156') + ',' + (0.7 * (1 - q)).toFixed(2) + ')')
+  }
+  if (b < 1) {
+    orb(x, y, 58 * (1 - b * 0.4), '255,214,120', 1 - b)
+    for (let k = 0; k < 11; k++) { const a = k * 0.571 + 0.2, L = (k % 2 ? 40 : 26) * (0.5 + b * 0.5)
+      gash(x + Math.cos(a) * L * 0.6, y + Math.sin(a) * L * 0.6, a, L * 0.7, 5 * (1 - b), k % 2 ? '#fff3c8' : 'rgba(255,140,40,.9)') }
+  }
+  const f = Math.min(1, u / 0.9)                     // and the barrel, in pieces, coming down
+  if (f < 1) for (let k = 0; k < 9; k++) {
+    const vx = (k - 4) * 9 + (k % 2 ? 5 : -4), up = 26 + (k * 13) % 20
+    cx.save(); cx.translate(x + vx * f, y - up * f * 2 + (up * 2 + 24) * f * f); cx.rotate(k + f * (k % 2 ? 11 : -9))
+    cx.fillStyle = k % 3 ? '#3b3d42' : '#6b4a2a'; cx.globalAlpha = f > 0.8 ? (1 - f) * 5 : 1
+    cx.fillRect(-3, -1.4, 6, 2.8); cx.restore()
+  }
+}
+const burstVoice = () => {
+  if (!sample('gun', 0.9, { at: 0, rate: 0.6 })) noise(0.5, 0.6, { hz: 1600, to: 70, q: 0.4, type: 'lowpass' })
+  thud(0.5, 0.5); tone(58, 0.7, { type: 'sawtooth', vol: 0.14, glide: 24 })
+  for (let k = 0; k < 6; k++) tone(1500 + (k * 730) % 1900, 0.09, { type: 'square', vol: 0.03, at: 0.28 + k * 0.085 })   // the pieces landing
+}
 function drawBigActs(now) {
   bigActs = bigActs.filter((e) => now - e.at < ACT_LASTS)
   for (const e of bigActs) {
@@ -11645,7 +11716,7 @@ function drawBigActs(now) {
       ringAt(S.x, S.y + 17, 24 - q * 12, 9 - q * 4.5, 'rgba(' + hue + ',' + (0.95 - q * 0.4).toFixed(2) + ')', 2.6)
       cx.fillStyle = 'rgba(' + hue + ',.22)'; cx.beginPath(); cx.ellipse(S.x, S.y + 17, 24 - q * 12, 9 - q * 4.5, 0, 0, 7); cx.fill()
     }
-    const look = (e.gambit ? GAMBIT_LOOK : SPELL_LOOK)[e.look]
+    const look = e.burst ? gonneBurst : (e.gambit ? GAMBIT_LOOK : SPELL_LOOK)[e.look]
     look(e, t, S, G)
     cx.restore()
   }
@@ -12259,7 +12330,7 @@ const SAND_ACT = {
   strip: () => SAND.wearer === 'mate' ? sandDo('mate', { what: 'strip' }) : sandDo('strip'),
   empty: () => sandDo('empty'),
   arm: (w) => {
-    dropSpell(); intent = null; gambitArmed = false; gambitFor = null
+    dropSpell(); castFor = null; intent = null; gambitArmed = false; gambitFor = null
     if (!sandDo('gambit', { weapon: w, on: SAND.foe, who: SAND.who }) || SAND.who !== 'me') return
     // armed for you, as a spell is held for you: the press left is the one
     // being tried
@@ -12272,7 +12343,7 @@ const SAND_ACT = {
   },
   spell: (a) => {
     const [book, v] = a.split(' '), sp = SPELLBOOK[book].find((q) => q.v === v); if (!sp) return
-    dropSpell(); intent = null; gambitArmed = false; gambitFor = null
+    dropSpell(); castFor = null; intent = null; gambitArmed = false; gambitFor = null
     if (!sandDo('spell', { sp: { ...sp, book }, on: SAND.foe, who: SAND.who }) || SAND.who !== 'me') return
     SAND.then = (me) => {
       if (!me || bookOf(me) !== book || castable(sp, me, world)) return false
@@ -13151,9 +13222,18 @@ function _onState(s, worldId, local) {
       if (!((p2.lastSwing ?? -9) > s.tick && (p2.lastSwing ?? -9) !== was9)) continue
       // whom it was for. One that finished the fight has cleared the action,
       // and the beast with it, so the interval before still knows.
-      const act2 = inAFight(p2.action) ? p2.action : o2?.action
+      const own2 = pid2 === myId && myGambit && s.tick - myGambit.tick < 5 ? myGambit.id : null
+      const act2 = own2 ? { [s.mobs[own2] ?? prev.mobs?.[own2] ? 'mobId' : 'targetId']: own2 } : foughtNow(pid2, p2, prev, s)
       gambitSeen(pid2, p2, !act2 ? null
         : act2.mobId ? s.mobs[act2.mobId] ?? prev.mobs?.[act2.mobId] : s.players[act2.targetId], began, o2 ?? p2)
+    }
+    for (const [pid2, p2] of Object.entries(s.players)) {
+      if (!burstSeen(prev.players?.[pid2], p2)) continue
+      const F = Math.sign(facing[pid2] ?? 1) || 1
+      _burstAt[pid2] = began + BURST_AT * TICK_MS
+      bigActs.push({ burst: true, x: p2.x, y: p2.y, tx: p2.x + F, ty: p2.y, F, at: began, self: pid2 === myId })
+      setTimeout(() => heard(pid2 === myId ? 1 : 0.8 * nearness(p2.x, p2.y), burstVoice), after(BURST_AT))
+      if (pid2 === myId) feed('Your hand cannon bursts. The barrel is split and it is gone for good.')
     }
     // §6aa: AND THE BLOWS THAT MISSED.
     //
@@ -13467,7 +13547,9 @@ function _onState(s, worldId, local) {
   // did not know, so it sent the claim, was refused in silence eight times and
   // then said "the census is not answering", which was false. Now it holds the
   // name, says once how it will come, and claims it the moment it can.
-  if (me && gambitFor) holdGambit(s, me)
+  if (me && castFor) holdCast(s, me)
+  else if (me && gambitFor) holdGambit(s, me)
+  else if (me && gambitArmed && !intent && foeOf(me.action)) spendGambit(foeOf(me.action))
   const nameWaits = !inNought && me && !me.name && (loginName || pendingName)
     && standingOf(me) < NAME_STANDING_W
   if (firstThread && !inNought && me) { feed(firstThread + nearestKeeper(s, me)); firstThread = null }
@@ -13559,7 +13641,10 @@ function _onState(s, worldId, local) {
   else if (me && intent?.kind === 'walk' && me.action && me.action.type !== 'walk') {
     if (s.tick - (intent.stopped ?? -9) > 1) { intent.stopped = s.tick; send({ do: 'stop' }) }
   }
-  else if (me && intent && !me.action) {
+  // SOMEBODY ELSE'S BLOW DOES NOT CHOOSE YOUR FIGHT. The world has you answer
+  // whoever strikes you, and while you did the one you had pressed was
+  // forgotten: the order stood and nothing carried it out.
+  else if (me && intent && (!me.action || ORDERS.has(intent.kind) && inAFight(me.action) && foeOf(me.action) !== intent.id)) {
     // one step at a time: a move sent last tick lands NEXT tick. Planning
     // from a position that is about to change sent the citizen in great
     // staircase circles, and slipped gathers in one tile off target.
@@ -13813,8 +13898,9 @@ function _onState(s, worldId, local) {
 
     // loosed arrows fly: one tracer per exchange, timed by the same law
     for (const [pid2, p2] of Object.entries(s.players)) {
-      const act = inAFight(p2.action) ? p2.action : prev.players?.[pid2]?.action   // the shot that killed was a shot
-      if (!inAFight(act) || !swungNow(p2, s)) continue
+      if (!swungNow(p2, s)) continue
+      const act = foughtNow(pid2, p2, prev, s)   // the shot that killed was a shot
+      if (!act) continue
       // §6dg: EVERY DRAWN ARM, NOT THE FIRST BOW. This read `!== 'wooden-bow'`,
       // so the horn-bow, both crossbows, the sigil-bow, the dragonbow, the
       // handgonne and the javelins loosed NOTHING a citizen could see. Being
@@ -13850,7 +13936,7 @@ function _onState(s, worldId, local) {
     // window was the one asking for it. Neither of you having died is the whole
     // of the condition; the rest was already right.
     const iDied = (me.deadUntil ?? 0) > s.tick || (prev?.players?.[myId]?.hp ?? 1) <= 0 || me.hp <= 0
-    if (old.action?.type === 'attackp' && !me.action && intent === null && !gambitFor && !((me.lastSwing ?? -9) > s.tick) && !iDied) {   // a gambit ends the fight by itself
+    if (old.action?.type === 'attackp' && !me.action && intent === null && !gambitFor && !castFor && _castAt !== s.tick && !((me.lastSwing ?? -9) > s.tick) && !iDied) {   // a gambit ends the fight by itself, and so does a spell
       const tid2 = old.action.targetId
       const q2 = s.players[tid2]
       const theyDied = q2 && ((q2.deadUntil ?? 0) > s.tick
@@ -16892,7 +16978,9 @@ function drawCitizen(X, Y, o) {
       }
       heldWeapon(cx, o.wepItem, F, o.now, 12, true,
         lash9 ? lashPts(lash9, o.exchange ? renderT(now) : null, F, armTurn9, now) : null)
-      if (o.wepItem === 'fire-siphon' && o.exchange && strikeT > 0.08) siphonGout(cx, strikeT, o.now)
+      // down the arm, so the turn that pointed the nozzle that way is undone
+      // for it: poured inside that turn, the fire went out behind him
+      if (o.wepItem === 'fire-siphon' && o.exchange && strikeT > 0.08) { cx.rotate(Math.PI); siphonGout(cx, strikeT, o.now) }
       cx.restore()
       cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
     } else if (BOW_LOOK[o.wepItem] && !o.shooting) {
@@ -22196,14 +22284,18 @@ function drawScene(now) {
     // the same interval the other falls, so the state that says it is dead says
     // nobody is fighting, and the best blow of the fight was the one nobody
     // swung: arms down, and it fell over by itself. The arm says it was swung.
-    const was9 = prevState && prevState !== s ? o?.action : null
+    const was9 = prevState && prevState !== s && !inAFight(p.action) && swungNow(p, s) ? foughtNow(pid, p, prevState, s) : null
     const lastBlow = !inAFight(p.action) && inAFight(was9) && t < 0.85 && swungNow(p, s)
     const fight = lastBlow ? was9 : p.action
     // whom they are fighting, beast or citizen. Only a beast was looked for, so
     // somebody shooting at another citizen could do it with their back turned.
     const foe9 = !inAFight(fight) ? null
       : (fight.mobId ? s.mobs[fight.mobId] ?? prevState?.mobs?.[fight.mobId] : s.players[fight.targetId] ?? prevState?.players?.[fight.targetId]) ?? null
-    if (fight) {
+    // whom your own gambit is for, from when it is within reach until it has gone
+    const set9 = pid !== myId ? null : gambitFor?.id ?? (gam9 ? myGambit?.id : null)
+    const at8 = set9 ? s.mobs[set9] ?? s.players[set9] ?? prevState?.mobs?.[set9] : null
+    if (at8 && (gam9 || gambitReaches(p, at8))) { if (at8.x !== p.x) facing[pid] = Math.sign(at8.x - p.x) }
+    else if (fight) {
       // you face what you fight (and what you work)
       const tgt = foe9 ?? s.nodes[fight.nodeId]
       // A citizen faces what they are working on. When the tree is directly
@@ -22259,7 +22351,8 @@ function drawScene(now) {
                  ? (p.equipment?.weapon?.item === 'spade' ? 'spade' : 'hands'):
                (famOf(workNode?.type) === 'rock' || famOf(workNode?.type) === 'quick-rock'
                  || workNode?.type === 'brimstone-vent') ? 'pick' : 'axe'
-    const wep = p.equipment?.weapon?.item
+    // a gun that burst this interval is in the fist until it does
+    const going = _burstAt[pid] > now, wep = going ? 'handgonne' : p.equipment?.weapon?.item
     // the very tool doing the work: the wielded one if it is the right kind,
     // else the first of that kind in the pack, so its metal is drawn
     const kindRe = tool === 'pick' ? /-pickaxe$/ : tool === 'axe' ? /-hatchet$/ : tool === 'rod' ? /(^|-)rod$/ : null
@@ -22368,9 +22461,9 @@ function drawScene(now) {
       // that one, and from then on the mell came down on the intervals between
       // its blows and the numbers rose while it hung there. `lastSwing` is the
       // world saying the arm was spent.
-      exchange: lastBlow || inAFight(p.action) && swungNow(p, s),
+      exchange: lastBlow || inAFight(p.action) && swungNow(p, s) || going,
       // where the other one is from here, for a blow or a shot that goes up or down
-      aim: foe9 ? { dx: foe9.x - p.x, dy: foe9.y - p.y } : null,
+      aim: (gam9 && at8) || foe9 ? { dx: ((gam9 && at8) || foe9).x - p.x, dy: ((gam9 && at8) || foe9).y - p.y } : null,
       // §7f: AND WHETHER THIS BLOW IS A GAMBIT, and how far into it they are,
       // on the clock its look and its sound go by (see gambitSeen). It lasts
       // the one interval; the arm is spent for longer than that and is drawn
@@ -22394,7 +22487,7 @@ function drawScene(now) {
       // §6dg: and what is in the quiver, so a fire arrow is alight on the
       // string. The tracer learned this the same way (see nockedIsFire).
       fireNocked: nockedIsFire(p),
-      shooting: RANGED_ITEMS.has(p.equipment?.weapon?.item)
+      shooting: going || RANGED_ITEMS.has(p.equipment?.weapon?.item)
         && (gam9 || inAFight(fight))
         && (gam9 || !!foe9 && !beside(p, foe9)),
       helm: isHelmWorn(p), hooded: isHoodWorn(p), plate: !!p.equipment?.body,
@@ -23692,14 +23785,14 @@ const gambitFace = (me, s) => {
     const resting = (me.lastSwing ?? -9) > s.tick
     const is = gambitArmed ? 'armed' : resting ? 'resting' : ''
     const does = kind === 'flurry' && RANGED_ITEMS.has(it9) ? 'several shots at once' : GAMBIT_SAYS[kind]
-    const says = !gambitArmed ? does : gambitFor ? 'as soon as your arm is back' : 'now choose who to strike'
+    const says = !gambitArmed ? does : gambitFor ? 'as soon as your arm is back' : 'goes with your next attack'
     sb.hidden = false; sb.className = is
     sb.title = gambitArmed ? 'Press again to stand down' : 'Gambit: ' + does + '. Your arm rests longer after it.'
     sb.setAttribute('aria-pressed', String(gambitArmed))
     // only when it changes, or a press could land on a button being redrawn
-    const face = it9 + says
+    const face = it9 + says + gambitArmed
     if (sb.dataset.face !== face) { sb.dataset.face = face
-      sb.innerHTML = '<span class="gi">' + (ICONS[it9] ?? '') + '</span><span><b>Gambit</b><small>' + says + '</small></span>' }
+      sb.innerHTML = '<span class="gi">' + (ICONS[it9] ?? '') + '</span><span><b>' + (gambitArmed ? 'Gambit ready' : 'Gambit') + '</b><small>' + says + '</small></span>' }
   }
 }
 document.getElementById('gambitbtn').addEventListener('click', (e) => {
@@ -25177,12 +25270,44 @@ function spellRefused(sp, targetId, t, me) {
   if (sp.v === 'withering' && on(t.witheredUntil)) return 'The withering is on ' + (citizen ? who : 'it') + ' already.'
   return null
 }
-function speakAt(sp, targetId, t, me) {
-  const d = t ? Math.max(Math.abs(me.x - t.x), Math.abs(me.y - t.y)) : 0
-  if (sp.reach && d > sp.reach) {
-    feed('They are too far off for ' + sp.name + '.')
+// A SPELL IS HELD UNTIL IT LANDS, the way a gambit is.
+//
+// It was sent once and forgotten, and refused outright at anybody a tile too
+// far. In a fight with one person that hardly showed. With a second one hitting
+// you, the first had moved off by the time you pressed them, and the spell went
+// nowhere while a sword would have walked over. So it walks into reach, is sent
+// again if the world did not take it, and the fight it broke off is taken up
+// again after: a spell ends whatever the caster was doing.
+let castFor = null             // { sp, id, sent, tries, was }
+let _castAt = -9               // the interval your last one landed in
+const castDrop = () => { castFor = null; if (intent?.kind === 'spellgo') intent = null }
+const castWithin = (sp, a, b) => !sp.reach || Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= sp.reach
+function holdCast (s, me) {
+  const c = castFor; if (!c) return
+  const t = s.mobs[c.id] ?? s.players[c.id]
+  if (c.sent >= 0 && s.tick > c.sent && me.deed === c.sp.v) {         // it landed
+    castDrop(); _castAt = s.tick
+    if (c.was) goOn(s, me, c.was)
     return
   }
+  if ((me.deadUntil ?? 0) > s.tick || intent && intent.kind !== 'spellgo') { castDrop(); return }
+  if (c.sent >= 0 && s.tick - c.sent < 3) return                      // on its way
+  const stop = (why) => { castDrop(); feed(why); if (c.was) goOn(s, me, c.was) }
+  if (!t || t.hp <= 0) { stop('They are not there any more.'); return }
+  const want = castable(c.sp, me, s), no = want ? 'You cannot cast ' + c.sp.name + '. It wants ' + want + '.' : spellRefused(c.sp, c.id, t, me)
+  if (no) { stop(no); return }
+  if (!castWithin(c.sp, me, t)) {
+    if (!intent) feed('You go nearer to cast ' + c.sp.name + '.')
+    intent = { kind: 'spellgo', id: c.id }
+    if (c.was !== c.id) c.was = null                                  // they have walked away from that one
+    return
+  }
+  intent = null
+  if (c.tries++ >= 4) { stop('The spell will not go here.'); return }
+  if (c.tries === 1) feed('You cast ' + c.sp.name + ' at ' + (s.players[c.id] ? callName(t, c.id) : (t.name ?? 'them')) + '.')
+  c.sent = s.tick; send({ do: c.sp.v, targetId: c.id, target: c.id })
+}
+function speakAt(sp, targetId, t, me) {
   const no = spellRefused(sp, targetId, t, me)
   if (no) { feed(no); return }
   // a spell that lands on you goes out as a `cast`, which is the engine's own
@@ -25192,8 +25317,10 @@ function speakAt(sp, targetId, t, me) {
     feed('You close your own wounds.')
     return
   }
-  send({ do: sp.v, targetId, target: targetId })
-  feed('You cast ' + sp.name + ' at ' + (world.players?.[targetId] ? callName(t, targetId) : (t?.name ?? 'them')) + '.')
+  const was = intent?.kind === 'prowess' || intent?.kind === 'pvpattack' ? intent.id : foeOf(me.action)
+  intent = null
+  castFor = { sp, id: targetId, sent: -9, tries: 0, was }
+  holdCast(world, me)
 }
 // §7ek: THE BOOK IS WHERE A SPELL IS CHOSEN, AND THE ONLY PLACE.
 //
@@ -25525,12 +25652,32 @@ function swearIt(c) {
 // Everything a menu offers should act on what it was opened ON. The id is
 // captured when the list is built and the position is read fresh at the
 // moment it fires, so the mark lands on the creature wherever it has got to.
+// AN ATTACK WITH THE GAMBIT SET OPENS WITH THE GAMBIT. They were two rows in one
+// menu, and choosing 'attack' left the gambit burning in the hand unspent.
+function openWithGambit (id, t, me) {
+  if (!gambitArmed || !GAMBIT_OF[me.equipment?.weapon?.item]) return false
+  intent = null; gambitFor = null
+  if (gambitReaches(me, t)) spendGambit(id, t)
+  else intent = { kind: 'gambitmob', id }                     // walk in, then spend it
+  return true
+}
+function goForCitizen (pid) {
+  const q2 = world?.players?.[pid], me2 = world?.players?.[myId]
+  if (!me2) return
+  if (!q2 || q2.hp <= 0) { feed('They are not there any more.'); return }
+  if (openWithGambit(pid, q2, me2)) return
+  const why = (me2.consignment && q2.consignment) ? 'You are both carrying.' : 'The Wilds allow it.'
+  if (dryWeapon(me2)) feed(dryLine(dryWeapon(me2)))
+  else if (meleeReaches(me2, q2)) { intent = null; send({ do: 'attackp', targetId: pid }); feed('You turn on ' + callName(q2, pid) + '. ' + why) }
+  else { intent = { kind: 'pvpattack', id: pid }; feed('You go for ' + callName(q2, pid) + '. ' + why) }
+}
 function goForMob(id) {
   const m2 = world?.mobs?.[id]
   const me2 = world?.players?.[myId]
   if (!me2) return
   if (!m2 || m2.hp <= 0) { feed('It is not there any more.'); return }
   flashClick(m2.x, m2.y, true)
+  if (openWithGambit(id, m2, me2)) return
   if (me2.action?.mobId === id) return                        // already fighting it: silent
   const dry = dryWeapon(me2)
   if (dry) { feed(dryLine(dry)); return }
@@ -26496,6 +26643,7 @@ function worldPress(e, asLeft) {
   // calling this back to run the thing it offered, so it must not be read as
   // a right-click again or the menu would reopen itself for ever.
   const rightPress = !asLeft && e.type === 'contextmenu'
+  if (!rightPress) castDrop()                                 // they have pressed something else
   _pressTile = { x, y }
   _pressName = null; _pressLook = null; _pressLookAs = null
   _clickEf = null
@@ -26636,16 +26784,7 @@ function worldPress(e, asLeft) {
     // against a beast it buys a swing's lead at the end of a fight and
     // nothing over a long one.
     //
-    // 7ek holds here too: the RIGHT button never does the left one's work, so
-    // an armed gambit is spent by the left press and offered by name on the
-    // right, where the menu lists it only when it is actually available.
-    const gamb9 = () => {
-      flashClick(m.x, m.y, true)
-      if (gambitReaches(me, m)) { intent = null; spendGambit(id, m); return }
-      gambitFor = null; intent = { kind: 'gambitmob', id }   // walk in, then spend it
-    }
-    const mayGambit = gambitArmed && !!GAMBIT_OF[me.equipment?.weapon?.item]
-    if (!rightPress && mayGambit) { gamb9(); return }
+    // `goForMob` is both: an attack opens with the gambit when one is set.
     // §7ei: A BEAST STANDING ON A PILE HIDES IT. The creature is found before
     // the ground is looked at and returns, so what a wolf drops and then
     // stands over cannot be reached at all: right-clicking the bones struck
@@ -26661,7 +26800,6 @@ function worldPress(e, asLeft) {
       const pile = Object.entries(world.ground ?? {}).filter(([, g3]) => g3.x === m.x && g3.y === m.y)
       const st9 = MOB_STATS[m.type] ?? {}
       chooseAction([
-        ...(mayGambit ? [{ label: 'spend your gambit on it', act: gamb9 }] : []),
         { label: 'attack', act: () => goForMob(id) },
         ...(pile.length > 1 ? [{ label: 'search ' + bundleThe(pile), act: () => openLoot(m.x, m.y) }]
           : pile.map(([gid, g3]) => ({ label: 'take the ' + say1(g3.item), act: () => takeGround(gid, g3) }))),
@@ -26677,9 +26815,9 @@ function worldPress(e, asLeft) {
     _pressName = callName(p, pid)
     _pressLook = () => lookAtCitizen(pid, p)
     _pressLookAs = 'look at ' + callName(p, pid)
-    if (gambitArmed && GAMBIT_OF[me.equipment?.weapon?.item] && mayStrikeC(me, p)) {
-      flashClick(p.x, p.y, true); intent = null
-      spendGambit(pid, p)
+    if (!rightPress && gambitArmed && GAMBIT_OF[me.equipment?.weapon?.item] && mayStrikeC(me, p)) {
+      flashClick(p.x, p.y, true)
+      goForCitizen(pid)
       return
     }
     flashClick(p.x, p.y, true)
@@ -26707,16 +26845,10 @@ function worldPress(e, asLeft) {
       : pileC.map(([gid, g3]) => ({ label: 'take the ' + say1(g3.item), act: () => takeGround(gid, g3) }))
     if (mayStrikeC(me, p)) {
       const nm = callName(p, pid)
-      const why = (me.consignment && p.consignment) ? 'You are both carrying.' : 'The Wilds allow it.'
       const social = socialOpts(pid, p, me)
       chooseAction([
         ...underfoot, ...mendOpt,
-        { label: 'attack ' + nm, act: () => {
-          const q2 = world.players[pid]
-          if (q2 && dryWeapon(me)) feed(dryLine(dryWeapon(me)))
-          else if (q2 && meleeReaches(me, q2)) { send({ do: 'attackp', targetId: pid }); feed('You turn on ' + nm + '. ' + why) }
-          else { intent = { kind: 'pvpattack', id: pid }; feed('You go for ' + nm + '. ' + why) }
-        } },
+        { label: 'attack ' + nm, act: () => goForCitizen(pid) },
         { label: 'trade with ' + nm, act: () => { if (Math.abs(me.x - p.x) + Math.abs(me.y - p.y) === 1) openTrade(pid); else { intent = { kind: 'meet', id: pid }; feed('You approach ' + nm + '.') } } },
         ...social,
       ]); return

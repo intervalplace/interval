@@ -1171,5 +1171,16 @@ shows it at once.
   window sends it for the interval the next swing would land in, and it goes in
   that swing's place. An older world refuses that one, so the window then holds
   back a swing and sends it again.
+- **A gambit is an attack.** With one set, `attack` opens with it and the fight
+  goes on after, so there is one row in the menu and not two. One set while
+  somebody is already at you is thrown at them.
+- **Whoever hits you does not choose your fight.** The world has a citizen
+  answer the one who struck them. An attack, a gambit or a spell the citizen
+  pressed on somebody else is carried out all the same.
+- **A spell is held until it lands.** It walks into reach, is sent again if the
+  world did not take it, and the fight it broke off is taken up again after.
+- **The gambit button is gold when one is set and at no other time.**
+- **A hand cannon that bursts is seen and heard to,** by everybody near, and its
+  owner is told. Nothing says beforehand when it will.
 - **A press that is refused says why over the citizen's head,** because a line
   said twice in the feed is one line. A meal given back shows as it comes.
