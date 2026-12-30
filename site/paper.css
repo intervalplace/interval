@@ -473,6 +473,8 @@ h2, h3 {
   max-width: 54ch;
 }
 .playsub.lesser { font-size: 12.5px; margin-top: 10px; }
+.credit { margin: 26px auto 0; max-width: 62ch; text-align: center; font-size: 12.5px; line-height: 1.5; color: var(--bk-quiet); }
+.credit a { color: var(--bk-brown); }
 .playsub a, .lede a, .here a, .isnot a { color: var(--bk-brown); }
 
 /* THE FOOT LINK nav.js appends, which site.css styles as a stone strip. */

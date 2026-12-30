@@ -19,8 +19,10 @@ much longer recordings, at -26 LUFS with a 1.5 second fade at each end.
 As the CREDITS.txt that came with the tracks has it, 2026-12-29:
 
 - Music composed by Mats Heming Julner.
+- Orchestral arrangements made with Claude.
 - Orchestral samples: Sonatina Symphonic Orchestra by Mattias Westlund,
-  Creative Commons Sampling Plus 1.0. NOT CC0: it asks to be credited.
+  Creative Commons Sampling Plus 1.0. NOT CC0: it asks to be credited,
+  and the front page of the site does so.
 - Sleigh bells in the winter set: Versilian Community Sample Library, CC0.
 
 `flat` and `deep` are the same piece. Each file carries its title and credits.
