@@ -632,8 +632,8 @@ page('', `
       master. It makes you eligible. You become a master by raising somebody
       else to their own swearing, and until you have, you are not one.`)}
   ${p(`It cannot be done alone and it cannot be ground out: it needs another
-      citizen to reach ${NUM('SWEAR_LEVEL')} and swear, and they have to agree
-      to be taken on in the first place.`)}
+      citizen to reach ${NUM('SWEAR_LEVEL')} and swear. Stand beside them to take
+      them on. They are not asked, and may leave you whenever they like.`)}
   ${p(`A master holds
       <b>${T('APPRENTICE_MILESTONES', []).length || 3}</b> places at most, and
       an apprentice who swears frees their own place. One who simply stops
@@ -1138,7 +1138,7 @@ for (const r of UNLOCKS.sorcery ?? []) {
 // of its own the column is simply empty, which is true: not every spell is a
 // milestone.
 const RITE_OF = { transmute: 'transmute', still: 'stilling', mendp: 'mend' }
-const rungOf = (v) => RUNG[v] ?? RUNG[RITE_OF[v] ?? ''] ?? ''
+const rungOf = (v) => v === 'mendp' ? CONST('MENDP_REQ') : RUNG[v] ?? RUNG[RITE_OF[v] ?? ''] ?? ''
 
 // ---- AND BOTH BOOKS ARE READ IN THE ORDER YOU GET THEM ----
 //
@@ -1193,15 +1193,15 @@ page('', `
       person it hit is not, and there are five of these. You will meet them
       before you ever cast anything.`)}
   <table class="tight rites">
-    <tr><td class="k">stilled</td><td>You cannot strike. It wears off.</td></tr>
+    <tr><td class="k">stilled</td><td>You can do nothing at all, and nothing can strike you.</td></tr>
     <tr><td class="k">rooted</td><td>You cannot move from where you stand.</td></tr>
-    <tr><td class="k">burning</td><td>You lose health every interval until it goes out.</td></tr>
-    <tr><td class="k">rotting</td><td>The same, slower, and it came from the barrow book.</td></tr>
-    <tr><td class="k">withered</td><td>Your blows land for less while it lasts.</td></tr>
+    <tr><td class="k">burning</td><td>You lose health, a little at a time, until it goes out.</td></tr>
+    <tr><td class="k">rotting</td><td>It eats at you, whatever you wear. It came from the barrow book.</td></tr>
+    <tr><td class="k">withered</td><td>Nothing heals you while it lasts.</td></tr>
   </table>
   ${orn}
-  ${p(`Each of them ends by itself after a number of intervals. Nothing you
-      carry removes one early, and dying does not clear them either.`)}
+  ${p(`Each of them ends by itself after a number of intervals. A
+      smoked eel ends the rot early, and nothing ends the others.`)}
   ${p(`<i>You can see all five on somebody from across a square, which is the
       only warning this world gives you that a stranger has already cast.</i>`)}`)
 
@@ -1241,12 +1241,15 @@ page('', `
       valuable do. Priced means a stall somewhere asks a price for it: the
       ore, the blades, the plate. A sigil, a chart or an old chain is on no
       such list. Mourning is learned by laying bones to rest beside an
-      ossuary, at the monastery on the Downs, the Moorgrave or the Boneyard.`)}
+      ossuary, at the monastery on the Downs, the Moorgrave or the Boneyard.
+      Until your standing reaches ${CONST('NAME_STANDING')} you keep one such
+      thing without having learned to mourn.`)}
   ${p(`<b>Nothing comes home from the Wilds.</b> Die there, to anybody or
       anything, and you keep nothing but your keepsakes, however well you
       mourn.`)}
   ${p(`Somebody with a goo-staff can also seal your dropped pack where it
-      lies, which holds it for you and stops it rotting. See the spells.`)}`)
+      lies. One sigil holds one thing in it, and only while they stand by. See the
+      spells.`)}`)
 
 // ---- WHERE THE RULES CHANGE ----
 // ---- AND THE WAY OUT IS NOT A SPELL, BECAUSE THERE IS NO SPELL ----

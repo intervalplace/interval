@@ -922,10 +922,10 @@ console.log('\n--- 8. and the panels, which nothing had ever pressed ---')
     }
   }
   press('the vault', '[data-wd]', beside('vault', (st) => {
-    st.players[ID].vaults = { logs: 5, 'iron-ore': 3 }
+    st.players[ID].vaults = { p1: { logs: 5, 'iron-ore': 3 } }
   }))
   press('the vault, all of it', '[data-wdall]', beside('vault', (st) => {
-    st.players[ID].vaults = { logs: 5 }
+    st.players[ID].vaults = { p1: { logs: 5 } }
     st.players[ID].inventory[0] = { item: 'logs', qty: 1 }
   }))
   press('the counter', '[data-consign]', beside('store', (st) => {

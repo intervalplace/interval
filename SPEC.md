@@ -705,21 +705,21 @@ one per key, holding the `ATTEND_CHARS` (16) leading characters of the id.
 - At most `ATTEND_PER_TICK` (2) are admitted in an interval, in canonical
   `playerId` order, budgeted apart from actions exactly as spawning is (§5h).
   An attend that will be refused does not consume the budget.
-- An entry ages out after `ATTEND_WINDOW` (2,000 ticks) and is pruned at the end
+- An entry ages out after `ATTEND_WINDOW` (3,600 ticks) and is pruned at the end
   of the tick. Nobody closes this gate: a wait that was never spent simply stops
   being one, and the key may knock again.
 - The buffer's ceiling is therefore `ATTEND_PER_TICK * ATTEND_WINDOW` entries,
-  four thousand, about a hundred kilobytes, forever. It cannot grow, needs no
+  7,200, under two hundred kilobytes, forever. It cannot grow, needs no
   sweep, and is the only structure in this world that forgets by itself.
 
 ## 0e. A soul is born of a wait it kept
 
 `spawn` is valid only when the sender's attendance is **ripe**: recorded at
-least `VIGIL_TICKS` (1,000 ticks, ten minutes) ago and not yet stale. The wait
+least `VIGIL_TICKS` (300 ticks, five minutes) ago and not yet stale. The wait
 is **spent** on success -- the entry is removed -- so one attendance stands
 behind exactly one birth.
 
-The window between ripe and stale is the ten minutes in which a resident may
+The window between ripe and stale is the fifty-five minutes in which a resident may
 cross. Before it they are early; after it the wait is gone and must be kept
 again. Nothing fires at either boundary: `spawn` is an input a soul signs, and a
 resident who stays for a year is a resident who never signed it.
@@ -728,7 +728,7 @@ resident who stays for a year is a resident who never signed it.
 world's recent state hashes and present the chain as a vigil. It does not work,
 and the reason generalises: those hashes are in state, so any node hands out all
 hundred on request, and a key minted this second reads them, signs them in a
-loop, and its ten-minute vigil is indistinguishable from a real one.
+loop, and its five-minute vigil is indistinguishable from a real one.
 Verification requires the verifier to hold the data, and whatever the verifier
 holds, the prover can read. **Knowledge of public data cannot prove presence over
 time.** Elapsed time can only be proved by the world recording something at a
@@ -742,7 +742,7 @@ key and waits exactly as a person does. The rule that would violate §8 is the
 *skippable* wait, where the executor enters at once and only the person waits.
 
 **What a wait proves, and what it does not.** It proves that this key was known
-to the world ten minutes ago. It does not prove a deed, and it does not prove
+to the world five minutes ago. It does not prove a deed, and it does not prove
 that the waiter and the newcomer are the same person: a key is a key, and where
 it was minted is not a fact the world can see. Both limits are accepted. The
 first cannot be closed without replaying a resident's run, and a replay costs the
@@ -753,7 +753,7 @@ citizens of an old world cross into a new one whole. They exist at genesis, neve
 call `spawn`, and are never in Nought.
 
 **Before the world is old enough, no soul can be born.** A wait cannot ripen
-before `VIGIL_TICKS` have passed, so a world stands unwalked for its first ten
+before `VIGIL_TICKS` have passed, so a world stands unwalked for its first five
 minutes, once, and no citizen will ever see that again.
 
 ## 0f. The fountain
@@ -825,7 +825,7 @@ pretends to. §0g is convention, and convention is sufficient for what it is for
   where a person can watch it happen to them.
 
 An executor is not a window and is bound by none of §0e. It sends `attend`,
-waits the same ten minutes, sends `spawn`, and renders nothing. The protocol
+waits the same five minutes, sends `spawn`, and renders nothing. The protocol
 cannot tell the difference, and does not want to.
 
 ## 0h. The kit, and why it is in Nought
@@ -900,8 +900,8 @@ and the whole larder.
 
   §1c: this was 600 ms, which was RuneScape's tick and arrived with no
   argument attached, every other number in this constitution has one. A
-  second is chosen rather than copied. It makes the clock legible (the Brand
-  is twenty-five minutes, a duel thirty-five seconds, a watchfire five days,
+  second is chosen rather than copied. It makes the clock legible (a sown
+  row is twelve minutes, a duel thirty-five seconds, a watchfire five days,
   and a citizen can do that arithmetic unaided), and it makes the world
   turn-based in the honest sense: a blow, a step, a mouthful, one a second is
   a pace somebody THINKS at rather than reacts at. It was not taken further:
@@ -1025,7 +1025,7 @@ only the honest way: by loosing arrows at something that objects.
 ## 6o. The plot and the crop (now hearthcraft)
 
 Tilled plots stand in the farm country. A citizen adjacent to one may `plant`
-a seed; **1,200 ticks** later: twelve minutes, it is ripe and may be
+a seed; **720 ticks** later: twelve minutes, it is ripe and may be
 `harvest`ed for two grain.
 
 ### A crop belongs to the citizen, not to the ground
@@ -1054,13 +1054,13 @@ three citizens plant the same tick of ground
   all three harvest   two grain apiece
 ```
 
-**Bounded at 32 rows per citizen**, in the same shape and for the same reason
+**Bounded at 48 rows per citizen**, in the same shape and for the same reason
 `attuned` is bounded at 64.
 
 **A crop still goes over.** `CROP_ROTS_AFTER` is 2,160 ticks: three times its
 ripening, leaving twenty-four minutes to collect after it is ripe. It no
 longer frees ground, since a row blocks nobody; it clears so that a citizen
-who plants and forgets does not fill their own thirty-two and lose the skill.
+who plants and forgets does not fill their own forty-eight and lose the skill.
 
 ### Determinism
 
@@ -1140,7 +1140,7 @@ mended by somebody else stays free to the wounded, and that asymmetry
 is the whole reason to fight in a pair.
 
 What remains is the cost that bites: **a meal spends the arm.** Eat
-every interval if you like -- you will heal six and deal nothing, and
+as often as the gullet allows -- you will heal and deal nothing, and
 anybody serious will kill you anyway or simply walk away. The brake is
 that eating is not fighting, and it needs no constant at all.
 
@@ -1233,8 +1233,8 @@ of.
 another citizen within four tiles by twenty, and it requires a wand:
 what a bare hand keeps, a wand sends. It is the same rule as the sent
 stilling wearing a different coat, and it is what stops the wand being
-an item nobody can use before magic 85 -- still is a late spell and
-mend is not, so a wand has a job from fifty.
+an item nobody can use before sorcery 85: a mending may be sent from
+sorcery 75.
 
 **The two mendings share one rest.** Twenty-five intervals after mending
 anybody, a caster may mend again, whether the body was their own or somebody
@@ -1263,12 +1263,12 @@ a full pack chooses between converting faster and being able to fight,
 which is the same choice a pickaxe already asks of a miner. Nothing
 else was needed to price it.
 
-**Alchemy pays less than a store, and pays it anywhere.** Any citizen
+**Alchemy pays less than a store, and is done in a town or in the Wilds.** Any citizen
 may `alch` a slot: ONE of the item is destroyed -- never the stack -- and they are
 paid the lesser of FOUR COINS and a coin under what a keeper would
-give, and twenty-five magic
-experience, once every three intervals -- the SAME twenty-five whatever was melted, which is what
-a log is worth to a woodcutter and a set of bones to a priest. It requires nothing but the item.
+give, and sorcery experience of three quarters of its price, never less than
+twenty, once every three intervals with a staff. It requires the item, a staff
+in the hand, and a place: a town other than Anchor, or the Wilds.
 
 One at a time is deliberate. A citizen holding twenty ale who cast
 once and lost all twenty would have been trapped rather than served,
@@ -1327,7 +1327,8 @@ convert.
 
 **There is one dragonbow, and every road out of a citizen's hands
 takes it off them.** Whoever stops holding it gives it back to the
-dragon: they fall to a beast, they fall to a citizen and it spills,
+dragon: they fall to a beast, they fall to a citizen outside the Wilds, they
+fall to one inside them and it spills,
 they drop it and it rots, they are absent six hours, they are swept,
 or they are archived. In every one of those the item is removed as
 well as the flag -- the archive route cleared the flag and sealed the
@@ -1335,8 +1336,8 @@ record UNCHANGED, so a restored citizen came back carrying a bow the
 dragon had already replaced, and there were two.
 
 **The bow lives exactly as long as the dragon is dead.** It falls when
-the dragon falls and goes home when the dragon rises six hours later,
-wherever it is and whoever holds it. Six hours is a possession, not a
+the dragon falls and goes home when the dragon rises twelve hours later,
+wherever it is and whoever holds it. Twelve hours is a possession, not a
 punishment: it is yours, it is running out, use it.
 
 An earlier rule kept it for as long as its bearer kept logging in and
@@ -1349,7 +1350,7 @@ people wait instead of hunt. It does not. Waiting gets you a
 four-hundred-and-twenty hitpoint dragon that hits for twenty-eight,
 standing between you and the bow exactly as it did the first time. The
 clock hands the bow back to the DRAGON, never to the patient -- and
-inside those six hours the only way to take it from a citizen is still
+inside those twelve hours the only way to take it from a citizen is still
 to take it from a citizen.
 
 **The bow's gambit is the shot nobody should have made.** The
@@ -1573,7 +1574,7 @@ of doing firemaking, it was the only way, and it broke the rule the
 rest of this world keeps -- a master gets more from an hour, never a
 shorter road.
 
-Sixty a log now: half again an ordinary fire, a fair premium for
+Twenty a log, and one more for every interval it burns: a fair premium for
 tending a thing the whole country can see and which costs ten logs to
 raise. About a hundred and twenty hours to ninety-nine, in line with
 everything else. The gate moves to EIGHTY: at sixty it opened after
@@ -2168,8 +2169,9 @@ is no stock to run out. The fletcher sells the bow; a citizen makes
 their own shafts, which is what fletching is for.
 
 **The well restores.** A citizen standing adjacent to a `well` may
-`drink`, and is restored to full hitpoints. There is no cooldown and
-no cost. The price is already paid in geography: wells stand in
+`drink`, and is restored to full hitpoints, unless they are withered. The
+well is then dry for `WELL_DRY` (100) intervals, for everybody. There is
+no other cost. The price is already paid in geography: wells stand in
 settlements, settlements are tens of tiles from anywhere worth
 hunting, and a citizen moves one tile per interval. Against food that
 restores three to ten while you stand where you are, walking home is
@@ -2639,9 +2641,8 @@ by design because it is the only key to this lock.
 roots, the others fall on what is held. Killing an unwilling citizen is
 therefore a **social act** requiring several people to agree on a victim
 and act together within three ticks. It cannot be performed by one
-script, and every striker wears the Brand (§2b) for fifteen minutes
-afterward, so a raiding party marks itself in public and cannot deny
-having been one.
+script, and every striker is seen to have struck.
+(The Brand this once left on them is repealed.)
 
 None of this is enforcement, and none of it can be tuned. It is the
 arithmetic of one deed per interval, and it holds for bots and citizens
@@ -2794,7 +2795,7 @@ World state includes `ground`: a map of groundId (an identifier of at most
 96 characters, as a node's or a citizen's is) →
 `{item, x, y, expiresAt}`. Dropped items lie where they fell, visible
 to all and takeable by anyone; at the start of each tick, items with
-`expiresAt <= tick` vanish. The ground forgets in about a minute.
+`expiresAt <= tick` vanish. The ground forgets in a hundred intervals.
 
 **Wandering (v0.20).** At the start of each tick, after respawn
 processing, every living mob that no living player's action targets
@@ -3018,10 +3019,10 @@ tile and the fire burns where they stand.
 refusing combat. `anchor` flees, `mend` endures, and `still` denies.
 The stilling is its own input (`still`, one field: `target`, a mob or
 citizen id). It demands magic 85, consumes THREE sigils, reaches 6
-tiles (a spell of sight, not touch), and grants 150 magic experience.
+tiles (a spell of sight, not touch), and grants 60 sorcery experience.
 Its whole law is one sentence: **the stilled cannot act, and cannot be
 struck.** For 6 intervals the target neither moves, works, fights, nor
-suffers any blow, a truce, enforced, binding its speaker first (the
+suffers any blow, from a weapon or from a spell, a truce, enforced, binding its speaker first (the
 caster's own action clears on cast). Fights touching the stilled END
 rather than pause. When it lifts, 15 intervals of immunity follow, and
 the caster's word sleeps 150 intervals. Citizens may be stilled but
@@ -3067,10 +3068,9 @@ v0.1 input types:
   1): you stand before what you work, facing it. Diagonal interaction
   is invalid; diagonal *movement* remains legal.
 - `stop` → cancels current action.
-- `recall` → `{to}` (v0.42); teleport beside waystone `to`. Valid only if
-  you have **attuned** to that waystone (stood beside it) and you are
-  **not** in the Wilds. Instant, free. The slow road remains for those who
-  would walk it.
+- `recall` → `{to}` (v0.42); always refused. The waystones it went to are
+  gone (§6ch), and the shape is kept so that an old client is answered
+  rather than misread.
 - `claim_name` → `{name}`; see §5a.
 - `spawn` → no params; see §5b.
 - `offer_trade` → `{to, giveSlot, wantItem}`; see §5c.
@@ -3101,10 +3101,11 @@ v0.1 input types:
   the route's LAST town and pays Hauling XP. The goods leave the world; no
   gold changes hands and nothing is shelved. See §11e.
 - `eat` → `{slot}`; slot must hold `cooked-fish`, `ale` or `broth`.
-  Consumes one, heals 3, 4 or 5 HP respectively (capped at max HP).
+  Consumes one, heals 6, 4 or 5 HP respectively (capped at max HP).
   It does **not** clear the player's current action: swallowing a fish
   mid-fight is the veteran's way (§6m). It may be done at most once
-  every **8 ticks**; an `eat` inside that span is invalid, exactly as a
+  every **8 ticks**, and longer for the foods that heal more: a cooked
+  fish 8, a deep fish 12, a broth 13. An `eat` inside that span is invalid, exactly as a
   swing before the arm recovers is invalid. Resolves in the same tick.
 
 Rules:
@@ -3466,8 +3467,10 @@ that contains only the root. Whoever wants a citizen archived or restored
 brings the **path**, and the root judges it.
 
 **`archive`**: valid when the subject is present, absent longer than
-`ARCHIVE_AFTER` (1,008,000 ticks, seven days), and would not simply be
-forgotten under §5f. Anyone may submit it: it is a deed nobody owns, like
+`ARCHIVE_AFTER` (604,800 ticks, seven days), would not simply be
+forgotten under §5f, and has nothing of their own still standing in the world.
+A brewpot, a stall, a watchfire or a buck bears its maker's id, and a maker who
+is not there cannot be paid, refunded or named. Anyone may submit it: it is a deed nobody owns, like
 closing a gate behind someone. The path must prove the subject's slot is
 **empty** under the root as it stands at application.
 
@@ -3919,7 +3922,7 @@ While a player's `action` is `gather(nodeId)`, on each tick:
    Success iff `r < T`.
 4. On success: add 1 resource item (`logs` for tree, `ore` for rock) to
    the first free inventory slot; award XP (`tree`: 25, `rock`: 35);
-   node becomes depleted for 8 ticks (`depletedUntil = tick + 8`).
+   node is depleted for the span the founding sets for its kind.
 5. If inventory is full, the action ends with no roll.
 
 ## 6a. Cooking (the first sink)
@@ -3982,6 +3985,14 @@ spilled where they fell: spec 2g). Skills, XP, name, and **vaults**
 survive, and so does one priced thing for a mourner at prayer 70 (§4b) or a
 citizen under standing 50 (§6c-iii). Destroyed items leave the world: death
 is the deepest sink.
+
+**It is one rule, whatever did the killing.** A blow, a gambit, the rot, the
+taking and the waking fell a citizen in exactly the same way: the same five
+intervals, the same spill or loss, the same wound. The two refusals of §6bw and
+§6bw-ii are asked of each of them. A deed signed for the interval in which its
+citizen has already fallen is not carried out. And where a pack is destroyed
+rather than spilled, the dragonbow is not destroyed with it: it goes back to
+the dragon.
 
 A death also leaves a lasting mark on the body: see §6c-ii.
 
@@ -5060,12 +5071,21 @@ they had.
 
 ## 6g-i. The vault
 
-`player.vaults` is a map of item → quantity: goods vaulted outside the
-world's dangers. `deposit {slot}` and `withdraw {item}` are valid only
+`player.vaults` is a map of counter → item → quantity: goods vaulted outside
+the world's dangers, at the counter they were put into and no other. `deposit {slot}` and `withdraw {item}` are valid only
 orthogonally adjacent to a `vault` node (withdraw also needs a free
-inventory slot). One item per interval: patience is the fee.
+inventory slot). A deposit moves a whole slot in an interval.
 **The vault survives death** (§6c): what you carry can burn; what you
 vault endures. This is the world's memory, and the foundation of wealth.
+
+**A full pack never destroys what a citizen has made or caught.** Where a deed
+turns one thing into another that needs its own slot, the deed is refused while
+there is no slot: `grind` and `cook` for flour with more than one measure in the
+stack, `harvest` with no room for grain, `lift` unless the whole catch fits.
+Where the world hands something back (a pot or a stall taken down, the log of a
+lifted buck, a stone fallen from the sky), what does not fit lies at the
+citizen's feet as an ordinary dropped thing. The seed a harvest returns is the
+one exception, and is lost.
 
 ## 6k. Sorcery (the dark half of the interval)
 
@@ -5267,10 +5287,13 @@ limit, and Prayer gains what it always lacked, a peaceful source of
 bones: the mourner need not first be a killer.
 ### 59e. Charts: knowledge as a portable capability
 
+*(Recall is gone, and with it what `read_chart` granted: the verb is still in
+the vocabulary and is never accepted. A chart is a good to be sold.)*
+
 A chart is `chart:<waystoneId>`: an ordinary, stackable, **tradeable**
 inventory item. Because canonical state is public, a chart is not secret
 information: the waystone's location was always derivable. A chart is a
-transferable **capability**: `read_chart` spends it to add that waystone
+transferable **capability**: `read_chart` spent it to add that waystone
 to the bearer's `attuned` set, granting recall access *without ever
 walking there*. The explorer converts distance walked into charts and
 sells recall access to citizens who would rather pay than walk. The
@@ -5300,8 +5323,8 @@ itself), so a bot earns nothing it did not first gather.
 
 A brewpot is an owned, placed node (`type: 'brewpot'`, fields `by`, and
 while fermenting `readyAt` + `brewKind`). `build_brewpot` raises one on a
-free tile beside the founder, consuming `brew.buildLogs` logs and
-`brew.buildOre` ore: **but only adjacent to a `hearth`.** The protocol
+free tile beside the founder, consuming `brew.buildPlanks` planks and
+`brew.buildOre` iron ore: **but only adjacent to a `hearth`.** The protocol
 knows nothing of taverns; it knows only "a brewpot must stand by a
 roof." A brewhouse: a hearth ringed with brewpots and the people who
 gather there: is a meaning *players* assign, the way they made trade
@@ -5344,7 +5367,7 @@ broth. Brewing couples the professions that already exist.
 
 ### 60d. The constants are the world's
 
-`brew: { ferment, potCap, buildLogs, buildOre, xpPerBatch }` lives in the
+`brew: { ferment, potCap, buildPlanks, buildOre, xpPerBatch, decayTicks }` lives in the
 **genesis**, part of the founding record. The classic world founds
 itself with values derived from a brew-simulation of a brewer tending a
 rotation of pots: sized so mastery is a matter of *regular brewing over
@@ -6405,7 +6428,7 @@ that is there, like the Barrow and the Ring and the Brandline. It sits deep
 in the west, well past the Brand, and the walk is meant to be a decision.
 
 ```
-maxHp 420 · atk 115 · def 24 · maxHit 28 · every 4 · respawn 36,000 (six hours)
+maxHp 420 · atk 115 · def 24 · maxHit 28 · every 4 · respawn 43,200 (twelve hours)
 meleeOnly · aggro 9 · breath 5 · breathHit 14 · breathEvery 5
 ```
 
@@ -6740,7 +6763,7 @@ The Moor keeps no goblins and no wolves; it is undead ground, quiet until a
 citizen comes near.
 
 ```
-gibbet-king · maxHp 200 · atk 55 · def 16 · maxHit 22 · every 4 · respawn 9,000 (ninety minutes)
+gibbet-king · maxHp 200 · atk 55 · def 16 · maxHit 22 · every 4 · respawn 9,000 (two and a half hours)
 meleeOnly · aggro 8 · raises · raiseEvery 5 · raiseCap 4
 drops: 2×bones always · quick-stone 1/8 · king-shroud 1/164
 ```
@@ -6762,7 +6785,7 @@ of the King who raised it, and when he falls, or when the citizen leaves and
 he stops raising, the risen he called **crumble** back into the moor. A
 risen you actually put down leaves its bones; one that crumbles leaves
 nothing. The world never fills with permanent summoned dead. Killing the King
-quiets the Moor until, ninety minutes on, he rises again.
+quiets the Moor until, two and a half hours on, he rises again.
 
 **The king-shroud is his, and it is authority over the dead.** One in a
 hundred and sixty-four kills yields the **king-shroud**: a hooded mantle, worn
@@ -6787,9 +6810,8 @@ expression of one idea: *mastery over death*:
      what prayer holds (§6c), it does not compete by price, so it never falls
      out to a dearer item and never wastes a low-mourner's single slot. In the
      settled world it is not a fragile trinket.
-   - **Inside the Wilds**, it earns no such grace. It drops into the same
-     value-sorted pool as everything else you carry and must win a keep-slot on
-     price like any loot, so it CAN be lost. Wearing it into the Wilds to still
+   - **Inside the Wilds**, it earns no such grace. It falls with
+     everything else you carry, as all but a keepsake does there. Wearing it into the Wilds to still
      the dead is itself a wager on the shroud: the thing that makes that country
      safer from the dead is staked on your surviving it.
    - **Branded** (§2b), the wearer keeps nothing at all, shroud included. That is
@@ -6925,7 +6947,7 @@ a **different reason** than the dragon.
 
 ```
 great-spider  maxHp 300 · atk 48 · def 18 · maxHit 18 · every 3
-              aggro 6 · mends 6 · respawn 36,000 (six hours)
+              aggro 6 · mends 6 · respawn 36,000 (ten hours)
               drops: goo-staff, one kill in eight (§6bn)
 ```
 
@@ -7003,7 +7025,7 @@ to be visited at all.
 ## 6bn. The goo staff, and sealing
 
 The great spider gave nothing. Three citizens, a two-hundred-and-fifteen
-tile walk, six hours between one killing and the next, and the reward was
+tile walk, ten hours between one killing and the next, and the reward was
 that it stopped mending. The second thing in this world that cannot be done
 alone had no drop at all.
 
@@ -7047,7 +7069,7 @@ what its four hundred and ninety-five gold was always for.
 Seventy is the wield level because seventy is what the heartwood stave
 asked. **Nobody lost their reach when the verb moved.** Anything higher
 would have quietly gated a verb that was never gated, and the real gate on
-this staff is not a level: it is three citizens and six hours of the world.
+this staff is not a level: it is three citizens and ten hours of the world.
 
 ### Sealing: for the dropper, never the caster
 
@@ -7126,13 +7148,13 @@ The supply, not the balance, is what makes this safe, and that is the right
 place for the safety.
 
 ```
-spider kills island-wide      ~3/day (6h respawn, three citizens, 215 tiles)
-staffs entering the world      3 x 1/8 = 0.375/day
+spider kills island-wide      ~2.4/day (10h respawn, three citizens, 215 tiles)
+staffs entering the world      2.4 x 1/8 = 0.3/day
 staffs leaving                 every death of a holder -- unpriced, never kept
 
-equilibrium escorts on station        0.63          at 4 vigil-hours a day
+equilibrium escorts on station        0.50          at 4 vigil-hours a day
 escorts needed to cover 40 deaths/day 10
-margin                                16x
+margin                                20x
 ```
 
 At a drop of one in two the equilibrium is still under three. **The drop rate
@@ -7376,7 +7398,7 @@ citizens.
 
 A cart answers all three by being a place instead of a pile. It gives up one
 slot an interval to whoever is standing at it, so a caravan comes apart at the
-speed of the people taking it. It stands for an hour, which is long enough
+speed of the people taking it. It stands for ten minutes, which is long enough
 that somebody can be sent for. And it has an order: dearest first, the same
 order `worthRank` gives a window for a heap, so nobody needs a faster client
 to get the plate.
@@ -7385,7 +7407,7 @@ to get the plate.
 
 This is the part worth the rule. A hauler killed on the north road used to
 produce a puddle that evaporated in sixty seconds. Now it produces a thing
-standing in the road with somebody's cargo on it, for an hour, that anyone
+standing in the road with somebody's cargo on it, for ten minutes, that anyone
 walking past will see and that the owner can come back to and find
 half-emptied by strangers.
 
@@ -7682,9 +7704,9 @@ optional-field support in the shape table: an old `withdraw` without `qty` is
 refused rather than defaulted. Any client sending raw inputs must add the
 field. The SDK defaults it to one so ordinary callers are unaffected.
 
-Nothing was done to make a vault easier to REACH. It is still one map per
-citizen at any vault node, which is already a teleport for goods, and that is
-the generosity this world chose. What changed is only how long you stand at
+Nothing was done to make a vault easier to REACH. (It was one map per
+citizen at any vault node when this was written; each counter keeps its own
+shelf now, so goods come out where they went in.) What changed is only how long you stand at
 the counter once you are there.
 
 ## 6af. The gambit blow
@@ -8040,15 +8062,16 @@ sets of goods under two different laws, and the difference between them is the
 whole design:
 
 **Nothing in a consignment may enter the vault.** Not by `deposit`, not by any
-other verb, not ever. The vault is `player.vaults`, one map per citizen reachable
-at any `vault` node in the world (§6g), which makes it a teleport for goods
-exactly as `recall` is a teleport for the body. Every earlier draft of this
+other verb, not ever. The vault was one map per citizen reachable
+at any `vault` node in the world (each counter keeps its own shelf now, §6g),
+which made it a teleport for goods exactly as `recall` is a teleport for the body. Every earlier draft of this
 section failed on that one fact: as long as the cargo could be banked at one
 end and withdrawn at the other, no rule could make the walk mandatory, and
 without a mandatory walk there is nothing on the road to rob. The container is
 the answer, and it is the only answer that worked.
 
-Goods enter it exactly one way: `consign`, standing beside a store. Goods
+Goods enter it exactly one way: `consign`, standing beside a store. The
+dragonbow is refused, because the dragon must always be able to take it back. Goods
 leave it exactly two ways: **sold at a store in the route's last town**, or
 **spilled where the bearer falls**.
 
@@ -8400,8 +8423,8 @@ does. It can be mined away, and it does not come back.
   design: a threshold denominated in effort is denominated in the one currency
   a world of executors has without limit. A bot is a citizen here (§2n), so a
   labour pool would be chipped out overnight by twenty scripts and nobody
-  would ever have been there. A stone that yields six times an hour yields six
-  times an hour whether one citizen or four hundred clients are swinging at
+  would ever have been there. A stone that yields three or four times an hour
+  yields three or four times an hour whether one citizen or four hundred clients are swinging at
   it. **The floor is a calendar**, and a calendar is the only thing that
   cannot be bought in bulk.
 - **Per-citizen caps are not used** and must not be. Identity is a keypair; a
@@ -8413,7 +8436,7 @@ does. It can be mined away, and it does not come back.
   `rockfall` for exactly this reason. A route that plainly used to work and
   does not is worth more than a route that was never drawn.
 
-**`rubble` is an item with no use.** It smelts into nothing, builds nothing,
+**`rubble` had no use here at first.** (§53 gives it one: it is marl.) It smelts into nothing, builds nothing,
 opens nothing, and: unlike `chart`, cannot be sold. Its entire worth is that
 you were there. Nothing else in the world drops it, and nothing else may: a
 receipt that can be farmed off a mob is not a receipt.
@@ -9501,8 +9524,8 @@ beating metal into a shape are the same act. Two trades, two places, two verbs.
 The `RECIPES` table is shared because the ingredients genuinely are the same
 kind of thing; only `SMELTED` says which door each goes through.
 
-**What this is NOT.** It is not a haul. Vaults make that fiction: a citizen will
-vault at Norwick, walk light, and withdraw at Cragfoot. The 238 tiles between
+**What this is NOT.** It is not a haul with a prize at the end. A vault gives
+goods back only at the counter they went into, but the 238 tiles between
 furnace and anvil are flavour, and were briefly described here as economics,
 which was romance.
 
@@ -9515,7 +9538,7 @@ asked it.
 
 **One answer: the furnace burns.** A bar costs only its ore. The coal goes into
 the furnace, by anybody, and while it burns anyone standing there may smelt.
-One coal is 600 intervals; the fire will not bank past 6,000, so it cannot be
+One coal is 540 intervals; the fire will not bank past 3,600, so it cannot be
 stoked once and abandoned.
 
 That is the watchfire's design pointed at metal, and it makes a **job** out of a
@@ -11576,9 +11599,9 @@ most isolated skill on the island.
 spread on a row is what makes ground drain and warm: MARL. Sow with two in the
 pack and the crop comes on in two thirds the time.
 
-    bare ground        ripe after 1199 intervals
-    two rubble spread  ripe after  799
-    saved              400, a third of the wait
+    bare ground        ripe after  720 intervals
+    two rubble spread  ripe after  480
+    saved              240, a third of the wait
 
 **It is the WAIT and not the yield.** A farmer's harvest is farming's business;
 what a farmer actually spends is time. And a miner who has never sown now makes
@@ -11595,8 +11618,8 @@ found six pairs that did drift.*
 
 Marl spends the rubble a strike ALREADY produced. Rubble per strike: one, before
 and after. Strikes to retire a stone: a thousand, before and after. **The pass
-takes exactly as long as it did** -- 41 stones, a tunnel five deep, six strikes
-an hour per stone however many citizens swing, so a floor near seven days of
+takes exactly as long as it did** -- 40 stones, a tunnel five deep, 3.6 strikes
+an hour per stone however many citizens swing, so a floor near twelve days of
 continuous work and in a world with sleep in it, weeks.
 
 *What marl does is give the byproduct a use. A citizen digging at the pass was
@@ -11634,11 +11657,11 @@ firemaking 60 can make the same fuel out of logs.
 
 The arithmetic:
 
-    one coal keeps the furnace lit    600 intervals
-    the furnace holds                 6,000 (ten coal)
+    one coal keeps the furnace lit    540 intervals
+    the furnace holds                 3,600 (under seven coal)
     a miner at one seam makes         roughly one coal per 20 intervals
-    so one miner produces             thirty times what the fire burns
-    six seams could keep lit          about 180 furnaces
+    so one miner produces             twenty-seven times what the fire burns
+    six seams could keep lit          about 160 furnaces
     furnaces on the island            ONE
 
 **Coal is not scarce. It has nothing to be spent on.** That is the opposite
@@ -11662,8 +11685,8 @@ option you took when you could not be bothered.
 **What coal IS, is denser.** It burns hotter and longer, which is why the world
 went to the trouble of digging it out instead of making charcoal forever:
 
-    one coal      900 intervals of fire
-    one charcoal  600
+    one coal      540 intervals of fire
+    one charcoal  360
     coal is worth 1.5x a charcoal at the furnace
 
 **Two fuels with two masters.** A fire-keeper wants coal, because each buys more
@@ -11773,7 +11796,7 @@ arithmetic inconvenience and nothing more.
 What made the gate on the road to Al Kharid memorable was never the ten coins.
 It was **arriving without them**.
 
-So the toll is **one log**. It occupies a slot in a pack of twelve, it
+So the toll is **one plank** (it was a log until the sawpit came). It occupies a slot in a pack of twelve, it
 comes out of the Greenwood, it is already the currency of building and burning,
 and you can turn up at the bridge without one. The keeper is mending the
 deck, which is what the keeper of a wooden bridge does, forever.
@@ -12198,7 +12221,7 @@ FINAL positions.
   drops a sapling. The loop closes itself: felling produces the means to
   replant, so a bald ring is a thing people chose and not a thing that merely
   happened.
-- **Ripening is a TYPE FLIP.** A plot that has stood two days becomes a node of
+- **Ripening is a TYPE FLIP.** A plot that has stood `TREE_GROW_TICKS` (21,600, six hours) becomes a node of
   its own species, so gathering, tools, level gates, experience and every
   window that already knows how to draw an oak get this for nothing. Not one
   line of the gather path knows a grove exists.
@@ -12423,7 +12446,7 @@ modulo by 65,536 did nothing whatsoever and the real test was 32 in 256. Three
 bone spears were driven into a goblin and broke after **three landed blows, then
 nine, then none at all**: one interval in eight. §6bb says it in its title: one
 byte cannot say 'rare'. Reading `roll16` instead, a spear now survives **2,062
-intervals of unbroken fighting**, about twenty-one minutes, and every genuinely
+intervals of unbroken fighting**, about thirty-four minutes, and every genuinely
 scarce thing in this world draws the wider lot for the same reason.
 
 ## 58. The mere-lamprey: a door that shuts
@@ -13122,8 +13145,8 @@ place; the ones arguing a TUNING have not, because both sides of every such
 comparison moved together and the argument is unchanged. See §4b-ii, which
 says the same of every figure given in hours.
 
-It makes the clock legible. An interval is a second, so the Brand is
-twenty-five minutes and a duel is thirty-five seconds and a watchfire is five
+It makes the clock legible. An interval is a second, so a sown row is
+twelve minutes and a duel is thirty-five seconds and a watchfire is five
 days, and a citizen can do that arithmetic in their head. At 600ms every
 duration was a number you had to convert before you could feel it, and a
 world meant to outlive the person who wrote it should keep time in units a
@@ -14386,7 +14409,7 @@ place, and only a founding may change where.
 §6bb: A WIDER LOT, BECAUSE ONE BYTE CANNOT SAY 'RARE'.
 
 `roll` reads a single byte, so the rarest a per-interval event can be is one
-in two hundred and fifty-six -- about two and a half minutes. Everything in
+in two hundred and fifty-six -- about four and a quarter minutes. Everything in
 this world that is genuinely scarce is scarce by DROP CHANCE out of 65,536
 (the old-chain is two), and a gathered thing had no way to be.
 
@@ -14490,7 +14513,7 @@ mirrored archer must be answerable at their own reach, which can be nine.
 yourself is the source of the one item you cannot use on yourself, which
 is the sort of joke this island's geography already tells.
 
-She is ALONE on the island and comes back every twelve minutes, so even
+She is ALONE on the island and comes back every twenty minutes, so even
 camped without pause she mints under two a day. And she cannot be farmed
 asleep: she copies your levels, your weapon and your quiver, so the fight
 is exactly even at any level, forever.
@@ -14907,7 +14930,7 @@ fish heals six. Nothing about eating has ever made a citizen unkillable
 against anything that could really hurt them.
 
 What is left is the cost that actually bites, and it arrived tonight: a meal
-SPENDS THE ARM. Eat every interval if you like -- you will heal six and deal
+SPENDS THE ARM. Eat as often as the gullet allows -- you will heal and deal
 nothing, and anybody serious will kill you anyway or simply walk off. The
 brake is that eating is not fighting, which needs no constant at all.
 
@@ -17449,7 +17472,7 @@ hat. One log, one torch, and the cost is that it burns out.
 done alone.
 
 Every other collective work here is many hands OVER TIME: the South Pass
-is 41 rockfalls and six strikes an hour however many citizens swing, the
+is 40 rockfalls and 3.6 strikes an hour however many citizens swing, the
 spanwork is a pool of planks, a watchfire is fed. Each of them is finishable
 by one determined person given enough weeks, and so each of them is really
 a long errand that several people may share.
@@ -17648,7 +17671,7 @@ there is to do here.
 > **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4526` by `spec-stubs.mjs`.
 
 §7dy: THE GROVE. A ring of empty plots around each of the two stands worth
-tending, and a tree takes two days to come on. Days rather than minutes
+tending, and a tree takes six hours to come on. Hours rather than minutes
 because a grove is meant to be an INVESTMENT and not a rotation -- and it
 costs nobody any of their ninety minutes, since growth runs off the interval
 count and asks for no presence at all.

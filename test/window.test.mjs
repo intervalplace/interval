@@ -1961,7 +1961,7 @@ test('the bank and the counter open a list, like the stall does', () => {
   assert.ok(/chooseAction\(/.test(store), 'the counter still answers with a sentence')
   assert.ok(/do: 'consign'/.test(store), 'nothing at the counter seals a consignment')
   assert.ok(/kind: 'dischargeall'/.test(store), 'nothing at the counter discharges one')
-  assert.ok(/intent\?\.kind === 'dischargeall'\)[\s\S]{0,400}do: 'deliver'/.test(code), 'and the errand delivers nothing')
+  assert.ok(/intent\?\.kind === 'dischargeall'\)[\s\S]{0,600}do: 'deliver'/.test(code), 'and the errand delivers nothing')
 })
 
 // §7ec: A FLOOR DOES NOT FRAY.

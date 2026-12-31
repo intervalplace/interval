@@ -62,6 +62,8 @@ for (const spell of ['rot', 'taking', 'waking']) {
       if (!(s.mobs[id].rottingUntil > s.tick) && s.players[c.who.playerId]) {
         const p = s.players[c.who.playerId]
         p.x = s.mobs[id].x; p.y = s.mobs[id].y; p.health = 10; p.action = null
+        // the dragon may fell them before the spell is out, and the dead cast nothing
+        p.inventory[0] = { item: 'sigil', qty: 20 }; p.equipment.weapon = { item: 'bone-staff', qty: 1 }
         s = c.cast(s, spell)
         if (gone) delete s.players[c.who.playerId]
       } else s = E.nextState(s, [])

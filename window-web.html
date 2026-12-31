@@ -8560,7 +8560,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b241'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b242'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -10029,7 +10029,7 @@ function onMessage (ev) {
   if (m.type === 'patch') {
     // A patch onto a world we do not hold yields a world with holes, so ask
     // for a snapshot instead of guessing.
-    if (!_held) { try { sock.send(JSON.stringify({ type: 'resync' })) } catch (e) {} return }
+    if (!_held) { try { ws.send(JSON.stringify({ type: 'resync' })) } catch (e) {} return }
     // §3.3: advance a CLONE, not _held itself. vApplyTick merges in place, so
     // applied to _held it overwrites the very tile the glide interpolates FROM,
     // and prevState -- the same reference -- would already read the new tile:
@@ -13706,7 +13706,7 @@ function _onState(s, worldId, local) {
     // would be the only thing the banner ever said.
     if (/: closing time in \d+ minutes\.$| stands down\.$/.test(a.text)) continue
     const m9 = /\bmaster(?:ed|s|y of)?\s+([a-z]+)/i.exec(a.text)
-    const named = m9 && SKILLS.includes(m9[1].toLowerCase()) ? m9[1].toLowerCase() : null
+    const named = m9 && SKILL_ORDER.includes(m9[1].toLowerCase()) ? m9[1].toLowerCase() : null
     announceQueue.push({ text: a.text, skill: named })
   }
   _lastAnnounceTick = Math.max(_lastAnnounceTick, s.tick)
@@ -13929,12 +13929,16 @@ function _onState(s, worldId, local) {
     const i = me.inventory.findIndex(sl => sl && (intent.pans ? isRawFoodW : isCookedW)(sl.item))
     const fire = intent.pans ? besidePans(me, s) : besideFire(me, s)
     if (i === -1) { feed(intent.pans ? 'Everything you caught is in salt.' : "You've cooked everything you had."); intent = null }
+    else if (!intent.pans && me.inventory[i].item === 'flour' && (me.inventory[i].qty ?? 1) > 1 && !me.inventory.some((sl) => !sl)) {
+      feed('Your pack is full. There is no room for another loaf.'); intent = null }
     else if (!fire) { intent = null }
     else send({ do: 'cook', slot: i })
   }
   else if (me && intent?.kind === 'dischargeall') {
     const i = (me.consignment?.items ?? []).findIndex((sl) => sl && PRICES[sl.item])
-    if (i === -1) { intent = null; feed('The goods are off your hands, and the road is paid for.') }
+    if (i === -1) { intent = null; feed((me.consignment?.items ?? []).some(Boolean)
+      ? 'What is left has no price at any counter. Set the container down to have it back.'
+      : 'The goods are off your hands, and the road is paid for.') }
     else if (!haulAtEndC(me.consignment)) intent = null
     else send({ do: 'deliver', slot: i })
   }
@@ -14015,6 +14019,7 @@ function _onState(s, worldId, local) {
                : Math.abs(me.x - goal.x) + Math.abs(me.y - goal.y) === 1)) {
       // arrived: engage automatically: clicking once was the whole command
       if (intent.kind === 'plant') { send({ do: 'plant', slot: intent.slot }); feed('You press a seed into the tilled earth.'); intent = null }
+      else if (intent.kind === 'harvest' && !roomFor(me, 'grain')) { feed('Your pack is full. The crop will stand until you have room.'); intent = null }
       else if (intent.kind === 'harvest') { send({ do: 'harvest', nodeId: intent.id }); feed('You gather the golden heads. The earth rests.'); intent = null }
       else if (intent.kind === 'gather' && intent.needs && !intent.needs.includes(me.equipment?.weapon?.item)) {
         // the tool is on its way up out of the pack
@@ -16213,7 +16218,8 @@ const KEEPSAKE_STANDING_W = 50
 // on a table, on a shelf or in a sealed load
 const isKeepsakeW = (item) => KEEPSAKES_W.includes(item)
 // what a citizen may seal at a counter: all of it, or what is not theirs to work with
-const packSlots = (me) => (me.inventory ?? []).map((sl, k) => sl && !isKeepsakeW(sl.item) ? k : -1).filter((k) => k >= 0)
+// the dragonbow is never sealed: the dragon has to be able to come for it
+const packSlots = (me) => (me.inventory ?? []).map((sl, k) => sl && !isKeepsakeW(sl.item) && sl.item !== 'dragonbow' ? k : -1).filter((k) => k >= 0)
 const goodsSlots = (me) => packSlots(me).filter((k) => {
   const it = me.inventory[k].item
   return !EQUIPPABLE.has(it) && !['arrows', 'fire-arrows', 'shot', 'spade'].includes(it)
@@ -18676,7 +18682,7 @@ function drawScene(now) {
         // the node's own state: an empty rack is empty, a hung one is hung,
         // and one past its window is empty again because the world took it.
         if (n.readyAt !== undefined) {
-          const done = (st && st.tick >= n.readyAt)
+          const done = s.tick >= n.readyAt
           for (let i = 0; i < 3; i++) {
             const hx = X + 11 + i * 6 + (tileHash(n.x, n.y, 30 + i) % 3)
             const hy = Y + 10 + (tileHash(n.x, n.y, 50 + i) % 2) * 9
@@ -23959,7 +23965,7 @@ function panel(s) {
   const vaultEl = document.getElementById('vault')
   const atBank = nodesNear(s, me.x - 2, me.y - 2, me.x + 2, me.y + 2).some(([, n]) => n.type === 'vault'
     && Math.abs(me.x - n.x) + Math.abs(me.y - n.y) === 1)
-  const vaulted = Object.entries(me.vaults ?? {})
+  const vaulted = Object.entries(shelfHere(s, me)).filter(([, q]) => q > 0)
   if (atBank) {
     vaultEl.style.display = 'block'
     vaultEl.innerHTML = '<b style="color:var(--gold)">Your vault</b> <span style="color:var(--dim)">(tap inventory to deposit)</span><br>'
@@ -24077,7 +24083,12 @@ function panel(s) {
         return
       }
       _releaseArmed = false
-      send({ do: 'release' }); feed('You set the container down. Your hands are your own again.'); return
+      // what does not fit stays sealed, and so do you
+      const loadR = (me.consignment?.items ?? []).filter(Boolean).length, freeR = me.inventory.filter((sl) => !sl).length
+      if (loadR && !freeR) { feed('Your pack is full, and what is in the container has to go somewhere. Make room first.'); return }
+      send({ do: 'release' })
+      feed(loadR > freeR ? 'You take out what fits. The rest is still in the container, and you are still hauling it.'
+        : 'You set the container down. Your hands are your own again.'); return
     }
     if (e.target?.dataset?.deliver !== undefined) {
       intent = { kind: 'dischargeall' }
@@ -25130,6 +25141,7 @@ document.getElementById('gatename').addEventListener('keydown', (e) => { if (e.k
 document.getElementById('vault').addEventListener('click', (e) => {
   const item = e.target.dataset.wd
   if (item) {
+    if (!roomFor(world.players[myId], item)) { feed('Your pack is full. The vault keeps it.'); return }
     send({ do: 'withdraw', item, qty: 1 })
     feed('You withdraw the ' + say1(item) + '.')
     return
@@ -25138,6 +25150,7 @@ document.getElementById('vault').addEventListener('click', (e) => {
   if (allItem) {
     // the lot, when the lot is what you meant. The pack takes what fits and
     // the rest stays banked, which is the engine's own rule.
+    if (!roomFor(world.players[myId], allItem)) { feed('Your pack is full. The vault keeps it.'); return }
     const have = shelfHere(world, world?.players?.[myId])[allItem] ?? 1
     send({ do: 'withdraw', item: allItem, qty: have })
     feed('You withdraw what will fit, ' + have + ' ' + say1(allItem) + '.')
@@ -25304,9 +25317,11 @@ function socialOpts(pid, p, me) {
       const myLevel = myTrade ? XP_TO_LVL(me.skills?.[myTrade] ?? 0) : 0
       const live = Object.values(mineAp)
         .filter((at) => (world?.tick ?? 0) - at <= APPR_LAPSE).length
+      // one at mastery, and another at each milestone past it (engine slotsFor)
+      const slotsAp = APPR_MILES.filter((m9) => myLevel >= m9).length
       const adjAp = Math.abs(me.x - p.x) + Math.abs(me.y - p.y) === 1
       const can = !!myTrade && myLevel >= MASTERY_T && p.calling === undefined
-        && live < APPR_SLOTS && adjAp
+        && live < slotsAp && adjAp
       // a master is told what stands in the way; to anybody else it is not a
       // thing they might do, and it was the longest line in a newcomer's menu
       if (myTrade && myLevel >= MASTERY_T) out.push(can
@@ -25315,7 +25330,7 @@ function socialOpts(pid, p, me) {
             feed('You take ' + nm + ' on. What they learn at your trade, they learn faster.') } }
         : { label: 'take ' + nm + ' on as an apprentice', dim: true, act: () => feed(
             p.calling !== undefined ? nm + ' is sworn already. There is nothing to teach them.'
-            : live >= APPR_SLOTS ? 'You have ' + live + ' apprentices, which is all you may hold.'
+            : live >= slotsAp ? 'You have ' + live + (live === 1 ? ' apprentice' : ' apprentices') + ', which is all you may hold at your level.'
             : 'Stand beside them. An apprenticeship is taken on face to face.') })
     }
   }
@@ -25652,6 +25667,7 @@ function spellRefused(sp, targetId, t, me) {
   if (sp.v === 'still' && on(me.stillCdUntil)) return 'It is too soon for the stilling again. Give it a moment.'
   const whole = (q) => q.hp >= maxHpOf(q)
   if ((sp.v === 'mend' || sp.v === 'taking') && whole(me)) return 'You are not hurt. There is nothing to mend.'
+  if (sp.v === 'mend' && on(me.witheredUntil)) return 'Nothing will heal you while the withering holds.'
   if (sp.on === 'self' || !t) return null
   const citizen = world?.players?.[targetId], who = citizen ? callName(t, targetId) : 'It'
   if (sp.v === 'mendp') return on(t.witheredUntil) ? 'Nothing will heal ' + who + ' while the withering holds.'
@@ -25659,6 +25675,7 @@ function spellRefused(sp, targetId, t, me) {
   if (sp.v === 'still') return on(t.stillImmuneUntil) ? who + ' was stilled a moment ago, and cannot be again so soon.'
     : citizen && !isAwake(t, tick) ? who + ' is asleep.' : null
   if (sp.on !== 'any') return null
+  if (on(t.stilledUntil)) return (citizen ? who : 'It') + ' is stilled. Nothing can strike ' + (citizen ? 'them' : 'it') + ' until it lifts.'
   if (citizen && !mayStrikeC(me, t)) return 'You may not strike a citizen here.'
   if (sp.v === 'rot' && on(t.rottingUntil)) return 'The rot is in ' + (citizen ? who : 'it') + ' already.'
   if (sp.v === 'withering' && on(t.witheredUntil)) return 'The withering is on ' + (citizen ? who : 'it') + ' already.'
@@ -25843,7 +25860,7 @@ function graveOpts(n, id) {
   if (n.name) return [{ label: 'it is named already', dim: true,
     act: () => feed('It is called ' + n.name + ', and a stone takes one name.') }]
   const near = Object.entries(world.players ?? {}).filter(([pid2, q]) =>
-    pid2 !== myId && Math.max(Math.abs(q.x - n.x), Math.abs(q.y - n.y)) <= 1)
+    pid2 !== myId && q.name && q.hp > 0 && Math.abs(q.x - n.x) + Math.abs(q.y - n.y) <= 1)
   if (!near.length) return [{ label: 'cut a name into it', dim: true,
     act: () => feed('A name is cut for somebody, and they have to be standing here. '
       + 'Bring them to the stone.') }]
@@ -26022,9 +26039,15 @@ function oathOpts(me) {
 // §5w: AN ATTESTED SWEARING, where there is somebody to attest it. Said in one
 // place so the guide and the self menu cannot offer two different oaths.
 function swearIt(c) {
+  // beside you, a master of the trade you are swearing to, and it has not lapsed
+  const meSw = world?.players?.[myId]
   const master = Object.entries(world?.players ?? {}).find(([pid2, q]) =>
     pid2 !== myId && typeof q.calling === 'string'
-    && Object.prototype.hasOwnProperty.call(q.apprentices ?? {}, myId))
+    && Object.prototype.hasOwnProperty.call(q.apprentices ?? {}, myId)
+    && world.tick - q.apprentices[myId] <= APPR_LAPSE
+    && Math.abs(q.x - meSw.x) + Math.abs(q.y - meSw.y) === 1
+    && SWORN_T?.[q.calling] && SWORN_T[q.calling].skill === SWORN_T[c]?.skill
+    && XP_TO_LVL(q.skills?.[SWORN_T[c].skill] ?? 0) >= MASTERY_T)
   chooseAction([
     { head: 'swear ' + say1(c) + '? You can only do this once' },
     ...(master ? [{ label: 'swear it, and name ' + callName(master[1], master[0])
@@ -26195,7 +26218,7 @@ const usedFor = (item) => USED_FOR[item]
 const SHIELD_W = { 'iron-shield': 'an eighth', 'steel-shield': 'a fifth', 'quick-shield': 'a quarter' }
 // the engine counts everything a recipe makes as a thing to hold, so a click on
 // a bar of iron put the sword away and took the bar in hand
-const BARS_W = new Set(['iron', 'steel', 'gold-bar', 'quick-grit', 'quick-alloy', 'quick-ingot'])
+const BARS_W = new Set(['iron', 'steel', 'gold-bar', 'quick-grit', 'quick-alloy', 'quick-ingot', 'shot'])
 const STUFF_W = /(^|\s)(water|ore|coal|charcoal|iron|steel|wool|grain|flour|bread|fish|saltpetre|gunpowder|brimstone|silver|grit|alloy|ale|broth|rubble|forage|shot|heartwood|ironbark)$/
 function lookAtItem(item) {
   if (!item) return
@@ -26859,9 +26882,13 @@ document.getElementById('worn').addEventListener('click', (e) => {
   // says what it is; a second tap on the same slot removes it, which means
   // nothing is ever unequipped by a stray click that was only asking.
   if (!worn) { _wornTapped = null; return }
-  if (_wornTapped === gear) { _wornTapped = null; send({ do: 'unwield', gear }) }
+  if (_wornTapped === gear) { _wornTapped = null; takeOff(gear) }
   else _wornTapped = gear
 })
+function takeOff (gear) {
+  if (!world?.players?.[myId]?.inventory.some((sl) => !sl)) { feed('Your pack is full. Make room before you take that off.'); return }
+  send({ do: 'unwield', gear })
+}
 // which slot was last asked about, so the second tap is the one that acts
 let _wornTapped = null, _wornNamed = ''   // what the Worn tab names under the figure
 // THE RIGHT BUTTON ON WHAT YOU WEAR. It raised the browser's own menu (Back,
@@ -26878,7 +26905,7 @@ document.getElementById('worn').addEventListener('contextmenu', (e) => {
   if (!item) return
   floatMenu([
     { head: say1(item) },
-    { label: 'Take off', act: () => { _wornTapped = null; send({ do: 'unwield', gear }) } },
+    { label: 'Take off', act: () => { _wornTapped = null; takeOff(gear) } },
     // the horn is sounded from where it hangs, and had no button anywhere
     ...(item === 'horn' ? [{ label: 'Sound the horn', act: () => { _wornTapped = null; send({ do: 'sound' })
       feed('You put the horn to your lips. It says where you are, and that you are calling.') } }] : []),
@@ -27102,7 +27129,8 @@ function worldPress(e, asLeft) {
     castHeld(best.id, best.p, me); flashClick(best.p.x, best.p.y, false); return
   }
   if (spellHeld && heldTakes('pile')) {
-    const hereS = Object.entries(world.ground ?? {}).find(([, g5]) => g5.x === x && g5.y === y)
+    const lying = Object.entries(world.ground ?? {}).filter(([, g5]) => g5.x === x && g5.y === y)
+    const hereS = (spellHeld.v === 'seal' && lying.find(([, g5]) => g5.by && !g5.sealSpent && !g5.sealedBy)) || lying[0]
     if (hereS) {
       const sp = spellHeld
       spellHeld = null; drawBook()
@@ -27110,6 +27138,11 @@ function worldPress(e, asLeft) {
       if (why) { feed('You cannot cast ' + sp.name + '. It wants ' + why + '.'); return }
       const d5 = Math.max(Math.abs(me.x - x), Math.abs(me.y - y))
       if (sp.reach && d5 > sp.reach) { feed('That is too far off for ' + sp.name + '.'); return }
+      if (sp.v === 'seal' && (!hereS[1].by || hereS[1].sealSpent || hereS[1].sealedBy)) {
+        feed(hereS[1].sealedBy ? 'That is sealed already.' : hereS[1].sealSpent ? 'That has been sealed once, and once is all.'
+          : 'Nobody dropped that, so there is nobody to seal it for.')
+        return
+      }
       send({ do: sp.v, groundId: hereS[0] })
       feed(sp.v === 'seal'
         ? 'You seal it where it lies. Only the hand that dropped it may lift it, '
@@ -27226,13 +27259,12 @@ function worldPress(e, asLeft) {
     // somebody is not a thing the Wilds should gate -- and this window could
     // not do it at all, so a sorcerer here had a wand and no use for it.
     const mendOpt = (() => {
-      const wand = me.equipment?.weapon?.item === 'wand'
-      const sig = (me.inventory ?? []).some(sl => sl?.item === 'sigil')
+      const sp = SPELLBOOK.common.find((q) => q.v === 'mendp')
       const near = Math.max(Math.abs(me.x - p.x), Math.abs(me.y - p.y)) <= 4
-      if (!wand || !sig || !near) return []
+      if (!near || bookOf(me) !== 'common' || castable(sp, me, world)) return []
       const nm2 = callName(p, pid)
       return [{ label: 'mend ' + nm2, act: () => {
-        const no = spellRefused(SPELLBOOK.common.find((sp) => sp.v === 'mendp'), pid, p, me)
+        const no = spellRefused(sp, pid, p, me)
         if (no) { feed(no); return }
         send({ do: 'mendp', target: pid })
         feed('You send a mending to ' + nm2 + '. The sigil goes with it.')
@@ -27434,7 +27466,7 @@ function worldPress(e, asLeft) {
       if (!sown) {
         const sSlot = me.inventory.findIndex(sl => sl?.item === 'seeds')
         if (sSlot === -1) { feed('Bare, tilled earth. It waits for seeds. (Goblins hoard them.)'); return }
-        if (Object.keys(me.crops ?? {}).length >= 32) { feed('You have all the rows you can tend.'); return }
+        if (Object.keys(me.crops ?? {}).length >= 48) { feed('You have all the rows you can tend.'); return }
         intent = { kind: 'plant', id, slot: sSlot }
       } else if (cropStage(el2) === 3) {
         intent = { kind: 'harvest', id }
@@ -27620,7 +27652,8 @@ function worldPress(e, asLeft) {
         // `tollPlanks` now and the fallback is the engine's own number.
         const meT = world.players[myId]
         const adjT = Math.abs(meT.x - n.x) + Math.abs(meT.y - n.y) === 1
-        if (!adjT) { feed('The bar is down across the bridge. There is a keeper beside it.'); return }
+        if ((meT.paidUntil ?? 0) > world.tick) { feed('You have paid, and the bar is up for you. Cross before it comes down.'); return }
+        if (!adjT) { intent = { kind: 'use', id }; feed('The bar is down across the bridge. There is a keeper beside it.'); return }
         const planksT = (meT.inventory || []).reduce((a9, sl) =>
           a9 + (sl && sl.item === 'planks' ? (sl.qty ?? 1) : 0), 0)
         const hasTimber = (meT.inventory || []).some(sl => sl
@@ -27671,6 +27704,7 @@ function worldPress(e, asLeft) {
         // beside it, to a citizen on forty-eight of sixty-four who had walked
         // over to find out how to mend.
         if (!adj) { intent = { kind: 'use', id }; feed('You make for the well.'); return }
+        if ((meW.witheredUntil ?? 0) > world.tick) { feed('You are withered. The water does nothing for you until it passes.'); return }
         if ((meW.hp ?? 0) >= (meW.maxHp ?? 64)) { feed('Cold, clear water. It mends whoever drinks it, and you are whole: you leave it for somebody who is not.'); return }
         send({ do: 'drink' })
         // §6dd: it restores you to full and spends your arm, and the well is
@@ -27729,22 +27763,25 @@ function worldPress(e, asLeft) {
           .map((sl, i) => (sl && worth(sl) > 0 ? { i, item: sl.item, p: worth(sl) } : null))
           .filter(Boolean).filter((o, k, all) => all.findIndex((q) => q.item === o.item) === k)
           .filter((o) => o.item !== 'bones' && o.item !== 'dragon-bones')
-          .sort((a, b) => b.p - a.p).slice(0, 6)
+          .sort((a, b) => b.p - a.p)
         // BONES FIRST, AND TO BE LAID. A citizen who had carried eight of them
         // across the island pressed the stone and was offered "give up the
         // bones (2)" six times over, and laying them to rest not once.
+        const giveRow = (o) => ({ label: 'give up the ' + say1(o.item),
+          act: () => { send({ do: 'offer', slot: o.i })
+            effects.push({ kind: 'offer', x: n.x, y: n.y, at: performance.now() })
+            tone(64, 1.3, { type: 'sine', vol: 0.05 })
+            feed('You give the ' + say1(o.item)
+              + ' up. Nobody gets it. That is the whole of what it is worth.') } })
         const boneAt = (it) => (meO.inventory ?? []).findIndex((sl) => sl?.item === it)
         const boneN = (meO.inventory ?? []).filter((sl) => sl?.item === 'bones').length
         chooseAction([
           ...(boneN ? [{ label: 'lay the bones to rest', act: () => buryFrom(boneAt('bones'), 'plain') }] : []),
           ...(boneN > 1 ? [{ label: 'lay all ' + boneN + ' to rest', act: () => { intent = { kind: 'layall', item: 'bones' } } }] : []),
           ...(boneAt('dragon-bones') !== -1 ? [{ label: 'lay the dragon to rest', act: () => buryFrom(boneAt('dragon-bones'), 'dragon') }] : []),
-          ...givable.map((o) => ({ label: 'give up the ' + say1(o.item),
-            act: () => { send({ do: 'offer', slot: o.i })
-              effects.push({ kind: 'offer', x: n.x, y: n.y, at: performance.now() })
-              tone(64, 1.3, { type: 'sine', vol: 0.05 })
-              feed('You give the ' + say1(o.item)
-                + ' up. Nobody gets it. That is the whole of what it is worth.') } })),
+          // more than six kinds go on a page of their own, and none is left out
+          ...(givable.length > 6 ? [{ label: 'give something up', act: () => chooseAction(givable.map(giveRow)) }]
+            : givable.map(giveRow)),
           { label: onBarrow ? 'close the barrow-work' : 'turn to the barrow-work',
             act: () => turnAtOssuary(n, onBarrow) },
         ])
@@ -27873,6 +27910,9 @@ function worldPress(e, asLeft) {
           if ((me.rootedUntil ?? 0) > (world.tick ?? 0)) return 'You cannot move.'
           if ((world.tick ?? 0) - (me.lastSwing ?? -99) < SAIL_AFTER_BLOW_W)
             return 'You have just swung. A fight you are in is a fight you are in.'
+          if (Object.values(world.players).some((q) => q !== me && q.hp > 0 && q.action?.type === 'attackp'
+              && q.action.targetId === myId && world.tick - (q.lastSwing ?? -99) < SAIL_AFTER_BLOW_W))
+            return 'Somebody is fighting you. The boat does not leave in the middle of it.'
           return null
         })()
         if (why) { feed(why); flashClick(n.x, n.y, false); return }
@@ -28103,6 +28143,7 @@ function worldPress(e, asLeft) {
           feed('The sails turn. Somewhere below them a stone is grinding.'); return }
         const gi2 = (meM.inventory || []).findIndex(sl => sl?.item === 'grain')
         if (gi2 === -1) { feed('The miller looks at your empty hands. Bring grain.'); return }
+        if (!roomFor(meM, 'flour') && (meM.inventory[gi2].qty ?? 1) > 1) { feed('Your pack is full. The flour would have nowhere to go.'); return }
         send({ do: 'grind', slot: gi2 })
         feed('You tip a measure of grain in, and the stone gives back flour.')
         flashClick(n.x, n.y, false); return
@@ -28136,23 +28177,22 @@ function worldPress(e, asLeft) {
         const held = Object.entries(world.players[myId]?.vaults?.[id] ?? {})
           .filter(([, q]) => q > 0)
           .sort((a, b) => worthRank(b[0]) - worthRank(a[0]) || (a[0] < b[0] ? -1 : 1))
-        const roomP = me.inventory.some((sl) => !sl)
         const packed = me.inventory.filter((sl) => sl && vaultTakes(sl.item)).length
         if (me.consignment) { feed('You have a consignment sealed for the road. Nothing goes over this counter until it is discharged.'); return }
         chooseAction([
           { head: held.length
             ? 'your vault, ' + held.length + ' kind' + (held.length === 1 ? '' : 's')
             : 'your vault, empty' },
-          ...held.slice(0, 10).map(([item, qty]) => ({
-            label: 'take ' + (STACKABLE.has(item) && qty > 1 ? 'the ' + qty + ' ' : 'a ') + say1(item),
-            dim: !roomP,
-            act: () => {
-              if (!roomP) { feed('Your pack is full. The vault keeps it.'); return }
-              send({ do: 'withdraw', item, qty })
-              feed('You draw out the ' + say1(item) + '.')
-            } })),
-          ...(held.length > 10 ? [{ label: 'and ' + (held.length - 10) + ' more kinds', dim: true,
-            act: () => feed('The ledger runs on. Take something off the top first.') }] : []),
+          ...held.flatMap(([item, qty]) => {
+            const take = (n9) => () => {
+              if (!roomFor(world.players[myId], item)) { feed('Your pack is full. The vault keeps it.'); return }
+              send({ do: 'withdraw', item, qty: n9 })
+              feed(n9 > 1 ? 'You draw out what will fit, of ' + n9 + ' ' + say1(item) + '.' : 'You draw out the ' + say1(item) + '.')
+            }
+            const dim = !roomFor(me, item)
+            return [{ label: 'take one ' + say1(item), dim, act: take(1) },
+              ...(qty > 1 ? [{ label: 'take all ' + qty + ' ' + say1(item), dim, act: take(qty) }] : [])]
+          }),
           ...(packed ? [{ label: 'put the whole pack in (' + packed + ')',
             act: () => { send({ do: 'deposit_all' }); feed('You hand the lot across the counter.') } }]
             : [{ label: 'nothing to put in', dim: true,
@@ -28356,7 +28396,10 @@ function worldPress(e, asLeft) {
         const load = Object.entries(n.shelf ?? {})
           .sort((A, B) => worthRank(B[0]) - worthRank(A[0]) || (A[0] < B[0] ? -1 : 1))
         const opts = []
-        if (load.length && me.inventory.some(sl => sl === null))
+        if (load.length && !me.consignment && !inWildsC(me.x, me.y))
+          opts.push({ label: 'take from the cart', dim: true, act: () => feed('Out here a spilled load goes only to '
+            + 'somebody hauling a consignment of their own. In the Wilds it is anybody\u2019s.') })
+        else if (load.length && me.inventory.some(sl => sl === null))
           opts.push({ label: 'take the ' + say1(load[0][0])
               + (load.length > 1 ? ' (' + (load.length - 1) + ' more kinds beneath)' : ''),
             act: () => { send({ do: 'unload', nodeId: id })
@@ -28616,8 +28659,11 @@ function worldPress(e, asLeft) {
         const spoiled = age > BUCK_SPOILS
         const whose = n.setBy === myId ? 'yours' : 'somebody else\u2019s'
         if (!adj(n)) _pressFar = id
+        const catch9 = spoiled ? 0 : XP_TO_LVL(me.skills?.shorecraft ?? 0) >= 75 ? 3 : 2
         chooseAction([
-          ripe
+          ripe && !roomIn(me, 'eel', catch9)
+            ? { label: 'lift the buck', dim: true, act: () => feed('Your pack has not the room for what is in it.') }
+          : ripe
             ? { label: spoiled ? 'lift the buck (it has stood too long)' : 'lift the buck',
                 act: () => { send({ do: 'lift', nodeId: id })
                   feed(spoiled ? 'You lift it. An eel dead in a trap for a day is not supper.'

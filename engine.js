@@ -1177,7 +1177,7 @@ const WIELD_REQS = {
   // would have quietly gated a verb that was never gated.
   //
   // Nothing else about this staff is a level. It falls off the great-spider
-  // and the spider is the gate -- three citizens and six hours of the world.
+  // and the spider is the gate -- three citizens and ten hours of the world.
   'goo-staff': { sorcery: 70 },
   'quick-helm': { prowess: 45 }, 'quick-plate': { prowess: 50 }, 'king-shroud': { prowess: 40 },
   // 6bb: it defends exactly as quickmetal does. NOT better -- better would make
@@ -1845,7 +1845,7 @@ const MARKET_DECAY = 259200;              // three days untouched, then it falls
 // where it always belonged, and the only bid the constitution still makes is
 // alchemy's flat four (§6dc) -- a mercy for what you would otherwise drop, not
 // a market.
-const SHELF_CAP = 8000;        // §6al: per good, on a citizen's stall or a spilled cart
+const SHELF_CAP = 8000;        // §6al: per good, on a citizen's stall
 const VAULT_CAP = SHELF_CAP;   // §6g: per kind per vault. A vault holds what a shelf holds.
 // v0.83: was 1000, when there were thirteen stores. The two numbers were
 // always independent and got confused for one: state cost is the number of
@@ -2133,10 +2133,9 @@ const DEATH_TICKS = 5; // the world holds its breath; windows may grieve
 
 // §6c-ii: what a death writes on the citizen, at every site that kills one.
 //
-// Three places in this file fell a citizen -- a beast's blow, a gambit, an
-// ordinary swing -- and each grew its own pack-spilling by copy. The wound
-// and the tally do NOT get that treatment: one function, called from all
-// three, because a rule that must hold at every death is a rule that must be
+// Two places in this file fell a citizen: a beast's blow, and `fallen` for
+// everything one citizen can do to another. The wound and the tally are one
+// function, called from both, because a rule that must hold at every death is a rule that must be
 // written once. A fourth way to die added later inherits it by calling this,
 // and a fourth way that forgets to call it is a bug with one obvious name.
 //
@@ -6130,6 +6129,22 @@ const GATHER_TOOLS = {
   earthcraft: new Set(PICKS),
   shorecraft: new Set(RODS),
 };
+// §6ao (v6): A TOOL IN HAND, asked when the work starts and at every swing after,
+// or a citizen could start on a seam and put the pickaxe away.
+//
+// 6bd: IN THE HAND, NOT IN THE PACK. The gate asked only that the axe be CARRIED
+// while the bonus asked that it be WIELDED, so a tool-gated citizen could satisfy
+// the law with an axe in the bottom of their bag. Wielded settles it, and it
+// costs what a pickaxe already costs a sorcerer: no sword.
+//
+// §13h: AN EEL BUCK IS NOT A ROD. Working an eel spot is emptying somebody's
+// trap, which takes hands. It is the only barehanded rung in the gathering
+// economy, and it lands at Fenmarch, on the poorest ground on the island.
+function toolInHand(genesis, p, n) {
+  if (!genesis.toolGated || n.type === 'eel-spot') return true;
+  const need = GATHER_TOOLS[NODE_YIELD[n.type]?.skill];
+  return !need || need.has(p.equipment?.weapon?.item);
+}
 const TOOL_BONUS = { 'iron-hatchet': 24, 'iron-pickaxe': 24,
                      // §6am (v6): the mid tool sits between the two it stands
                      // between -- better than iron, short of quick -- so a
@@ -10303,8 +10318,9 @@ function validateState(state) {
       if (n.type !== 'market' && n.type !== 'cart' && n.type !== 'hoard') return 'only a stall, a cart or a hoard keeps a shelf';
       if (typeof n.shelf !== 'object' || n.shelf === null || Array.isArray(n.shelf)) return 'shelf malformed';
       for (const [it, q] of Object.entries(n.shelf)) {
-        if (!ITEMS.has(it)) return `shelf holds a thing that is not an item: ${it}`;
-        if (!isInt(q, 1, SHELF_CAP)) return `shelf count out of bounds for ${it}`;
+        // a cart is whatever a hauler was carrying, a hood or ten thousand arrows
+        if (!(n.type === 'cart' ? isItemName(it) : ITEMS.has(it))) return `shelf holds a thing that is not an item: ${it}`;
+        if (!isInt(q, 1, n.type === 'cart' ? MAX_QTY : SHELF_CAP)) return `shelf count out of bounds for ${it}`;
       }
     }
     if (!isInt(n.x, 0, W - 1) || !isInt(n.y, 0, H - 1)) return 'node out of bounds';
@@ -10570,7 +10586,7 @@ function validateState(state) {
       // §6l: a store keeps no purse. A citizen's stall keeps its takings and a
       // dedication stone remembers what the last name cost; nothing else.
       if (n.type !== 'market' && n.type !== 'dedication') return 'only a stall or a stone carries coin';
-      if (!isInt(n.coin, 0, PURSE_MAX)) return 'malformed purse';   // 6bn: float, not a capped tank
+      if (!isInt(n.coin, 0, MAX_QTY)) return 'malformed purse';   // 6bn: float, not a capped tank
     }
     if (n.tag !== undefined) {
       // A BANNER BEARS A TOWN, AND NOTHING ELSE DOES.
@@ -11184,7 +11200,11 @@ function validInput(state, input, ctx) {
   // until the wait it names has ripened. The attendance was written by the
   // world at a tick nobody can backdate, which is the only thing in this
   // protocol that can prove a soul waited.
-  if (input.type === 'spawn') return !p && _attRipe(state, input.playerId);
+  // §5g: an archived citizen keeps their name, so a key the roll still holds has a
+  // life put away and comes back by `restore`. Born again, it would be a citizen
+  // the roll calls by a name they do not have.
+  if (input.type === 'spawn') return !p && _attRipe(state, input.playerId)
+    && !Object.values(state.names ?? {}).includes(input.playerId);
   // §5g: a `restore` is the other input an unknown id may send -- unknown
   // because they were archived, which is the whole point. It carries the
   // record the world put away, and it is checked against the digest the
@@ -11212,6 +11232,8 @@ function validInput(state, input, ctx) {
     if (!subj) return false;                              // not here to archive
     if (state.tick - (subj.lastInput ?? 0) <= ARCHIVE_AFTER) return false;  // not absent enough
     if (!everWasSomebody(subj, state.genesis)) return false;             // the sweep forgets these instead
+    // and not while something of theirs stands: a node keeps its owner's key
+    if (Object.values(state.nodes).some((n) => n.by === input.subject)) return false;
     return true;   // the path is checked against the LIVE root at application
   }
   if (!p) return false;
@@ -11312,30 +11334,7 @@ function validInput(state, input, ctx) {
       // The tool may be HELD in the pack (not necessarily wielded); fishing has
       // always been possible barehanded elsewhere, but a tool-gated founding
       // asks for the rod too. A world that omits `toolGated` gathers as v1-v5 do.
-      if (state.genesis.toolGated) {
-        const y = NODE_YIELD[n.type];
-        // 6bd: IN THE HAND, NOT IN THE PACK. The gate asked only that the axe
-        // be CARRIED while the bonus asked that it be WIELDED, so a tool-gated
-        // citizen could satisfy the law with an axe in the bottom of their bag
-        // and cut at the bare-handed rate forever. Two rules about one tool
-        // disagreeing about what holding it means.
-        //
-        // Wielded settles it, and it costs what a pickaxe already costs an
-        // sorcerer: a citizen working a seam is carrying no sword.
-        const need = GATHER_TOOLS[y.skill];
-        // §13h: AN EEL BUCK IS NOT A ROD. You do not angle for eels; you set a
-        // trap woven out of willow, leave it in the run, and come back and lift
-        // it. The racks standing at the Eel Sheds and out along the fen ARE the
-        // bucks -- they were already built as furniture -- so working an eel
-        // spot is emptying somebody's trap, which takes hands.
-        //
-        // This is also the only barehanded rung in the whole gathering economy,
-        // and it lands in exactly the right place: at Fenmarch, on the poorest
-        // ground on the island, reachable by a citizen who has not yet bought a
-        // tool. A newcomer with nothing can eat.
-        if (n.type === 'eel-spot') { /* the buck is already set */ }
-        else if (need && !need.has(p.equipment?.weapon?.item)) return false;
-      }
+      if (!toolInHand(state.genesis, p, n)) return false;
       return true;
     }
     case 'cook': {
@@ -11354,6 +11353,9 @@ function validInput(state, input, ctx) {
       // rule and its resolver were taught different things, and the note four
       // lines above is about the same fault in the same function.
       if (SALTS_TO[slot.item] && hasAdjacentNode(state, ctx, p, 'salt-pan')) return true;
+      // flour stacks and a loaf does not, so a full pack has room for one loaf
+      // only when it is the last of the flour
+      if (slot.item === 'flour' && (slot.qty ?? 1) > 1 && firstFreeSlot(p.inventory) === -1) return false;
       // beside the flame, or standing in it: walkable fires made the second
       // possible, and a citizen in a fire they cannot cook on is a trap
       return atFire(state, ctx, p);
@@ -11388,6 +11390,7 @@ function validInput(state, input, ctx) {
         if (!hasAdjacentNode(state, ctx, p, 'landmark', (n) => n.kind === 'wellspring')) {
           const wl = findAdjacentNode(state, ctx, p, 'well');
           if (!wl || (wl.depletedUntil ?? 0) > state.tick) return false;
+          if ((p.witheredUntil ?? 0) > state.tick) return false;   // nothing mends them, not a well either
         }
       }
       // THE WELL. Every settlement has one and none of them did anything: it
@@ -11549,6 +11552,7 @@ function validInput(state, input, ctx) {
       const wq = state.players[input.targetId], wm = state.mobs[input.targetId];
       const wt = wq ?? wm;
       if (!wt || wt.health <= 0) return false;
+      if ((wt.stilledUntil ?? 0) > state.tick) return false; // the truce shields
       if (wq && !mayStrike(state, p, wq)) return false;
       if ((wt.witheredUntil ?? 0) > state.tick) return false;
       return Math.max(Math.abs(p.x - wt.x), Math.abs(p.y - wt.y)) <= WITHER_REACH;
@@ -11561,6 +11565,7 @@ function validInput(state, input, ctx) {
       const kq = state.players[input.targetId], km = state.mobs[input.targetId];
       const kt = kq ?? km;
       if (!kt || kt.health <= 0) return false;
+      if ((kt.stilledUntil ?? 0) > state.tick) return false; // the truce shields
       if (kq && !mayStrike(state, p, kq)) return false;
       // ...and nothing to take, if you are already whole
       if (p.health >= maxHealth(p)) return false;
@@ -11575,6 +11580,7 @@ function validInput(state, input, ctx) {
       const rq = state.players[input.targetId], rm = state.mobs[input.targetId];
       const rt = rq ?? rm;
       if (!rt || rt.health <= 0) return false;
+      if ((rt.stilledUntil ?? 0) > state.tick) return false; // the truce shields
       if (rq && !mayStrike(state, p, rq)) return false;
       if ((rt.rottingUntil ?? 0) > state.tick) return false;   // it is already in them
       return Math.max(Math.abs(p.x - rt.x), Math.abs(p.y - rt.y)) <= ROT_REACH;
@@ -11590,6 +11596,7 @@ function validInput(state, input, ctx) {
       const m = state.mobs[input.targetId];
       const tgt = q ?? m;
       if (!tgt || tgt.health <= 0) return false;
+      if ((tgt.stilledUntil ?? 0) > state.tick) return false; // the truce shields
       if (q && !mayStrike(state, p, q)) return false;
       return Math.max(Math.abs(p.x - tgt.x), Math.abs(p.y - tgt.y)) <= WAKING_REACH;
     }
@@ -11705,6 +11712,8 @@ function validInput(state, input, ctx) {
       // to mill.
       const sl2 = p.inventory[input.slot];
       if (!Number.isInteger(input.slot) || sl2?.item !== 'grain') return false;
+      // the flour needs somewhere to go, and the last of the grain leaves it one
+      if (!canAddItem(p.inventory, 'flour') && (sl2.qty ?? 1) > 1) return false;
       return hasAdjacentNode(state, ctx, p, 'landmark', (n) => n.kind === 'mill');
     }
     case 'set_look': {
@@ -11929,7 +11938,7 @@ function validInput(state, input, ctx) {
       // §7dz: ANYBODY MAY LIFT A BUCK. §13h said working an eel spot is
       // "emptying somebody's trap" and meant it. A trap left in the fen is in
       // the fen; the citizen who set it has a claim of habit and not of law.
-      return state.tick - n.setAt >= BUCK_FILL_TICKS;
+      return state.tick - n.setAt >= BUCK_FILL_TICKS && roomForCatch(p, buckCatch(p, n, state.tick));
     }
     case 'plant': {
       const sl = p.inventory[input.slot];
@@ -11944,7 +11953,7 @@ function validInput(state, input, ctx) {
       const sown = p.crops?.[input.nodeId] ?? 0;
       return !!n && n.type === 'plot' && sown > 0
         && (state.tick - sown) >= GROW_TICKS_RIPE && adjacent(p, n)
-        && firstFreeSlot(p.inventory) !== -1;
+        && canAddItem(p.inventory, 'grain');
     }
     // §6l: `case 'sell'` is repealed. A keeper buys nothing.
     case 'invoke': {
@@ -11969,7 +11978,7 @@ function validInput(state, input, ctx) {
       // That is the whole of the wand, and it is one rule wearing two coats: a
       // stilling sent at an enemy, and a mending sent to somebody else. It is
       // also what stops the wand being an item nobody can use until magic 85 --
-      // still is a late spell, mend is not, so the wand has a job from fifty.
+      // still is a late spell and mending somebody else comes sooner.
       //
       // And it gives this world something it has never had: a citizen whose
       // whole part in a fight is keeping somebody else standing. Which is the
@@ -12241,7 +12250,8 @@ function validInput(state, input, ctx) {
       // somewhere safe. On the road the choice has already been made.
       if (p.health <= 0 || p.consignment) return false;
       if (!haulTownIdAt(state, ctx, p)) return false;
-      return input.slots.every((i) => !!p.inventory[i] && !isKeepsake(p.inventory[i].item));   // §64
+      return input.slots.every((i) => !!p.inventory[i] && !isKeepsake(p.inventory[i].item)
+        && p.inventory[i].item !== 'dragonbow');   // §64, and §6w: the bow is never put where the dragon cannot take it back
     }
     case 'release': {
       if (p.health <= 0 || !p.consignment) return false;
@@ -13245,7 +13255,7 @@ function spillConsignment(s, ctx, q, qid) {
   const hc = s.genesis.haul ?? {};
   addIndexedNode(s, ctx, 'cart-' + s.tick + '-' + qid, {
     type: 'cart', x: q.x, y: q.y, by: qid, shelf,
-    // A CART STANDS LONGER THAN A PILE ROTS. Six hundred intervals, an hour --
+    // A CART STANDS LONGER THAN A PILE ROTS. Six hundred intervals, ten minutes --
     // long enough that somebody a country away can be told and come, which is
     // the entire point of making a spill a place instead of a scramble.
     expiresAt: s.tick + (hc.cartTicks ?? 600) });
@@ -13587,6 +13597,110 @@ function haulAtEnd(c) { return !!c && c.leg >= c.route.length; }
 // longhand in each, and adding the consignment to validate() alone let a blow
 // be accepted and then silently dropped by the resolver -- valid to the gate,
 // invisible to the world. A rule spelled out four times is four rules.
+// A CITIZEN FELLED BY ANOTHER, in one place.
+//
+// A gambit and an ordinary swing each carried their own copy of this, and the
+// rot, the taking and the waking carried none: a citizen killed by one of
+// those had no hour of waking written on them, so they lay dead for ever with
+// everything they owned still in the pack.
+function fallen(s, ctx, q, qid9) {
+  q.health = 0; // a killing blow that overshoots still leaves a body at nought (v0.53)
+  // slain in the Wilds (spec 2g): the pack spills where they fall,
+  // and the body lies beside it awhile (v0.41)
+  // what a mourner carries through, decided BEFORE the pack spills
+  const keptQ = prayerKeeps(q, s.tick, s.genesis, s);
+  const held = keptQ.map((k) => ({ ...k, taken: false }));
+  // §6bx: THE PACK AND THE PLATE SPILL IN THE WILDS. NOWHERE ELSE.
+  //
+  // This block ran with no location test at all -- its own comment
+  // said "slain in the Wilds (spec 2g)" and nothing checked. §11d
+  // makes two haulers attack-capable ANYWHERE, so a hauler killed on
+  // a safe road dropped their whole pack and their armour where a
+  // bystander who bears no consignment could lift it at no risk
+  // whatever. §6bx's argument against a beast spilling gear is
+  // exactly that: "loot on the ground where nobody may fight for it
+  // is a race decided by whose window clicks faster". A robbery in
+  // safe country produced precisely that race, and the killer was
+  // not even the one who won it.
+  //
+  // Outside the Wilds the pack and the worn gear burn, exactly as
+  // they burn when a beast kills you there. What spills is the CART,
+  // and only the cart -- which is what the road put at stake and all
+  // it put at stake. §11d says the consignment is what makes a
+  // hauler worth robbing; now it is the only thing that makes them
+  // worth robbing.
+  const _spills9 = inWilds(s.genesis, q.x, q.y);
+  const bow9 = _carriesBow(q);
+  // A pile dropped this same interval may already have the name, so a fall
+  // takes the next one rather than write over it.
+  const lay9 = (key, sl) => {
+    let k = 'g' + s.tick + '-' + qid9 + '-' + key;
+    while (s.ground[k]) k += '-f';
+    s.ground[k] = { item: sl.item, qty: sl.qty ?? 1, x: q.x, y: q.y, by: qid9, expiresAt: s.tick + 100 };
+  };
+  let sl9 = -1;
+  for (const sl of q.inventory) { sl9++; if (!sl) continue; {
+    const m9 = held.find((k) => !k.taken && k.item === sl.item && k.qty === (sl.qty ?? 1));
+    if (m9) { m9.taken = true; continue; }
+    // §2b-v: CONTENT-ADDRESSED, like every other ground key here.
+    //
+    // This was `g{tick}-{ground.length}` -- the only positional key
+    // in the engine, where `drop` uses g{tick}-{pid}-{slot} and mob
+    // drops use g{tick}-{mobId}-{i}-{item}. If the ground SHRANK
+    // between two spills in one interval, the second reused the
+    // first's key and destroyed it. Reproducible: a gambit kills
+    // one citizen, somebody picks up an unrelated pile, an attackp
+    // kills a second in the action phase, and the first citizen's
+    // pack is simply gone.
+    //
+    // Griefable, not merely wrong: inputs apply in sorted playerId
+    // order, so a patient griefer can grind a key that sorts after a
+    // killer's and delete other people's kills on purpose.
+    // a hood is laid by spillHoods below, wherever they fell, and once
+    if (_spills9 && !isHood(sl.item)) lay9(sl9, sl);
+  } }
+  // §11d: AND THE CONSIGNMENT SPILLS WITH IT, wherever they fell --
+  // not only in the Wilds. Without this, killing a hauler destroys
+  // the cargo and there is nothing to steal, only somebody to ruin.
+  // A mourner's prayer does not reach it: what is consigned was
+  // committed to the road.
+  spillConsignment(s, ctx, q, qid9);   // §6bq: it becomes a cart
+  spillHoods(s, q, qid9);   // §6ax: worn or packed, a hood never burns
+  // §6bx: AND WHAT THEY WERE WEARING SPILLS TOO.
+  //
+  // This loop used to walk the pack alone and then null `q.equipment`
+  // wholesale, so a citizen killed in full quick gear DESTROYED about
+  // two thousand gold of armour that nobody could pick up. The
+  // killer took the pack and the plate simply ceased to exist.
+  //
+  // Unintentional, and the engine says so in three places: prayer
+  // already weighs the equipment slots (§6bz), the dragonbow's own
+  // comment claims it "spills to the ground when they fall in PvP",
+  // and §6c's argument is about risk PASSING TO THE KILLER, not
+  // about destruction. A robbery has a beneficiary; that is what
+  // makes it a robbery rather than an accident.
+  //
+  // Keyed `e{slot}` so it can never collide with the pack's numeric
+  // keys, which is the same content-addressing fix §2b-v made above.
+  for (const g9 of EQUIP_SLOTS) {
+    const w9 = q.equipment?.[g9];
+    if (!w9) continue;
+    const m8 = held.find((k) => !k.taken && k.item === w9.item && k.qty === (w9.qty ?? 1));
+    if (m8) { m8.taken = true; continue; }   // a mourner carries it through
+    if (_spills9 && !isHood(w9.item)) lay9('e' + g9, w9);
+  }
+  comeHome(q, keptQ);
+  // §6w: and where the pack burns, the bow does not burn with it
+  if (bow9 && !_spills9) {
+    s.bowOut = false;
+    announce(s, 'The DRAGONBOW has gone back to the Wilds; its bearer fell.');
+  }
+  q.action = null; q.trade = null;
+  q.deadUntil = s.tick + DEATH_TICKS;
+  // §6c-ii: THE WOUND AND THE TALLY. Every death, from any hand.
+  markDeath(q);
+  tallySpanDeath(s, ctx, q.x, q.y);   // §14d
+}
 function mayStrike(s2, p2, q2) {
   if (!p2 || !q2) return false;
   if (!!p2.consignment && !!q2.consignment) return true;
@@ -13740,9 +13854,18 @@ function adjacentNodeIdsInOrder(state, ctx, p, type) {
 // hundred-interval ground clock a spilled shelf uses. A bulk refund that
 // silently destroyed the timber because the pack was half full was the worst
 // of the three available outcomes.
+// what a buck holds for whoever lifts it: nothing at all once it has stood too long
+function buckCatch(p, n, tick) {
+  if (tick - n.setAt > BUCK_SPOILS_AFTER) return 0;
+  return effLevel(p.skills.shorecraft) >= 75 ? 3 : 2;
+}
+const roomForCatch = (p, qty) => qty === 0 || canAddItems(p.inventory, 'eel', qty);
 function spillUnits(s2, x, y, item, qty) {
+  let n = 0;
   for (let k = 0; k < qty; k++) {
-    s2.ground['r' + s2.tick + '-' + item + '-' + k] =
+    // two refunds can spill in one interval: the second takes the next names
+    while (s2.ground['r' + s2.tick + '-' + item + '-' + n]) n++;
+    s2.ground['r' + s2.tick + '-' + item + '-' + n] =
       { item, qty: 1, x, y, expiresAt: s2.tick + 100 };
   }
 }
@@ -14238,7 +14361,7 @@ function nextState(state, inputs, _legacyBeacon) {
   // not enter into it -- plate does not stop decay. The caster is credited so a
   // spell that pays late still teaches, and the mark is cleared on death so it
   // cannot follow anybody back.
-  const _rotted = [];   // the beasts it killed, settled once the beacon has turned
+  const _rotted = [];   // whatever it killed, settled once the beacon has turned
   for (const bag of [s.players, s.mobs]) {
     for (let [_oid, _o] of Object.entries(bag)) {
       if (!_o || _o.health <= 0 || (_o.rottingUntil ?? 0) <= s.tick) continue;
@@ -14248,12 +14371,12 @@ function nextState(state, inputs, _legacyBeacon) {
       // citizen, and plain arithmetic when it is eating a beast. It almost
       // never fires: a bite of three only reaches nothing from a citizen who
       // is already far below half, and such a citizen is not held.
-      if (bag === s.players) woundCitizen(s, _o, ROT_BITE);
+      if (bag === s.players) { if (!woundCitizen(s, _o, ROT_BITE) && _o.health <= 0) platedFromDeath(_o); }
       else _o.health -= ROT_BITE;
       const _caster = ownPlayer(s, _o.rotBy);
       if (_caster) gainXp(_caster, 'sorcery', ROT_BITE);
       if (_o.health <= 0) {
-        if (bag === s.mobs) _rotted.push([_oid, _o.rotBy]);
+        _rotted.push([_oid, _o.rotBy]);
         delete _o.rottingUntil; delete _o.rotBy;
       }
     }
@@ -14577,6 +14700,7 @@ function nextState(state, inputs, _legacyBeacon) {
   // §7cg: a caster who has left the world since is owed nothing, and the body
   // still falls and still leaves what it carried
   for (const [_mid, _by] of _rotted) {
+    if (s.players[_mid]) { fallen(s, _ctx, ownPlayer(s, _mid), _mid); continue; }
     const _m = s.mobs[_mid];
     if (_m) fellBeast(s, beacon, _by, ownPlayer(s, _by) ?? {}, _m, _mid, MOB_STATS[_m.type]);
   }
@@ -14860,7 +14984,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // only some people were on.
       //
       // Now the bow lives exactly as long as the dragon is dead. It falls when
-      // the dragon falls and goes home when the dragon rises, six hours later,
+      // the dragon falls and goes home when the dragon rises, twelve hours later,
       // wherever it is and whoever holds it.
       //
       // This answers the objection the old rule was written against -- "if it
@@ -15612,6 +15736,8 @@ function nextState(state, inputs, _legacyBeacon) {
   for (const pid of order) {
     const inp = seen.get(pid);
     if (inp === 'DUP' || !validInput(state, inp, _ctxPre)) continue;
+    // felled already this interval, by a deed that came first: the dead do nothing
+    if (s.players[pid]?.health <= 0 && state.players[pid]?.health > 0) continue;
     // AND THE WORLD SEES IT. Set before the deed is carried out, in ONE place,
     // so no branch can quietly forget: validInput has already accepted it, so
     // the citizen is doing this thing on this interval whatever comes of it.
@@ -15686,7 +15812,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // out of the tick, into the root. The record itself is kept by every
       // node on disk; the world keeps only the proof that it was so.
       const subj = ownPlayer(s, inp.subject);
-      if (!subj) continue;
+      if (!subj || Object.values(s.nodes).some((n) => n.by === inp.subject)) continue;
       // §6w: THE BOW DOES NOT GO ON THE SHELF WITH THEM.
       //
       // This cleared `bowOut` and archived the citizen UNCHANGED, so their
@@ -15744,7 +15870,8 @@ function nextState(state, inputs, _legacyBeacon) {
     // writable copy here, once, before anything touches them. Every write in
     // the rest of this block then lands on the copy.
     const p = ownPlayer(s, pid);
-    if (p) p.lastInput = s.tick; // presence (spec 5e)
+    if (!p) continue;            // archived by somebody earlier in this same interval
+    p.lastInput = s.tick;        // presence (spec 5e)
     // 6ch: attunement is gone with the stones; standing beside one taught
     // the road nothing, because there is no road to teach.
     if (p && p.consignment) { // §11c: a leg is reached by STANDING beside its store
@@ -15825,6 +15952,9 @@ function nextState(state, inputs, _legacyBeacon) {
       // §5w: the offer is parked on the MASTER, as a trade offer is parked on
       // the offerer, and the tick it was made is the whole record: a live
       // apprenticeship is one that has not lapsed.
+      // a lapsed place is an empty one, so it is cleared when it is wanted
+      for (const k of Object.keys(p.apprentices ?? {}))
+        if (s.tick - p.apprentices[k] > APPRENTICE_LAPSE) delete p.apprentices[k];
       (p.apprentices ??= {})[inp.to] = s.tick;
     } else if (inp.type === 'part') {
       const other = ownPlayer(s, inp.who);
@@ -16232,17 +16362,6 @@ function nextState(state, inputs, _legacyBeacon) {
         gainXp(p, 'sorcery', XP_SPEND_SIGIL);
         if (claimFirst(s, 'mendp', pid)) announce(s, callName(p, pid) + ' is the FIRST to mend somebody who was not themselves.');
       }
-    } else if (inp.type === 'recall') {
-      // spec 2k: step out of the world beside one waystone and in beside another
-      const ws = s.nodes[inp.to];
-      if (ws && !inWilds(s.genesis, p.x, p.y) && (p.attuned ?? []).includes(inp.to)) {
-        const spot = [[1, 0], [-1, 0], [0, 1], [0, -1]]
-          .map(([dx, dy]) => ({ x: ws.x + dx, y: ws.y + dy }))
-          .find(t => t.x >= 1 && t.x < s.genesis.worldW - 1 && t.y >= 1 && t.y < s.genesis.worldH - 1
-            && !nodeExistsAt(s, _ctx, t.x, t.y));
-        if (spot) { p.x = spot.x; p.y = spot.y; }
-        p.action = null; p.trade = null;
-      }
     } else if (inp.type === 'gather') {
       p.action = { type: 'gather', nodeId: inp.nodeId };
     } else if (inp.type === 'stop') {
@@ -16259,6 +16378,12 @@ function nextState(state, inputs, _legacyBeacon) {
       // gamble either: ordering is fixed and public per pair, so an attacker
       // knows before they start which victims are exploitable, and can mint
       // keys until they sort low.
+      //
+      // And the pack is asked again: the other side may have settled earlier in
+      // this same interval, and taken what these slots held.
+      if (!s.players[inp.with]
+          || inp.slots.some((sl) => !p.inventory[sl] || isKeepsake(p.inventory[sl].item))
+          || (p.gold ?? 0) < inp.gold) continue;
       p.trade = { with: inp.with, slots: inp.slots.slice(),
                   items: inp.slots.map((sl) => {
                     const it = p.inventory[sl];
@@ -16712,93 +16837,7 @@ function nextState(state, inputs, _legacyBeacon) {
           if (drawn9) gainXp(p, 'marksmanship', dmg9);   // 6br
           else teachMelee(p, dmg9, s.tick, cadenceOf(p, w9.every ?? 2));   // §6as-iii, §6di
           if (q.health <= 0) {
-            q.health = 0;
-            // what a mourner carries through, decided BEFORE the pack spills
-            const keptQ = prayerKeeps(q, s.tick, s.genesis, s);
-            // §2g: the pack spills where they fall, exactly as any PvP death --
-            // except whatever a mourner carries through, which is taken out of
-            // the spill exactly once each
-            const held = keptQ.map((k) => ({ ...k, taken: false }));
-            // §6bx: THE PACK AND THE PLATE SPILL IN THE WILDS. NOWHERE ELSE.
-            //
-            // This block ran with no location test at all -- its own comment
-            // said "slain in the Wilds (spec 2g)" and nothing checked. §11d
-            // makes two haulers attack-capable ANYWHERE, so a hauler killed on
-            // a safe road dropped their whole pack and their armour where a
-            // bystander who bears no consignment could lift it at no risk
-            // whatever. §6bx's argument against a beast spilling gear is
-            // exactly that: "loot on the ground where nobody may fight for it
-            // is a race decided by whose window clicks faster". A robbery in
-            // safe country produced precisely that race, and the killer was
-            // not even the one who won it.
-            //
-            // Outside the Wilds the pack and the worn gear burn, exactly as
-            // they burn when a beast kills you there. What spills is the CART,
-            // and only the cart -- which is what the road put at stake and all
-            // it put at stake. §11d says the consignment is what makes a
-            // hauler worth robbing; now it is the only thing that makes them
-            // worth robbing.
-            const _spills9 = inWilds(s.genesis, q.x, q.y);
-            const qid9 = inp?.targetId ?? q.id ?? 'v';
-            let sl9 = -1;
-            for (const sl of q.inventory) { sl9++; if (!sl) continue; {
-              const m9 = held.find((k) => !k.taken && k.item === sl.item && k.qty === (sl.qty ?? 1));
-              if (m9) { m9.taken = true; continue; }
-              // §2b-v: CONTENT-ADDRESSED, like every other ground key here.
-              //
-              // This was `g{tick}-{ground.length}` -- the only positional key
-              // in the engine, where `drop` uses g{tick}-{pid}-{slot} and mob
-              // drops use g{tick}-{mobId}-{i}-{item}. If the ground SHRANK
-              // between two spills in one interval, the second reused the
-              // first's key and destroyed it. Reproducible: a gambit kills
-              // one citizen, somebody picks up an unrelated pile, an attackp
-              // kills a second in the action phase, and the first citizen's
-              // pack is simply gone.
-              //
-              // Griefable, not merely wrong: inputs apply in sorted playerId
-              // order, so a patient griefer can grind a key that sorts after a
-              // killer's and delete other people's kills on purpose.
-              if (_spills9)
-                s.ground['g' + s.tick + '-' + qid9 + '-' + sl9] =
-                  { item: sl.item, qty: sl.qty ?? 1, x: q.x, y: q.y, by: qid9, expiresAt: s.tick + 100 };
-            } }
-            // §11d: AND THE CONSIGNMENT SPILLS WITH IT, wherever they fell --
-            // not only in the Wilds. Without this, killing a hauler destroys
-            // the cargo and there is nothing to steal, only somebody to ruin.
-            // A mourner's prayer does not reach it: what is consigned was
-            // committed to the road.
-            spillConsignment(s, _ctx, q, qid9);   // §6bq: it becomes a cart
-            spillHoods(s, q, qid9);   // §6ax: worn or packed, a hood never burns
-            // §6bx: AND WHAT THEY WERE WEARING SPILLS TOO.
-            //
-            // This loop used to walk the pack alone and then null `q.equipment`
-            // wholesale, so a citizen killed in full quick gear DESTROYED about
-            // two thousand gold of armour that nobody could pick up. The
-            // killer took the pack and the plate simply ceased to exist.
-            //
-            // Unintentional, and the engine says so in three places: prayer
-            // already weighs the equipment slots (§6bz), the dragonbow's own
-            // comment claims it "spills to the ground when they fall in PvP",
-            // and §6c's argument is about risk PASSING TO THE KILLER, not
-            // about destruction. A robbery has a beneficiary; that is what
-            // makes it a robbery rather than an accident.
-            //
-            // Keyed `e{slot}` so it can never collide with the pack's numeric
-            // keys, which is the same content-addressing fix §2b-v made above.
-            for (const g9 of EQUIP_SLOTS) {
-              const w9 = q.equipment?.[g9];
-              if (!w9) continue;
-              const m8 = held.find((k) => !k.taken && k.item === w9.item && k.qty === (w9.qty ?? 1));
-              if (m8) { m8.taken = true; continue; }   // a mourner carries it through
-              if (_spills9)
-                s.ground['g' + s.tick + '-' + qid9 + '-e' + g9] =
-                  { item: w9.item, qty: w9.qty ?? 1, x: q.x, y: q.y, by: qid9, expiresAt: s.tick + 100 };
-            }
-            comeHome(q, keptQ);
-            q.action = null; q.trade = null; q.deadUntil = s.tick + DEATH_TICKS;
-            // §6c-ii: THE WOUND AND THE TALLY. Every death, from any hand.
-            markDeath(q);
-            tallySpanDeath(s, _ctx, q.x, q.y);   // §14d
+            fallen(s, _ctx, q, inp.targetId);
             break;
           }
         }
@@ -16880,9 +16919,9 @@ function nextState(state, inputs, _legacyBeacon) {
         // §7dz: A TRAP LEFT TOO LONG IS EMPTY, and nothing is taken for it.
         // An eel dead in a willow cage for a day is not supper. A citizen who
         // meant to come back and did not has lost the walk and no more.
-        const spoiled = s.tick - n.setAt > BUCK_SPOILS_AFTER;
-        const qty = spoiled ? 0 : (effLevel(p.skills.shorecraft) >= 75 ? 3 : 2);
-        if (qty > 0 && canAddItem(p.inventory, 'eel')) {
+        const qty = buckCatch(p, n, s.tick);
+        if (!roomForCatch(p, qty)) continue;   // it stays in the run until they have hands for it
+        if (qty > 0) {
           addItem(p.inventory, 'eel', qty);
           // §7dz: THE EELS BELONG TO WHOEVER PULLS THEM OUT. THE SKILL BELONGS
           // TO WHOEVER WOVE THE TRAP AND CHOSE THE RUN.
@@ -16901,7 +16940,7 @@ function nextState(state, inputs, _legacyBeacon) {
           if (n.setBy === pid) awardXp(p, 'shorecraft', 21 * qty, 'fisher');
         }
         // the willow comes back either way: a lifted buck is a buck you carry
-        if (canAddItem(p.inventory, 'logs')) addItem(p.inventory, 'logs', 1);
+        refundOrSpill(s, p, 'logs', 1);
         delete s.nodes[inp.nodeId];
       }
     } else if (inp.type === 'plant') {
@@ -16921,7 +16960,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // in two places without them drifting apart.
         const marled = countItem(p.inventory, 'rubble') >= MARL_PER_PLOT;
         if (marled) consumeItem(p.inventory, 'rubble', MARL_PER_PLOT);
-        p.crops[plotId] = s.tick - (marled ? (GROW_TICKS_RIPE - GROW_TICKS_MARLED) : 0);
+        p.crops[plotId] = Math.max(1, s.tick - (marled ? (GROW_TICKS_RIPE - GROW_TICKS_MARLED) : 0));
         awardXp(p, 'hearthcraft', marled ? 30 : 20, 'farmer');   // 6bl: the sowing is an act like any other
       }
     } else if (inp.type === 'harvest') {
@@ -17265,13 +17304,13 @@ function nextState(state, inputs, _legacyBeacon) {
     } else if (inp.type === 'dismantle') {
       const bp = s.nodes[inp.nodeId];
       if (bp && bp.type === 'brewpot' && bp.by === pid && atOrBeside(p, bp)) {
-        const bc = s.genesis.brew; // half the build returned, if there is room; any brew within is lost
+        const bc = s.genesis.brew; // half the build returned; any brew within is lost
         // §7cp: half the BOARDS back, not logs. Dismantling a pot built of
         // planks was refunding logs -- you would have got back a different
         // material from the one you spent, and a citizen could have turned
         // boards into logs by building and unbuilding.
         refundOrSpill(s, p, 'planks', Math.floor((bc?.buildPlanks ?? 0) / 2));
-        for (let _r = 0; _r < Math.floor((bc?.buildOre ?? 0) / 2); _r++) if (canAddItem(p.inventory, 'iron-ore')) addItem(p.inventory, 'iron-ore', 1);
+        refundOrSpill(s, p, 'iron-ore', Math.floor((bc?.buildOre ?? 0) / 2));
         deleteIndexedNode(s, _ctx, inp.nodeId);
       }
     } else if (inp.type === 'kindle') {
@@ -17783,13 +17822,15 @@ function nextState(state, inputs, _legacyBeacon) {
       // the common bite: it is a poor fish however you keep it.
       if (slot && SALTS_TO[slot.item] && hasAdjacentNode(s, _ctx, p, 'salt-pan')) {
         const made = SALTS_TO[slot.item];
-        const take = Math.min(slot.qty ?? 1, 1);
-        if (canAddItem(p.inventory, made)) {
-          removeItem(p.inventory, inp.slot, take);
+        const deep9 = slot.item === 'deep-fish';
+        // the fish comes out of the pack first, and leaves its own room behind it
+        if ((slot.qty ?? 1) === 1 || canAddItem(p.inventory, made)) {
+          removeItem(p.inventory, inp.slot, 1);
           addItem(p.inventory, made, 1);
-          awardXp(p, 'shorecraft', slot.item === 'deep-fish' ? XP_SALT_DEEP : XP_SALT, 'cook');
+          awardXp(p, 'shorecraft', deep9 ? XP_SALT_DEEP : XP_SALT, 'cook');
         }
-      } else if (slot && slot.item === 'flour' && nearFire) {
+      } else if (slot && slot.item === 'flour' && nearFire
+                 && ((slot.qty ?? 1) === 1 || firstFreeSlot(p.inventory) !== -1)) {
         // §7j-ii: BREAD IS THE HEARTH'S, NOT THE SHORE'S.
         //
         // When fishing and cooking became `shorecraft`, one thing came with
@@ -17975,7 +18016,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // finding a spell missing in a fight.
       announce(s, callName(p, pid) + (p.book === 'barrow'
         ? ' turns to the barrow-work. The ossuary is very quiet. '
-          + 'The stilling, the sealing, the charring and the transmuting are closed to them now.'
+          + 'The stilling, the mending, the sealing, the transmuting and the unmaking are closed to them now.'
         : ' closes the barrow-work and speaks plainly again. The waking is closed to them.'));
       if (claimFirst(s, 'barrow-book', pid))
         announce(s, callName(p, pid) + ' is the FIRST to read what the dead kept.');
@@ -18002,10 +18043,12 @@ function nextState(state, inputs, _legacyBeacon) {
         consumeItem(p.inventory, 'sigil', TAKING_SIGILS);
         // it moves across: never more than they have, never more than you lack
         const moved = Math.min(TAKING_BITE, kt.health, cap - p.health);
-        kt.health -= moved;
         if (!withered) p.health += moved;
-        if (kt.health <= 0 && s.mobs[inp.targetId] === kt)
-          fellBeast(s, beacon, pid, p, kt, inp.targetId, MOB_STATS[kt.type]);
+        if (s.mobs[inp.targetId] === kt) {
+          kt.health -= moved;
+          if (kt.health <= 0) fellBeast(s, beacon, pid, p, kt, inp.targetId, MOB_STATS[kt.type]);
+        } else if (!woundCitizen(s, kt, moved) && kt.health <= 0 && !platedFromDeath(kt))
+          fallen(s, _ctx, kt, inp.targetId);
         gainXp(p, 'sorcery', moved * 2);
         p.lastTaking = s.tick;   // §7cl
         p.action = null;
@@ -18037,9 +18080,13 @@ function nextState(state, inputs, _legacyBeacon) {
           if (d > 1) return;
           if (s.players[oid] && oid !== inp.targetId && !mayStrike(s, p, o)) return;
           if (oid === pid) return;                       // never yourself
+          if ((o.stilledUntil ?? 0) > s.tick) return;    // nor through the truce
           const dmg = Math.max(0, spreadRoll(roll(beacon, pid, 'wake' + oid), WAKING_HIT));
           // §6bw-ii: a citizen caught by the waking is held like any other
-          if (s.players[oid]) woundCitizen(s, ownPlayer(s, oid), dmg); else {
+          if (s.players[oid]) {
+            const q9 = ownPlayer(s, oid);
+            if (!woundCitizen(s, q9, dmg) && q9.health <= 0 && !platedFromDeath(q9)) fallen(s, _ctx, q9, oid);
+          } else {
             o.health -= dmg;
             if (o.health <= 0) fellBeast(s, beacon, pid, p, o, oid, MOB_STATS[o.type]);
           }
@@ -18088,7 +18135,8 @@ function nextState(state, inputs, _legacyBeacon) {
       }
     } else if (inp.type === 'grind') {
       const sl2 = p.inventory[inp.slot];
-      if (sl2 && sl2.item === 'grain' && hasAdjacentNode(s, _ctx, p, 'landmark', (n) => n.kind === 'mill')) {
+      if (sl2 && sl2.item === 'grain' && (canAddItem(p.inventory, 'flour') || (sl2.qty ?? 1) === 1)
+          && hasAdjacentNode(s, _ctx, p, 'landmark', (n) => n.kind === 'mill')) {
         removeItem(p.inventory, inp.slot, 1);
         addItem(p.inventory, 'flour', 1);
         // §7cy: a mill is a work, the same as the sawpit and the anvil, and it
@@ -18121,7 +18169,7 @@ function nextState(state, inputs, _legacyBeacon) {
         delete p.wounds;
         announce(s, callName(p, pid) + ' has come back whole.');
       }
-      p.health = maxHealth(p);
+      if ((p.witheredUntil ?? 0) <= s.tick) p.health = maxHealth(p);
       // §6dd: AND THE WELL RUNS DRY BEHIND YOU.
       //
       // Spending the arm (below) stopped a citizen at a well from drinking AND
@@ -18272,7 +18320,8 @@ function nextState(state, inputs, _legacyBeacon) {
       // mistake as the ward and the smelt rule. A weapon that needs fuel needs
       // it against everything.
       if (fuelledAndDry(p)) { p.action = null; continue; }
-      const both = q && q.health > 0 && mayStrike(s, p, q);   // §11d
+      if (!q) { p.action = null; continue; }
+      const both = q.health > 0 && mayStrike(s, p, q);   // §11d
       // §6b: PVP USES THE SAME GEOMETRY AS EVERYTHING ELSE.
       //
       // This was hardcoded to `wooden-bow` and a literal reach of 4, so every
@@ -18418,93 +18467,7 @@ function nextState(state, inputs, _legacyBeacon) {
             q.action = { type: 'attackp', targetId: pid, since: s.tick + 1 }; // struck: strikes back
           }
           if (q.health <= 0) {
-            q.health = 0; // a killing blow that overshoots still leaves a body at nought (v0.53)
-            // slain in the Wilds (spec 2g): the pack spills where they fall,
-            // and the body lies beside it awhile (v0.41)
-            // what a mourner carries through, decided BEFORE the pack spills
-            const keptQ = prayerKeeps(q, s.tick, s.genesis, s);
-            const held = keptQ.map((k) => ({ ...k, taken: false }));
-            // §6bx: THE PACK AND THE PLATE SPILL IN THE WILDS. NOWHERE ELSE.
-            //
-            // This block ran with no location test at all -- its own comment
-            // said "slain in the Wilds (spec 2g)" and nothing checked. §11d
-            // makes two haulers attack-capable ANYWHERE, so a hauler killed on
-            // a safe road dropped their whole pack and their armour where a
-            // bystander who bears no consignment could lift it at no risk
-            // whatever. §6bx's argument against a beast spilling gear is
-            // exactly that: "loot on the ground where nobody may fight for it
-            // is a race decided by whose window clicks faster". A robbery in
-            // safe country produced precisely that race, and the killer was
-            // not even the one who won it.
-            //
-            // Outside the Wilds the pack and the worn gear burn, exactly as
-            // they burn when a beast kills you there. What spills is the CART,
-            // and only the cart -- which is what the road put at stake and all
-            // it put at stake. §11d says the consignment is what makes a
-            // hauler worth robbing; now it is the only thing that makes them
-            // worth robbing.
-            const _spills9 = inWilds(s.genesis, q.x, q.y);
-            const qid9 = p.action.targetId;   // the victim, named
-            let sl9 = -1;
-            for (const sl of q.inventory) { sl9++; if (!sl) continue; {
-              const m9 = held.find((k) => !k.taken && k.item === sl.item && k.qty === (sl.qty ?? 1));
-              if (m9) { m9.taken = true; continue; }
-              // §2b-v: CONTENT-ADDRESSED, like every other ground key here.
-              //
-              // This was `g{tick}-{ground.length}` -- the only positional key
-              // in the engine, where `drop` uses g{tick}-{pid}-{slot} and mob
-              // drops use g{tick}-{mobId}-{i}-{item}. If the ground SHRANK
-              // between two spills in one interval, the second reused the
-              // first's key and destroyed it. Reproducible: a gambit kills
-              // one citizen, somebody picks up an unrelated pile, an attackp
-              // kills a second in the action phase, and the first citizen's
-              // pack is simply gone.
-              //
-              // Griefable, not merely wrong: inputs apply in sorted playerId
-              // order, so a patient griefer can grind a key that sorts after a
-              // killer's and delete other people's kills on purpose.
-              if (_spills9)
-                s.ground['g' + s.tick + '-' + qid9 + '-' + sl9] =
-                  { item: sl.item, qty: sl.qty ?? 1, x: q.x, y: q.y, by: qid9, expiresAt: s.tick + 100 };
-            } }
-            // §11d: AND THE CONSIGNMENT SPILLS WITH IT, wherever they fell --
-            // not only in the Wilds. Without this, killing a hauler destroys
-            // the cargo and there is nothing to steal, only somebody to ruin.
-            // A mourner's prayer does not reach it: what is consigned was
-            // committed to the road.
-            spillConsignment(s, _ctx, q, qid9);   // §6bq: it becomes a cart
-            spillHoods(s, q, qid9);   // §6ax: worn or packed, a hood never burns
-            // §6bx: AND WHAT THEY WERE WEARING SPILLS TOO.
-            //
-            // This loop used to walk the pack alone and then null `q.equipment`
-            // wholesale, so a citizen killed in full quick gear DESTROYED about
-            // two thousand gold of armour that nobody could pick up. The
-            // killer took the pack and the plate simply ceased to exist.
-            //
-            // Unintentional, and the engine says so in three places: prayer
-            // already weighs the equipment slots (§6bz), the dragonbow's own
-            // comment claims it "spills to the ground when they fall in PvP",
-            // and §6c's argument is about risk PASSING TO THE KILLER, not
-            // about destruction. A robbery has a beneficiary; that is what
-            // makes it a robbery rather than an accident.
-            //
-            // Keyed `e{slot}` so it can never collide with the pack's numeric
-            // keys, which is the same content-addressing fix §2b-v made above.
-            for (const g9 of EQUIP_SLOTS) {
-              const w9 = q.equipment?.[g9];
-              if (!w9) continue;
-              const m8 = held.find((k) => !k.taken && k.item === w9.item && k.qty === (w9.qty ?? 1));
-              if (m8) { m8.taken = true; continue; }   // a mourner carries it through
-              if (_spills9)
-                s.ground['g' + s.tick + '-' + qid9 + '-e' + g9] =
-                  { item: w9.item, qty: w9.qty ?? 1, x: q.x, y: q.y, by: qid9, expiresAt: s.tick + 100 };
-            }
-            comeHome(q, keptQ);
-            q.action = null; q.trade = null;
-            q.deadUntil = s.tick + DEATH_TICKS;
-            // §6c-ii: THE WOUND AND THE TALLY. Every death, from any hand.
-            markDeath(q);
-            tallySpanDeath(s, _ctx, q.x, q.y);   // §14d
+            fallen(s, _ctx, q, p.action.targetId);
           }
         }
       }
@@ -18779,7 +18742,10 @@ function nextState(state, inputs, _legacyBeacon) {
     if (p.action.type !== 'gather') continue;
     const n = s.nodes[p.action.nodeId];
 
-    if (!n || n.depletedUntil > s.tick || !adjacent(p, n)) {
+    // ...and it is still a thing that can be worked (a planted tree goes back to
+    // being a bed when it is felled), with the right tool still in the hand
+    if (!n || !(n.type in NODE_YIELD) || n.depletedUntil > s.tick || !adjacent(p, n)
+        || !toolInHand(s.genesis, p, n)) {
       p.action = null;
       continue;
     }
@@ -19014,8 +18980,8 @@ function nextState(state, inputs, _legacyBeacon) {
           // the stone goes to the reservoir holder whether they are here to
           // take it or not -- a citizen who dug for a week and logged off
           // before the last swing has still earned it
-          if (_wp && canAddItem(_wp.inventory, fallStoneFor(_won, s.tick)))
-            addItem(_wp.inventory, fallStoneFor(_won, s.tick), 1);
+          // -- and to the ground at their feet if their pack is full
+          if (_wp) refundOrSpill(s, _wp, fallStoneFor(_won, s.tick), 1);
           deleteIndexedNode(s, _ctx, _rid);
           p.action = null;
           announce(s, callName(p, pid) + ' broke the last of that boulder'
@@ -19242,7 +19208,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // unique object while away from it.
       // §6w: KEPT, though the dragon's own clock now does most of this work.
       //
-      // The bow goes home when the dragon rises, six hours after it fell, so
+      // The bow goes home when the dragon rises, twelve hours after it fell, so
       // nobody can hold it longer than that whether they are here or not. This
       // remains for the narrower case the dragon cannot cover: a citizen who
       // stops coming while the dragon is still down. Without it the bow would
@@ -19277,6 +19243,16 @@ function nextState(state, inputs, _legacyBeacon) {
       // costing the tick, until someone closes the gate behind them.
     }
     if (swept > 0) s.swept = (s.swept ?? 0) + swept;
+  }
+
+  // NOBODY IS LEFT HOLDING ON TO WHAT HAS GONE. A citizen may be forgotten or
+  // archived while somebody sits at a table with them, and a boulder may break
+  // under two people at once. Whoever is left lets go here, in one place.
+  for (const pid of Object.keys(s.players).sort()) {
+    const a = s.players[pid].action, t = s.players[pid].trade;
+    if (t && !s.players[t.with]) ownPlayer(s, pid).trade = null;
+    if (a && ((a.nodeId !== undefined && !s.nodes[a.nodeId]) || (a.mobId !== undefined && !s.mobs[a.mobId])
+        || (a.targetId !== undefined && !s.players[a.targetId]))) ownPlayer(s, pid).action = null;
   }
 
   scrubSkills(s);   // nothing non-finite leaves a tick

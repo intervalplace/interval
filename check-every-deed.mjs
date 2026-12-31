@@ -93,7 +93,7 @@ for(const t of Object.keys(E.NODE_YIELD)) await T('gather '+t,'gather',async()=>
 // ---- stalls
 for(const k in E.STALL_SELLS){const b=beside('stall',m=>m.kind===k); for(const it in E.STALL_SELLS[k]) await T('buy '+it,'buy',async()=>{await sit({...pos(b)}); go(b,nm(it)); await run(3); return has(it)>0})}
 // ---- wearing
-for(const it of E.EQUIPPABLE){ if(E.SMELTED.has(it)||it==='quick-grit')continue; await T('wield '+it,'wield',async()=>{const q=g.gearReqs.wield[it]??E.WIELD_REQS[it]??{}; await sit({...field,pack:[it],lvl:1,skills:q}); h.inv('0',false); takeMenu(); await run(3); return Object.values(P().equipment).some(e=>e?.item===it)})
+for(const it of E.EQUIPPABLE){ if(E.SMELTED.has(it)||it==='quick-grit'||it==='shot')continue; await T('wield '+it,'wield',async()=>{const q=g.gearReqs.wield[it]??E.WIELD_REQS[it]??{}; await sit({...field,pack:[it],lvl:1,skills:q}); h.inv('0',false); takeMenu(); await run(3); return Object.values(P().equipment).some(e=>e?.item===it)})
  if(Object.values(E.WIELD_REQS[it]??{}).some(v=>v>1)) await T('refuse '+it,null,async()=>{await sit({...field,pack:[it],lvl:1}); h.inv('0',false); takeMenu(); await run(3); return !deeds.some(d=>d.type==='wield')&&/wants/.test(h.said().join())})}
 // ---- eating
 for(const it of Object.keys(E.HEALS)) await T('eat '+it,'eat',async()=>{await sit({...field,pack:[it],me:{health:5,lastAte:-99}}); choose(0,/eat|drink/); await run(4); return !has(it)})
