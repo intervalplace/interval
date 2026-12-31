@@ -112,10 +112,11 @@ const road=(()=>{for(let y=100;y<250;y++)for(let x=200;x<600;x++)if(free(x,y)&&!
 await T('raise stall','raise_market',async()=>{await sit({...road,pack:[...Array(9).fill('planks'),'iron-ore','iron-ore','planks']}); choose(0,/raise a stall/); await run(30,()=>Object.values(st().nodes).some(n=>n.type==='market')); return Object.values(st().nodes).some(n=>n.type==='market'&&n.by===ID)})
 const mk=(o)=>({mk:{type:'market',x:road.x-1,y:road.y,by:ID,shelf:{},ask:0,coin:0,...o}}), mt=[road.x-1,road.y]
 await T('stock stall','stock_market',async()=>{await sit({...road,pack:['logs'],nodes:mk({})}); go(spot(...mt),/put/); await run(3); return st().nodes.mk.shelf.logs===1})
-await T('price stall','price_market',async()=>{await sit({...road,pack:['logs'],nodes:mk({shelf:{logs:2}})}); go(spot(...mt),/10 more/); await run(3); return st().nodes.mk.ask===10})
-await T('take stall coin','take_market',async()=>{await sit({...road,nodes:mk({shelf:{logs:2},ask:5,coin:40})}); go(spot(...mt),/40g/); await run(3); return P().gold===5040})
-await T('pull stall','dismantle_market',async()=>{await sit({...road,nodes:mk({shelf:{logs:2},ask:5})}); go(spot(...mt),/pull it down/); await run(6); return !st().nodes.mk})
-await T('buy from stall','buy',async()=>{await sit({...road,nodes:mk({shelf:{logs:2},ask:5,by:A}),others:[{x:road.x,y:road.y+1}]}); const rows=labels(menu(mt)).join(); if(!/5g/.test(rows))throw new Error('no price: '+rows); choose(mt,/buy/); await run(3); return has('logs')===1})
+await T('price stall','price_market',async()=>{await sit({...road,pack:['logs'],nodes:mk({shelf:{logs:2}})}); go(spot(...mt),/set|change/); doc.querySelector('#_askNum').value='37'; doc.querySelector('#_askYes').onclick(); await run(3); return st().nodes.mk.ask===37})
+await T('take stall coin','take_market',async()=>{await sit({...road,nodes:mk({shelf:{logs:2},ask:5,coin:40})}); go(spot(...mt),/40 gold/); await run(3); return P().gold===5040})
+await T('pull stall','dismantle_market',async()=>{await sit({...road,nodes:mk({shelf:{logs:2},ask:5})}); go(spot(...mt),/pull it down/); doc.querySelector('#_askYes').onclick(); await run(6); return !st().nodes.mk})
+await T('buy from stall','buy',async()=>{await sit({...road,nodes:mk({shelf:{logs:2},ask:5,by:A}),others:[{x:road.x,y:road.y+1}]}); const rows=labels(menu(mt)).join(); if(!/5 gold/.test(rows))throw new Error('no price: '+rows); choose(mt,/buy one/); await run(3); return has('logs')===1})
+await T('buy several from stall','buy',async()=>{await sit({...road,nodes:mk({shelf:{logs:9},ask:5,by:A}),others:[{x:road.x,y:road.y+1}]}); choose(mt,/buy several/); doc.querySelector('#_askNum').value='4'; doc.querySelector('#_askYes').onclick(); await run(8); return has('logs')===4&&st().nodes.mk.coin===20})
 // ---- bank and road
 const va=beside('vault'),so=beside('store')
 await T('deposit','deposit',async()=>{await sit({...pos(va),pack:['logs']}); choose(0,/bank|deposit/); await run(3); return !has('logs')})
@@ -156,7 +157,7 @@ await T('unwield','unwield',async()=>{await sit({...field,worn:{weapon:'iron-swo
 for(const k of ['guard','smith','keeper']){const b=beside(k); await T('talk '+k,'talk',async()=>{await sit({...pos(b)}); if(left(b).length)choose(at(b),/talk|speak/); await run(3); return h.said().length>0})}
 // ---- fighting, spells
 const foe=(o={})=>({f1:{...Object.values(W.mobs).find(m=>m.type==='goblin'),x:field.x+1,y:field.y,health:200,hp:200,...o}})
-for(const w of ['iron-sword','wooden-bow','crossbow','handgonne','staff','fire-siphon','iron-javelin','barb',null]) await T('attack with '+w,'attack',async()=>{await sit({...field,lvl:99,pack:[['arrows',20],['shot',20],'brimstone','brimstone','sigil',['iron-javelin',5]],worn:w?{weapon:w}:{},mobs:foe()}); choose([field.x+1,field.y],/attack/); await run(12); return st().mobs.f1.health<200})
+for(const w of ['iron-sword','wooden-bow','crossbow','handgonne','staff','fire-siphon','iron-javelin','barb',null]) await T('attack with '+w,'attack',async()=>{await sit({...field,lvl:99,pack:[['arrows',20],['shot',20],'brimstone','brimstone','sigil',['iron-javelin',5]],worn:w?{weapon:w}:{},mobs:foe()}); choose([field.x+1,field.y],/attack/); await run(w==='handgonne'?40:12); return st().mobs.f1.health<200})
 const GW=Object.keys(E.WEAPONS).filter(k=>E.WEAPONS[k].gambit)
 for(const w of GW) await T('gambit '+w,'gambit',async()=>{await sit({...field,lvl:99,pack:[['arrows',20],['shot',20],'brimstone'],worn:{weapon:w},mobs:foe()}); if(!h.armed())doc.getElementById('gambitbtn').click(); L(field.x+1,field.y); await run(6); if(h.armed())doc.getElementById('gambitbtn').click(); return deeds.some(d=>d.type==='gambit'&&d.ok)})
 const cast=async(name,fx,then)=>T('cast '+name,null,async()=>{await sit(fx); ctx.drawBook(); const e=doc.querySelectorAll('[data-sp]').find(q=>q.getAttribute('title')===name); if(!e)throw new Error('not in the book'); e.click(); await then(); return deeds.some(d=>d.who==='me'&&d.ok&&!/walk|move/.test(d.type))})

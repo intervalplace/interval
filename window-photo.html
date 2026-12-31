@@ -664,7 +664,7 @@ const BRIDGE = (a) =>
   // nothing said. The pile sheet asks now: a pile somebody else dropped says so
   // on the row, and pressing the row IS the answer.
   a.do === 'pickup' ? { type: 'pickup', groundId: a.groundId, confirm: a.confirm === true }:
-  a.do === 'buy' ? { type: 'buy', item: a.item }:
+  a.do === 'buy' ? { type: 'buy', item: a.item, from: a.from ?? '', most: a.most ?? 1e12 }:
   a.do === 'withdraw' ? { type: 'withdraw', item: a.item, qty: a.qty ?? 1 }:  // §7: a withdrawal names its number
   a.do === 'unwield' ? { type: 'unwield', gear: a.gear }:
   a.do === 'smith' ? { type: 'smith', recipe: a.recipe }:

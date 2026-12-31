@@ -2,7 +2,7 @@
 
 *A world with a constitution instead of an owner.*
 
-*Release 1.0.6 · protocol spec v1.05 · consensus spec v1.10 · rules hash `d2ff751ba61b2400`…
+*Release 1.0.6 · protocol spec v1.05 · consensus spec v1.10 · rules hash `95de2d5f18567389`…
 These four move together; a change to any one of them is a new release, and a
 change to the constitution is a new world.*
 

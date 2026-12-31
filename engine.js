@@ -1794,7 +1794,9 @@ const MARKET_ORE = 2;
 const MARKET_RAISE = 20;                  // intervals of standing still
 const MARKET_STOCK = 200;                 // one good, this many of it
 const MARKET_OWNED = 1;                   // one each, like the seedsman
-const MARKET_DECAY = 432000;              // three days untouched, then it falls
+const MARKET_DECAY = 259200;              // three days untouched, then it falls. §1c: at a second an
+                                          // interval; it was missed when the others were rescaled, and
+                                          // stood for five
 // 6bn: THE PURSE IS FLOAT. IT IS NOT A MINT.
 //
 // It was capped at 1200 and refilled at 2 a tick from NOTHING -- twelve gold
@@ -6339,7 +6341,18 @@ const INPUT_SCHEMAS = {
   light: { slot: T.slot }, bury: { slot: T.slot }, deposit: { slot: T.slot },
   drop: { slot: T.slot }, eat: { slot: T.slot }, cook: { slot: T.slot },
   unwield: { gear: T.gear },
-  buy: { item: T.item },
+  // §6al: WHOSE STALL, AND THE MOST THAT WILL BE PAID FOR IT.
+  //
+  // It carried the item alone, and the world picked the stall: the first by id
+  // that you stood beside. So with two stalls either side of you, pressing the
+  // one that asked four paid the other one nine hundred, a neighbour selling
+  // something else stopped you buying at all, and an owner could raise the
+  // price in the interval between your press and its landing. A purchase now
+  // says what was agreed to. `from` is empty for a trade stall, which belongs
+  // to nobody and whose price is the constitution's, as `attester` is empty
+  // for nobody above.
+  buy: { item: T.item, from: (v) => v === '' || T.id(v) === true || 'must be a stall\'s id, or empty for a trade stall',
+    most: T.nonnegInt },
   // §7.3a: a quantity, because withdrawing twenty-five arrows one at a time
   // was twenty-five intervals AND twenty-five slots -- they did not even stack
   // on the way out.
@@ -11751,20 +11764,13 @@ function validInput(state, input, ctx) {
     case 'untrade':
       return p.trade !== null;
     case 'buy': {
-      // §6al: A CITIZEN'S STALL FIRST, if you are stood at one and it has the
-      // thing. It sells at whatever its owner asked -- no cap, because what a
-      // thing is worth between two citizens is not the constitution's business
-      // -- and the coin goes into the stall for the owner to collect.
-      {
-        const mk = findAdjacentNode(state, ctx, p, 'market');
-        if (mk && (mk.shelf?.[input.item] ?? 0) > 0) {
-          if (mk.by === input.playerId) return false;   // no buying from yourself
-          // AN UNPRICED STALL SELLS NOTHING. `ask ?? 0` meant a stall raised
-          // and stocked but never priced handed its stock out for free, which
-          // is the opposite of what a citizen who spent a pack on it intended.
-          if (!((mk.ask ?? 0) > 0)) return false;
-          return (p.gold ?? 0) >= mk.ask && canAddItem(p.inventory, input.item);
-        }
+      // §6al: A CITIZEN'S STALL, the one that was named. It sells at whatever
+      // its owner asked -- no cap, because what a thing is worth between two
+      // citizens is not the constitution's business -- and the coin goes into
+      // the stall for the owner to collect.
+      if (input.from !== '') {
+        const mk = stallSelling(state, p, input);
+        return !!mk && canAddItem(p.inventory, input.item);
       }
       // §6l: A STALL SELLS. A STORE DOES NOT.
       //
@@ -11776,7 +11782,7 @@ function validInput(state, input, ctx) {
       const sl = findAdjacentNode(state, ctx, p, 'stall');
       const stock = sl ? (STALL_SELLS[sl.kind] ?? {}) : null;
       if (!sl || !(input.item in stock)) return false;
-      if ((p.gold ?? 0) < stock[input.item]) return false;
+      if (stock[input.item] > input.most || (p.gold ?? 0) < stock[input.item]) return false;
       if (!STACKABLE.has(input.item) && firstFreeSlot(p.inventory) === -1) return false;
       return true;
     }
@@ -12011,7 +12017,7 @@ function validInput(state, input, ctx) {
       const mk = myMarketBeside(state, ctx, p, input.playerId);
       const sl = p.inventory[input.slot];
       if (!mk || !sl) return false;
-      if (isKeepsake(sl.item)) return false;   // §64
+      if (!stallTakes(sl.item)) return false;
       // §6w: NOT THE BOW, for exactly the reason a bank will not take it.
       // "You cannot opt out of being hunted without giving the bow up" -- and
       // a stall is somewhere safe. It is also somewhere the DRAGON cannot
@@ -12023,7 +12029,8 @@ function validInput(state, input, ctx) {
       // chart. A keeper refusing to price a thing is not the world forbidding
       // its sale; it is the world declining to have an opinion about it, which
       // is the whole reason a citizen's stall exists.
-      if (sl.item === 'dragonbow') return false;
+      // (refused by `stallTakes`, above)
+      //
       // one good to a stall: the first thing stocked decides what it sells
       const kinds = Object.keys(mk.shelf ?? {});
       if (kinds.length && kinds[0] !== sl.item) return false;
@@ -13746,11 +13753,13 @@ function refundOrSpill(s2, p, item, qty) {
 }
 
 function spillShelf(s2, mk) {
+  // The tile is in the name, because two shelves can spill in one interval and
+  // the second used to be written over the first.
   const shelf = mk.shelf ?? {};
   let n = 0;
   for (const it of Object.keys(shelf).sort()) {
     for (let k = 0; k < shelf[it]; k++) {
-      s2.ground['m' + s2.tick + '-' + (n++)] =
+      s2.ground['m' + s2.tick + '-' + mk.x + '-' + mk.y + '-' + (n++)] =
         { item: it, qty: 1, x: mk.x, y: mk.y, expiresAt: s2.tick + 100 };
     }
   }
@@ -13807,6 +13816,24 @@ function vaultAt(p, bankId) {
 // which is the thing the world wanted anyway.
 const VAULT_MAX = 32;      // vaults a citizen may hold: bounded, per §5
 
+// §6al: WHAT A SHELF WILL TAKE, asked by the gate and the resolver both.
+//
+// A hood, a fall stone and an old waystone chart are names with somebody's key
+// or a place written into them, and a shelf holds constitutional items only:
+// `validateState` refuses the world outright if it finds anything else there.
+// The gate let them through and only the hood was stopped later, so one citizen
+// putting a fall stone on a stall made a state no node would load again.
+const stallTakes = (item) => ITEMS.has(item) && item !== 'dragonbow' && !isKeepsake(item);   // §6w, §64
+// §6al: THE STALL A PURCHASE NAMES, if it will sell this for that. One predicate
+// for the gate and the resolver. An unpriced stall sells nothing, nobody buys
+// from themselves, and an ask above what the buyer said is a refusal; one that
+// has come down since is simply cheaper.
+function stallSelling(state, p, input) {
+  const mk = Object.prototype.hasOwnProperty.call(state.nodes, input.from) ? state.nodes[input.from] : null;
+  if (!mk || mk.type !== 'market' || !adjacent(p, mk) || mk.by === input.playerId) return null;
+  if (!((mk.shelf?.[input.item] ?? 0) > 0) || !((mk.ask ?? 0) > 0) || mk.ask > input.most) return null;
+  return (p.gold ?? 0) >= mk.ask ? mk : null;
+}
 function marketsOwnedBy(state, ctx, pid) {
   let n = 0;
   for (const k of Object.keys(state.nodes)) {
@@ -14632,6 +14659,12 @@ function nextState(state, inputs, _legacyBeacon) {
     if (mk.type !== 'market') continue;
     if (s.tick - (mk.lastUsed ?? 0) < MARKET_DECAY) continue;
     spillShelf(s, mk);
+    // The goods are anybody's now. The coin never was: it was paid to the owner,
+    // it only waited here, and it went out of the world with the boards.
+    if ((mk.coin ?? 0) > 0 && s.players[mk.by]) {
+      const own = ownPlayer(s, mk.by);
+      own.gold = (own.gold ?? 0) + mk.coin;
+    }
     announce(s, 'A stall has fallen, and what was on it lies in the grass.');
     deleteIndexedNode(s, _ctx, mid);
   }
@@ -15820,7 +15853,7 @@ function nextState(state, inputs, _legacyBeacon) {
       const mid = myMarketIdBeside(s, p, pid);
       const sl = p.inventory[inp.slot];
       const mk = mid ? s.nodes[mid] : null;
-      if (mk && sl && sl.item !== 'dragonbow' && !isHood(sl.item)) {   // §6ax: nor will a shelf hold one
+      if (mk && sl && stallTakes(sl.item)) {
         const kinds = Object.keys(mk.shelf ?? {});
         if ((!kinds.length || kinds[0] === sl.item)
             && ((mk.shelf?.[sl.item] ?? 0) + (sl.qty ?? 1)) <= MARKET_STOCK) {
@@ -16383,13 +16416,11 @@ function nextState(state, inputs, _legacyBeacon) {
         p.equipment[g] = sl;
         p.inventory[inp.slot] = cur;
       }
-    } else if (inp.type === 'buy'
-               && (() => { const mk = findAdjacentNode(s, _ctx, p, 'market');
-                           return mk && (mk.shelf?.[inp.item] ?? 0) > 0 && mk.by !== pid; })()) {
+    } else if (inp.type === 'buy' && inp.from !== '') {
       // §6al: bought from a citizen, at their price, while they sleep
-      const mk = findAdjacentNode(s, _ctx, p, 'market');
-      const ask = mk.ask ?? 0;
-      if (ask > 0 && (p.gold ?? 0) >= ask && canAddItem(p.inventory, inp.item)) {
+      const mk = stallSelling(s, p, inp);
+      if (mk && canAddItem(p.inventory, inp.item)) {
+        const ask = mk.ask;
         p.aided = true;   // §7dk: bought from a citizen. The stall below is the world.
         p.gold -= ask;
         mk.coin = (mk.coin ?? 0) + ask;
@@ -16418,7 +16449,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // which makes tool-buying the world's one price-proportional gold sink.
       const sl = findAdjacentNode(s, _ctx, p, 'stall');
       const stallPrice = sl ? ((STALL_SELLS[sl.kind] ?? {})[inp.item] ?? 0) : 0;
-      if (stallPrice && (p.gold ?? 0) >= stallPrice && addItem(p.inventory, inp.item, 1)) {
+      if (stallPrice && stallPrice <= inp.most && (p.gold ?? 0) >= stallPrice && addItem(p.inventory, inp.item, 1)) {
         p.gold -= stallPrice;
       }
     } else if (inp.type === 'gambit') {
@@ -18739,7 +18770,7 @@ function nextState(state, inputs, _legacyBeacon) {
         consumeItem(p.inventory, 'planks', MARKET_PLANKS);
         consumeItem(p.inventory, 'iron-ore', MARKET_ORE);   // §7da
         addIndexedNode(s, _ctx, 'market-' + pid + '-' + s.tick,
-          { type: 'market', x: p.x, y: p.y, by: pid, lastUsed: s.tick, ask: 1 });
+          { type: 'market', x: p.x, y: p.y, by: pid, lastUsed: s.tick });   // unpriced, until its owner names a price
         announce(s, callName(p, pid) + ' has raised a stall.');
       }
       p.action = null;
@@ -19224,7 +19255,12 @@ function nextState(state, inputs, _legacyBeacon) {
           if (own.inventory[i]?.item === 'dragonbow') own.inventory[i] = null;
         announce(s, 'The DRAGONBOW has gone back to the Wilds; its bearer did not come back.');
       }
-      if (!everWasSomebody(p, s.genesis)) {   // a key that was never anybody
+      // Somebody whose stall is standing is not forgotten before it falls: a
+      // node keeps its owner's key, and a world where that key is nobody is one
+      // `validateState` refuses. A stall asks no level, so its owner can have
+      // nothing else to be remembered by.
+      if (!everWasSomebody(p, s.genesis)
+          && !Object.values(s.nodes).some((n) => n.by === pid)) {   // a key that was never anybody
         // §6w: THE BOW GOES HOME. A unique thing held by somebody who never
         // comes back is a unique thing lost, and the best object in the world
         // sitting in a dead pack forever is worse than no unique object at
@@ -19307,7 +19343,7 @@ module.exports = {
   // for ten planks and two iron-ore, and printed a third pair of numbers on
   // the button. Three copies, no two agreeing, and nothing could have caught
   // it because there was no door to compare against.
-  MARKET_PLANKS, MARKET_ORE, MARKET_OWNED, TOLL_PLANKS, woundCitizen,
+  MARKET_PLANKS, MARKET_ORE, MARKET_OWNED, MARKET_RAISE, MARKET_STOCK, MARKET_DECAY, TOLL_PLANKS, woundCitizen,
   // §7ek: and the three deferred works, for the same reason. A grove plot, a
   // willow buck and a smokerack are the only three kinds of thing on this
   // island a citizen could not reach from the main window at all, and the

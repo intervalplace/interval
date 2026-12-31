@@ -5885,6 +5885,8 @@ let FERRY_PAIR_W = null, LISTS_FERRY_W = null, SAIL_AFTER_BLOW_W = 8
     if (t.marketPlanks) MARKET_PLANKS = t.marketPlanks
     if (t.marketOre) MARKET_ORE = t.marketOre
     if (t.marketOwned) MARKET_OWNED = t.marketOwned
+    if (t.marketStock) MARKET_STOCK = t.marketStock
+    if (t.marketDecay) MARKET_DECAY = t.marketDecay
     if (t.grovePlantLevel) GROVE_PLANT_LEVEL = t.grovePlantLevel
     if (t.groveSpecies && Object.keys(t.groveSpecies).length) GROVE_SPECIES = t.groveSpecies
     if (Array.isArray(t.bucksAt) && t.bucksAt.length) BUCKS_AT = t.bucksAt
@@ -6661,7 +6663,7 @@ const TOOL_WORD = { woodcraft: 'an axe', earthcraft: 'a pickaxe', shorecraft: 'a
 // IRON-ORE. So the one option was offered to citizens who could not raise a
 // stall and hidden from the ones who could. Taken from the pillar now, with
 // the engine's current numbers as the fallback.
-let MARKET_PLANKS = 10, MARKET_ORE = 2, MARKET_OWNED = 1
+let MARKET_PLANKS = 10, MARKET_ORE = 2, MARKET_OWNED = 1, MARKET_STOCK = 200, MARKET_DECAY = 259200
 // §7ek: THE THREE DEFERRED WORKS, which this window could not reach at all.
 //
 // A grove plot, a willow buck and a smokerack are things you set going and
@@ -7338,7 +7340,7 @@ const BRIDGE_TO_INPUT = (a) =>
   // the burst was dead in this window and nowhere else. The SDK, the bridge and
   // the server had all moved.:
   a.do === 'gambit' ? { type: 'gambit', targetId: a.targetId }:
-  a.do === 'buy' ? { type: 'buy', item: a.item }:
+  a.do === 'buy' ? { type: 'buy', item: a.item, from: a.from ?? '', most: a.most ?? 1e12 }:
   // §11b: the counter. None of the three had a line here, so the eighteenth
   // skill could not be reached from this window at all.
   a.do === 'consign' ? { type: 'consign', slots: a.slots }:
@@ -8558,7 +8560,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b240'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b241'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8905,39 +8907,56 @@ function takeGround(gid, g3) {
       said: 'You take the ' + say1(g3.item) + '. They were ' + (dropperName(g3.by) ?? 'not yours') + '\u2019s.' }
   })
 }
-function askTake(g2, alreadyAided, onYes) {
+// ONE QUESTION, IN THE MIDDLE OF THE WINDOW: what it is about, what it will
+// cost in amber, and two answers. `num` puts a number under it, and the answer
+// is given that number.
+function askBox({ title, body, warn, no, yes, num }, onYes) {
   if (_askBox) return                                   // one question at a time
   const box = document.createElement('div')
   _askBox = box
   box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;'
     + 'justify-content:center;background:rgba(8,7,5,.72)'
-  const what = (g2.qty > 1 ? g2.qty + ' ' : '') + say1(g2.item)
-  const who = dropperName(g2.by)
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
   box.innerHTML = '<div style="background:#17140f;border:1px solid #4a3f28;border-radius:4px;'
     + 'padding:20px 22px;max-width:42ch;font:13px/1.6 Verdana,Geneva,sans-serif;'
     + 'color:#c9bd9a;box-shadow:0 8px 40px rgba(0,0,0,.6)">'
     + '<div style="color:#d9c98a;font-weight:600;letter-spacing:.06em;margin-bottom:10px">'
-    + 'THESE ARE ' + esc(String(who).toUpperCase()) + '\u2019S</div>'
-    + '<div>' + esc(who) + ' left ' + esc(what) + ' here. You can take them.</div>'
-    + (alreadyAided ? '':
-      '<div style="margin-top:12px;color:#c98a3a">You have never taken a thing from another '
-        + 'citizen. Taking these ends that: for this world, for good, and it cannot be '
-        + 'undone.</div>')
+    + esc(title) + '</div>'
+    + '<div>' + esc(body) + '</div>'
+    + (warn ? '<div style="margin-top:12px;color:#c98a3a">' + esc(warn) + '</div>' : '')
+    + (num ? '<div style="margin-top:12px"><input id="_askNum" inputmode="numeric" maxlength="10" autocomplete="off" value="'
+      + esc(num.value) + '" style="width:9ch;background:#0f0d0a;color:#e2b63e;border:1px solid #6b5a34;border-radius:3px;'
+      + 'padding:6px 8px;font:16px Verdana,Geneva,sans-serif;text-align:right"> ' + esc(num.unit) + '</div>' : '')
     + '<div style="margin-top:18px;display:flex;gap:10px;justify-content:flex-end">'
     + '<button id="_askNo" style="background:#171410;color:#8d8168;border:1px solid #2c2619;'
-    + 'padding:7px 15px;font:inherit;cursor:pointer;border-radius:3px">Leave them</button>'
+    + 'padding:7px 15px;font:inherit;cursor:pointer;border-radius:3px">' + esc(no) + '</button>'
     + '<button id="_askYes" style="background:#2a2418;color:#e8d9a6;border:1px solid #6b5a34;'
-    + 'padding:7px 15px;font:inherit;cursor:pointer;border-radius:3px">Take them</button>'
+    + 'padding:7px 15px;font:inherit;cursor:pointer;border-radius:3px">' + esc(yes) + '</button>'
     + '</div></div>'
   const close = () => { box.remove(); _askBox = null }
   box.querySelector('#_askNo').onclick = close
-  box.querySelector('#_askYes').onclick = () => { close(); onYes() }
+  const field = num ? box.querySelector('#_askNum') : null
+  box.querySelector('#_askYes').onclick = () => {
+    if (!field) { close(); onYes(); return }
+    const v = Number(field.value.trim() || NaN)
+    if (!Number.isSafeInteger(v) || v < 0 || v > num.max) { field.style.borderColor = '#c0503a'; field.focus(); return }
+    close(); onYes(v)
+  }
   // Escape leaves them. The safe answer is always the one you get by default.
-  box.addEventListener('keydown', (e) => { if (e.key === 'Escape') close() })
+  box.addEventListener('keydown', (e) => { if (e.key === 'Escape') close()
+    else if (field && e.key === 'Enter' && e.target === field) box.querySelector('#_askYes').onclick() })
   document.body.appendChild(box)
-  box.querySelector('#_askNo').focus()
+  if (field) { field.focus(); field.select?.() } else box.querySelector('#_askNo').focus()
+}
+const askNumber = ({ title, body, unit, value, max = 9999999999, yes }, onYes) =>
+  askBox({ title, body, no: 'Never mind', yes, num: { value, unit, max } }, onYes)
+function askTake(g2, alreadyAided, onYes) {
+  const who = dropperName(g2.by)
+  askBox({ title: 'THESE ARE ' + String(who).toUpperCase() + '\u2019S',
+    body: who + ' left ' + (g2.qty > 1 ? g2.qty + ' ' : '') + say1(g2.item) + ' here. You can take them.',
+    warn: alreadyAided ? '' : 'You have never taken a thing from another citizen. Taking these ends that: for this world, for good, and it cannot be undone.',
+    no: 'Leave them', yes: 'Take them' }, onYes)
 }
 
 // A BUNDLE. Whatever lies on one tile is one thing to look at: a sack where a
@@ -13940,6 +13959,17 @@ function _onState(s, worldId, local) {
     else if (left !== intent.left) { intent.left = left; intent.at = s.tick; buryFrom(i, 'plain') }
     else if (s.tick - intent.at > 3) { intent.at = s.tick; send({ do: 'bury', slot: i }) }
   }
+  else if (me && intent?.kind === 'stockall') {
+    // one slot an interval, until there is no more of it or no more room
+    const n = s.nodes[intent.id], left = carries(me, intent.item)
+    const i = n ? me.inventory.findIndex((sl) => sl?.item === intent.item && shelfTakes(n, sl)) : -1
+    if (intent.left > left) intent.put += intent.left - left
+    if (i === -1 || Math.abs(me.x - n.x) + Math.abs(me.y - n.y) > 1) {
+      if (intent.put) feed('You put ' + intent.put + ' ' + say1(intent.item) + ' on the stall. ' + (n?.ask > 0
+        ? 'It leaves by being sold.' : 'Nobody can buy until you set a price.'))
+      intent = null
+    } else if (left !== intent.left || s.tick - intent.at > 3) { intent.left = left; intent.at = s.tick; send({ do: 'stock_market', slot: i }) }
+  }
   else if (me && intent?.kind === 'alchall') {
     // one from the stack each time the working is ready, until the last of it
     // is gone, a step is taken, or the ground or the hand stops allowing it
@@ -13994,7 +14024,7 @@ function _onState(s, worldId, local) {
       else if (intent.kind === 'gather') { send({ do: 'gather', nodeId: intent.id }); feed(intent.msg); intent = null }
       else if (intent.kind === 'anvilgo') { smithBest(me); intent = null }
       else if (intent.kind === 'meet') { openTrade(intent.id); intent = null }
-      else if (intent.kind === 'use') { const u = intent.id, row = intent.pick; intent = null; pressNodeNow(u, row) }
+      else if (intent.kind === 'use') { const u = intent.id, row = intent.pick, then = intent.then; intent = null; if (then) then(); else pressNodeNow(u, row) }
       else { // at the fire: start cooking if there's anything raw
         const i = me.inventory.findIndex(sl => sl && isCookedW(sl.item))
         if (i !== -1) { intent = { kind: 'cookall' }; feed(cookSaid(me)) }
@@ -14127,6 +14157,7 @@ function _onState(s, worldId, local) {
     if (me.x !== old.x || me.y !== old.y) footstep(me.x, me.y)
     alchLanded(old, me)
     buyLanded(old, me)
+    stallNews(s)
     // the anvil's list stood open over the middle of the world however far its
     // reader had walked, with a goblin fight going on behind it
     if (forgeOpen && (me.x !== old.x || me.y !== old.y)
@@ -20127,6 +20158,15 @@ function drawScene(now) {
         cx.fillStyle = 'rgba(0,0,0,.2)'; cx.fillRect(X + 26, Y + 18.6, 5.2, 8)
         const g9 = n.shelf ? Object.keys(n.shelf)[0] : null
         if (g9) { try { cx.drawImage(itemSprite(g9), X + 11, Y - 1, 18, 18) } catch {} }
+        if (g9 && n.ask > 0) {                                                                       // the price, on a card pinned to the cloth
+          const t = n.ask < 1e4 ? String(n.ask) : n.ask < 1e6 ? Math.ceil(n.ask / 100) / 10 + 'k' : Math.ceil(n.ask / 1e5) / 10 + 'm'
+          cx.save(); cx.font = 'bold 7.5px Verdana,Geneva,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'
+          const w = Math.max(12, cx.measureText(t).width + 5)
+          cx.fillStyle = 'rgba(0,0,0,.3)'; cx.fillRect(X + 20 - w / 2 + 0.8, Y + 16.6, w, 9.6)
+          cx.fillStyle = '#e9dcb8'; cx.fillRect(X + 20 - w / 2, Y + 15.8, w, 9.6)
+          cx.fillStyle = '#2b2114'; cx.fillText(t, X + 20, Y + 21)
+          cx.restore()
+        }
         return
       }
       if (n.type === 'ossuary') {
@@ -25390,9 +25430,11 @@ const ALCH_EVERY = (p) => ({ 'heartwood-staff': 2, staff: 3 }[p?.equipment?.weap
 let toldClub = false
 let mending = 0   // what a meal has given back so far
 let pendingBuy = null
-function buyIt (item, ask) {
-  send({ do: 'buy', item })
-  pendingBuy = { item, ask, at: world.tick }
+// `from` is a citizen's stall and empty for a trade stall, `ask` is the most
+// that will be paid, and `left` is how many are still wanted after this one.
+function buyIt (item, ask, from = '', left = 0, got = 0) {
+  send({ do: 'buy', item, from, most: ask })
+  pendingBuy = { item, ask, from, left, got, at: world.tick }
 }
 function buyLanded (old, me) {
   const pb = pendingBuy
@@ -25400,13 +25442,124 @@ function buyLanded (old, me) {
   const count = (p) => (p.inventory ?? []).reduce((t, sl) => t + (sl?.item === pb.item ? (sl.qty ?? 1) : 0), 0)
   if (count(me) > count(old) && (me.gold ?? 0) < (old.gold ?? 0)) {
     pendingBuy = null
-    feed('You buy the ' + say1(pb.item) + ' for ' + pb.ask + ' gold.')
+    const n = world.nodes[pb.from], got = pb.got + 1, paid = (old.gold ?? 0) - (me.gold ?? 0)
+    // the next of several, unless they have pressed something else since
+    if (pb.left > 0 && !intent && n?.shelf?.[pb.item] > 0 && n.ask <= pb.ask && (me.gold ?? 0) >= n.ask && roomFor(me, pb.item)) {
+      buyIt(pb.item, pb.ask, pb.from, pb.left - 1, got); return
+    }
+    feed(got > 1 ? 'You buy ' + got + ' ' + say1(pb.item) + '.' : 'You buy the ' + say1(pb.item) + ' for ' + paid + ' gold.')
   } else if ((world?.tick ?? 0) - pb.at > 3) {
     pendingBuy = null
     feed('The ' + say1(pb.item) + ' did not change hands. ' + (me.inventory.some((sl) => !sl)
       ? 'Stand right beside the stall and ask again.' : 'Your pack is full.'))
   }
 }
+// ---- A CITIZEN'S OWN STALL (SPEC §6al) ----
+//
+// One list for the owner and one for anybody else. A list holds what can be
+// done now; what stands on the shelf, at what price, is its heading.
+const goodOn = (n) => Object.keys(n?.shelf ?? {})[0] ?? null
+const goldWord = (v) => v + ' gold'
+function stallHead (n, whose) {
+  const good = goodOn(n)
+  return whose + ', ' + (good ? n.shelf[good] + ' ' + say1(good) + (n.ask > 0 ? ' at ' + goldWord(n.ask) + ' each' : ', no price yet') : 'empty')
+}
+// what of the pack this shelf would take: a name with a key or a place in it
+// is not an item, and one shelf holds one kind of good
+const shelfTakes = (n, sl) => !!sl && sl.item !== 'dragonbow' && !isKeepsakeW(sl.item) && !sl.item.includes(':')
+  && (!goodOn(n) || goodOn(n) === sl.item) && (n.shelf?.[sl.item] ?? 0) + (sl.qty ?? 1) <= MARKET_STOCK
+function myStallRows (id, n, me, there) {
+  const good = goodOn(n), qty = good ? n.shelf[good] : 0
+  const kinds = [...new Set(me.inventory.filter((sl) => shelfTakes(n, sl)).map((sl) => sl.item))]
+  const put = (item) => () => { intent = { kind: 'stockall', id, item, left: -1, put: 0, at: world.tick } }
+  const why = !good ? 'nothing in your pack belongs on it'
+    : carries(me, good) || qty >= MARKET_STOCK ? 'there is no room on it for more' : 'you have no more ' + say1(good) + ' to put on it'
+  return [
+    { head: stallHead(n, 'your stall') },
+    kinds.length === 1 ? { label: 'put the ' + say1(kinds[0]) + ' on it', act: there(put(kinds[0])) }
+      : kinds.length ? { label: 'put something on it', act: () => chooseAction([{ head: 'what will you sell?' },
+          ...kinds.map((k) => ({ label: carries(me, k) + ' ' + say1(k), act: there(put(k)) }))]) }
+      : { label: why, dim: true, act: () => feed('A stall holds one kind of good, up to ' + MARKET_STOCK + ' of it.') },
+    ...(good ? [{ label: n.ask > 0 ? 'change the price' : 'set a price', act: () => askNumber({
+      title: 'YOUR PRICE', body: cap1(say1(good)) + '. What do you ask for each?', unit: 'gold', value: n.ask > 0 ? n.ask : '', yes: 'Set it',
+    }, (v) => there(() => { send({ do: 'price_market', ask: v }); feed('You ask ' + goldWord(v) + ' for each.') })()) }] : []),
+    ...(n.coin > 0 ? [{ label: 'take the ' + goldWord(n.coin) + ' it has made', act: there(() => {
+      send({ do: 'take_market' }); feed('You take what it has made.') }) }] : []),
+    { label: 'pull it down', act: there(() => {
+      const down = () => { _stallDown = true; send({ do: 'dismantle_market' }); feed('You pull the stall down.') }
+      if (!good) { down(); return }
+      askBox({ title: 'PULL IT DOWN', body: 'The planks, the ore and the coin come back to you.',
+        warn: 'What is on the shelf does not. ' + qty + ' ' + say1(good) + ' will lie on the ground, and anybody may take ' + (qty > 1 ? 'them' : 'it') + '.',
+        no: 'Leave it', yes: 'Pull it down' }, down) }) },
+  ]
+}
+function theirStallRows (id, n, me, there) {
+  const good = goodOn(n), who = callName(world.players[n.by], n.by)
+  const rows = [{ head: stallHead(n, who + '\u2019s stall') }]
+  if (good && n.ask > 0) {
+    const ask = n.ask, short = (me.gold ?? 0) < ask, full = !roomFor(me, good)
+    const free = me.inventory.filter((sl) => !sl).length
+    const most = Math.min(n.shelf[good], Math.floor((me.gold ?? 0) / ask), STACKABLE.has(good) && !full ? Infinity : free)
+    const why = short ? 'It is ' + goldWord(ask) + ' and you have ' + (me.gold ?? 0) + '.' : full ? 'Your pack is full.' : null
+    rows.push({ label: 'buy one for ' + goldWord(ask), dim: !!why, act: () => {
+      if (why) { feed(why); return }
+      there(() => buyFrom(id, good, ask, 1))() } })
+    if (!why && most > 1) rows.push({ label: 'buy several', act: () => askNumber({
+      title: 'HOW MANY?', body: cap1(say1(good)) + ', ' + goldWord(ask) + ' each. You can buy up to ' + most + '.', unit: '', value: 1, max: most, yes: 'Buy',
+    }, (v) => { if (v > 0) there(() => buyFrom(id, good, ask, v))() }) })
+  }
+  return [...rows, { label: 'look', act: () => lookAtNode(n) }]
+}
+// The stall is read again on arrival. The price agreed to was the one in the
+// list, and somebody may have changed it, or bought the last, on the way.
+function buyFrom (id, good, ask, many) {
+  const n = world.nodes[id], me = world.players[myId]
+  if (!n || !(n.shelf?.[good] > 0)) { feed('Somebody has had the last of it.'); return }
+  if (!(n.ask > 0) || n.ask > ask) { feed('The price has changed. Look again before you buy.'); return }
+  const go = () => buyIt(good, ask, id, many - 1)
+  // the practice world keeps no record, so there is nothing to ask about
+  if (me.aided === true || inNought) { go(); return }
+  const who = callName(world.players[n.by], n.by)
+  askBox({ title: 'THIS IS ' + who.toUpperCase() + '\u2019S STALL', body: cap1(say1(good)) + ', ' + goldWord(n.ask) + ' each.',
+    warn: 'You have never taken a thing from another citizen. Buying from one ends that: for this world, for good, and it cannot be undone.',
+    no: 'Leave it', yes: 'Buy' }, go)
+}
+// WHAT YOUR STALL DID WHILE YOU WERE NOT LOOKING. The world keeps what is on
+// it and what it has made, and says nothing when either changes, so the window
+// remembers how it last saw them and tells the difference, whether that was a
+// second ago or a day.
+let _stallDown = false, _stallMem = null, _stallKey = null
+function stallNews (s) {
+  const key = inNought ? null : 'interval.stall.' + myId, here = s.genesis?.genesisSeed + '@' + s.genesis?.anchorMs
+  if (_stallKey !== key || _stallMem?.world !== here) {
+    _stallKey = key; _stallMem = null
+    try { _stallMem = key && JSON.parse(localStorage.getItem(key)) } catch {}
+    if (_stallMem?.world !== here) _stallMem = { world: here }
+  }
+  const was = _stallMem, [id, n] = Object.entries(s.nodes).find(([, q]) => q.type === 'market' && q.by === myId) ?? []
+  const good = goodOn(n), now = { world: was.world }
+  if (n) {
+    Object.assign(now, { id, good, qty: good ? n.shelf[good] : 0, coin: n.coin ?? 0, told: was.told })
+    const made = now.coin - (was.coin ?? 0)
+    if (was.id === id && made > 0) {
+      const sold = Math.max(1, was.qty - (good === was.good ? now.qty : 0))
+      feed('Your stall has sold ' + sold + ' ' + say1(was.good ?? good) + ' for ' + goldWord(made) + '.' + (good ? '' : ' There is nothing left on it.'))
+    } else if (was.id !== id && !good && s.tick - (n.lastUsed ?? 0) < 5) {
+      feed('Your stall is up. Put something on it and set a price.')
+    }
+    const days = stallAge(n)
+    if (days >= 2 && was.told !== n.lastUsed) { now.told = n.lastUsed; feed('Your stall ' + untended(days)) }
+  } else if (was.id && !_stallDown) {
+    feed('Your stall has fallen, and what was on it lay in the grass.' + (was.coin > 0 ? ' What it had made has come to you.' : ''))
+  }
+  if (n || was.id) _stallDown = _stallDown && !!n
+  _stallMem = now
+  const text = JSON.stringify(now)
+  if (key && (n || was.id) && text !== JSON.stringify(was)) try { localStorage.setItem(key, text) } catch {}
+}
+const stallAge = (n) => Math.floor(((world?.tick ?? 0) - (n.lastUsed ?? 0)) * TICK_MS / 864e5)
+const untended = (days) => 'has not been tended for ' + days + (days === 1 ? ' day' : ' days') + '. It falls after '
+  + Math.round(MARKET_DECAY * TICK_MS / 864e5) + '.'
 function alchLanded (old, me) {
   const pa = pendingAlch
   if (!pa || !old || !me) return
@@ -25800,7 +25953,8 @@ function lookAtNode(n) {
   const mine = n.by && n.by === myId
   feed(said
     + (g ? ' It wants ' + g.skill + ' ' + g.level + '.' : '')
-    + (mine ? ' It is yours.' : '')
+    + (mine ? ' It is yours.' : n.type === 'market' ? ' This one is ' + callName(world.players[n.by], n.by) + '\u2019s.' : '')
+    + (n.type === 'market' && stallAge(n) > 0 ? ' It ' + untended(stallAge(n)) : '')
     + (n.name ? ' It is called ' + n.name + '.' : '')
     + (n.type === 'rockfall' ? (n.struck ? ' It has been struck ' + (n.struck === 1 ? 'once.' : n.struck + ' times.')
       : ' Nobody has struck this one yet.') : ''))
@@ -27001,7 +27155,7 @@ function worldPress(e, asLeft) {
       ...(mine9.length > 1 ? [{ label: 'search ' + bundleThe(mine9), act: () => openLoot(meSelf.x, meSelf.y) }]
         : mine9.map((row) => ({ label: 'take the ' + say1(row[1].item), act: () => takeIt(row) }))),
       ...begin,
-      ...(under ? [{ label: 'use the ' + say1(under[1].type) + ' at your feet', act: () => pressNodeNow(under[0]) }] : []),
+      ...(under ? [{ label: 'use the ' + (under[1].type === 'market' ? 'stall' : say1(under[1].type)) + ' at your feet', act: () => pressNodeNow(under[0]) }] : []),
       // §7ek: and the way OUT of a follow, where you can find it. "fall out"
       // is on the menu of whoever you are following, which means finding
       // them first -- and they are walking away from you, which is why you
@@ -27533,87 +27687,17 @@ function worldPress(e, asLeft) {
       // and the whole menu below it was unreachable code. The drawing is in
       // `drawScene` where it belongs and has been the whole time.
       if (n.type === 'market') {
-        const meS = world.players[myId]
-        const good = n.shelf ? Object.keys(n.shelf)[0] : null
-        const qty = good ? n.shelf[good] : 0
-        const adj = Math.abs(meS.x - n.x) + Math.abs(meS.y - n.y) <= 1
-        if (n.by === myId) {
-          if (!adj) { feed('Your stall: ' + (good ? qty + ' ' + say1(good) : 'empty') + '. Walk to it to tend it.'); return }
-          // §6al/§5t-iv: TENDING YOUR OWN STALL, AT YOUR OWN STALL.
-          //
-          // This called `openMyStall(id)`, which does not exist anywhere in
-          // this file and never has. Clicking your own stall threw, the error
-          // handler swallowed it into the log, and the only way to price or
-          // empty a stall was a row of buttons that appeared above the pack
-          // when you happened to be standing next to it.
-          //
-          // STOCK IS ONE WAY. There is no button to take it back because
-          // there is no verb to take it back, and a menu that implied
-          // otherwise would be lying about the rules.
-          const canPut = (me.inventory ?? []).some((sl) => sl && sl.item !== 'dragonbow' && !isKeepsakeW(sl.item)
-            && (!good || sl.item === good) && qty < 200)
-          const ask = n.ask ?? 0, coin = n.coin ?? 0
-          const price = (d) => { const v = Math.max(0, ask + d)
-            send({ do: 'price_market', ask: v }); feed('You ask ' + v + ' gold.') }
-          chooseAction([
-            { head: 'your stall, ' + (good ? qty + ' ' + say1(good) : 'empty')
-              + (ask > 0 ? ' at ' + ask + 'g' : ', unpriced') },
-            ...(canPut ? [{ label: 'put something on it', act: () => {
-              const slot = (me.inventory ?? []).findIndex((sl) => sl && sl.item !== 'dragonbow' && !isKeepsakeW(sl.item)
-                && (!good || sl.item === good))
-              if (slot === -1) { feed('Nothing in your pack belongs on that shelf.'); return }
-              send({ do: 'stock_market', slot })
-              feed('You set it on the shelf. It can only leave by being sold.') } }]
-              : [{ label: good ? 'the shelf is full' : 'nothing in your pack belongs on it', dim: true,
-                   act: () => feed('A stall holds one kind of good, up to two hundred of it.') }]),
-            ...(ask > 0 ? [] : [{ label: 'UNPRICED: nothing sells', dim: true,
-              act: () => feed('A stall with no price on it hands its stock out for nothing, '
-                + 'so the world refuses to sell from it at all.') }]),
-            { label: 'ask 10 more  (' + (ask + 10) + 'g)', act: () => price(10) },
-            { label: 'ask 1 more  (' + (ask + 1) + 'g)', act: () => price(1) },
-            ...(ask > 0 ? [{ label: 'ask 1 less  (' + Math.max(0, ask - 1) + 'g)', act: () => price(-1) }] : []),
-            ...(ask > 10 ? [{ label: 'ask 10 less  (' + Math.max(0, ask - 10) + 'g)', act: () => price(-10) }] : []),
-            { label: coin ? 'take the ' + coin + 'g it has taken' : 'it has taken nothing yet',
-              dim: !coin,
-              act: () => { if (!coin) { feed('Nobody has bought from it yet.'); return }
-                send({ do: 'take_market' }); feed('You take the takings.') } },
-            { label: 'pull it down', act: () => { send({ do: 'dismantle_market' })
-              feed('You pull the stall down. What was on the shelf comes back with it.') } },
-            { label: 'leave it standing', act: () => {} },
-          ])
-          return
+        // §6al/§5t-iv: the list opens AT THE STALL, on either button. A press
+        // from across the square walks there first and then opens it; the right
+        // button opens it where you stand, and a row walks you there and is
+        // done on arrival.
+        const near = n.by === myId ? Math.abs(me.x - n.x) + Math.abs(me.y - n.y) <= 1 : adj(n)
+        const there = (fn) => () => {
+          if (near) { fn(); return }
+          intent = { kind: 'use', id, then: fn }; flashClick(n.x, n.y, true); nudgeIntent()
         }
-        // §7ek: SOMEBODY ELSE'S STALL. A right press BOUGHT from it, with no
-        // menu and no price shown first, and an empty or unpriced stall fed
-        // one sentence and offered nothing at all. Buying is a decision; it
-        // belongs on a list with the price on it.
-        if (rightPress) {
-          const purseM = meS.gold ?? 0
-          chooseAction([
-            { head: 'a stall, ' + (good ? qty + ' ' + say1(good) : 'empty')
-              + (n.ask > 0 ? ' at ' + n.ask + ' gold' : ', unpriced')
-              + ', you have ' + purseM + ' gold' },
-            ...(good && n.ask > 0
-              ? [{ label: 'buy the ' + say1(good) + ' (' + n.ask + 'g)',
-                  dim: purseM < n.ask,
-                  act: () => {
-                    if (purseM < n.ask) { feed('It is ' + n.ask + ' gold and you have ' + purseM + '.'); return }
-                    if (!adj) { intent = { kind: 'use', id }
-                      feed('You make for the stall.'); return }
-                    buyIt(good, n.ask) } }]
-              : [{ label: good ? 'nothing is for sale: it is unpriced' : 'there is nothing on it',
-                  dim: true, act: () => feed(good
-                    ? 'A stall with no price on it hands its stock out for nothing, so the world '
-                      + 'refuses to sell from it at all.'
-                    : 'A stall, and nothing on it. Whoever raised it has not stocked it.') }]),
-            { label: 'look at the stall', act: () => lookAtNode(n) },
-          ])
-          return
-        }
-        if (!good) { feed('A stall, and nothing on it.'); return }
-        if (!(n.ask > 0)) { feed('A stall of ' + qty + ' ' + say1(good) + ', unpriced. Nothing is for sale.'); return }
-        if (!adj) { feed(qty + ' ' + say1(good) + ' at ' + n.ask + ' gold. Walk to it to buy.'); return }
-        buyIt(good, n.ask)
+        if (!near && !rightPress) { intent = { kind: 'use', id }; flashClick(n.x, n.y, true); nudgeIntent(); return }
+        chooseAction(n.by === myId ? myStallRows(id, n, me, there) : theirStallRows(id, n, me, there))
         return
       }
       if (n.type === 'ossuary') {

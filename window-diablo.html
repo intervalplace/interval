@@ -3209,7 +3209,7 @@ const BRIDGE_TO_INPUT = (a) =>
   // one, so a window that omits it silently stops being able to use a vault.
   a.do === 'withdraw' ? { type: 'withdraw', item: a.item, qty: a.qty ?? 1 }:
   a.do === 'deposit_all' ? { type: 'deposit_all' }:
-  a.do === 'buy' ? { type: 'buy', item: a.item }:
+  a.do === 'buy' ? { type: 'buy', item: a.item, from: a.from ?? '', most: a.most ?? 1e12 }:
   a.do === 'name' ? { type: 'claim_name', name: a.name }:
   a.do === 'cast' ? { type: 'cast', spell: a.spell ?? 'anchor' }:
   a.do === 'invoke' ? { type: 'invoke' }:

@@ -50,7 +50,7 @@ const CANON = {
   wield: { slot: 0 }, plant: { slot: 2 }, light: { slot: 3 },
   bury: { slot: 4 }, deposit: { slot: 5 }, drop: { slot: 6 }, eat: { slot: 7 }, cook: { slot: 8 },
   unwield: { gear: 'weapon' },
-  buy: { item: 'logs' }, withdraw: { item: 'ore', qty: 1 },
+  buy: { item: 'logs', from: '', most: 100 }, withdraw: { item: 'ore', qty: 1 },
   cast: { spell: 'mend' },
   fletch: { slot: 0, make: 'bow' },
   pickup: { groundId: 'g-1', confirm: false },
@@ -231,7 +231,7 @@ test('§17 transition closure across EVERY input type on one living world', () =
   step(alice, { type: 'unwield', gear: 'head' })
   step(alice, { type: 'deposit', slot: 4 })    // one ore to the bank
   step(alice, { type: 'withdraw', item: 'ore', qty: 1 })
-  step(alice, { type: 'buy', item: 'logs' })
+  step(alice, { type: 'buy', item: 'logs', from: '', most: 100 })
   step(alice, { type: 'smith', recipe: 'iron-sword' })
   step(alice, { type: 'plant', slot: 1 })
   step(alice, { type: 'harvest', nodeId: 'plot-1' }) // unripe: a lawful no-op

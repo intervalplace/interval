@@ -1225,3 +1225,20 @@ shows it at once.
 - **Words over the world are written after the light.** Names, speech, damage and
   what was gained go on a canvas of their own, so night and glow do not soften
   them. In a cave they stay in the picture, and a name in the dark stays dark.
+
+## A citizen's own stall
+
+- **The list opens at the stall,** on either button. A left press from away walks
+  there first. The heading says whose it is, what is on it and what it asks.
+- **What was agreed is what is sent.** A purchase carries the stall and the price in
+  the list. If either has changed by the time the citizen arrives, nothing is
+  bought and they are told.
+- **The first thing ever bought from another citizen is asked about,** because it
+  ends an unaided record, as taking somebody's goods off the ground is.
+- **The price is typed.** Goods go up a slot an interval until there are no more.
+- **Pulling down a stall with goods on it is asked about.** The goods do not come
+  back.
+- **The price is drawn on a card on the stall,** and only while something is for sale.
+- **The owner is told what sold, and that a stall has fallen,** when they next look.
+  The world does not say, so the window keeps what it last saw in the browser and
+  compares. On another device it starts from nothing.

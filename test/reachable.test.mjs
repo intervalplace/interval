@@ -83,7 +83,10 @@ const PLACE_AND_SLOT = new Set(Object.entries(SCHEMA.fields ?? SCHEMA)
 // WHAT EACH KIND OF ROW CAN FILL IN BY ITSELF. From `CanFile` in
 // IntervalBridgeSubsystem.h, which is the window's own answer to this
 // question. `style` rides along on a blow; the figures open a box.
-const ALWAYS = new Set(['style', ...FIGURES])
+// §6al: which stall and the most a buyer will pay are put in by the bridge, so
+// the row does not have to know them.
+const FILLED = /from: '', most: 1e12/.test(SRC) ? ['from', 'most'] : []
+const ALWAYS = new Set(['style', ...FILLED, ...FIGURES])
 const ROWS = {
   // A row aimed at a thing in the world puts that thing's id in, whichever
   // word the schema spells it with. See `TargetFieldFor`.

@@ -861,9 +861,13 @@ function packTerrain (g) {
     let k = names.indexOf(c); if (k < 0) { k = names.length; names.push(c) }
     country[i] = k
   }
+  // §7k: the market square, by index. A citizen's stall may stand there and the
+  // rules ask for it by name, so a window's own world has to be told where it is.
+  const plaza = []
+  if (t.ground) for (let i = 0; i < n; i++) if (t.ground(g, i % w, (i / w) | 0) === 'plaza') plaza.push(i)
   return {
     bin: Buffer.concat([blocked, road, country]),
-    meta: { generator: g.worldGenerator, w, h, biomes: names,
+    meta: { plaza, generator: g.worldGenerator, w, h, biomes: names,
             spawn: t.spawn ? t.spawn(g) : { x: w >> 1, y: h >> 1 },
             // the towns as the founder seated them, not as a window guesses
             settlements: t.settlements ? t.settlements(g) : null,
@@ -1826,6 +1830,7 @@ const server = http.createServer((req, res) => {
         // option to citizens who cannot take it and hides it from the ones who
         // can; see the note beside the export.
         marketPlanks: E.MARKET_PLANKS, marketOre: E.MARKET_ORE, marketOwned: E.MARKET_OWNED,
+        marketStock: E.MARKET_STOCK, marketDecay: E.MARKET_DECAY,
         // §7q: and what the Millbrook bar takes. The window asked for a LOG,
         // which the toll stopped taking when the sawpit arrived and a deck
         // became sawn boards, so it refused a citizen carrying exactly what
@@ -2035,7 +2040,7 @@ function handle(ws, buf) {
     else if (a.do === 'smith') client.smith(String(a.recipe))
     else if (a.do === 'wield') client.wield(a.slot | 0)
     else if (a.do === 'unwield') client.unequip(String(a.gear ?? 'weapon'))
-    else if (a.do === 'buy') client.buy(String(a.item))
+    else if (a.do === 'buy') client.buy(String(a.item), String(a.from ?? ''), a.most === undefined ? undefined : Number(a.most))
     else if (a.do === 'recall') client.recall(String(a.to))
     else if (a.do === 'drop') client.drop(a.slot | 0)
     else if (a.do === 'pickup') client.pickup(String(a.groundId))

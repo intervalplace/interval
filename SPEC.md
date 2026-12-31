@@ -1637,14 +1637,9 @@ required both of them awake at the same moment -- and now the stall is
 the ONLY asynchronous market there is, which is a weight it was
 designed for and should be watched under.
 
-> **UNSETTLED (see HISTORY.md, §7cp/§7da).** This paragraph describes a
-> recipe that no longer exists and a pack that no longer exists. The engine
-> asks for thirty-two `planks` and eight `iron-ore`; `planks` is not in
-> `STACKABLE`, so the cost is forty slots against a pack of twelve and
-> **`raise_market` can never be satisfied**. The constitution will not state a
-> cost until the engine states a reachable one.
+A stall costs **ten `planks` and two `iron-ore`**.
 
-The cost is most of a pack, so a stall cannot be carried with much else. It is
+That is the whole of a pack of twelve, so a stall is carried with nothing else. It is
 RAISED as an action, twenty intervals of standing at the spot, so
 moving or swinging cancels it: that is why nobody can raise one
 mid-fight, and why raising one in the Wilds is twenty intervals
@@ -1698,6 +1693,21 @@ What a thing is worth between two citizens is the one number here that
 no rule should touch; a ceiling would be the constitution having an
 opinion about a market it exists to make possible.
 
+**A purchase says whose stall and how much.** `buy {item, from, most}`:
+`from` is the id of the citizen's stall and `most` is the most the buyer
+will pay. The purchase is refused if that stall is not beside them, is
+their own, does not hold the thing, has no price, or asks more than
+`most`. If it asks less, less is what is paid. It used to name the thing
+alone, and the world chose the first stall beside you by id: between two
+stalls, pressing the one that asked four paid nine hundred to the other,
+and an owner could raise the ask between a press and its landing. Where
+the seller is a trade stall (§6l), which belongs to nobody, `from` is the
+empty string.
+
+**What a shelf holds is an item.** A hood, a fall stone and a waystone
+chart are names with a key or a place written into them, not members of
+the item list, and a shelf refuses them.
+
 **An empty stall stands, unbound and unpriced.** It falls on its
 OWNER'S clock -- three days from their last attention -- not on the
 shelf's, so selling out does not knock it down. It is free to be
@@ -1707,14 +1717,16 @@ first.
 But the ask does not outlive the stock. Sell two hundred logs at two,
 restock with quick-stone, forget, and the stones would go for two
 apiece in silence -- so emptying the shelf clears the price, and the
-owner must name one for the thing actually on it. An unpriced stall
+owner must name one for the thing actually on it. A stall newly raised has
+no price either. An unpriced stall
 sells NOTHING, which is also what a stall raised and stocked but never
 priced does: it would otherwise hand its stock out for free, which is
 the opposite of what somebody who spent a pack on it intended.
 
 Only the owner collects the takings, alive or dead -- a stall is the
 one thing in this world that death does not reach. Three days
-untouched and it falls, and its shelf spills where it stood on the
+untouched and it falls: the coin in it goes to its owner, wherever they
+are, and its shelf spills where it stood on the
 ordinary hundred-interval clock: two citizens standing over it for the
 whole minute could save two hundred, one could save half. The state is
 public, so everybody can read the clock on somebody else's stall. An
@@ -3409,12 +3421,15 @@ world never forgets a citizen; it lets them rest.
 At the end of every tick, in canonical `playerId` order, a player is removed
 if **both** hold:
 
-1. **absent**: `FORGET_AFTER` (36,000 ticks, six hours) with no input;
+1. **absent**: `FORGET_AFTER` (21,600 ticks, six hours) with no input;
 2. **empty-handed**: no name, nothing banked, nothing equipped, no action, no
    trade, every skill still at its floor, nothing in the pack, and **no more
    gold than the purse every soul wakes with** (`newcomerGold`).
 
-Both. One level, one coin *over the newcomer's purse*, one name, one item,
+Both, and nothing of theirs stands in the world: a node keeps its owner's
+key, so somebody with a stall is kept until it falls.
+
+One level, one coin *over the newcomer's purse*, one name, one item,
 and the world keeps that citizen for good.
 
 **The purse is carved out because the world hands it over.** This clause
@@ -5972,7 +5987,7 @@ said; only who said it.
   penalty (v0.41): it is reputation, made legible.
 - **Gold trades.** `offer_trade` may name `wantGold` instead of
   `wantItem`: coin settles like any item, atomically, adjacent.
-- **The stalls sell.** `buy {item}` adjacent to a `stall` of the right
+- **The stalls sell.** `buy {item, from: "", most}` adjacent to a `stall` of the right
   `kind`, from a narrow stock made from nothing and priced by this
   document. A store sells nothing and buys nothing (§6l); seeds belong
   to the seedsman at Hollybarrow.

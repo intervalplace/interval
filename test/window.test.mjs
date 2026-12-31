@@ -1675,16 +1675,18 @@ test('a stall is bought from at the stall', () => {
   const body = code.slice(at, at + 2400)
   assert.match(body, /chooseAction\(/, 'the stall no longer opens anything')
   assert.match(body, /buyIt\(it/, 'the stall menu does not buy')
-  assert.match(code, /function buyIt[^{]*\{\s*send\(\{ do: 'buy', item \}\)/, 'buyIt does not buy')
+  assert.match(code, /function buyIt[^{]*\{\s*send\(\{ do: 'buy', item, from, most: ask \}\)/, 'buyIt does not buy')
   assert.equal(/bar below/.test(body), false, 'the stall points at a bar again')
   // every ware is offered, and what you cannot afford is dimmed rather than
   // hidden: the price is the thing a citizen came to find out
   assert.match(body, /dim: purse < pr/)
   // and the citizen's own stall is tended where it stands
-  const mk = code.indexOf("if (n.by === myId) {")
-  assert.ok(mk > 0, 'the own-stall branch is gone')
-  const mine = code.slice(mk, mk + 2600)
-  for (const verb of ['stock_market', 'price_market', 'take_market', 'dismantle_market']) {
+  const mk = code.indexOf('function myStallRows')
+  assert.ok(mk > 0, 'the own-stall list is gone')
+  const mine = code.slice(mk, code.indexOf('function theirStallRows'))
+  assert.match(code, /chooseAction\(n\.by === myId \? myStallRows/, 'and nothing opens it')
+  assert.match(mine, /kind: 'stockall'/); assert.match(code, /do: 'stock_market', slot: i/)
+  for (const verb of ['price_market', 'take_market', 'dismantle_market']) {
     assert.ok(mine.includes(verb), `your own stall cannot ${verb} from the stall`)
   }
 })

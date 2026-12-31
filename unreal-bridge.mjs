@@ -2497,6 +2497,9 @@ function wrongShape (input) {
   }
 }
 
+// §6al: the Unreal window asks for a thing by name, which is a trade stall's
+const whole = (f) => f.type === 'buy' ? { from: '', most: 1e12, ...f } : f
+
 function act (fields) {
   if (!held) return { ok: false, why: 'no world yet' }
   // A deed signed now would carry the dead world's id and be dropped in
@@ -2510,7 +2513,7 @@ function act (fields) {
     try {
       const practice = E.signInput({
         worldId: nought.wid, tick: nought.state.tick, playerId: ID.playerId,
-        ...E.normalizeInput(fields),
+        ...E.normalizeInput(whole(fields)),
       }, ID.privateKey)
       const bad = wrongShape(practice)
       if (bad) {
@@ -2525,7 +2528,7 @@ function act (fields) {
     }
   }
   try {
-    const canon = E.normalizeInput(fields)
+    const canon = E.normalizeInput(whole(fields))
     const input = E.signInput({
       worldId: boot.worldId, tick: (live ?? held).tick, playerId: ID.playerId, ...canon,
     }, ID.privateKey)

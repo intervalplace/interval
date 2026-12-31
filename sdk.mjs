@@ -171,7 +171,9 @@ export class IntervalClient {
   depositAll() { return this.#send({ type: 'deposit_all' }) }
   smith(recipe) { return this.#send({ type: 'smith', recipe }) }
   wield(slot) { return this.#send({ type: 'wield', slot }) }
-  buy(item) { return this.#send({ type: 'buy', item }) }
+  // §6al: from a citizen's stall, name it and the most you will pay. A trade
+  // stall is nobody's and its price is fixed, so there it is the item alone.
+  buy(item, from = '', most = from === '' ? 1e12 : undefined) { return this.#send({ type: 'buy', item, from, most }) }
   // v0.82: THE VERBS THAT ARRIVED WITHOUT AN SDK.
   //
   // A bot is a citizen here -- an executor runs a full node and its deeds feed

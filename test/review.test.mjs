@@ -258,7 +258,7 @@ test('the stalls: five keep one dear thing, dearer than a smith need ask', () =>
       E.addNode(s, 'st', 'stall', 6, 5)
       s.nodes.st.kind = kind
       s.players[a.playerId].gold = purse
-      const q = E.nextState(s, [sign(a, { tick: s.tick, type: 'buy', item })]).players[a.playerId]
+      const q = E.nextState(s, [sign(a, { tick: s.tick, type: 'buy', item, from: '', most: price })]).players[a.playerId]
       assert.equal(q.inventory.some((i) => i?.item === item), had, `${item} for ${purse}`)
       assert.equal(q.gold, had ? 0 : purse)
     }

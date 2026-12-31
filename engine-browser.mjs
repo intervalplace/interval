@@ -221,6 +221,9 @@ export function registerTerrainTable (E, table) {
     const i = y * w + x
     return (arr[i >> 3] >> (i & 7)) & 1
   }
+  // the market square, the one piece of ground a rule asks for by name. A node
+  // that does not list it is an older one, and leaves the verges.
+  const plaza = new Set(table.plaza ?? [])
   const inB = (x, y) => x >= 0 && y >= 0 && x < w && y < h
   E.registerTerrain(generator, {
     // Out of bounds is blocked, which is what every generator says and what the
@@ -228,6 +231,7 @@ export function registerTerrainTable (E, table) {
     blocked: (g, x, y) => (inB(x, y) ? !!bit(blocked, x, y) : true),
     road: (g, x, y) => (inB(x, y) ? !!bit(road, x, y) : false),
     country: (g, x, y) => (inB(x, y) ? biomes[country[y * w + x]] : biomes[0]),
+    ground: (g, x, y) => (inB(x, y) && plaza.has(y * w + x) ? 'plaza' : ''),
     spawn: () => ({ x: spawn.x, y: spawn.y }),
     geographyHash: () => geographyHash,
     // The engine reads this when deciding whether to check a founding's
@@ -245,7 +249,7 @@ export function parseTerrainTable (buf, meta) {
   const bits = Math.ceil((w * h) / 8)
   return {
     generator: meta.generator, w, h, spawn: meta.spawn,
-    geographyHash: meta.geographyHash, biomes: meta.biomes,
+    geographyHash: meta.geographyHash, biomes: meta.biomes, plaza: meta.plaza,
     blocked: bytes.subarray(0, bits),
     road: bytes.subarray(bits, bits * 2),
     country: bytes.subarray(bits * 2, bits * 2 + w * h),

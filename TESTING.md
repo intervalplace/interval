@@ -1,7 +1,7 @@
 # Interval. Testing & Freeze Evidence
 
 Release 1.0.6, protocol spec v1.05, consensus spec v1.10, rules hash
-`d2ff751ba61b2400…`.
+`95de2d5f18567389…`.
 
 This document states exactly what is tested, with what inputs, for how
 long. Coverage is **finite and enumerated**, the claims below are about
@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 862 tests across:
+`node --test test/*.test.mjs`, 871 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes
@@ -42,6 +42,9 @@ possible executions.
   number that is not a price, out of reach refused, the fade at thirty
   intervals without touching the state before, and two engines agreeing.
 
+- `market.test.mjs`, §6al: a purchase is from the stall it names at no more
+  than it says, a new stall has no price, a fallen one pays its owner, and the
+  practice world is told where the market square is
 - `fletching.test.mjs`, §6ab: every shape the bench can make is one the
   validator takes and the window offers, at the level it asks for.
 - `cooking.test.mjs`, §20a: a hearth and a burning watchfire cook, a cold one

@@ -141,7 +141,7 @@ test('canonical input schemas: one serialized form per action, at every gate', (
     // desynced -- which is why it is still listed above.
     wield: { slot: 0 }, plant: { slot: 0 }, light: { slot: 0 },
     bury: { slot: 0 }, deposit: { slot: 0 }, drop: { slot: 0 }, eat: { slot: 0 },
-    cook: { slot: 0 }, unwield: { gear: 'weapon' }, buy: { item: 'logs' },
+    cook: { slot: 0 }, unwield: { gear: 'weapon' }, buy: { item: 'logs', from: '', most: 100 },
     withdraw: { item: 'logs', qty: 1 }, cast: { spell: 'mend' },
     fletch: { slot: 0, make: 'bow' }, pickup: { groundId: 'g', confirm: false }, claim_name: { name: 'ada' },
   }

@@ -809,7 +809,7 @@ const BRIDGE = (a) =>
   // goods is refused by the engine and nothing happens, which is the correct
   // failure -- a window that cannot ask must not be able to answer.
   a.do === 'pickup' ? { type: 'pickup', groundId: a.groundId, confirm: a.confirm === true }:
-  a.do === 'buy' ? { type: 'buy', item: a.item }:
+  a.do === 'buy' ? { type: 'buy', item: a.item, from: a.from ?? '', most: a.most ?? 1e12 }:
   a.do === 'withdraw' ? { type: 'withdraw', item: a.item }:
   a.do === 'unwield' ? { type: 'unwield', gear: a.gear }:
   a.do === 'smith' ? { type: 'smith', recipe: a.recipe }:

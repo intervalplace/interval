@@ -806,8 +806,11 @@ page('', `
       build it. One each.`)}
   ${p(`It holds one kind of good, up to <b>${CONST('MARKET_STOCK')}</b> of it,
       at whatever price you set. Anybody may buy from it while you are
-      elsewhere, and the coin waits for you to come and take it. Left untouched
-      it falls down.`)}`)
+      elsewhere, and the coin waits for you to come and take it.`)}
+  ${p(`It stands beside a road or in a market square. What you put on it leaves
+      by being sold, and you cannot take it back: pull the stall down and the
+      goods lie on the ground for anybody. Left untouched for three days it
+      falls, and they lie there the same.`)}`)
 
 // ---- 8 onward: the vocabulary, with every word's picture beside it
 //
