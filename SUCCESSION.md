@@ -256,6 +256,21 @@ came from. The bridge waits for four failures before asking, because a node
 that is founding stops answering for minutes and declaring a world dead because
 it is busy would walk a citizen out of a world that was coming back.
 
+## Where the citizens who were put away are kept
+
+The world keeps one root for everybody it has archived, and no records. Each
+node writes the record down when an `archive` is applied, in
+`INTERVAL_DATA/archive/<world>/`, one file a citizen, and moves it to
+`returned/` when they come back. `GET /api/archive?pid=<citizen>` hands out the
+record and its path. The digest is in the world's root, so a changed record is
+refused at the door, and only the citizen's own key can file the `restore`.
+
+**Back that folder up with the rest of `INTERVAL_DATA`.** The root proves a
+record and cannot rebuild one. If every node loses a record, that citizen can
+come back only with a copy of it kept somewhere else. A node that did not see the
+archiving, or has lost a file, answers 503 rather than hand out a path that
+would not fold.
+
 ## The door, as built
 
 `restore` already existed, for citizens the world had archived: it carries the

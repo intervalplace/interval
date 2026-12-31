@@ -240,6 +240,7 @@ import { buildWorld, foundGenesis, roadDataOf, groundKindOf, biomeOf, waterOf, b
 import { readFounding, writeFounding } from './worldcache.mjs'
 import { carry, provenance } from './crossing.mjs'
 import { IncomingTree } from './incoming.mjs'
+import { Archive, putAwayIn } from './archive.mjs'
 import { zoneDeltas, worldDelta, zoneFull, zonesAround, makeTracker, ZONE } from './view.mjs'
 
 // ---- the boot server: something to look at while the world is founded ----
@@ -592,7 +593,13 @@ if (canResume) {
     // THE OLD FOUNDING GOES WITH IT, so `lived` can tell money somebody earned
     // from the purse every newcomer wakes with. Without it a citizen whose only
     // asset was gold did not cross at all (crossing.mjs, `lived`).
-    GENESIS.imported = carry(old.players, old.genesis)
+    // AND THE ONES IT HAD PUT AWAY. They are citizens of that world as much as
+    // anybody still standing in it, and this is the last moment anyone will
+    // look for them. A key present in both is taken as it stands.
+    const away = old.genesis ? putAwayIn(DATA + '/archive', E.worldId(old.genesis), old) : { players: {}, sound: true }
+    if (!away.sound) console.warn('  (the records kept here are not all of those that world had put away:'
+      + ' carrying the ' + Object.keys(away.players).length + ' that are)')
+    GENESIS.imported = carry({ ...away.players, ...old.players }, old.genesis)
     migrated = GENESIS.imported.length
     // provenance: the genesis commits to WHICH attested state carried them,
     // and only when that state really hashes to the hash being claimed. The
@@ -877,10 +884,13 @@ function packTerrain (g) {
             geographyHash: t.geographyHash ? t.geographyHash(g) : null },
   }
 }
+// §5g: the records of citizens long absent, beside the checkpoints they left.
+const ARCHIVE = new Archive({ dir: DATA + '/archive', worldId: E.worldId(GENESIS), log: (m) => console.warn('[archive] ' + m) })
 try {
   node = await new IntervalNode({ peerKeyFile: DATA + '/identities/peer-pillar.json',
     genesis: GENESIS, buildWorld, foundingCache, name: 'web', checkpointFile: CP_FILE,
     witnessKey: WITNESS,                      // the pillar proposes and attests
+    archive: ARCHIVE,
     safetyDir: DATA + '/witness-safety',              // world-namespaced vote lock + frontier (rev5 §1)
     finalityBackend: process.env.INTERVAL_FINALITY_BACKEND || 'sqlite', // SQLite is the production default (final review §3); set 'flatfile' for the dev/compat backend
     // Every 200 ticks (2 min) rather than 1000 (10 min). A crash skips the
@@ -1120,6 +1130,16 @@ const server = http.createServer((req, res) => {
         playerId: pid,
         path: home,
       })
+    }
+
+    if (path === '/api/archive') {
+      // §5g: the record of one citizen who was put away and the path that
+      // proves it, which is what they sign to come back. Without `pid`, who is
+      // put away, for a node of this world that was not here when it happened.
+      const [code, body] = ARCHIVE.page(node.state, new URLSearchParams(req.url.split('?')[1] ?? '').get('pid'))
+      if (code === 200) return json(body)
+      res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' })
+      return res.end(JSON.stringify(body))
     }
 
     if (path === '/api/incoming') {
@@ -2142,6 +2162,12 @@ let lastTickAt = 0
 // here holds the leaves. Done once the node exists and before the first tick,
 // so a citizen who asks on the first interval gets an answer.
 openHomeTree()
+
+// §5g: what this node was not here to write down, asked of the others until it
+// has all of it. Everything they say is checked against the root.
+setInterval(() => {
+  ARCHIVE.borrow(() => node.state, [...announced.values()].map((e) => e.window).filter(Boolean)).catch(() => {})
+}, 30000).unref()
 
 node.onTick = (state) => {
   const nowT = Date.now()

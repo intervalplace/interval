@@ -83,6 +83,7 @@ export class IntervalAgreement {
    *                          (REQUIRED for real witnesses; tests may inject memory)
    * @param opts.getState     () => current finalized state
    * @param opts.setState     (next) => adopt newly finalized state
+   * @param opts.onStep       (prev, next, inputs) => one finalized interval, run or run again
    * @param opts.publish      (kind: 'bundle'|'attestation'|'finality', obj) => void
    * @param opts.onFinalized  (record, newState) => void
    * @param opts.now          clock, injectable for tests (default Date.now)
@@ -94,6 +95,7 @@ export class IntervalAgreement {
     this.witnessKey = opts.witnessKey ?? null
     this.getState = opts.getState
     this.setState = opts.setState
+    this.onStep = opts.onStep ?? (() => {})
     this.publish = opts.publish
     this.onFinalized = opts.onFinalized ?? (() => {})
     this.now = opts.now ?? Date.now
@@ -264,6 +266,7 @@ export class IntervalAgreement {
             const rsh = E.stateHash(next)
             if (rsh !== rec.resultingStateHash)
               throwCoded(ERR.FRONTIER_ROLLBACK, `certified recovery halted at tick ${t}: local replay hashes ${rsh.slice(0, 8)}… but the quorum certified ${String(rec.resultingStateHash).slice(0, 8)}…`)
+            this.onStep(cur, next, rec.bundle.inputs)
             cur = next; ph = rsh
           }
           this.setState(cur)
@@ -717,7 +720,9 @@ export class IntervalAgreement {
     // durable. If state adoption now fails, we HALT with both KEPT: never
     // rolled back, and recovery is a certified checkpoint at or past here.
     try {
+      const prev = this.getState()
       this.setState(next)
+      this.onStep(prev, next, record.bundle.inputs)
       this.prevHash = record.resultingStateHash
       this.latestRecord = record
     } catch (e) {

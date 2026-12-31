@@ -710,6 +710,9 @@ export class IntervalNode {
     this._verifyTimer = null
     this._verifyWorkers = opts.verifyWorkers ?? Number(process.env.INTERVAL_VERIFY_WORKERS ?? 0)
     this.tamper = opts.tamper || null
+    // archive.mjs: told of every interval this node runs, so that a citizen put
+    // away is written down in the interval it happens (§5g)
+    this.archive = opts.archive ?? null
     // pre-freeze §6: EVERY builder result is validated the moment it
     // returns: never conditioned on tick, never assumed. A valid
     // checkpoint may replace this state afterward through the normal
@@ -909,6 +912,7 @@ export class IntervalNode {
         startupVerifyRecentN: this.startupVerifyRecentN, // §2 bounded startup verification (resolved default)
         getState: () => this.state,
         setState: (next) => { this.state = next },
+        onStep: (prev, next, inputs) => this.stepped(prev, next, inputs),
         publish: (kind, obj) => {
           const topic = kind === 'bundle' ? this.topics.bundles:
             kind === 'attestation' ? this.topics.attestations : this.topics.finality
@@ -927,6 +931,14 @@ export class IntervalNode {
   get scheduledTick() {
     return this.agreement ? this.agreement.scheduledTick():
       Math.max(0, Math.floor((Date.now() - this.genesis.anchorMs) / E.TICK_MS))
+  }
+
+  // The archive only keeps what the world has already done, so a fault in it is
+  // said and never stops an interval.
+  stepped(prev, next, inputs, beacon) {
+    try { this.archive?.step(prev, next, inputs, beacon) } catch (e) {
+      console.error(`[${this.name}] archive: ${e.message}`)
+    }
   }
 
   // Every finalization: bookkeeping that legacy advanceTick used to do.
@@ -1011,6 +1023,7 @@ export class IntervalNode {
       const next = E.nextState(this.state, cert.bundle.inputs)
       if (E.stateHash(next) !== cert.resultingStateHash)
         throw new Error(`recovery: replay at tick ${tick} produced a different state than certified, refusing to resume on divergent history`)
+      this.stepped(this.state, next, cert.bundle.inputs)
       this.state = next
       this._resumedProof = cert
     }
@@ -1425,7 +1438,9 @@ export class IntervalNode {
 
     this.tickLog.set(tick, inputs)
     if (this.tickLog.size > 256) this.tickLog.delete(Math.min(...this.tickLog.keys()))
-    this.state = E.nextState(this.state, inputs, beacon)
+    const prev = this.state
+    this.state = E.nextState(prev, inputs, beacon)
+    this.stepped(prev, this.state, inputs, beacon)
     if (this.tamper) this.state = this.tamper(this.state) // rule-breaker path
 
     const hash = E.stateHash(this.state)
@@ -1557,7 +1572,9 @@ export class IntervalNode {
         for (const entry of log) {
           if (entry.tick !== this.state.tick) continue
           const beacon = E.beaconValue(this.genesis.genesisSeed, entry.tick)
-          this.state = E.nextState(this.state, entry.inputs, beacon)
+          const prev = this.state
+          this.state = E.nextState(prev, entry.inputs, beacon)
+          this.stepped(prev, this.state, entry.inputs, beacon)
           this.tickLog.set(entry.tick, entry.inputs)
           this.myHashes.set(entry.tick + 1, E.stateHash(this.state))
         }

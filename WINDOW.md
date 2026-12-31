@@ -1242,3 +1242,18 @@ shows it at once.
 - **The owner is told what sold, and that a stall has fallen,** when they next look.
   The world does not say, so the window keeps what it last saw in the browser and
   compares. On another device it starts from nothing.
+
+## Somebody the world has put away
+
+- **They are fetched before anything else.** The window asks its node, files the
+  restore and says so at the gate. The button waits until they are back.
+- **The window never sends `spawn` for them.** Born twice, the first one could never
+  be fetched. If the node has no answer, a newcomer may still walk the practice
+  world, and only the crossing waits.
+
+## Looking at things
+
+- **Everything has a sentence of its own.** Every landmark, every standing thing and
+  every item. Nothing answers with a line that something else uses too.
+- **It says what a thing is and what it is for,** and never how much, how long or how
+  likely.

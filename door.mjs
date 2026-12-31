@@ -58,6 +58,7 @@ import { DEFAULT_STARTUP_VERIFY_RECENT_N } from './errors.mjs'
 // and it is why join.mjs cannot currently enter any expanse world.
 import { buildWorld } from './worldgen-any.mjs'
 import { readFounding, writeFounding } from './worldcache.mjs'
+import { Archive } from './archive.mjs'
 import { Worker } from 'node:worker_threads'
 
 const argOf = (k, d) => {
@@ -234,9 +235,11 @@ if (W_ARG) {
     console.log(`witness key accepted: ${wk.playerId.slice(0, 12)}…`)
   } else console.log(`witness key ${wk.playerId.slice(0, 12)}… is not in this world's founding set, opening as observer`)
 }
+// §5g: the citizens put away, so that a way back is not one machine's to lose
+const archive = new Archive({ dir: DOOR_DATA + '/archive', worldId: E.worldId(info.genesis), log: (m) => console.warn('[archive] ' + m) })
 const node = await new IntervalNode({
   peerKeyFile: 'identities/peer-door-' + host + '.json',
-  genesis: info.genesis, buildWorld, foundingCache, name: 'door', witnessKey,
+  genesis: info.genesis, buildWorld, foundingCache, name: 'door', witnessKey, archive,
   safetyDir: witnessKey ? 'witness-safety' : null,
   finalityBackend: process.env.INTERVAL_FINALITY_BACKEND || 'sqlite',
   startupVerifyRecentN: process.env.INTERVAL_STARTUP_VERIFY_RECENT
@@ -336,6 +339,12 @@ if (node.agreement) setInterval(async () => {
 // the mesh can grow sideways instead of through one pillar.
 const announced = new Map()
 
+// what this door was not here to write down, asked of the world it joined and
+// of whoever joined through it, and checked against the root before it is kept
+const borrowArchive = () => archive.borrow(() => node.state,
+  [URL_, ...[...announced.values()].map((e) => e.window).filter(Boolean)]).catch(() => {})
+borrowArchive(); setInterval(borrowArchive, 30000)
+
 // ===========================================================================
 // THE DOOR ITSELF
 // ===========================================================================
@@ -432,6 +441,11 @@ const server = http.createServer((req, res) => {
       booting: false, stage: 'ready', pct: 100,
       live: { tick: node.state.tick, worldId: node.worldId },
     })
+    if (path === '/api/archive') {
+      const [code, body] = archive.page(node.state, new URLSearchParams((req.url || '').split('?')[1] ?? '').get('pid'))
+      res.writeHead(code, { 'Content-Type': 'application/json', ...CORS })
+      return res.end(JSON.stringify(body))
+    }
     if (path === '/api/world') return json({
       tick: node.state.tick, finalizedTick: node.finalizedTick, scheduledTick: node.scheduledTick,
       worldId: node.worldId, joined: host, divergent: node.divergent?.size ?? 0,

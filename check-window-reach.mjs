@@ -346,8 +346,8 @@ for (const v of windowSends) engineReach.add(bridge[v] ?? v)
 // and the window's own harness names, which the engine never sees
 // §7ek: THE DEEDS NO CITIZEN PRESSES, and why each one is not a button.
 const NOT_A_BUTTON = {
-  restore: 'the archive answers it; a citizen never files one',
-  archive: 'anybody may file it, and the pillar does, with the proof',
+  restore: 'the window files it by itself, for a citizen who was put away while they were gone',
+  archive: 'anybody may file it, with the proof; it is housekeeping and has no button',
   attend: 'the door files it, before there is a window to press',
   spawn: 'the door files it, when the attendance is ripe',
   move: 'one step; the window sends walks and the engine steps them',

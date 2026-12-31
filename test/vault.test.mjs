@@ -107,7 +107,7 @@ test('the crossing carries goods and not geography', () => {
   // than keeping its own copy of the projection, and the argument list is not
   // the thing being asserted. Pinning it exactly broke this test when the old
   // founding started travelling with the players (`lived` needs the purse).
-  assert.match(serve, /\bcarry\(old\.players\b/, 'and serve.mjs delegates to it rather than keeping a copy')
+  assert.match(serve, /\bcarry\([^)]*\bold\.players\b/, 'and serve.mjs delegates to it rather than keeping a copy')
 
   // §9: THE SEATING IS ONE FUNCTION. It was copied into six generators, which
   // is how the landing vault reached exactly one of them -- every other world

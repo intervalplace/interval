@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 895 tests across:
+`node --test test/*.test.mjs`, 912 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes
@@ -208,6 +208,13 @@ possible executions.
 - `food.test.mjs` (§6m-vii), food as a rate, measured as a simulated exchange
 - `constants.test.mjs`, the fault where a table changed and its readers did not
 - `archive.test.mjs` (spec 5g), the merkle archive driven adversarially
+- `archivekeep.test.mjs` (spec 5g), a node keeping the citizens the world has
+  put away: written down, served with a path the engine accepts, and never
+  served when the tree here does not build the world's own root
+- `away.test.mjs`, the window of somebody who was put away: it fetches them,
+  files the restore, and never asks for them to be born meanwhile
+- `looks.test.mjs`, that every landmark, every standing thing and every item
+  says something of its own when it is looked at
 - `storage.test.mjs`, the storage backends, byte-for-byte interchangeable
 - `mirror.test.mjs`, the window's copy of the geography against the world's,
   tile for tile across every generator a world could still be standing in

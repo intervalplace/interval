@@ -8560,7 +8560,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b242'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b244'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -12141,8 +12141,73 @@ function myWait(s) {
 // KNOCK, and keep knocking only when there is nothing to wait on. One soul in
 // two intervals is admitted (§0b), so a knock that does not take is normal and
 // simply sent again; we throttle so a busy evening is not a flood.
+// §5g: PUT AWAY, AND BROUGHT BACK.
+//
+// A week without a visit and anybody may have the world put a citizen away. They
+// are then in nobody's roll of the living, which is exactly how a newcomer
+// looks, so this window would have walked them into Nought to wait five minutes
+// for a birth the world refuses: their name is still theirs. The node kept the
+// record. This asks for it, checks it against the root the world holds, and
+// files the one deed that brings them back, before anything else is offered.
+//
+// `away` is null until it is settled that this key has nobody put away.
+//   asking   no answer yet, for a second or so
+//   held     the record is here and the way back is being filed
+//   cannot   they lived here, and no record could be had yet
+//   unsure   the node did not say, and nothing here says they ever lived
+// The last is most likely a newcomer, so the practice island is open to them
+// and the asking goes on. Only the birth waits for the answer: born twice, the
+// one who was put away can never be fetched.
+let away = null, awayAt = -99, awayFor = null, awaySaid = false
+const awayHolds = () => away === 'asking' || away === 'held' || away === 'cannot'
+function comeBackIfAway(s, wid) {
+  const who = ownKey?.pub
+  if (SANDBOX || !who || !wid || worldId_me() !== who) return
+  if (s.players[who]) {
+    if (away === 'held' && awaySaid) feed('You are back, with everything you had.')
+    away = null; awaySaid = false; awayFor = null
+    return
+  }
+  if (!s.archiveRoot) { away = null; return }
+  // settled that nobody was put away under this key, and it stays settled
+  // until the world puts somebody else away
+  if (away === 'none' && awayFor === s.archiveRoot) return
+  if (away !== null && away !== 'none' && s.tick - awayAt < (away === 'cannot' || away === 'unsure' ? 30 : 6)) return
+  if (!awayHolds() && away !== 'unsure') away = 'asking'
+  awayAt = s.tick
+  const root = s.archiveRoot
+  const named = Object.values(s.names ?? {}).includes(who)
+  askAway(who, root, named, wid).then((r) => { away = r; awayFor = root; if (!entered || crossingOpen) updateGate(liveWorld(), wid) })
+    .catch((e) => { console.warn('archive: ' + (e?.message ?? e)); away = 'unsure' })
+}
+async function askAway(who, root, named, wid) {
+  // did this key ever live here? A name says so, and so does what this browser
+  // kept of them
+  let lived = named
+  try { const k = JSON.parse(localStorage.getItem('interval-proof') ?? 'null')
+    if ((k?.playerId === who && k.worldId === wid) || localStorage.getItem('interval-been:' + wid + ':' + who)) lived = true } catch { /* nothing kept */ }
+  let j = null
+  try {
+    const r = await fetch(api('/api/archive?pid=' + who),
+      { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    j = await r.json()
+  } catch { /* said below */ }
+  if (j?.worldId !== wid) j = null
+  if (j?.held === false) return 'none'
+  if (!j?.held || !j.record) return lived || j?.held ? 'cannot' : 'unsure'
+  // the root moves when anybody else is put away or comes back: ask again
+  if (j.archiveRoot !== liveWorld()?.archiveRoot) return 'held'
+  if (!await provesLivingWeb(j.archiveRoot, who, j.record, j.path)) return 'cannot'
+  const tk = allocTick()
+  if (tk === null) return 'held'
+  const input = { worldId: wid, tick: tk, playerId: who, type: 'restore', record: j.record, path: j.path }
+  const sig = toHex(await crypto.subtle.sign('Ed25519', ownKey.priv, new TextEncoder().encode(DOMAIN_INPUT + canonicalJS(input))))
+  ws.send(JSON.stringify({ type: 'raw', input: { ...input, sig } }))
+  if (!awaySaid) { awaySaid = true; feed('You were away so long that the world put you by. It is bringing you back now.') }
+  return 'held'
+}
 function keepAttending(s) {
-  if (SANDBOX) return
+  if (SANDBOX || awayHolds()) return
   const who = worldId_me()
   if (!s || !who || s.players[who]) return
   const w = myWait(s)
@@ -12162,6 +12227,9 @@ function noughtLine(s) {
   const who = worldId_me()
   if (!who) return 'making you\u2026'
   if (s.players[who]) return null                      // already a citizen: not our business
+  if (away === 'asking') return 'Seeing whether the world knows you\u2026'
+  if (away === 'held') return 'You were away so long that the world put you by. It is bringing you back, with everything you had.'
+  if (away === 'cannot') return 'You were away so long that the world put you by. You are safe, and this node does not have you to hand. It is asking again.'
   const w = myWait(s)
   if (!w) return 'The world has not seen you yet. Knocking\u2026'
   if (w.stale) return 'Your wait went stale. Knocking again\u2026'
@@ -12274,6 +12342,10 @@ function updateGate(s, worldId) {
         ? 'The world will admit you in ' + wordFor(VIGIL_TICKS - w.age):
         'Waiting for the world to see you\u2026'
       crossArmed = false
+    } else if (away === 'unsure') {
+      btn.disabled = true
+      btn.textContent = 'Asking whether you have lived here before\u2026'
+      crossArmed = false
     } else if (!exported) {
       // The largest thing on the screen said what to do and was dead when
       // pressed; the thing that did it was a small button under the fold. The
@@ -12287,6 +12359,11 @@ function updateGate(s, worldId) {
       btn.disabled = false
       btn.textContent = crossSentAt >= 0 ? 'Waiting your turn at the fountain\u2026' : 'Cross. This cannot be undone'
     }
+  } else if (awayHolds() && !me) {
+    btn.disabled = true
+    btn.textContent = away === 'held' ? 'Bringing you back\u2026'
+      : away === 'cannot' ? 'You cannot be fetched just yet' : 'Looking for you\u2026'
+    crossArmed = false
   } else if (me && !inNought) {
     // an existing citizen: this gate is a door, not a birth
     btn.disabled = !myId
@@ -12331,11 +12408,12 @@ function updateGate(s, worldId) {
     ? armedHtml:
     crossingOpen ? (nl ?? ''):
     (me && !inNought) ? '':
+    awayHolds() ? (nl ?? ''):
     SANDBOX ? 'A private copy of the island for trying everything: every weapon, spell, level and beast, for the asking. '
       + 'Nothing here is saved, and nothing here reaches Tallyholm.' :
     'First you arrive in a practice copy of the island, where nothing is kept and nothing can hurt you. '
       + 'The fountain in Anchor takes you into the real world when you are ready.'
-  document.getElementById('gatename').style.display = (me?.name || SANDBOX) ? 'none' : 'block'
+  document.getElementById('gatename').style.display = (me?.name || SANDBOX || awayHolds()) ? 'none' : 'block'
   const keyEl = document.getElementById('gatekey')
   if (keyEl) keyEl.textContent = (ownKey
     ? 'You live in this browser. Save a copy of yourself, or losing the browser loses you.':
@@ -13241,12 +13319,13 @@ function _onState(s, worldId, local) {
   // computed here, from the founding, and never from this message.
   const askAbout = realId ?? myId
   if (!local) inNought = SANDBOX || !!(askAbout && s.players && !s.players[askAbout])
+  if (!local) comeBackIfAway(s, worldId)
   if (inNought && !local) {
     lastLive = s                 // the OTHER world, so a resident can see it exists
     keepAttending(s)
     // §5h admits one soul per interval, so a crossing may not take on the first
     // tick. Keep sending: that is the queue at the fountain.
-    if (crossSentAt >= 0 && s.tick - crossSentAt >= 2) {
+    if (crossSentAt >= 0 && s.tick - crossSentAt >= 2 && !awayHolds() && away !== 'unsure') {
       // §0m: SAY WHAT THE QUEUE IS WAITING FOR.
       //
       // This loop re-sends `spawn` for ever until the live world holds the
@@ -13270,7 +13349,7 @@ function _onState(s, worldId, local) {
       crossSentAt = s.tick; send({ do: 'spawn' })
     }
     if (!SANDBOX) noughtHud(s)
-    if (entered) ensureNought(s)   // the door watches Tallyholm; see below
+    if (entered && !awayHolds()) ensureNought(s)   // the door watches Tallyholm; see below
     if (!entered) updateGate(s, worldId)
     else if (crossingOpen) updateGate(s, worldId)
     // A WINDOW MUST NOT GO DARK IF NOUGHT CANNOT BE BUILT. The first run of
@@ -24385,6 +24464,7 @@ function drawTable(s, me) {
 }
 
 function validateGateName(s) {
+  if (awayHolds()) return            // the door is not asking for a name just now
   const inp = document.getElementById('gatename')
   const btn = document.getElementById('gatebtn')
   const nm = inp.value.toLowerCase().trim()
@@ -24442,7 +24522,7 @@ function takeGateName() {
   try { localStorage.setItem('interval.wantname', nm) } catch {}
 }
 function enterWorld() {
-  if (!myId) return
+  if (!myId || (inNought && awayHolds())) return
   wakeAudio()
   if (!SANDBOX) takeGateName()
   // §0e: A CROSSING IS NOT COMPLETED ON A SINGLE ACTION. The first press arms
@@ -24460,6 +24540,7 @@ function enterWorld() {
     const w0 = myWait(live)
     if (!w0) { feed('The world has not been asked to expect you yet.'); return }
     if (!w0.ripe) { feed('The wait is not ripe yet.'); return }
+    if (away === 'unsure') { feed('The world is still being asked whether you have lived here before.'); return }
     if (!keyExported()) { exportOwnKey().then(() => updateGate(liveWorld(), null)); return }
     // §0l: repaint from `live`, NOT `world`. `world` is the practice island in
     // Nought, and updateGate against it clears `crossArmed` -- which turned the
@@ -25881,13 +25962,14 @@ function graveOpts(n, id) {
 // what a seam GIVES is the thing they are meant to find out by working it.
 // `NODE_GATE` comes from the pillar, so no number here is a copy.
 const NODE_LOOK = {
-  landmark: 'Something somebody put here.',
   keeper: 'Somebody who lives here and has a trade.',
   guard: 'A guard. The roads are watched.',
   smith: 'The smith. The anvil is theirs to stand at and anybody may use it.',
   crier: 'A crier, saying the town’s business out loud.',
-  fence: 'A split-rail fence.', hedge: 'A laid hedge.',
-  railing: 'An iron railing.', banner: 'A banner in the town’s colours.',
+  fence: 'A split-rail fence. It says where one holding ends and the next begins.',
+  hedge: 'A hedge, grown thick and laid over. Older than the fence beside it.',
+  railing: 'An iron railing. Whatever stands behind it is meant to stay behind it.',
+  banner: 'A banner on a pole, in the colours of the town.',
   wall: 'A town wall, old and going nowhere.',
   palisade: 'Oak stakes, split and driven, the tops cut to a point.',
   tree: 'An ordinary tree. Any axe takes it.',
@@ -25939,19 +26021,19 @@ const NODE_LOOK = {
   stall: 'A trade stall. It keeps one trade.',
   market: 'A citizen’s own stall. One kind of good, at whatever they ask.',
   well: 'A well. Drink from it and you are whole again, and it costs nothing.',
-  fountain: 'A fountain.',
-  signpost: 'A signpost.', waystone: 'A waystone, cut with the road.',
+  fountain: 'The fountain. Everybody in this world came out of it.',
+  signpost: 'A signpost. The words are on the board.', waystone: 'A waystone, cut with the road.',
   tollgate: 'A tollgate. The keeper mends the deck, and takes planks for it.',
   ferry: 'A quay, and a boat at it.',
   spanwork: 'A span part built: a pool of planks standing in the water.',
-  span: 'A finished span. You cross it by walking.',
+  span: 'The span, finished. You cross it by walking.',
   bellwork: 'The bellwork. It wants hands on the rope.',
-  bell: 'The town bell.',
+  bell: 'The town bell. The rope is within reach.',
   dummy: 'A pell. It never hits back and it never falls.',
   butt: 'An archery butt. Straw and canvas.',
   'looking-glass': 'A tall glass, clouded at the edges. You can change your look at it.',
   'midwinter-fire': 'The midwinter fire. It is lit from the first of December to the tenth of January.',
-  cart: 'A cart.', dedication: 'A dedication. Somebody paid for this to stand.',
+  cart: 'A cart. Somebody fell here while they were hauling, and this is what is left of the load.', dedication: 'A dedication. Somebody paid for this to stand.',
 }
 function workLine(n, sk, tool) {
   const nm = NODE_NAME[n.type] ?? say1(n.type), t = tool ? say1(tool) : null
@@ -25962,10 +26044,136 @@ function workLine(n, sk, tool) {
     : sk === 'earthcraft' ? 'You set your ' + (t ?? 'pick') + ' to the ' + nm + '.'
     : 'You begin gathering.'
 }
+// WHAT EACH THING STANDING ABOUT IS. A landmark is a node with a `kind` and no
+// deed of its own, and there are a hundred kinds of them: the oaks, the graves,
+// the furniture, the leavings of somebody's work. Seven had a sentence and the
+// rest shared one line that would do for anything, a barrel included.
+//
+// It says what you would see from where you are standing. It never says what a
+// thing is good for when that is a thing to be found out: the wellspring is
+// here as water and nothing more. Held by test/looks.test.mjs, which refuses a
+// kind this window draws and has no words for.
+const LANDMARK_LOOK = {
+  'elder-tree': 'The Elder Tree. It was here before the roads, and the roads bent around it.',
+  'old-oak': 'The Old Oak. Its children feed the axe; the Oak itself is forever.',
+  'standing-stone': 'A standing stone. Nobody remembers who raised them, and nobody dares quarry them.',
+  'broken-tower': 'The Ruined Tower. Whoever kept watch here kept it long before the towns.',
+  sentinel: 'The Sentinel. Miners swear it moves when nobody climbs.',
+  'drowned-bell': 'The Drowned Bell. Nobody remembers the town it called to prayer. On some mornings, the mud still rings.',
+  shipwreck: 'A wreck, broken on the shore. Somewhere there is a sea worth sailing, and this ship sailed it.',
+  wellspring: 'Water coming up between stones, very clear. Nobody has built anything round it.',
+  mill: 'A windmill. The sails turn, and under them a stone grinds grain into flour.',
+  // trees that are not for felling
+  'old-oak-lm': 'An old oak, broader than it is tall. No axe on this island would get through it.',
+  'avenue-oak': 'An oak planted in line with the others, by somebody who knew they would not see it grown.',
+  pine: 'A pine. The ground under it is all needles, and nothing else grows there.',
+  'dead-tree': 'A dead tree. The bark is gone and the wood has turned grey.',
+  'burnt-tree': 'A burnt tree, split down one side. It comes off black on your hand.',
+  thorn: 'A thorn bush, dense and in nobody\u2019s way but yours.',
+  'wind-thorn': 'A thorn grown sideways. You can tell from it where the wind comes from.',
+  willow: 'A willow, with its branches down to the ground. There is water near.',
+  yew: 'A yew, dark and very old. People plant them where they bury people.',
+  'apple-tree': 'An apple tree. The good ones are out of reach.',
+  'pear-tree': 'A pear tree. The pears are as hard as stones.',
+  windfall: 'Apples lying in the grass. Something has been at one of them.',
+  stump: 'A stump. Whoever took the tree cut it low and cut it clean.',
+  // furniture
+  table: 'A table, with a bowl and a cup left on it.',
+  bed: 'A bed, made up, with a wool blanket. It is somebody\u2019s.',
+  shelf: 'Shelves, put up by somebody with more things than floor.',
+  barrel: 'A barrel. It is full, by the sound of it, and the lid is nailed.',
+  crate: 'A crate, nailed shut.',
+  bench: 'A bench, worn smooth in two places.',
+  // stone, and what was built of it
+  cairn: 'A cairn. Everybody who passed put a stone on it.',
+  milestone: 'A milestone. The number has weathered away, and the road is still here.',
+  'boundary-stone': 'A boundary stone. The land on one side of it was somebody\u2019s, and on the other side somebody else\u2019s.',
+  'bridge-stone': 'The stone a bridge stands on, pointed at the front to part the water.',
+  'fallen-stone': 'A tall stone lying on its side. It stood once, and the hollow it stood in is still there.',
+  'stone-heap': 'Stones picked out of a field and thrown in a heap, so that the plough would miss them.',
+  'rubble-heap': 'Rubble. Some of the blocks still have their square corners.',
+  'half-wall': 'What is left of a wall. You could step over it.',
+  'sunken-wall': 'The top of a wall. The rest has gone down into the wet ground.',
+  'window-arch': 'One wall still standing, with the arch of a window in it and nothing behind.',
+  'way-post': 'A wooden post, put here so that you can find the way in fog. There is moss on the north side.',
+  'cave-mouth': 'A way into the rock, propped open with timber. The daylight stops just inside.',
+  // digging
+  'spoil-heap': 'A spoil heap: everything that came out of the ground and was not wanted.',
+  'cut-face': 'A cut face. The rock is flat where the blocks were taken out of it.',
+  'ore-heap': 'Broken ore, tipped out and never carted. It has been picked over already.',
+  'shot-hole': 'A hole drilled in the rock for powder. It was never fired.',
+  'slag-lump': 'Slag, black and glassy. A furnace threw it out.',
+  ladder: 'A ladder, left where the work stopped.',
+  // woodland work
+  'log-pile': 'A stack of logs, cut to one length. Somebody means to come back for them.',
+  'wood-chips': 'Fresh chips, lying where the axe threw them.',
+  'chopping-block': 'A chopping block, with more cuts in the top than you could count.',
+  sawhorse: 'A sawhorse, with sawdust under it.',
+  'charcoal-clamp': 'A charcoal clamp: wood stacked, covered in earth, and burning slowly inside. Smoke gets out at the top.',
+  'charcoal-ring': 'A black ring in the earth where charcoal was burnt.',
+  // the farms
+  haystack: 'A haystack, dry inside and good to sleep against.',
+  'hay-wain': 'A farm wagon loaded with hay. It is waiting for a horse.',
+  cart: 'A cart with its shafts on the ground.',
+  'broken-cart': 'A broken cart. One wheel is off, and nobody has come for it.',
+  'wheel-rut': 'Ruts. Carts have come this way for a very long time.',
+  scarecrow: 'A scarecrow in somebody\u2019s old coat. The crows are used to it.',
+  skep: 'A straw hive. The bees come and go and take no notice of you.',
+  hurdle: 'A hurdle, woven out of hazel. It moves to wherever the animals are.',
+  trestle: 'A trestle table, set up outdoors for work and not for eating.',
+  scaffold: 'A scaffold with a plank to walk on. The building has not caught up with it.',
+  'tally-post': 'A post cut with notches. Somebody was counting something, and stopped.',
+  // the downs
+  'sheep-hurdle': 'A sheep hurdle, tied to the next one. A few of them make a pen.',
+  'sheep-skull': 'A sheep\u2019s skull with the horns still on.',
+  'wool-snag': 'A tuft of wool, caught on a thorn.',
+  'salt-lick': 'A block of salt, licked hollow.',
+  'dew-pond': 'A dew pond, dug round and lined with clay. The sheep drink from it.',
+  'dew-mark': 'A dry shape in the wet grass. Something slept here and has only just gone.',
+  // the moor and the fens
+  'peat-stack': 'Cut peat, stacked like bricks to dry.',
+  'peat-cut': 'A trench where peat has been cut. The edge is clean and the bottom is black.',
+  'turf-stack': 'Turves in a heap, grass side down. They go on a roof.',
+  'bog-pool': 'A bog pool. The water is brown, and you cannot see how deep it is.',
+  reeds: 'Reeds, taller than you are. Something in there stopped moving when you came.',
+  'withy-stack': 'Willow rods, tied in a sheaf and stood up to dry. They will be baskets.',
+  'eel-rack': 'A rack with eels hung on it. They are somebody\u2019s, and they are counted.',
+  'fish-trap': 'A wicker fish trap, out of the water and drying.',
+  staithe: 'A landing stage, a few planks on posts. Boats tied up here.',
+  'upturned-boat': 'A boat, turned over to keep the rain out. The bottom has been tarred.',
+  // fire, and what was left behind
+  'crude-hearth': 'A ring of stones with a cold fire in it. Whoever sat here has moved on.',
+  'ash-heap': 'Ashes. The rain has been on them.',
+  'scorched-ring': 'A ring of burnt ground. Nothing has grown back in it.',
+  'glass-stone': 'Stone that melted and set again, like glass. No fire that people make is that hot.',
+  'rag-tree': 'A tree hung with strips of cloth. Nobody living can tell you why.',
+  'daub-mark': 'A mark painted on the stone. Nobody has read it.',
+  // the dead
+  grave: 'A grave. The stone leans the way the ground has settled.',
+  'bone-pile': 'Bones, and not all from the same animal.',
+  'skull-pile': 'Skulls, stacked on purpose.',
+  gibbet: 'A gibbet. The cage still hangs from the arm.',
+  web: 'A web as wide as a doorway. It is whole, so whatever made it is still about.',
+  barricade: 'Timbers, crossed and sharpened. Somebody meant to hold this place.',
+  'siege-engine': 'A siege engine, with the stone still in its arm. It was dragged here once, and left.',
+  // the garden
+  flowerbed: 'A bed of blue flowers. It has been weeded this week.',
+  topiary: 'A bush clipped into two round balls, one on top of the other.',
+  birdbath: 'A birdbath on a stone foot. Somebody keeps it filled.',
+  'gazebo-post': 'A white post with a cap on it. The rest of the garden house was never built.',
+}
+// a carved stone says what is cut in it
+function landmarkSays(n) {
+  if (n.text) return n.text
+  if (n.kind === 'tally-half') return n.founderKey
+    ? 'Half of the first tally. Its other half stands in Anchor\u2019s plaza, near where souls arrive, and each proves the other. Along the grain, the founder\u2019s whole key, cut small: ' + n.founderKey + '.'
+    : 'Half of the first tally. Its other half stands across the water, on Shrine Isle, and each proves the other.'
+  return LANDMARK_LOOK[n.kind] ?? 'A ' + say1(n.kind) + '.'
+}
 function lookAtNode(n) {
   if (!n) return
   const nm = NODE_NAME[n.type] ?? say1(n.type)
-  const said = NODE_LOOK[n.type] ?? ('The ' + nm + '. It stands.')
+  const said = NODE_LOOK[n.type] ?? (n.type === 'landmark' ? landmarkSays(n) : (/^[aeiou]/i.test(nm) ? 'An ' : 'A ') + nm + '.')
   const g = NODE_GATE[n.type]
   const mine = n.by && n.by === myId
   feed(said
@@ -26149,7 +26357,7 @@ const MOB_LOOK = {
   'gibbet-king': 'The chain was not enough.',
 }
 function lookAtMob(m) {
-  feed(MOB_LOOK[m.type] ?? ('A ' + say1(m.type) + '. It stands there.'))
+  feed(MOB_LOOK[m.type] ?? ('A ' + say1(m.type) + '.'))
 }
 function whoWorksHere(n) {
   const w = (n.worked ?? []).filter((e) => e.who !== myId)
@@ -26209,6 +26417,109 @@ const USED_FOR = {
   'holy-water': 'It is what lets a blow land on a barrow-wight.',
   torch: 'Any fire beside you will light it.',
   spade: 'Dig a muck heap with it in hand and it trains prowess, up to level fifty.',
+  // §7ep-x: AND EVERY OTHER THING HAS A SENTENCE OF ITS OWN, so that nothing in
+  // a pack answers with its name and a price. Checked by test/looks.test.mjs.
+  ore: 'Common stone with a thread of metal in it. Nothing is made of it.',
+  'quick-alloy': 'Quickmetal with brimstone melted through it. An anvil makes the great arms and armour of it.',
+  'grave-silver': 'Old silver, black at the edges. One piece binds a bone staff.',
+  saltpetre: 'White crust off a muck heap. A brewpot turns it into gunpowder, with charcoal and brimstone.',
+  gunpowder: 'Keep it dry. An anvil makes shot of it, with iron.',
+  shot: 'Iron balls, each with its measure of powder. Only a handgonne fires them.',
+  'fire-arrows': 'The tips are dipped in brimstone. A bow looses them from the pack, and what they strike burns.',
+  charter: 'A licence to sail to the Lists. The boat asks for it once, and knows you after that.',
+  chart: 'Somewhere far off, drawn by somebody who walked there. A master of wayfaring draws up a charter from it.',
+  rubble: 'Broken rock. Put into a plot as you sow it, it feeds the ground.',
+  'lamprey-spit': 'It eats slowly at whatever it is kept in. An anvil makes a barb of it, with steel.',
+  graver: 'A small hard chisel. It cuts one living citizen\'s name into a standing stone, with both of you beside it. Never your own.',
+  forage: 'Berries and roots. They are eaten where they lie, and they do not keep.',
+  wool: 'Greasy, warm, and full of grass. Nothing is made of it.',
+  'dragon-bones': 'Heavier than stone, and warm in the middle. An anvil makes a spear of them, with ironbark.',
+  'raw-fish': 'Silver, and still cold from the water.',
+  eel: 'It is dead, and it still will not lie straight. It can be smoked on a rack as well as cooked.',
+  'deep-fish': 'Broad and dark, from a long way down. A good brewer makes deep broth of it.',
+  'cooked-fish': 'The skin is crisp and it comes off the bone.',
+  'cooked-eel': 'Rich and oily, cut across in rounds.',
+  'cooked-deep-fish': 'Thick white flakes, and enough of them for a proper meal.',
+  'charred-fish': 'Left on too long. It is black right through, and nobody could eat it.',
+  'charred-eel': 'A bent black stick that was an eel. Nobody could eat it.',
+  'charred-deep-fish': 'A good fish wasted. It is black right through, and nobody could eat it.',
+  'charred-bread': 'Hard as a brick, and much the same colour as coal. Nobody could eat it.',
+  bread: 'A round loaf with a split crust.',
+  'salt-fish': 'Stiff, white with salt, and good for a long road.',
+  'salt-deep-fish': 'A slab of deep fish put down in salt.',
+  'smoked-eel': 'Brown and shining from the rack, and it smells of the smoke.',
+  ale: 'Brown ale, with some of the grain still in it.',
+  broth: 'Fish and hot water, and better than that sounds.',
+  'deep-broth': 'Thick enough to stand a spoon in.',
+  'iron-dagger': 'Short and plain. It finds the gap more often than it does harm.',
+  'steel-dagger': 'A narrow steel point, made for finding the gap.',
+  'quick-dagger': 'So light that the hand moves before you have decided. It can strike in a flurry.',
+  'iron-sword': 'A plain straight blade, and the first real weapon most people own.',
+  'steel-sword': 'It holds an edge that iron will not.',
+  'quick-sword': 'The blade looks wet, and it never is.',
+  'iron-spear': 'An iron head on a long shaft. It strikes from a step away.',
+  'steel-spear': 'A steel head on a long shaft, to keep somebody a step away.',
+  'quick-spear': 'A pale head on an ironbark shaft. It strikes from a step away.',
+  'iron-mell': 'A lump of iron on a pole. It misses often, and it is felt when it does not.',
+  'steel-mell': 'A heavy steel head. It misses often, and it is felt when it does not.',
+  'quick-mell': 'It is slow to start and hard to stop. It can be swung with everything you have.',
+  'iron-javelin': 'Made to be thrown, and each throw spends one.',
+  'steel-javelin': 'Steel at the point and weighted to fly straight. Each throw spends one.',
+  'quick-javelin': 'It hums when it leaves the hand. Each throw spends one.',
+  'quick-flail': 'The head swings round the edge of a plate instead of meeting it.',
+  'fire-siphon': 'A pump with a nozzle. It throws burning brimstone, and it has to be fed brimstone.',
+  'bare-blade': 'The less armour you wear, the harder it strikes.',
+  'bone-spear': 'The nearer you are to death, the harder it strikes. One day it will snap.',
+  barb: 'It is hooked and never quite dry. One swing strikes every beast in reach.',
+  'old-chain': 'A length of rusted chain. It is swung again before most weapons are back.',
+  'gold-chain': 'The old chain, cast in gold. It is no better than it was, and everybody will look.',
+  'wooden-bow': 'Bent from a single branch. It wants arrows in the pack.',
+  'horn-bow': 'Two horns, bound at the grip. It wants arrows in the pack, and it can loose several at once.',
+  'sigil-bow': 'A horn bow with sigils in the binding. What it looses pays no heed to armour.',
+  'heartwood-bow': 'Red wood from the middle of an old tree. It has a short reach and it hits hard.',
+  'hollow-bow': 'Nobody has ever seen where its arrows come from. It needs none in the pack.',
+  dragonbow: 'There is only one. The dragon had it, and whoever holds it now can lose it.',
+  crossbow: 'An iron bow on a wooden stock. It is slow to wind, and it seldom misses.',
+  handgonne: 'An iron barrel on a stick. It is slow and loud, it wants shot in the pack, and one day it will burst.',
+  'great-sword': 'The edge glows like something just out of the fire. A shield does not turn it.',
+  'great-crossbow': 'It takes your whole back to wind. The bolt burns, and a shield does not turn it.',
+  'great-mell': 'The head smoulders. A shield does not turn it.',
+  'heartwood-staff': 'Red wood with a sigil bound into it. In hand, it turns things into gold quicker than a plain staff.',
+  'goo-staff': 'It is sticky, and it moves a little. With a sigil it can destroy a pile lying near you, or keep one for whoever dropped it.',
+  'bone-staff': 'Bones bound in grave silver. The spells of the barrow are cast with it.',
+  'iron-shield': 'Iron over boards, with a dent or two in it already.',
+  'steel-shield': 'A steel face on a stout grip.',
+  'quick-shield': 'A blow lands on it with hardly a sound.',
+  'iron-helm': 'It is heavy, it is hot, and it works.',
+  'iron-plate': 'Two plates and a good many straps.',
+  'steel-helm': 'Bright steel, with a narrow slot to see through.',
+  'steel-plate': 'Steel, beaten to fit somebody of about your size.',
+  'quick-helm': 'It weighs so little that you forget you have it on.',
+  'quick-plate': 'Pale plates that move as you do and make no noise.',
+  'gold-helm': 'As good as quickmetal, and a great deal harder to miss.',
+  'gold-plate': 'As good as quickmetal, and bright enough to be seen across a valley.',
+  'gold-legs': 'Golden leggings. They turn no blow at all, and nobody wears them for that.',
+  'shell-helm': 'The back of a crab, held on with iron. It still smells of the shore.',
+  'shell-plate': 'Crab shell on an iron frame, and lighter than it looks.',
+  'great-helm': 'While it is whole nothing can root you to the spot. It breaks doing it.',
+  'great-plate': 'It breaks in place of you, once.',
+  'king-shroud': 'The mantle of the Gibbet King. It comes home from your death, and so does one thing more.',
+  'cinder-crown': 'A ring of embers that never goes out. It turns no blow.',
+  horn: 'Held in the off hand and sounded, it tells the whole island where you are.',
+  'hart-mask': 'The skull of a hart, with the antlers on.',
+  'wolf-mask': 'The skull of a wolf. All the teeth are there.',
+  'raven-mask': 'A raven\'s skull, far too large to have been a raven\'s.',
+  'hare-mask': 'The skull of a hare. The ears are only cloth.',
+  'red-wool-cap': 'Red wool with a white band. It comes down over the ears.',
+  'holly-crown': 'Holly with the berries on. It pricks.',
+  'knitted-jumper': 'Somebody knitted this by a fire, and one sleeve is longer than the other.',
+  'midwinter-lantern': 'A small lantern for the longest night.',
+  'candle-crown': 'A ring of lit candles. Keep your head level.',
+  'winter-cloak': 'Thick wool, with snow still in the folds.',
+  'straw-goat': 'It is tied with red thread, and it has curled horns. Keep it away from the fire.',
+  'felt-boots': 'Pressed felt, and warm right down to the toes.',
+  'sleigh-bell': 'It rings when you walk.',
+  'singers-star': 'A paper star on a stick, carried from door to door by people singing.',
 }
 const usedFor = (item) => USED_FOR[item]
   ?? (/-hatchet$/.test(item) ? 'Take it in hand, then click a tree.'
@@ -26238,7 +26549,7 @@ function lookAtItem(item) {
   if (SHIELD_W[item]) say.push('It takes ' + SHIELD_W[item] + ' off the blows that land on you.')
   const use9 = usedFor(item)
   if (use9) say.push(use9)
-  if (HEALS[item]) say.push('Eaten, it mends you.')
+  if (HEALS[item]) say.push((/^ale$|broth$/.test(item) ? 'Drunk' : 'Eaten') + ', it mends you.')
   else if (isRawFoodW(item)) say.push('Cooked at a fire or a hearth, it mends you.')
   if (EQUIPPABLE.has(item) && !BARS_W.has(item)) {
     if (TWO_HANDED.has(item)) say.push('Two hands: nothing else may be held with it.')
@@ -27024,11 +27335,8 @@ const ONE_ACTION = {
 // They are talked to, and talking is how you find out who they are.
 const PEOPLE = new Set(['keeper', 'guard', 'crier', 'smith'])
 const SCENERY = {
-  fence: 'A split-rail fence. It says where one holding ends and the next begins.',
-  hedge: 'A hedge, grown thick and laid over. Older than the fence beside it.',
-  railing: 'An iron railing. Whatever stands behind it is meant to stay behind it.',
-  banner: 'A banner on a pole, in the colours of the town.',
-  span: 'The span, finished. You cross it by walking.',
+  fence: NODE_LOOK.fence, hedge: NODE_LOOK.hedge, railing: NODE_LOOK.railing, banner: NODE_LOOK.banner,
+  span: NODE_LOOK.span,
 }
 
 // THE FIRST PLANK IS LAID FROM UNDER YOUR OWN FEET, and a press on your own
@@ -28197,7 +28505,6 @@ function worldPress(e, asLeft) {
             act: () => { send({ do: 'deposit_all' }); feed('You hand the lot across the counter.') } }]
             : [{ label: 'nothing to put in', dim: true,
                  act: () => feed('Nothing on you the bank will hold.') }]),
-          { label: 'that is all', act: () => {} },
         ])
         return
       }
@@ -28591,9 +28898,7 @@ function worldPress(e, asLeft) {
         return
       }
       if (n.type === 'landmark' && n.kind === 'tally-half') {
-        feed(n.founderKey
-          ? 'Half of the first tally. Its other half stands in Anchor\u2019s plaza, near where souls arrive, and each proves the other. Along the grain, the founder\u2019s whole key, cut small: ' + n.founderKey + '.':
-          'Half of the first tally. Its other half stands across the water, on Shrine Isle, and each proves the other.')
+        lookAtNode(n)
         flashClick(n.x, n.y, false)
         return
       }
@@ -28604,25 +28909,12 @@ function worldPress(e, asLeft) {
         flashClick(n.x, n.y, false)
         chooseAction([
           { label: 'drink', act: () => { send({ do: 'drink' }); feed('You drink. The water is very cold.') } },
-          { label: 'look at it', act: () => feed('It stands. It has always stood.') },
+          { label: 'look at it', act: () => lookAtNode(n) },
         ])
         return
       }
       if (n.type === 'landmark') {
-        // landmarks answer with their STORY, never their materials
-        feed({ 'elder-tree': 'The Elder Tree. It was here before the roads, and the roads bent around it.',
-               'old-oak': 'The Old Oak. Its children feed the axe; the Oak itself is forever.',
-               'standing-stone': 'A standing stone. Nobody remembers who raised them, and nobody dares quarry them.',
-               'broken-tower': 'The Ruined Tower. Whoever kept watch here kept it long before the towns.',
-               'sentinel': 'The Sentinel. Miners swear it moves when nobody climbs.',
-               'drowned-bell': 'The Drowned Bell. Nobody remembers the town it called to prayer. On some mornings, the mud still rings.',
-               'shipwreck': 'A wreck, broken on the shore. Somewhere there is a sea worth sailing, and this ship sailed it.' }[n.kind]
-          // §6c-ii: THE WELLSPRING IS NOT IN THIS TABLE, ON PURPOSE. Every
-          // other landmark answers with its story; this one answers with the
-          // default, because it has no story anybody has been told. What it
-          // does is discoverable by drinking, and that is the only way it is
-          // meant to be discovered. Do not add a row here.
-          ?? 'It stands. It has always stood.')
+        lookAtNode(n)
         flashClick(n.x, n.y, false)
         return
       }
