@@ -1214,6 +1214,11 @@ shows it at once.
   off as the blow is sent is gone after, not forgotten.
 - **A spell is held until it lands.** It walks into reach, is sent again if the
   world did not take it, and the fight it broke off is taken up again after.
+- **The gambit is on the way from the pack to the fight.** Its button stands on
+  the picture beside the pack's first row, and on a phone just above the panel.
+  The space bar presses it too. It shows as soon as a swap is pressed and may be
+  set then: it waits for the weapon to arrive. In a fight it goes at whoever you
+  are fighting, so nobody has to be pressed again.
 - **The gambit button is gold when one is set and at no other time.**
 - **A hand cannon that bursts is seen and heard to,** by everybody near, and its
   owner is told. Nothing says beforehand when it will.

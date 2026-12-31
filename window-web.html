@@ -102,7 +102,9 @@
   /* 2x the 10px grid: crisp, and exactly the height of the level number */
   .skico { width: 20px; height: 20px; vertical-align: -5px; margin-right: 5px;
     shape-rendering: crispEdges; }
-  #gambitbtn { position: absolute; right: 14px; bottom: 14px; z-index: 5; display: flex;
+  /* beside the pack's first row, on the way from the pack to the one you are
+     fighting: it was in the far corner, and a swap and a gambit is one movement */
+  #gambitbtn { position: absolute; right: 12px; top: 104px; z-index: 5; display: flex;
     align-items: center; gap: 10px; min-height: 56px; padding: 7px 16px 7px 9px; cursor: pointer;
     font: inherit; text-align: left; color: var(--parch); background: var(--board);
     border: 2px solid var(--edge); border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
@@ -115,7 +117,7 @@
   #gambitbtn.resting b { color: var(--dim); }
   #gambitbtn.armed { background: var(--gold-hi); border-color: var(--gold-hi); color: var(--ink); box-shadow: 0 0 0 3px rgba(226,182,62,.35), 0 0 22px rgba(226,182,62,.6); }
   #gambitbtn.armed b { color: var(--ink); }
-  @media (max-width: 900px) { #gambitbtn { right: 8px; bottom: 8px; min-height: 48px; padding: 4px 12px 4px 6px; } }
+  @media (max-width: 900px) { #gambitbtn { right: 8px; top: auto; bottom: 8px; min-height: 48px; padding: 4px 12px 4px 6px; } }
   @media (max-width: 640px) { .skico { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; } }
   #topnav .ndiv { width: 1px; align-self: stretch; min-height: 15px;
     background: var(--stone-dk); margin: 0 2px; }
@@ -8562,7 +8564,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b251'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b252'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9349,6 +9351,7 @@ function closeIn (s, me) {
     intent = null; return
   }
   if (o.kind === 'gambitmob' && !gambitArmed) { intent = null; return }        // it stood down on the way
+  if (o.kind === 'gambitmob' && handSoon(me) !== me.equipment?.weapon?.item) return   // its reach is the new weapon's
   if ((o.kind === 'prowess' || o.kind === 'pvpattack') && dryWeapon(me)) { feed(dryLine(dryWeapon(me))); intent = null; return }
   if (o.kind === 'pvpattack' && !mayStrikeC(me, goal)) { feed('You may not strike a citizen here.'); intent = null; return }
   if ((o.struck ?? -1) >= s.tick) return                                       // the blow is on its way
@@ -9529,6 +9532,8 @@ function dressed (p) {
   }
   return eq ? { ...p, equipment: eq } : p
 }
+// what the hand will be holding: a gambit may be set for a weapon on its way
+const handSoon = (p) => p && dressed(p).equipment?.weapon?.item
 function swapWaits (s, me) {
   if (!intent || ORDERS.has(intent.kind) || me.action?.type !== 'walk' && !moveLock) return false
   const tk = footTick()
@@ -10680,6 +10685,7 @@ function spendGambit (tid, t) {
 function holdGambit (s, me) {
   const g = gambitFor; if (!g) return
   const it = me.equipment?.weapon?.item, kind = GAMBIT_OF[it], last = me.lastSwing ?? -64
+  if (gambitArmed && handSoon(me) !== it && GAMBIT_OF[handSoon(me)]) return           // the weapon is still on its way
   if (!kind || !gambitArmed || (me.deadUntil ?? 0) > s.tick) { gambitDrop(); return }
   if (g.sent >= 0 && last > s.tick && last !== g.held) {              // it went
     gambitArmed = false; gambitDrop()
@@ -24014,6 +24020,7 @@ let panelSig = ''
 const WHAT_DOING = { walk: 'walking', gather: 'working', attack: 'fighting', attackp: 'fighting', raise: 'building' }
 function panel(s) {
   const me = s.players[myId]; if (!me) return
+  gambitFace(me, s)      // before the signature, which knows nothing of the arm: it stayed gold after it was thrown
   // walking changes nothing here; rebuilding anyway stole frames
   // 'is a counter beside me' walked the whole island, sixty times a second
   // §6dj: THE SIGNATURE DECIDES WHETHER THIS FUNCTION RUNS AT ALL, and it only
@@ -24296,8 +24303,6 @@ function panel(s) {
   if (hd || bd) gearLine += '<br>' + [hd && ('Head: ' + say1(hd.item)),
     bd && ('Body: ' + say1(bd.item))].filter(Boolean).join(', ')
   document.getElementById('equip').innerHTML = gearLine
-  gambitFace(me, s)
-    + '<br>Gold: <b style="color:#e2b63e">' + (me.gold ?? 0) + '</b> ' + ICONS['gold-coin']
   const PRICES_C = PRICES // the constitutional ledger, not a copy of part of it
   const nearStore = Object.values(s.nodes).some(n => n.type === 'store' && Math.abs(me.x - n.x) + Math.abs(me.y - n.y) === 1)
   const sellBar = document.getElementById('sellbar') ?? (() => {
@@ -24459,7 +24464,7 @@ function panel(s) {
 // teaches nothing and one with a paragraph on it is not read. Lit when it is
 // armed, and dull while the arm is still coming back from the last.
 const gambitFace = (me, s) => {
-  const sb = document.getElementById('gambitbtn'), it9 = me.equipment?.weapon?.item
+  const sb = document.getElementById('gambitbtn'), it9 = handSoon(me)
   const kind = GAMBIT_OF[it9]
   if (!kind) { sb.hidden = true; gambitArmed = false; gambitFor = null }
   else {
@@ -24468,7 +24473,7 @@ const gambitFace = (me, s) => {
     const does = kind === 'flurry' && RANGED_ITEMS.has(it9) ? 'several shots at once' : GAMBIT_SAYS[kind]
     const says = !gambitArmed ? does : gambitFor ? 'as soon as your arm is back' : 'goes with your next attack'
     sb.hidden = false; sb.className = is
-    sb.title = gambitArmed ? 'Press again to stand down' : 'Gambit: ' + does + '. Your arm rests longer after it.'
+    sb.title = gambitArmed ? 'Press again to stand down' : 'Gambit: ' + does + '. Your arm rests longer after it. The space bar does the same.'
     sb.setAttribute('aria-pressed', String(gambitArmed))
     // only when it changes, or a press could land on a button being redrawn
     const face = it9 + says + gambitArmed
@@ -24476,10 +24481,10 @@ const gambitFace = (me, s) => {
       sb.innerHTML = '<span class="gi">' + (ICONS[it9] ?? '') + '</span><span><b>' + (gambitArmed ? 'Gambit ready' : 'Gambit') + '</b><small>' + says + '</small></span>' }
   }
 }
-document.getElementById('gambitbtn').addEventListener('click', (e) => {
-  e.stopPropagation()
+document.getElementById('gambitbtn').addEventListener('click', (e) => { e.stopPropagation(); pressGambit() })
+function pressGambit () {
   const me9 = world?.players?.[myId]
-  if (!me9 || !GAMBIT_OF[me9.equipment?.weapon?.item]) return
+  if (!me9 || !GAMBIT_OF[handSoon(me9)]) return
   gambitArmed = !gambitArmed
   gambitFor = null
   // in a fight there is no doubt who it is for, and nobody left to press
@@ -24489,7 +24494,7 @@ document.getElementById('gambitbtn').addEventListener('click', (e) => {
   feed(gambitArmed
     ? 'You set yourself, the next blow is a gambit. Tap again to stand down.':
     'You stand down. The next blow is an ordinary one.')
-})
+}
 document.getElementById('equip').addEventListener('click', () => {
   if (world?.players[myId]?.equipment?.weapon) { send({ do: 'unwield' }); feed('You sheathe your weapon.') }
 })
@@ -25553,6 +25558,13 @@ document.addEventListener('keydown', (e) => {
   // view exactly where the citizen put it.
   if (e.key === 'Enter') { e.preventDefault(); say.focus({ preventScroll: true }); return }
   if (e.key === 'Escape') { say.value = ''; say.blur(); return }
+  // THE SPACE BAR IS THE GAMBIT. No sentence begins with one, so it was free.
+  // It never opens the say box, whatever is in the hand, or a press in a fight
+  // would put the next one into a sentence.
+  if (e.key === ' ') {
+    if (el?.matches?.(':focus-visible') && el.tagName === 'BUTTON') return      // somebody working the page by its keys
+    e.preventDefault(); if (!e.repeat) pressGambit(); return
+  }
   if (e.key.length !== 1) return                         // not a printable key
   e.preventDefault()
   say.focus({ preventScroll: true })
@@ -26529,7 +26541,7 @@ function swearIt(c) {
 // AN ATTACK WITH THE GAMBIT SET OPENS WITH THE GAMBIT. They were two rows in one
 // menu, and choosing 'attack' left the gambit burning in the hand unspent.
 function openWithGambit (id, t, me) {
-  if (!gambitArmed || !GAMBIT_OF[me.equipment?.weapon?.item]) return false
+  if (!gambitArmed || !GAMBIT_OF[handSoon(me)]) return false
   gambitFor = null
   intent = { kind: 'gambitmob', id }                          // walk in, then spend it
   nudgeIntent()
@@ -27343,8 +27355,12 @@ function wieldFrom(i, it) {
   slotGoing(i)
   return true
 }
-// the slot it leaves goes dim until the pack comes back changed
-const slotGoing = (i) => document.querySelector('#inv .slot[data-i="' + i + '"]')?.classList.add('going')
+// the slot it leaves goes dim until the pack comes back changed, and the new
+// weapon's gambit can be pressed at once
+const slotGoing = (i) => {
+  document.querySelector('#inv .slot[data-i="' + i + '"]')?.classList.add('going')
+  if (world?.players?.[myId]) gambitFace(world.players[myId], world)
+}
 // §7ek: and the two buttons. A left click does the first thing on the list; a
 // right click shows the list, headed with what you are holding.
 function invClick(i, asMenu) {
@@ -27815,7 +27831,7 @@ function worldPress(e, asLeft) {
     _pressName = callName(p, pid)
     _pressLook = () => lookAtCitizen(pid, p)
     _pressLookAs = 'look at ' + callName(p, pid)
-    if (!rightPress && gambitArmed && GAMBIT_OF[me.equipment?.weapon?.item] && mayStrikeC(me, p)) {
+    if (!rightPress && gambitArmed && GAMBIT_OF[handSoon(me)] && mayStrikeC(me, p)) {
       flashClick(p.x, p.y, true)
       goForCitizen(pid)
       return

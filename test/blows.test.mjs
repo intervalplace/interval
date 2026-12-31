@@ -379,3 +379,30 @@ test('the hand answers the press: the figure is dressed before the world has ans
   W9.hold('wooden-bow'); for (let t = 107; t < 113; t++) { W9.see(s = at(t, 'wooden-bow')); assert.equal(W9.wears(s.players.me), 'wooden-bow') }
   W9.see(s = at(113, 'steel-sword')); assert.equal(W9.wears(s.players.me), 'steel-sword')
 })
+
+// "It always leads me to not be as fast as I could be." The button waited for
+// the world to answer the swap, and a gambit set before then was dropped.
+test('a gambit set while its weapon is on the way waits for it and is not lost', () => {
+  const cut = (a, b) => { const i = win.indexOf(a), j = win.indexOf(b, i); assert.ok(i > 0 && j > i, a); return win.slice(i, j) }
+  const W9 = new Function('E', `
+    let world = null, intent = null, castFor = null, gambitArmed = false, heldSwaps = [], pendingWield = null
+    const myId = 'me', sent = [], GAMBIT_OF = { 'quick-dagger': 'flurry' }, GAMBIT_REC = { 'quick-dagger': { every: 2 } }
+    const feed = () => {}, dryWeapon = () => null, gambitReaches = () => true, gambitFace = () => {}, afoot = (s, me) => me
+    const mayStrikeC = () => true, send = (a) => sent.push(a)
+    let wornSoon = {}
+    ${cut('function wearSoon', 'function swapWaits')}
+    ${cut('const inAFight =', '\n')}
+    ${cut('let gambitFor = null', '// §7ep: THE SHAPE OF A BLOW')}
+    ${cut('function pressGambit', "document.getElementById('equip')")}
+    return { sent, wearSoon, press: pressGambit, armed: () => gambitArmed,
+      see (s) { world = s; if (gambitFor) holdGambit(s, s.players.me) } }`)(E)
+  const at = (tick, item) => ({ tick, mobs: {}, players: { them: { x: 1, y: 0, hp: 60 },
+    me: { x: 0, y: 0, hp: 60, lastSwing: 99, equipment: { weapon: { item } }, action: { type: 'attackp', targetId: 'them' } } } })
+  W9.see(at(100, 'old-chain')); W9.press()
+  assert.equal(W9.armed(), false, 'a chain has no gambit to set')
+  W9.wearSoon('weapon', 'quick-dagger'); W9.press()
+  assert.equal(W9.armed(), true); assert.deepEqual(W9.sent, [], 'not with the chain still in the hand')
+  W9.see(at(100, 'old-chain')); assert.equal(W9.armed(), true)
+  W9.see(at(101, 'quick-dagger'))
+  assert.deepEqual(W9.sent, [{ do: 'gambit', targetId: 'them' }], 'the moment it is there')
+})
