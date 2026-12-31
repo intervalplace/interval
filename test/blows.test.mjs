@@ -59,6 +59,56 @@ for (const foe of ['beast', 'citizen']) for (const weapon of ['quick-dagger', 'h
     assert.ok(seen.flat().some((x) => x > 0))
   })
 
+// One heavy bolt that armour does not turn, and one load in three pieces.
+for (const foe of ['beast', 'citizen']) for (const [weapon, load, blows, rests] of [['crossbow', 'arrows', 1, 9], ['handgonne', 'shot', 3, 5]])
+  test(`a ${weapon} gambit on a ${foe} spends one round, and rests the arm ${rests}`, () => {
+    let gone = 0
+    for (let i = 0; i < 40 && !gone; i++) {
+      const c = stand(foe, weapon), me = c.who.playerId
+      const p = c.s.players[me]; p.inventory[0] = { item: load, qty: 1 }
+      const at = foe === 'beast' ? c.s.mobs[c.id] : c.s.players[c.id]
+      Object.assign(p, { x: at.x + 2, y: at.y })
+      let s = c.s
+      for (let k = 0; k < 3 && !gone; k++) {
+        const t = s.tick; s = E.nextState(s, k ? [] : [press(c, s, 'gambit')])
+        assert.equal(E.validateState(s) ?? null, null)
+        const q = s.players[me]; if (!(q.lastSwing > t)) continue
+        gone++
+        assert.equal((foe === 'beast' ? s.mobs[c.id] : s.players[c.id]).blows?.length, blows)
+        assert.equal(q.inventory.some((sl) => sl?.item === load), false, 'the only round it had')
+        assert.equal(q.lastSwing + E.WEAPONS[weapon].every - s.tick, rests)
+      }
+    }
+    assert.ok(gone, 'the gambit never went')
+  })
+
+test('armour does not turn an aimed bolt, and does turn a burning one', () => {
+  // the same shot at the same moment, at somebody bare and at somebody in plate
+  const c = stand('citizen', 'crossbow'), me = c.who.playerId
+  c.s.nodes = {}; c.s.mobs = {}
+  Object.assign(c.s.players[me], { x: c.s.players[c.id].x + 2, y: c.s.players[c.id].y })
+  const lands = (load, plated, k) => {
+    let s = structuredClone(c.s)
+    s.beacon = k.toString(16).padStart(64, '0')
+    s.players[me].inventory[0] = { item: load, qty: 5 }
+    if (plated) for (const [slot, item] of [['head', 'quick-helm'], ['body', 'quick-plate']]) s.players[c.id].equipment[slot] = { item, qty: 1 }
+    s = E.nextState(s, [press(c, s, 'gambit')])
+    if (!s.players[c.id].blows) s = E.nextState(s, [])
+    assert.equal(s.players[c.id].blows?.length, 1, 'the gambit never went')
+    return s.players[c.id].blows[0]
+  }
+  const turned = { arrows: 0, 'fire-arrows': 0 }
+  let hit = 0
+  for (let k = 1; k <= 150; k++) for (const load of Object.keys(turned)) {
+    const bare = lands(load, false, k), plate = lands(load, true, k)
+    if (bare) hit++
+    if (bare !== plate) turned[load]++
+  }
+  assert.ok(hit > 50)
+  assert.equal(turned.arrows, 0, 'armour turned an aimed bolt')
+  assert.ok(turned['fire-arrows'] > 3, 'a burning one went round it')
+})
+
 test('a state with a false list of blows on a beast is refused', () => {
   const s = structuredClone(W), m = Object.values(s.mobs)[0]
   for (const [blows, says] of [[[1, 0, 4], null], [[-1], 'malformed blow'], [Array(9).fill(1), 'malformed blow list'], ['4', 'malformed blow list']]) {

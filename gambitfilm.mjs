@@ -1,6 +1,6 @@
 // EVERY GAMBIT, FIRED, FRAME BY FRAME.
 //
-// Seven weapons have one and each is a different shape: a flurry of four, a
+// Eight weapons have one and each is a different shape: a flurry of four, a
 // whole blow that waits for the arm, a shot with everything in it. None of
 // that can be judged from the code, and a still picture of a thing that
 // lasts seven hundred milliseconds is not a judgement either.
@@ -16,7 +16,7 @@
 // clock, is a gambit as far as the window is concerned, which is as far as
 // anything here needs it to be.
 //
-//   node gambitfilm.mjs                 all seven
+//   node gambitfilm.mjs                 all of them
 //   node gambitfilm.mjs horn-bow        one of them
 //   node gambitfilm.mjs spells          every spell there is, the same way
 //
@@ -234,7 +234,7 @@ const html = `<!doctype html><meta charset="utf-8"><title>interval: every gambit
   #bar { margin: 0 0 12px; display: flex; gap: 8px; align-items: center }
 </style>
 <h1>EVERY GAMBIT, FIRED</h1>
-<p class="note">The seven weapons that have one, each fired in the window itself and kept frame by
+<p class="note">The eight weapons that have one, each fired in the window itself and kept frame by
 frame. A ring is thrown from the striker; a ranged one at distance sends a shaft and a sound for
 every blow; the hit is counted where it lands. The blow count is the engine's own.</p>
 <div id="bar"><button id="play">pause</button><button id="step">step</button>
@@ -272,7 +272,7 @@ console.log('\n' + films.length + ' gambits filmed -> ' + OUT + '/gambits.html')
 // assembled as an APNG, which moves because it is an image rather than
 // because something ran.
 //
-// The seven are laid into one grid here rather than written as seven files,
+// They are all laid into one grid here rather than written as seven files,
 // because the whole question is how they differ from each other.
 // The cell size is adjustable because the file has to arrive: a four
 // megabyte picture is refused or quietly downscaled by some of the things
@@ -331,7 +331,7 @@ if (gframes.length) {
   const why = readBackCheck(buf)
   if (why) { console.error('the animation is malformed: ' + why); process.exit(1) }
   writeFileSync(OUT + '/gambits.png', buf)
-  console.log('a moving picture of all seven -> ' + OUT + '/gambits.png  ('
+  console.log('a moving picture of them all -> ' + OUT + '/gambits.png  ('
     + Math.round(buf.length / 1024) + ' KB)')
 
   // AND THE SAME THING AS A GIF, which is the only moving format every

@@ -8092,8 +8092,14 @@ const GAMBIT_VOICE = {
       shotLeaves('fine', at, [1, 1.1, 0.92][k], 0.95)
       sample('arrow', k === 2 ? 0.8 : 0.6, { at: at + 0.12 }); sample('soft', k === 2 ? 0.5 : 0.3, { at: at + 0.13 }) }
     sample('string', 0.35, { at: 0.35, rate: 0.5 }) },
-  // the match, the report, and the hills giving it back twice
+  // held, held, and let go: the catch, one heavy string, and the bolt home
+  'crossbow': () => { if (!_sbuf.string) return GAMBIT_DRAWN.crossbow()
+    sample('knife', 0.16, { at: 0.06, rate: 2.1 }); sample('knife', 0.22, { at: 0.3, rate: 1.7 })
+    sample('string', 0.7, { at: 0.36, rate: 0.62 }); sample('airq', 0.6, { at: 0.36, rate: 1.5 })
+    sample('arrow', 0.9, { at: 0.46, rate: 0.8 }); sample('punchh', 0.5, { at: 0.46, rate: 1.2 }) },
+  // the match, the report, three pieces going in, and the hills giving it back
   'handgonne': () => { if (!_sbuf.gun) return GAMBIT_DRAWN.handgonne()
+    for (let k = 0; k < GAMBIT_BLOWS['handgonne']; k++) sample('arrow', 0.5, { at: BURST_LANDS['handgonne'](k), rate: 1.3 - k * 0.15 })
     noise(0.34, 0.05, { hz: 5200, to: 6800, q: 1, swell: 1 })
     sample('gun', 0.75, { at: 0.36, rate: 0.75 }); sample('gun', 0.65, { at: 0.36, rate: 0.45, low: 700 }); thud(0.35, 0.4, 0.36)
     sample('gun', 0.3, { at: 0.78, rate: 0.6, low: 900 }); sample('gun', 0.15, { at: 1.14, rate: 0.5, low: 600 }) },
@@ -8125,6 +8131,9 @@ const GAMBIT_DRAWN = {
       tone(f, 0.5, { type: 'triangle', vol: 0.09, at }); tone(f * 2, 0.12, { type: 'square', vol: 0.03, at })
       noise(0.09, 0.06, { hz: 2900, to: 1200, q: 1.2, at }); if (!sample('soft', 0.35, { at: at + 0.12 })) thud(0.06, 0.12, at + 0.12) })
     tone(98, 1.1, { type: 'triangle', vol: 0.05, at: 0.36 }) },
+  // held, held, and let go
+  'crossbow': () => { noise(0.04, 0.05, { hz: 3000, q: 2, at: 0.06 }); noise(0.04, 0.07, { hz: 2400, q: 2, at: 0.3 })
+    tone(150, 0.16, { type: 'square', vol: 0.07, glide: 60, at: 0.36 }); noise(0.1, 0.09, { hz: 3600, to: 1400, q: 1.3, at: 0.36 }); thud(0.12, 0.26, 0.46) },
   // the match, the report, and the hills giving it back twice
   'handgonne': () => { noise(0.34, 0.05, { hz: 5200, to: 6800, q: 1, swell: 1 })
     noise(0.5, 0.6, { hz: 1600, to: 70, q: 0.4, type: 'lowpass', at: 0.36 }); tone(66, 0.6, { type: 'sawtooth', vol: 0.16, glide: 26, at: 0.36 })
@@ -8564,7 +8573,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b252'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b253'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -10551,7 +10560,7 @@ const CALLING_LINE_W = {
 // generated from WEAPONS, and they were not regenerated:
 //
 //   the quick-mell and the great-mell are `whole` and this said `now`
-//   the handgonne is `report` and this said `flurry`
+//   the handgonne was `report` and this said `flurry`
 //   a quick-dagger flurry is FOUR blows and this drew six
 //   a horn-bow flurry is THREE and this drew six, with six thwips to count
 //
@@ -10565,7 +10574,8 @@ const GAMBIT_BLOWS = {
   "fire-siphon": 1,
   "great-mell": 2,
   "horn-bow": 3,
-  "handgonne": 1,
+  "crossbow": 1,
+  "handgonne": 3,
   "dragonbow": 1
 }
 const GAMBIT_OF = {
@@ -10574,7 +10584,8 @@ const GAMBIT_OF = {
   "fire-siphon": "now",
   "great-mell": "whole",
   "horn-bow": "flurry",
-  "handgonne": "report",
+  "crossbow": "aimed",
+  "handgonne": "scatter",
   "dragonbow": "far"
 }
 // §6af (v8): WHAT A GAMBIT COSTS, which is the whole of the decision and was
@@ -10588,19 +10599,21 @@ const GAMBIT_REC = {
   "fire-siphon": {"rec": 4, "every": 2},
   "great-mell": {"rec": 4, "every": 2},
   "horn-bow": {"rec": 6, "every": 2},
-  "handgonne": {"rec": 3, "every": 4},
+  "crossbow": {"rec": 9, "every": 3},
+  "handgonne": {"rec": 4, "every": 4},
   "dragonbow": {"rec": 4, "every": 2}
 }
-// The five shapes the engine has, each said in its own words rather than the
-// engine's. `haymaker` was never one of them, and `whole` and `report` were
-// missing, so the two mells and the handgonne were described as something
+// The six shapes the engine has, each said in its own words rather than the
+// engine's. `haymaker` was never one of them, and `whole` and the
+// handgonne's were missing, so three weapons were described as something
 // they are not.
 const GAMBIT_SAYS = {
   flurry: 'several blows at once',
   whole: 'two blows at full strength',
   now: 'strike again at once',
   far: 'hits harder from further off',
-  report: 'one shot with everything in it',
+  scatter: 'one load in three pieces',
+  aimed: 'one bolt that goes round armour',
 }
 // ARMED, not fired. A gambit is a decision, so it is taken in two steps:
 // arm it, then choose who. That also means one control works for a mouse and
@@ -11628,6 +11641,10 @@ const GAMBIT_POSE = {
   'horn-bow': {
     lunge: [[0, 0], [0.1, -1], [0.14, -4], [0.22, -4], [0.26, -7], [0.34, -7], [0.38, -10], [0.75, -10], [1, 0]],
     stoop: [[0, 0], [0.08, 3], [0.6, 3], [1, 0]] },
+  // bent to the sights and quite still, and the stock coming back into the shoulder
+  'crossbow': {
+    lunge: [[0, 0], [0.1, 3], [0.35, 3], [0.4, -5], [0.6, -4], [1, 0]],
+    stoop: [[0, 0], [0.1, 4], [0.35, 4], [0.42, 1], [1, 0]] },
   // thrown off its feet by the thing it is holding
   'handgonne': {
     arm: [[0, -1.45], [0.36, -1.5], [0.42, -2.75], [0.6, -2.5], [1, -1.45]],
@@ -11733,7 +11750,8 @@ const wake = (S, F, item, t, span, r0, r1, rgb) => {
 
 // when each blow of a burst gets there, in intervals: its cut or its shaft is
 // drawn by this and its number comes up by it
-const BURST_LANDS = { 'quick-dagger': (k) => 0.115 * (k + 1), 'horn-bow': (k) => 0.22 + k * 0.12 }
+const BURST_LANDS = { 'quick-dagger': (k) => 0.115 * (k + 1), 'horn-bow': (k) => 0.22 + k * 0.12,
+  'handgonne': (k) => 0.44 + k * 0.05 }
 // WHO STRUCK WHOM THIS INTERVAL, by the one struck: the weapon, and whether it
 // was shot. Two at once with different arms are nobody's in particular.
 function struckBy(prev, s) {
@@ -11861,7 +11879,28 @@ const GAMBIT_LOOK = {
         lineOf([[G.x + ox + Math.cos(b) * (4 + h * 8), G.y + oy + Math.sin(b) * (4 + h * 8)], [G.x + ox + Math.cos(b) * (8 + h * 14), G.y + oy + Math.sin(b) * (8 + h * 14)]], 'rgba(255,214,120,' + (1 - h).toFixed(2) + ')', 2) }
     }
   },
-  // A FLASH, a line too quick to follow, and a bank of smoke you cannot see through
+  // A BEAD OF LIGHT drawn down on them until it is still, and one bolt straight through
+  'crossbow': (e, t, S, G) => {
+    const draw = seg01(t, 0, 0.34), a = Math.atan2(e.uy, e.ux)
+    if (t < 0.46) { const r = 30 - draw * 20, f = 0.35 + draw * 0.6
+      for (let k = 0; k < 4; k++) { const b = k * 1.571 + 0.785 + (1 - draw) * 0.9
+        lineOf([[G.x + Math.cos(b) * r, G.y + Math.sin(b) * r], [G.x + Math.cos(b) * (r + 8), G.y + Math.sin(b) * (r + 8)]], 'rgba(214,238,188,' + f.toFixed(2) + ')', 2.4) }
+      dot(G.x, G.y, 1 + draw * 1.4, 'rgba(240,255,220,' + f.toFixed(2) + ')') }
+    for (let k = 0; k < GAMBIT_BLOWS['crossbow']; k++) {
+      const q = (t - 0.36) / 0.1; if (q < 0) continue
+      const f = 1 - seg01(t, 0.46, 0.9), far = 16 + Math.min(1.12, q) * (e.d - 16), from = 16 + Math.max(0, Math.min(1, q - 0.7)) * (e.d - 16)
+      const at = (r) => [S.x + e.ux * r, S.y - 2 + e.uy * r]
+      if (f > 0) { lineOf([at(from), at(far)], e.fire ? 'rgba(255,120,36,' + (0.6 * f).toFixed(2) + ')' : 'rgba(176,214,140,' + (0.5 * f).toFixed(2) + ')', 8 * f)
+        lineOf([at(from), at(far)], e.fire ? 'rgba(255,226,140,' + f.toFixed(2) + ')' : 'rgba(248,255,236,' + f.toFixed(2) + ')', 2.6 * f)
+        const [x, y] = at(far); cx.save(); cx.globalAlpha = f; cx.translate(x, y); cx.rotate(a)
+        lineOf([[-14, 0], [0, 0]], '#4d3a24', 3); cx.fillStyle = '#dfe4e6'; poly9(cx, [[-2, -3.6], [8, 0], [-2, 3.6]]); cx.restore()
+        if (e.fire) flameAt(x, y + 4, 20 * f, 5, 'rgba(255,150,46,.9)') }
+      const h = seg01(t, 0.46, 0.82)                       // two leaves of it, thrown apart either side of the way through
+      if (h > 0 && h < 1) for (const s of [-1, 1]) for (let j = 0; j < 3; j++) { const b = a + s * (0.5 + j * 0.35), r0 = 5 + h * 10, r1 = r0 + 16 * (1 - h)
+        lineOf([[G.x + Math.cos(b) * r0, G.y + Math.sin(b) * r0], [G.x + Math.cos(b) * r1, G.y + Math.sin(b) * r1]], 'rgba(226,246,204,' + (1 - h).toFixed(2) + ')', 2.8 * (1 - h) + 0.6) }
+    }
+  },
+  // A FLASH, three lines spreading out of it, and a bank of smoke you cannot see through
   'handgonne': (e, t, S, G) => {
     const mx = S.x + e.ux * 24, my = S.y - 2 + e.uy * 24
     if (t < 0.36) { const s = 1.4 + Math.abs(Math.sin(t * 60)) * 1.8
@@ -11876,13 +11915,17 @@ const GAMBIT_LOOK = {
       orb(mx, my, 46 * (1 - b * 0.5), '255,226,150', (1 - b) * 1)
       for (let k = 0; k < 7; k++) { const a = Math.atan2(e.uy, e.ux) + (k - 3) * 0.36, L = (k === 3 ? 40 : 22 + (k % 2) * 8) * (1 - b * 0.4)
         gash(mx + Math.cos(a) * L * 0.5, my + Math.sin(a) * L * 0.5, a, L * 0.6, 7 * (1 - b), k === 3 ? '#fff6d6' : 'rgba(255,170,60,.9)') }
-      lineOf([[mx, my], [mx + (G.x - mx) * Math.min(1, b * 2), my + (G.y - my) * Math.min(1, b * 2)]], 'rgba(255,244,200,' + (1 - b).toFixed(2) + ')', 3.4)
     }
-    const h = seg01(t, 0.44, 0.95)
-    if (h > 0 && h < 1) {
-      orb(G.x, G.y, 26 * (1 - h), '255,206,120', 1 - h)
-      for (let k = 0; k < 12; k++) { const a = k * 0.524 + 0.2, r = 5 + Math.sqrt(h) * (20 + (k * 7) % 16)
-        lineOf([[G.x + Math.cos(a) * r * 0.7, G.y + Math.sin(a) * r * 0.7 + h * h * 10], [G.x + Math.cos(a) * r, G.y + Math.sin(a) * r + h * h * 12]], k % 3 ? 'rgba(255,190,80,' + (1 - h).toFixed(2) + ')' : 'rgba(70,64,60,' + (1 - h).toFixed(2) + ')', 2.4) }
+    for (let k = 0; k < GAMBIT_BLOWS['handgonne']; k++) {      // each piece its own way, and its own hole
+      const lands = BURST_LANDS['handgonne'](k), off = [0, -13, 13][k], px = G.x - e.uy * off, py = G.y + e.ux * off
+      const v = seg01(t, 0.36, lands), l = 1 - seg01(t, lands, lands + 0.12)
+      if (v > 0 && l > 0) { const at = (r) => [mx + (px - mx) * r, my + (py - my) * r]
+        lineOf([at(Math.max(0, v - 0.6)), at(v)], 'rgba(255,180,70,' + (0.6 * l).toFixed(2) + ')', 6); lineOf([at(Math.max(0, v - 0.6)), at(v)], 'rgba(255,244,200,' + l.toFixed(2) + ')', 2.4)
+        dot(...at(v), 2.6, 'rgba(60,54,50,' + l.toFixed(2) + ')') }
+      const h = seg01(t, lands, lands + 0.42); if (!h || h === 1) continue
+      orb(px, py, 15 * (1 - h), '255,206,120', 1 - h)
+      for (let j = 0; j < 6; j++) { const a = j * 1.047 + k, r = 3 + Math.sqrt(h) * (10 + (j * 5) % 9)
+        lineOf([[px + Math.cos(a) * r * 0.6, py + Math.sin(a) * r * 0.6 + h * h * 8], [px + Math.cos(a) * r, py + Math.sin(a) * r + h * h * 10]], j % 3 ? 'rgba(255,190,80,' + (1 - h).toFixed(2) + ')' : 'rgba(70,64,60,' + (1 - h).toFixed(2) + ')', 2.2) }
     }
   },
   // ONE SHAFT WITH A DRAGON ROUND IT, wings and jaw, and it does not go out when it lands
@@ -11918,7 +11961,7 @@ const GAMBIT_LOOK = {
 // what each is gathered in: a ring at the feet, drawing in, from the first
 // instant, so that whoever is about to be hit has been told by what
 const GAMBIT_HUE = { 'quick-dagger': '110,226,255', 'quick-mell': '80,170,250', 'great-mell': '196,132,72', 'fire-siphon': '255,120,30',
-  'horn-bow': '255,206,110', 'handgonne': '236,232,220', 'dragonbow': '232,56,26' }
+  'horn-bow': '255,206,110', 'crossbow': '176,214,140', 'handgonne': '236,232,220', 'dragonbow': '232,56,26' }
 
 const SPELL_LOOK = {
   // a thing goes round and comes apart in gold, and falls into the hand as coin
@@ -24470,7 +24513,7 @@ const gambitFace = (me, s) => {
   else {
     const resting = (me.lastSwing ?? -9) > s.tick
     const is = gambitArmed ? 'armed' : resting ? 'resting' : ''
-    const does = kind === 'flurry' && RANGED_ITEMS.has(it9) ? 'several shots at once' : GAMBIT_SAYS[kind]
+    const does = kind === 'flurry' && RANGED_ITEMS.has(it9) ? 'several shots at once' : kind === 'aimed' && nockedIsFire(me) ? 'one heavy bolt, burning' : GAMBIT_SAYS[kind]
     const says = !gambitArmed ? does : gambitFor ? 'as soon as your arm is back' : 'goes with your next attack'
     sb.hidden = false; sb.className = is
     sb.title = gambitArmed ? 'Press again to stand down' : 'Gambit: ' + does + '. Your arm rests longer after it. The space bar does the same.'
@@ -27831,7 +27874,12 @@ function worldPress(e, asLeft) {
     _pressName = callName(p, pid)
     _pressLook = () => lookAtCitizen(pid, p)
     _pressLookAs = 'look at ' + callName(p, pid)
-    if (!rightPress && gambitArmed && GAMBIT_OF[handSoon(me)] && mayStrikeC(me, p)) {
+    // A LEFT PRESS ON A CITIZEN IS AN ATTACK WHERE CITIZENS FIGHT, as it is on a
+    // beast: it opened the list, unless a gambit was set. The right button has
+    // the list. Two hauling on a road outside the Wilds may strike each other
+    // too, and there the left button still asks, because they may only be passing.
+    const fightsHere = (inWildsC(me.x, me.y) && inWildsC(p.x, p.y)) || (inListsW(world, me.x, me.y) && inListsW(world, p.x, p.y))
+    if (!rightPress && mayStrikeC(me, p) && (fightsHere || gambitArmed && GAMBIT_OF[handSoon(me)])) {
       flashClick(p.x, p.y, true)
       goForCitizen(pid)
       return

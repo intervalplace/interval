@@ -3403,11 +3403,14 @@ const RECORD_FLOOR = 50;
 //            cadence, so it interrupts. It pays the recovery in full after.
 //   'far'    dragonbow -- the blow grows with the range it crossed, INSTEAD of
 //            the weapon's own weight and not as well as it.
-//   'report' handgonne -- one shot with everything in it. §6af-vii collapsed
-//            its burst to a single blow when flesh became flat, and the damage
-//            went into `hit: 36`, the hardest in the world, against the worst
-//            accuracy in the world. Nothing branches on this name: it exists
-//            so the table stops calling a single shot a flurry.
+//   'scatter' handgonne -- one load broken into three pieces, each a third of
+//            the shot and each with its own chance to land. It was 'report',
+//            the ordinary shot with a longer rest, so there was never a moment
+//            to use it. The shot is all or nothing; this is likely to land
+//            something, which is worth most against somebody nearly down.
+//   'aimed'  crossbow -- one bolt at seven quarters of its weight that armour
+//            does not turn, for three swings of arm. The flurry is the finish
+//            for somebody lightly dressed and this is the finish for plate.
 //
 // 'true' is NOT in this list and must not come back: it made the horn-bow
 // unmissable, and certainty cannot be priced, because its worth scales
@@ -3775,7 +3778,13 @@ const WEAPONS = {
   // A crossbow is slow to crank and it does not miss: every three ticks,
   // heavy, and the most accurate thing in the world. It reaches less far
   // than a horn-bow, because a bow's arc is a bow's arc.
-  'crossbow':      { hit: 11, every: 3, reach: 4, acc: 21, ranged: true },
+  //
+  // §65d: SEVEN QUARTERS IS MEASURED, and against a crew rather than a duel.
+  // Four of these on one interval take a citizen in a quick suit from full
+  // health three times in ten; at twice the weight it was more than four. Nine
+  // of rest is what keeps it a loss over time against anything they can wear.
+  'crossbow':      { gambit: 'aimed', blows: 1, bite: 1.75, rec: 9,   // §65d
+                     hit: 11, every: 3, reach: 4, acc: 21, ranged: true },
   // THE SIGIL-BOW (spec 6y): the bow that armour does not stop.
   //
   // `pierces`, the flail's own word: what the target wears is left out of the
@@ -3824,15 +3833,15 @@ const WEAPONS = {
   // largest is fifteen. Measured at 1.54 a tick it sits mid-table among the
   // bows (heartwood 1.78, crossbow 1.57, sigil 1.51), and it loses to the two
   // best weapons in the game: 9:31 against an old-chain, 11:29 against a
-  // dragonbow. Its `twice` is both barrels -- neutral like every other gambit,
-  // with a ceiling near eighty on the roughly one load in nine where both land.
+  // dragonbow. Its gambit breaks the one load into three (§65d).
   //
   // Four prototypes went into this and three were cleverer. A wind-up that
   // could be walked away from landed nothing in sixty fights; a wind that
   // survived walking killed a fleeing citizen thirty-three times in sixty and
   // repealed §2b-i doing it. The mechanism was never the interesting part. It
   // was `hit: 30`.
-  'handgonne':     { gambit: 'report', blows: 1, rec: 3, hit: 36, every: 4, reach: 4,   // §6af-vii
+  'handgonne':     { gambit: 'scatter', blows: 3, bite: 1 / 3, rounds: 1, rec: 4,   // §65d
+                     hit: 36, every: 4, reach: 4,   // §6af-vii
                      acc: -20, ranged: true, powder: true },
   'dragonbow':     { gambit: 'far', blows: 1, rec: 4, hit: 12, every: 2, reach: 9, acc: 6, ranged: true },
 };
@@ -6685,6 +6694,9 @@ function blowsFault(q) {
 function gambitSpends(tick, w9, rec, every) {
   return tick + (w9.gambit === 'now' ? Math.max(1, rec - 1) : Math.max(1, rec - every));
 }
+// §6df: what a gambit loads. A round a blow, unless the blows are one load in
+// pieces. Asked in one place: the validator and both resolvers must agree.
+const gambitRounds = (w9) => Math.max(1, w9.rounds ?? w9.blows ?? 1);
 // §6af (v8): THE GAMBIT ON A BEAST. The same shapes as on a citizen -- the
 // blows, the bite, the whole blow, the far shot -- rolled against the beast's
 // own defence the way an ordinary blow on it is, with the ward and the dark
@@ -6697,8 +6709,8 @@ function beastGambit(s, beacon, pid, p, m, stats) {
   const drawn9 = drawnAt(p, m);
   const blows = w9.blows ?? (w9.gambit === 'flurry' ? 2 : 1);
   if (drawn9 && w9.noAmmo !== true) {
-    if (countItem(p.inventory, ammoOf(p)) < Math.max(1, blows)) return;
-    if (!masterOf(p, 'marksmanship')) consumeItem(p.inventory, ammoOf(p), Math.max(1, blows));
+    if (countItem(p.inventory, ammoOf(p)) < gambitRounds(w9)) return;
+    if (!masterOf(p, 'marksmanship')) consumeItem(p.inventory, ammoOf(p), gambitRounds(w9));
   }
   gonneFired(s, beacon, pid, p);
   const lvl9 = effLevel(drawn9 ? p.skills.marksmanship : p.skills.prowess);
@@ -11909,7 +11921,7 @@ function validInput(state, input, ctx) {
         if (dm.health <= 0) return false;
         if ((dm.stilledUntil ?? 0) > state.tick || (p.stilledUntil ?? 0) > state.tick) return false;
         if (isRanged(p) && w9?.noAmmo !== true
-            && countItem(p.inventory, ammoOf(p)) < Math.max(1, w9.blows ?? 1)) return false;
+            && countItem(p.inventory, ammoOf(p)) < gambitRounds(w9)) return false;
         if (inReach(p, dm)) return true;
         return isRanged(p) && Math.max(Math.abs(p.x - dm.x), Math.abs(p.y - dm.y)) <= reachOf(p);
       }
@@ -11921,7 +11933,7 @@ function validInput(state, input, ctx) {
       // can be ordered -- the validator and the resolver have to ask the same
       // question or a node computes a state its neighbours refuse.
       if (isRanged(p) && w9?.noAmmo !== true
-          && countItem(p.inventory, ammoOf(p)) < Math.max(1, w9.blows ?? 1)) return false;
+          && countItem(p.inventory, ammoOf(p)) < gambitRounds(w9)) return false;
       if (inReach(p, q9)) return true;
       return isRanged(p)
         && Math.max(Math.abs(p.x - q9.x), Math.abs(p.y - q9.y)) <= reachOf(p);
@@ -16670,11 +16682,12 @@ function nextState(state, inputs, _legacyBeacon) {
         // strictly cheaper has no moment, and choosing the moment is the whole
         // of §6af.
         //
-        // §6av's "both barrels are one report" governs the NOISE and the beacon,
-        // not the load: two barrels are two loads, and a handgonne's shot is
-        // iron and gunpowder both.
+        // §65d: a handgonne's three pieces are one load, and `rounds` says so.
+        // An aimed bolt goes round the plate, and a cage of tinder does
+        // not. Asked before the load is spent, or the last one answers wrong.
+        const aimed9 = w9.gambit === 'aimed' && drawn9 && !firingFire(p);
         if (drawn9) {
-          const need9 = Math.max(1, w9.blows ?? 1);
+          const need9 = gambitRounds(w9);
           if (w9?.noAmmo !== true) {
             if (countItem(p.inventory, ammoOf(p)) < need9) { p.action = null; continue; }
             // §5z: A MASTER ARCHER'S ARROWS COME BACK. Not two arrows and not more
@@ -16701,11 +16714,11 @@ function nextState(state, inputs, _legacyBeacon) {
         // RECOVERY measured against that weapon's own cadence, `rec / every`,
         // and it is not the same for any two of them: four ordinary blows for
         // a quick-dagger, three for a horn-bow, two for either mell or a
-        // dragonbow, three quarters for a handgonne. The
+        // dragonbow, three for a crossbow, one for a handgonne. The
         // default is twice the cadence and no weapon uses it. Each kind pays
         // that cost back in its own coin: 'flurry' in blows, 'whole' in size,
-        // 'now' in timing, 'far' in distance, 'report' in one enormous and
-        // unreliable shot. At three
+        // 'now' in timing, 'far' in distance, 'scatter' in likelihood and
+        // 'aimed' in armour. At three
         // halves the first draft paid twenty where two ordinary shots pay
         // twenty-eight, so the shot was strictly worse than not using it.
         //
@@ -16763,7 +16776,7 @@ function nextState(state, inputs, _legacyBeacon) {
           ? Math.max(1, Math.floor(ord9 * (8 + Math.max(0, far9 - 1)) / 8))
           : Math.round(ord9 * bite9);
         const acc9 = hitChance256(lvl9, defL9, w9.acc ?? 0,
-          w9.pierces === true ? 0 : guardOf(q)); // §6x-ii: a flail ignores steel, §5r
+          w9.pierces === true || aimed9 ? 0 : guardOf(q)); // §6x-ii: a flail ignores steel, §5r
         // §6ag: THE WHOLE BLOW. The mell's gambit, and the only one in this
         // table that is damage-neutral BY CONSTRUCTION rather than by a
         // measured pair of numbers.
@@ -16915,7 +16928,7 @@ function nextState(state, inputs, _legacyBeacon) {
         // visible to whoever they are fighting, which is the point.
         const _rec9 = Math.max(1, Math.round((w9.rec ?? (2 * _ev9)) *
           (masterOf(p, 'prowess') ? MASTER_REC_NUM : MASTER_REC_DEN) / MASTER_REC_DEN));
-        gonneFired(s, beacon, pid, p);   // §6av: both barrels are one report, and no louder
+        gonneFired(s, beacon, pid, p);   // §6av: one load is one report, and no louder
         burnFuel(p);   // §7am
         p.lastSwing = gambitSpends(s.tick, w9, _rec9, _ev9);
         p.action = null;

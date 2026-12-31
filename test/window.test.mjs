@@ -585,7 +585,7 @@ test('the sound switch plays the region you are in, not the door theme', () => {
 // WEAPONS and none of them had been regenerated:
 //
 //   the quick-mell and the great-mell are `whole` and the window said `now`
-//   the handgonne is `report` and the window said `flurry`
+//   the handgonne was `report` and the window said `flurry`
 //   a quick-dagger flurry is four blows and the window drew six
 //   a horn-bow flurry is three and the window drew six, with six thwips
 //
@@ -1003,8 +1003,24 @@ test('a bow is drawn and loosed on the beat, not wobbled at by a wall clock', ()
     for (const n of ['GAMBIT_POSE', 'GAMBIT_LOOK', 'GAMBIT_VOICE']) same(n, table(n), theirs)
     // and a flurry shows each of its blows, off the engine's own count
     const look = table('GAMBIT_LOOK')
-    for (const it of ['quick-dagger', 'horn-bow'])
+    for (const it of ['quick-dagger', 'horn-bow', 'handgonne'])
       assert.ok(look.get(it).includes(`GAMBIT_BLOWS['${it}']`), `the ${it} does not count its blows`)
+  })
+  // "It should just be left click to attack always I think"
+  test('a left press on a citizen is an attack in the Wilds, and the right button has the list', () => {
+    const i = win.indexOf("  if (best?.kind === 'citizen') {"), a = win.indexOf('    const fightsHere = ', i), b = win.indexOf('    flashClick(p.x, p.y, true)\n    // A MENDING', a)
+    assert.ok(i > 0 && a > i && b > a, 'the press on a citizen moved')
+    const press = new Function('rightPress', 'wild', 'may', 'gambitArmed', `
+      const me = {}, p = {}, world = {}, pid = 'them', GAMBIT_OF = { bow: 'flurry' }, handSoon = () => 'bow'
+      const inWildsC = () => wild, inListsW = () => false, mayStrikeC = () => may, flashClick = () => {}
+      let went = 'list'; const goForCitizen = () => { went = 'attack' }
+      ;(() => { ${win.slice(a, b)} })()
+      return went`)
+    assert.equal(press(false, true, true, false), 'attack')
+    assert.equal(press(false, true, true, true), 'attack')
+    assert.equal(press(true, true, true, true), 'list')
+    assert.equal(press(false, false, false, false), 'list', 'in town a press is still the list')
+    assert.equal(press(false, false, true, false), 'list', 'two hauling on a road are not at war')
   })
   test('every spell has a motion, a look and a voice of its own', () => {
     const i = win.indexOf('const SPELLBOOK = {')

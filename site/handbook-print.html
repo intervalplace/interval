@@ -201,7 +201,7 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
   <h1>INTERVAL</h1>
   <div class="sub">A HANDBOOK</div>
   <div class="orn"><span></span><b>&#9670;</b><span></span></div>
-  <div class="worldline">rules d827be14 &middot; engine 74fd9ad4 &middot; land bedc2d0a</div>
+  <div class="worldline">rules 161b6cbe &middot; engine a88dc760 &middot; land bedc2d0a</div>
   <div class="foot">One interval a second since the founding</div></div><div class="num">1</div></div>
 </div>
 <div class="sheet">
@@ -211,7 +211,7 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
   <div class="fill"><span class="lbl">Printed at interval</span><span class="line"></span></div>
   <div class="fill"><span class="lbl">Sworn to</span><span class="line"></span></div>
   <div class="orn"><span></span><b>&#9670;</b><span></span></div>
-  <p>This book describes world <b>74fd9ad441cc</b>. That is not a
+  <p>This book describes world <b>a88dc760107f</b>. That is not a
       version number: it is a checksum of the rules. Change one character of
       them and you get a different world with a different name. Nothing in this
       book can go out of date, because nothing in the rules can change.</p></div><div class="num">2</div></div>
@@ -221,7 +221,7 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
   <div class="half last"><div class="body">
   <h2>The founding</h2>
   <p>This book describes the world with the following id, and no other.</p>
-  <div class="hash">74fd9ad441cc68e54e84d15be16985f0<br>29e7b62f80fd82bac13242f320439506</div>
+  <div class="hash">a88dc760107fca31087d5736ba7544dc<br>c90808d34546f6524af48b8e759907d0</div>
   <div class="orn"><span></span><b>&#9670;</b><span></span></div>
   <p>Take a SHA-256 checksum of the rules yourself and you should get this.
       If you get something else, you are playing a different world.</p>
@@ -1232,24 +1232,21 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
 </div>
 <div class="sheet">
   <div class="half "><div class="body">
-  <h2>The five kinds</h2>
+  <h2>The six kinds</h2>
   <table class="tight kinds">
-    <tr><td class="k">flurry</td><td>several blows in one go, each rolled to hit as usual</td></tr><tr><td class="k">whole</td><td>two blows at the weapon's hardest, and harder to land</td></tr><tr><td class="k">now</td><td>does not wait for your arm after an ordinary swing</td></tr><tr><td class="k">far</td><td>the damage comes from the range, not the weapon</td></tr><tr><td class="k">report</td><td>one shot carrying all of it, and the least likely to land</td></tr>
+    <tr><td class="k">flurry</td><td>several blows in one go, each rolled to hit as usual</td></tr><tr><td class="k">whole</td><td>two blows at the weapon's hardest, and harder to land</td></tr><tr><td class="k">now</td><td>does not wait for your arm after an ordinary swing</td></tr><tr><td class="k">far</td><td>the damage comes from the range, not the weapon</td></tr><tr><td class="k">scatter</td><td>one load in three pieces, each rolled to hit by itself</td></tr><tr><td class="k">aimed</td><td>one heavy bolt that armour does not make harder to land</td></tr>
   </table>
   <div class="orn"><span></span><b>&#9670;</b><span></span></div>
   <p>A far shot is weaker than a dagger at touching range and the hardest
-      blow in the world at the far end of its range. The range is the whole
-      of its damage, not an addition to it.</p>
-  <p>A report is the handgonne alone. Its burst was scaled down when a
-      citizen's health became a flat sixty-four, and all of the damage went
-      into the single shot: the hardest blow in the world, and the only gambit
-      more likely to miss than to land.</p>
-  <p>What a gambit costs is not the same for every weapon. The recovery is
-      measured against that weapon's own swing, so the cost column on the
-      previous page is how many ordinary blows you gave up for it: four for a
+      blow in the world at the far end of its range.</p>
+  <p>A scatter spends one round of shot, not three. Armour does turn an
+      aimed bolt that is a fire arrow. An unsworn citizen
+      has sixty-four health.</p>
+  <p>The recovery is measured against the weapon's own swing: four blows given up for a
       quick dagger, two for a mell, and never less than a swing and a part.</p>
-  <p>Each kind is meant to pay that cost back in its own coin. A flurry pays
-      in blows, a whole in size, a now in timing, a far in distance.</p>
+  <p>Each kind pays that cost back in its own coin: a flurry
+      in blows, a whole in size, a now in timing, a far in distance, a
+      scatter in likelihood and an aimed bolt in armour.</p>
   <p>Master your own craft and the arm comes back a quarter sooner, which is
       what prowess gives instead of hitting harder.</p></div><div class="num">34</div></div>
   <div class="half "><div class="body">
@@ -1264,7 +1261,7 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
       </div><div class="num">24</div></div>
   <div class="half "><div class="body">
   <h2>Gambits</h2>
-  <p>Seven weapons have a move of their own, and it may be spent on a
+  <p>Eight weapons have a move of their own, and it may be spent on a
       citizen or a beast. Blows is how many it throws. Rests is how many
       intervals pass before your arm can strike again. Costs is that rest
       measured against the weapon's ordinary swing: how many normal blows you
@@ -1274,6 +1271,12 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
         <td class="lv">blows</td><td class="lv">rests</td>
         <td class="lv">costs</td></tr>
     <tr>
+      <td class="em"><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTMuNDIgMjUuNjlMNy43NSAzMC4wM0wxMS43NyAyNC4wMkwxNS42NyAxOC4xNUwyNS40MiA4LjE1TDIyLjQ1IDUuMThMNy4xMyAyMC41WiIgZmlsbD0iIzAwMDAwMCIvPjxwYXRoIGQ9Ik0zLjQyIDI1LjY5TDcuNzUgMzAuMDNMMTEuNzcgMjQuMDJMMTUuNjcgMTguMTVMMjUuNDIgOC4xNUwyMi40NSA1LjE4TDcuMTMgMjAuNVoiIGZpbGw9IiM3YTU1MzAiIHN0cm9rZT0icmdiYSgxOCwxMiw3LC44MikiIHN0cm9rZS13aWR0aD0iMS4yMiIvPjxwYXRoIGQ9Ik0xNS4wNSAxOS4wMUwxNi41NCAyMi40OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMmEyMTE0IiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik05Ljg2IDUuNVEyMi4yIDEuOTkgMjMuNzMgNi44N1EyOC42MSA4LjQgMjUuMSAyMC43NCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJyZ2JhKDE4LDEyLDcsLjgyKSIgc3Ryb2tlLXdpZHRoPSI1LjM2IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNOS44NiA1LjVRMjIuMiAxLjk5IDIzLjczIDYuODdRMjguNjEgOC40IDI1LjEgMjAuNzQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2EyYTdhZCIgc3Ryb2tlLXdpZHRoPSIzLjA4IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNOS44NiA1LjVMMTguMjIgMTIuMzhMMjUuMSAyMC43NCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTBkOWNjIiBzdHJva2Utd2lkdGg9IjEuNCIvPjwvc3ZnPg==" alt=""></td>
+      <td class="k">crossbow</td>
+      <td>aimed</td>
+      <td class="lv">1</td>
+      <td class="lv">9</td>
+      <td class="lv">3</td></tr><tr>
       <td class="em"><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTIwLjc1IDE1LjkzTDI4LjggMTYuOTJMMjMuODUgMTIuODNaIiBmaWxsPSIjMDAwMDAwIi8+PHBhdGggZD0iTTIwLjc1IDE1LjkzTDI4LjggMTYuOTJMMjMuODUgMTIuODNaIiBmaWxsPSIjYjlhODhhIiBzdHJva2U9InJnYmEoMTgsMTIsNywuODIpIiBzdHJva2Utd2lkdGg9IjAuNzYiLz48cGF0aCBkPSJNMjIuNDcgMTIuNDhMMjkuNyAxMi42N0wyNS41NiA5LjM5WiIgZmlsbD0iI2I5YTg4YSIvPjxwYXRoIGQ9Ik0yMi40NyAxMi40OEwyOS43IDEyLjY3TDI1LjU2IDkuMzlaIiBmaWxsPSIjYjlhODhhIiBzdHJva2U9InJnYmEoMTgsMTIsNywuODIpIiBzdHJva2Utd2lkdGg9IjAuNzYiLz48cGF0aCBkPSJNMjMuNzIgOC41OEwzMC4xNCA3Ljk2TDI2LjgxIDUuNDlaIiBmaWxsPSIjYjlhODhhIi8+PHBhdGggZD0iTTIzLjcyIDguNThMMzAuMTQgNy45NkwyNi44MSA1LjQ5WiIgZmlsbD0iI2I5YTg4YSIgc3Ryb2tlPSJyZ2JhKDE4LDEyLDcsLjgyKSIgc3Ryb2tlLXdpZHRoPSIwLjc2Ii8+PHBhdGggZD0iTTE1LjkzIDIwLjc1TDE2LjkyIDI4LjhMMTIuODMgMjMuODVaIiBmaWxsPSIjYjlhODhhIi8+PHBhdGggZD0iTTE1LjkzIDIwLjc1TDE2LjkyIDI4LjhMMTIuODMgMjMuODVaIiBmaWxsPSIjYjlhODhhIiBzdHJva2U9InJnYmEoMTgsMTIsNywuODIpIiBzdHJva2Utd2lkdGg9IjAuNzYiLz48cGF0aCBkPSJNMTIuNDggMjIuNDdMMTIuNjcgMjkuN0w5LjM5IDI1LjU2WiIgZmlsbD0iI2I5YTg4YSIvPjxwYXRoIGQ9Ik0xMi40OCAyMi40N0wxMi42NyAyOS43TDkuMzkgMjUuNTZaIiBmaWxsPSIjYjlhODhhIiBzdHJva2U9InJnYmEoMTgsMTIsNywuODIpIiBzdHJva2Utd2lkdGg9IjAuNzYiLz48cGF0aCBkPSJNOC41OCAyMy43Mkw3Ljk2IDMwLjE0TDUuNDkgMjYuODFaIiBmaWxsPSIjYjlhODhhIi8+PHBhdGggZD0iTTguNTggMjMuNzJMNy45NiAzMC4xNEw1LjQ5IDI2LjgxWiIgZmlsbD0iI2I5YTg4YSIgc3Ryb2tlPSJyZ2JhKDE4LDEyLDcsLjgyKSIgc3Ryb2tlLXdpZHRoPSIwLjc2Ii8+PHBhdGggZD0iTTI5LjI5IDVMMjcuNjkgNS42OUwyNy4yNiA2LjY1TDI2LjgyIDkuMTFMMjYuMSAxMS43N0wyNS4xNSAxNC4zTDIzLjk4IDE2LjY5TDIyLjU5IDE4Ljk0TDIxLjAxIDIxLjAxTDE4Ljk0IDIyLjU5TDE2LjY5IDIzLjk4TDE0LjMgMjUuMTVMMTEuNzcgMjYuMUw5LjExIDI2LjgyTDYuNjUgMjcuMjZMNS42OSAyNy42OUw1IDI5LjI5TDEuNTUgMjguNzlMMi4zOSAyNS40OUw1LjA2IDIzLjFMNy42MSAyMi4xTDkuNjYgMjEuMDlMMTEuNDcgMTkuOTVMMTMuMDggMTguNjhMMTQuNTEgMTcuM0wxNS43OSAxNS43OUwxNy4zIDE0LjUxTDE4LjY4IDEzLjA4TDE5Ljk1IDExLjQ3TDIxLjA5IDkuNjZMMjIuMSA3LjYxTDIzLjEgNS4wNkwyNS40OSAyLjM5TDI4Ljc5IDEuNTVaIiBmaWxsPSIjYjlhODhhIi8+PHBhdGggZD0iTTI5LjI5IDVMMjcuNjkgNS42OUwyNy4yNiA2LjY1TDI2LjgyIDkuMTFMMjYuMSAxMS43N0wyNS4xNSAxNC4zTDIzLjk4IDE2LjY5TDIyLjU5IDE4Ljk0TDIxLjAxIDIxLjAxTDE4Ljk0IDIyLjU5TDE2LjY5IDIzLjk4TDE0LjMgMjUuMTVMMTEuNzcgMjYuMUw5LjExIDI2LjgyTDYuNjUgMjcuMjZMNS42OSAyNy42OUw1IDI5LjI5TDEuNTUgMjguNzlMMi4zOSAyNS40OUw1LjA2IDIzLjFMNy42MSAyMi4xTDkuNjYgMjEuMDlMMTEuNDcgMTkuOTVMMTMuMDggMTguNjhMMTQuNTEgMTcuM0wxNS43OSAxNS43OUwxNy4zIDE0LjUxTDE4LjY4IDEzLjA4TDE5Ljk1IDExLjQ3TDIxLjA5IDkuNjZMMjIuMSA3LjYxTDIzLjEgNS4wNkwyNS40OSAyLjM5TDI4Ljc5IDEuNTVaIiBmaWxsPSIjZTRkY2M0IiBzdHJva2U9InJnYmEoMTgsMTIsNywuODIpIiBzdHJva2Utd2lkdGg9IjEuMDYiLz48cGF0aCBkPSJNMjEuMzMgMTYuMThMMjIuNDUgMTQuNTFMMjMuNDUgMTIuNzJMMjQuMzIgMTAuNzlMMjUuMDUgOC43M0wyNS42NiA2LjU1TDI2Ljc2IDQuODYiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwuMjgpIiBzdHJva2Utd2lkdGg9IjAuOTEiLz48cGF0aCBkPSJNMjAuNDcgMTUuMzJMMjEuNDkgMTMuODRMMjIuMzkgMTIuMjZMMjMuMiAxMC41N0wyMy45IDguNzhMMjQuNDggNi44OEwyNS4xIDUuMDEiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgyNTUsMTIwLDMwLDAuNjApIiBzdHJva2Utd2lkdGg9IjEuMzYiLz48cGF0aCBkPSJNMTYuMTggMjEuMzNMMTQuNTEgMjIuNDVMMTIuNzIgMjMuNDVMMTAuNzkgMjQuMzJMOC43MyAyNS4wNUw2LjU1IDI1LjY2TDQuODYgMjYuNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwuMjgpIiBzdHJva2Utd2lkdGg9IjAuOTEiLz48cGF0aCBkPSJNMTUuMzIgMjAuNDdMMTMuODQgMjEuNDlMMTIuMjYgMjIuMzlMMTAuNTcgMjMuMkw4Ljc4IDIzLjlMNi44OCAyNC40OEw1LjAxIDI1LjEiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgyNTUsMTIwLDMwLDAuNjApIiBzdHJva2Utd2lkdGg9IjEuMzYiLz48cGF0aCBkPSJNMTkuNjMgMTMuNjVMMjMuMTUgMTcuMTdRMjQgMTguMDIgMjMuMTUgMTguODhMMTguODggMjMuMTVRMTguMDIgMjQgMTcuMTcgMjMuMTVMMTMuNjUgMTkuNjNRMTIuOCAxOC43OCAxMy42NSAxNy45MkwxNy45MiAxMy42NVExOC43OCAxMi44IDE5LjYzIDEzLjY1WiIgZmlsbD0iIzdhMzUyNCIgc3Ryb2tlPSJyZ2JhKDE4LDEyLDcsLjgyKSIgc3Ryb2tlLXdpZHRoPSIwLjc2Ii8+PHBhdGggZD0iTTE4LjU4IDEzLjk5TDIyLjgxIDE4LjIyTDIyLjE3IDE4Ljg2TDE3Ljk0IDE0LjYzWiIgZmlsbD0iI2MyNjAzYSIvPjxwYXRoIGQ9Ik0xNi42NiAxNS45MUwyMC44OSAyMC4xNEwyMC4yNSAyMC43OEwxNi4wMiAxNi41NVoiIGZpbGw9IiNjMjYwM2EiLz48cGF0aCBkPSJNMTQuNzQgMTcuODNMMTguOTcgMjIuMDZMMTguMzMgMjIuN0wxNC4xIDE4LjQ3WiIgZmlsbD0iI2MyNjAzYSIvPjxwYXRoIGQ9Ik0yOC4zNiAzLjM2TDMuMzYgMjguMzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2YwYjA2MCIgc3Ryb2tlLXdpZHRoPSIxLjIxIi8+PC9zdmc+" alt=""></td>
       <td class="k">dragonbow</td>
       <td>far</td>
@@ -1300,8 +1303,8 @@ img.big { width: 36mm; height: 36mm; object-fit: contain;
       <td class="lv">2.5</td></tr><tr>
       <td class="em"><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTEuNyAyNi43Mkw1LjQxIDMwLjQzTDE0LjY5IDIwLjIyTDExLjY4IDE3LjIxWiIgZmlsbD0iIzAwMDAwMCIvPjxwYXRoIGQ9Ik0xLjcgMjYuNzJMNS40MSAzMC40M0wxNC42OSAyMC4yMkwxMS42OCAxNy4yMVoiIGZpbGw9IiM3YTU1MzAiIHN0cm9rZT0icmdiYSgxOCwxMiw3LC44MikiIHN0cm9rZS13aWR0aD0iMC45OCIvPjxwYXRoIGQ9Ik0xMC45OCAxOC4zN0wxMy41MyAyMC45MlExNC4zNCAyMS43MyAxNS4xNSAyMC45MkwyOC42MSA3LjQ3UTI5LjQyIDYuNjYgMjguNjEgNS44NEwyNi4wNiAzLjI5UTI1LjI0IDIuNDggMjQuNDMgMy4yOUwxMC45OCAxNi43NVExMC4xNyAxNy41NiAxMC45OCAxOC4zN1oiIGZpbGw9IiM2ZDc1N2YiIHN0cm9rZT0icmdiYSgxOCwxMiw3LC44MikiIHN0cm9rZS13aWR0aD0iMS4xNSIvPjxwYXRoIGQ9Ik0xMi4xNCAxNy4yMUwxMy4wNyAxOC4xNEwyNS44MiA1LjM4TDI0LjkgNC40NVoiIGZpbGw9InJnYmEoMjU1LDI1NSwyNTUsLjI1KSIvPjxwYXRoIGQ9Ik0yMy4zOSA0LjM0TDI3LjU2IDguNTFRMjguMjYgOS4yMSAyOC45NSA4LjUxTDMwLjExIDcuMzVRMzAuODEgNi42NiAzMC4xMSA1Ljk2TDI1Ljk0IDEuNzlRMjUuMjQgMS4wOSAyNC41NSAxLjc5TDIzLjM5IDIuOTVRMjIuNjkgMy42NCAyMy4zOSA0LjM0WiIgZmlsbD0iIzRhNTE1YSIgc3Ryb2tlPSJyZ2JhKDE4LDEyLDcsLjgyKSIgc3Ryb2tlLXdpZHRoPSIwLjk4Ii8+PHBhdGggZD0iTTE0LjExIDEzLjYxTDE4LjI5IDE3Ljc5UTE4Ljc1IDE4LjI1IDE5LjIxIDE3Ljc5TDE5Ljc5IDE3LjIxUTIwLjI2IDE2Ljc1IDE5Ljc5IDE2LjI4TDE1LjYyIDEyLjExUTE1LjE1IDExLjY0IDE0LjY5IDEyLjExTDE0LjExIDEyLjY5UTEzLjY1IDEzLjE1IDE0LjExIDEzLjYxWiIgZmlsbD0iI2EzYWJiNCIgc3Ryb2tlPSJyZ2JhKDE4LDEyLDcsLjgyKSIgc3Ryb2tlLXdpZHRoPSIwLjgyIi8+PGNpcmNsZSBjeD0iMTYuNjYiIGN5PSIyMC4zNCIgcj0iMS45NyIgZmlsbD0icmdiYSgyNTUsMTcwLDcwLDAuNTUpIi8+PC9zdmc+" alt=""></td>
       <td class="k">handgonne</td>
-      <td>report</td>
-      <td class="lv">1</td>
+      <td>scatter</td>
+      <td class="lv">3</td>
       <td class="lv">5</td>
       <td class="lv">1.25</td></tr><tr>
       <td class="em"><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTIuNDUgMjguNzlMMy4yMSAyOS41NVE0LjExIDMwLjQ0IDUgMjkuNTVMMTguOTEgMTUuNjNRMTkuOCAxNC43NCAxOC45MSAxMy44NUwxOC4xNSAxMy4wOVExNy4yNiAxMi4yIDE2LjM3IDEzLjA5TDIuNDUgMjdRMS41NiAyNy44OSAyLjQ1IDI4Ljc5WiIgZmlsbD0iIzZiNDcyMCIgc3Ryb2tlPSJyZ2JhKDE4LDEyLDcsLjgyKSIgc3Ryb2tlLXdpZHRoPSIwLjkiLz48cGF0aCBkPSJNMi45MiAyNy41NUwzLjYzIDI4LjI3TDE3LjYzIDE0LjI3TDE2LjkyIDEzLjU1WiIgZmlsbD0icmdiYSgyNTUsMjU1LDI1NSwuMTYpIi8+PHBhdGggZD0iTTEuMDMgMjguMjFMMy43OSAzMC45N0w1LjQ4IDI5LjI3TDIuNzMgMjYuNTJaIiBmaWxsPSIjM2IyYTE2Ii8+PHBhdGggZD0iTTEyLjQ5IDcuNjRMMTIuNTkgOS42NUwyMi4zNSAxOS40MUwyNC4zNiAxOS41MUwzMC41MiAxMy4zNkwzMC40MSAxMS4zNUwyMC42NSAxLjU5TDE4LjY0IDEuNDhaIiBmaWxsPSIjM2IyYTE2Ii8+PHBhdGggZD0iTTEyLjQ5IDcuNjRMMTIuNTkgOS42NUwyMi4zNSAxOS40MUwyNC4zNiAxOS41MUwzMC41MiAxMy4zNkwzMC40MSAxMS4zNUwyMC42NSAxLjU5TDE4LjY0IDEuNDhaIiBmaWxsPSIjNTc1MDRhIiBzdHJva2U9InJnYmEoMTgsMTIsNywuODIpIiBzdHJva2Utd2lkdGg9IjEuMDUiLz48cGF0aCBkPSJNMTMuNzYgOS45N0wxNC44MiAxMS4wM0wyMi4wMyAzLjgyTDIwLjk3IDIuNzZaIiBmaWxsPSIjMWMxODE0IiBvcGFjaXR5PSIwLjUiLz48cGF0aCBkPSJNMjAuOTcgMTcuMThMMjIuMDMgMTguMjRMMjkuMjQgMTEuMDNMMjguMTggOS45N1oiIGZpbGw9IiMxYzE4MTQiIG9wYWNpdHk9IjAuNSIvPjxwYXRoIGQ9Ik0xMi4zOCA4LjhMMjMuMiAxOS42MkwyNC41OCAxOC4yNEwxMy43NiA3LjQyWiIgZmlsbD0iIzFjMTgxNCIgb3BhY2l0eT0iMC41Ii8+PHBhdGggZD0iTTIwLjg2IDMuOTJMMjAuMjMgOC44TDE2LjYyIDEwLjI5IiBmaWxsPSJub25lIiBzdHJva2U9InJnYmEoMjU1LDEyNSwzMCwuOTUpIiBzdHJva2Utd2lkdGg9IjEuMzUiLz48cGF0aCBkPSJNMjcuNDQgMTAuMDhMMjIuODggMTEuMDNMMjEuNSAxNi40NCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJyZ2JhKDI1NSwxMjUsMzAsLjk1KSIgc3Ryb2tlLXdpZHRoPSIxLjM1Ii8+PHBhdGggZD0iTTIwLjIzIDguOEwyMi44OCAxMS4wMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJyZ2JhKDI1NSwxMjUsMzAsLjk1KSIgc3Ryb2tlLXdpZHRoPSIxLjM1Ii8+PC9zdmc+" alt=""></td>

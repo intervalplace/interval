@@ -112,10 +112,10 @@ test('gambits: the arm always pays more than an ordinary swing', () => {
   }
 })
 
-test('gambits: several blows cost as many swings', () => {
+test('gambits: several blows cost as many swings, by the weight they carry', () => {
   for (const [weapon, w] of Object.entries(E.WEAPONS)) {
     if (!w.gambit || !(w.blows > 1)) continue
-    assert.equal(w.rec, w.blows * w.every, `${weapon}: ${w.blows} blows for ${w.rec} intervals of arm`)
+    assert.equal(w.rec, Math.round(w.blows * (w.bite ?? 1) * w.every), `${weapon}: ${w.blows} blows for ${w.rec} intervals of arm`)
   }
 })
 

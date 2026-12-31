@@ -1355,7 +1355,7 @@ page('', `
 
 // ---- GAMBITS ----
 //
-// A gambit is a weapon's own move, and seven weapons have one. It belongs in
+// A gambit is a weapon's own move, and eight weapons have one. It belongs in
 // this book for the same reason the spells do: it is a rule, it is not
 // discoverable by looking at the weapon, and a player who never learns it is
 // simply playing without a mechanic.
@@ -1376,26 +1376,20 @@ if (!gambits.length) {
 // at. The first draft said a whole-body blow was "one blow with everything in
 // it", which is a feeling rather than a rule and told a reader nothing they
 // could act on.
-// ---- AND THERE ARE FIVE OF THEM, NOT FOUR ----
+// ---- AND THE PAGE COUNTS THEM ----
 //
-// This table had four rows and the page was headed "The four kinds", while
-// the table OVERLEAF -- which is built from the world rather than typed --
-// listed five words across seven weapons: far, flurry, now, report and whole.
-// A reader counted five on one page and was told four on the next, and the
-// missing one, `report`, had a paragraph of its own three inches below the
-// heading that denied it existed.
-//
-// That is what a hand-written gloss beside a generated table will always do
-// eventually. The gloss has to be written by hand -- it is the book's
-// sentence about what a move FEELS like, and no table holds that -- so what
-// is checked instead is that there is one for every kind the world has, and
-// the heading counts them rather than claiming a number.
+// This table had four rows and the page was headed "The four kinds", while the
+// table OVERLEAF, which is built from the world rather than typed, listed five.
+// The gloss has to be written by hand, because no table holds what a move FEELS
+// like, so what is checked is that there is one for every kind the world has,
+// and the heading counts them rather than claiming a number.
 const GAMBIT_IS = {
   flurry: 'several blows in one go, each rolled to hit as usual',
   whole: "two blows at the weapon's hardest, and harder to land",
   now: 'does not wait for your arm after an ordinary swing',
   far: 'the damage comes from the range, not the weapon',
-  report: 'one shot carrying all of it, and the least likely to land',
+  scatter: 'one load in three pieces, each rolled to hit by itself',
+  aimed: 'one heavy bolt that armour does not make harder to land',
 }
 // A KIND WITH NO GLOSS STOPS THE PRESS, like every other fact in here. The
 // alternative is a page that silently describes four fifths of a mechanic.
@@ -1416,7 +1410,7 @@ const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
 const word = (n) => WORDS[n] ?? String(n)
 page('', `
   ${h('Gambits')}
-  ${p(`Seven weapons have a move of their own, and it may be spent on a
+  ${p(`${word(gambits.length).replace(/^./, (c) => c.toUpperCase())} weapons have a move of their own, and it may be spent on a
       citizen or a beast. Blows is how many it throws. Rests is how many
       intervals pass before your arm can strike again. Costs is that rest
       measured against the weapon's ordinary swing: how many normal blows you
@@ -1429,8 +1423,7 @@ page('', `
       // WORKED OUT, NOT QUOTED. The engine's own note says a gambit "costs TWO
       // ordinary blows", which is the DEFAULT recovery, twice a weapon's
       // cadence. Every weapon that has a gambit states its own recovery
-      // instead, so the default never applies and the real figure runs from
-      // three quarters of a blow to four.
+      // instead, so the default never applies.
       const every = g.every ?? 2
       const rec0 = g.rec ?? every * 2
       // §65d: the arm is ready again this many intervals after the gambit
@@ -1455,18 +1448,15 @@ page('', `
   </table>
   ${orn}
   ${p(`A far shot is weaker than a dagger at touching range and the hardest
-      blow in the world at the far end of its range. The range is the whole
-      of its damage, not an addition to it.`)}
-  ${p(`A report is the handgonne alone. Its burst was scaled down when a
-      citizen's health became a flat sixty-four, and all of the damage went
-      into the single shot: the hardest blow in the world, and the only gambit
-      more likely to miss than to land.`)}
-  ${p(`What a gambit costs is not the same for every weapon. The recovery is
-      measured against that weapon's own swing, so the cost column on the
-      previous page is how many ordinary blows you gave up for it: four for a
+      blow in the world at the far end of its range.`)}
+  ${p(`A scatter spends one round of shot, not three. Armour does turn an
+      aimed bolt that is a fire arrow. An unsworn citizen
+      has sixty-four health.`)}
+  ${p(`The recovery is measured against the weapon's own swing: four blows given up for a
       quick dagger, two for a mell, and never less than a swing and a part.`)}
-  ${p(`Each kind is meant to pay that cost back in its own coin. A flurry pays
-      in blows, a whole in size, a now in timing, a far in distance.`)}
+  ${p(`Each kind pays that cost back in its own coin: a flurry
+      in blows, a whole in size, a now in timing, a far in distance, a
+      scatter in likelihood and an aimed bolt in armour.`)}
   ${p(`Master your own craft and the arm comes back a quarter sooner, which is
       what prowess gives instead of hitting harder.`)}`)
 

@@ -388,7 +388,7 @@ feel different in the hand, and one clang for all of them takes that back.
 
 **No gambit is like a blow, and no spell is like another.** A gambit used to
 be the ordinary voice wound up and rung out, over the ordinary swing taken a
-little further, under one ring shared by all seven weapons. Anybody watching
+little further, under one ring shared by every weapon. Anybody watching
 had to know what to look for. So every gambit and every spell has three things
 of its own and shares none of them:
 
@@ -1219,6 +1219,11 @@ shows it at once.
   The space bar presses it too. It shows as soon as a swap is pressed and may be
   set then: it waits for the weapon to arrive. In a fight it goes at whoever you
   are fighting, so nobody has to be pressed again.
+- **A left press on a citizen in the Wilds or the Lists is an attack,** as it is on
+  a beast. It opened the list there unless a gambit was set, so the same press did
+  two things. The right button, or a held finger, has the list. Two who are both
+  hauling on a road outside the Wilds may strike each other as well, and there the
+  left press still opens the list.
 - **The gambit button is gold when one is set and at no other time.**
 - **A hand cannon that bursts is seen and heard to,** by everybody near, and its
   owner is told. Nothing says beforehand when it will.
