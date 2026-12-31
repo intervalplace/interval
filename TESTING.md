@@ -1,7 +1,7 @@
 # Interval. Testing & Freeze Evidence
 
 Release 1.0.6, protocol spec v1.05, consensus spec v1.10, rules hash
-`6dbdf8e2870f5a5e…`.
+`d827be14bc1b44b0…`.
 
 This document states exactly what is tested, with what inputs, for how
 long. Coverage is **finite and enumerated**, the claims below are about
@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 937 tests across:
+`node --test test/*.test.mjs`, 942 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes
@@ -29,6 +29,10 @@ possible executions.
   rot, the taking or the waking stays down its own time, leaves its drops,
   spends a life if its lives are counted, and gives up the dragon's bow,
   and that one the barb reaches beside its mark dies the same way.
+- `drops.test.mjs`, §60g-ii: what a beast carried is counted unevenly. The
+  average is the promised one, any wait is between half and one and a half of
+  it, each citizen has their own, and nothing about the moment of the kill
+  decides it.
 - `midwinter.test.mjs`, §64: the midwinter fire gives the first winter's
   keepsake and writes the winter down, once a winter, never to a key without
   standing, nothing outside 1 December to 10 January, the list again from the eleventh

@@ -505,6 +505,7 @@ cannot drift from them.
 - **§60e** Watchfires: a great fire as public infrastructure
 - **§60f** The curve is computed exactly
 - **§60g** The Reading Rule reaches loot
+- **§60g-ii** The count is uneven
 
 - **§61** The Moorgrave
 - **§61a** Iron railing
@@ -3995,8 +3996,8 @@ respawns are processed:
    On hit: `dmg = 1 + (roll(beacon, playerId, "dmg") mod maxHit)` where
    `maxHit = 1 + floor(attackLvl / 10)`. Subtract from mob HP; award
    `4×dmg` attack XP and `dmg` hitpoints XP.
-3. If the mob dies: drops roll on the beacon and go to the killer's
-   free inventory slots (full inventory forfeits that drop);
+3. If the mob dies: its drops are counted (§60g, §60g-ii) and lie where it
+   fell (§6e);
    `respawnAt = tick + respawn`; action ends.
 4. **The mob does not answer here.** As of §6aa it acts in its own phase,
    on its own clock, whether or not anybody is acting on it: see that
@@ -5563,10 +5564,10 @@ exploit rather than the work.
 
 Loot is therefore counted, on the same accumulator: the tally is per
 citizen and per drop, so the thousandth troll yields what a troll owes,
-in a fixed order that no timing can bend.
+in an order that no timing can bend.
 
-Something real is lost here and it is worth naming: the lottery. A rare
-drop on the tenth kill is a story, and counting cannot tell it. But in a
+Something real is lost here and it is worth naming: the lottery. A very
+rare drop on the tenth kill is a story, and counting cannot tell it. But in a
 world whose beacon is public, dice do not give that story to everyone
 equally. A patient program reads the lots and lands its killing blows on
 kind ticks; a person swinging in real time cannot. Dice here are not a
@@ -5579,10 +5580,42 @@ knows exactly when it is coming, and feels nothing when it does.
 
 Rates are given out of 65536. The old eight-bit denominator could not
 express anything rarer than one in 256, which is not rare enough for a
-thing that ends a search. Over any span the count
-is exactly the promised rate, with no variance in either direction. The
-rare thing stays rare, and it costs the same thirty-two fights whoever
-you are.
+thing that ends a search. Over any long span the count is the promised
+rate, and no drop strays from its even place by more than half of the
+average wait.
+
+### 60g-ii. The count is uneven
+
+Counting alone put a drop on exactly every Nth kill, the same N for every
+citizen. Anybody could tell anybody else which kill it would be, and there was
+no surprise left in it. So where in the count each drop falls is now the
+citizen's own.
+
+```
+shift(k) = (first two bytes of SHA-256(genesisSeed | "drop" | playerId | drop | k)
+            mod 32768) - 16384
+due(k)   = k * 65536 + shift(0) + shift(k)          k = 1, 2, 3 ...
+kill n gives the drop  iff  (n - 1) * rate < due(k) <= n * rate  for some k
+```
+
+The fields are joined by `|`, the bytes are read high byte first, and `drop` is
+the tally's own name: the beast, a colon, and the place of the drop in its list.
+A rate in this rule is never above 32768 of 65536.
+
+- **The rate is the same.** A drop that comes on average every hundredth kill
+  still does. Any one wait, the first included, is between half and one and a
+  half times the average.
+- **Nobody is unlucky for life.** The shifts do not add up over many drops.
+- **There is no moment to wait for.** Nothing is read from the beacon. The kill
+  that gives the drop was settled before the fight began, and no order sent or
+  held back moves it.
+- **It can be worked out.** The seed and the key are public, so a program can
+  find its own next drop, as it could when every drop was even. Knowing does not
+  bring it nearer.
+- **A key can be picked for it.** Somebody can make keys until one has an early
+  first drop of the thing they want. That is why the range is narrow: the most
+  it can ever save is half of the kills for that one drop, and it saves nothing
+  over a long life.
 
 ### 6s. Weapons: the metal is the tier, the shape is the choice
 
@@ -9507,7 +9540,7 @@ worn as proof, which is the whole of why it exists.
 
 ### 6da-ii. One dragon in thirty-two, counted, and it cannot be timed
 
-The crown falls at **2 in 65,536: one dragon in thirty-two**, which across a
+The crown falls at **2,048 in 65,536: about one dragon in thirty-two**, which across a
 world's life is a slow trickle: enough that several are loose at once and one
 may be glimpsed on a bold citizen in the Wilds, never so many that it stops
 being a rumour. Its rarity is doubled by the dragon's own: a thing that is not
@@ -9515,7 +9548,8 @@ one citizen's fight to begin with, on a twelve-hour tenure.
 
 It is **counted per citizen**, exactly as the old chain, the goo-staff and the
 graver are (§6bn, §6br), the killer's private `slain` tally, granted at the
-promised rate in a fixed order. It is emphatically **not** rolled on the
+promised rate and at a place in the count that is their own (§60g-ii). It is
+emphatically **not** rolled on the
 tick's beacon, and the reason is §6ba, the Reading Rule, which §18b records for
 the fall-stone and which reaches here the same way: a beacon-judged drop could
 be **timed**, hold the dragon at a point of life, read the public beacon, and
@@ -9523,8 +9557,8 @@ withhold the blow until a kind tick comes round, which turns one-in-thirty-two
 into a certainty for a party with stacked broth and the patience to wait.
 Counted, there is no roll at the kill to read, so no timing can bend it. The
 only coordination left is to funnel every last blow to one citizen, and that
-buys nothing but the knowledge that **thirty-two dragons must fall to their
-hand**: a week and more of a fight nobody wins alone, for a hat that fights
+buys nothing but the knowledge that **between sixteen and forty-eight dragons
+must fall to their hand**: a week and more of a fight nobody wins alone, for a hat that fights
 no better than a bare head.
 
 ### 6da-iii. It falls where the stones fall
@@ -13244,7 +13278,7 @@ somebody will call it too, or it will be obvious in review that it did not.
 
 ## 2b-v. Content-addressed
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:13652` by `spec-stubs.mjs`. Amends §2b.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:13681` by `spec-stubs.mjs`. Amends §2b.
 
 §2b-v: CONTENT-ADDRESSED, like every other ground key here.
 
@@ -13264,7 +13298,7 @@ a hood is laid by spillHoods below, wherever they fell, and once
 
 ## 4b-ii. Every Hour Figure Written Above This Line Is Historical
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7365` by `spec-stubs.mjs`. Amends §4b.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7367` by `spec-stubs.mjs`. Amends §4b.
 
 §4b-ii: EVERY HOUR FIGURE WRITTEN ABOVE THIS LINE IS HISTORICAL.
 
@@ -13334,7 +13368,7 @@ nothing. `test/livingroot.test.mjs` holds the two against each other.
 
 ## 5i-iii. The Opening Step Is Taken Once
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:14334` by `spec-stubs.mjs`. Amends §5i.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:14363` by `spec-stubs.mjs`. Amends §5i.
 
 §5i-iii: THE OPENING STEP IS TAKEN ONCE. A walk input takes its first step
 in the input phase (below) and sets an ongoing action; the ongoing-walk
@@ -13349,7 +13383,7 @@ the engine's own (the movement rule itself is what changed).
 
 ## 5j-ii. And The Merge Did Not Need Paying For
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6610` by `spec-stubs.mjs`. Amends §5j.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6612` by `spec-stubs.mjs`. Amends §5j.
 
 §5j: ONE BLOW, ONE PAYMENT. Attack, strength and hitpoints were three
 numbers rising off the same event -- a landed blow paid the aim, the arm,
@@ -13388,7 +13422,7 @@ stay findable. See check-engine-rates.mjs.
 
 ## 5k-ii. And A Berserker Has To Be Worth Being
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4020` by `spec-stubs.mjs`. Amends §5k.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4022` by `spec-stubs.mjs`. Amends §5k.
 
 §7cm: `desperate` rides in hitOf so it reaches EVERY path -- citizens,
 beasts and the yard butt alike -- rather than being added at each call site
@@ -13467,7 +13501,7 @@ name.
 
 ## 5k-iii. The Nine Generic Craft Words Are Gone
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7593` by `spec-stubs.mjs`. Amends §5k.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7595` by `spec-stubs.mjs`. Amends §5k.
 
 6ch: waystoneStandingFor removed with the stones.
 §5k-iii: THE NINE GENERIC CRAFT WORDS ARE GONE.
@@ -13514,7 +13548,7 @@ than a fisher, and pretending otherwise would make swearing a stat check.
 
 ## 5n. And The Fire Earns Its Keeper When Somebody Cooks At It
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17930` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17959` by `spec-stubs.mjs`.
 
 §7s: AND THE FIRE EARNS ITS KEEPER WHEN SOMEBODY COOKS AT IT.
 
@@ -13532,7 +13566,7 @@ WANTS to hear.
 
 ## 5o. A Master Presses Two Sigils From The Same Three Stones
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17088` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17117` by `spec-stubs.mjs`.
 
 §5z: A MASTER PRESSES TWO SIGILS FROM THE SAME THREE STONES.
 
@@ -13545,7 +13579,7 @@ and is the same "two where others take one" every other trade has.
 
 ## 5r-iv. And How Much Of The Island A Citizen Must Have Seen First
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7662` by `spec-stubs.mjs`. Amends §5r.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7664` by `spec-stubs.mjs`. Amends §5r.
 
 §5r-iv: AND HOW MUCH OF THE ISLAND A CITIZEN MUST HAVE SEEN FIRST.
 
@@ -13580,7 +13614,7 @@ knows where the furnace is.
 
 ## 5w. The Grades, And Why 'apprentice' Moved
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7776` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7778` by `spec-stubs.mjs`.
 
 §5w: THE GRADES, AND WHY 'APPRENTICE' MOVED.
 
@@ -13622,7 +13656,7 @@ finishing, so proof is derived, and no citizen can be given it.
 
 ## 5x. The Ritual
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7787` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7789` by `spec-stubs.mjs`.
 
 §5w: THE GRADES, AND WHY 'APPRENTICE' MOVED.
 
@@ -13664,7 +13698,7 @@ finishing, so proof is derived, and no citizen can be given it.
 
 ## 5x-ii. Which Citizen This Is, Without Relying On A Field They Do Not Have
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7831` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7833` by `spec-stubs.mjs`.
 
 §5x-ii: WHICH CITIZEN THIS IS, WITHOUT RELYING ON A FIELD THEY DO NOT HAVE.
 
@@ -13685,7 +13719,7 @@ key of `state.players` holds this very object.
 
 ## 5y. What The Tail Past A Hundred Is For
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7756` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7758` by `spec-stubs.mjs`.
 
 §5w: TEACHING. A master may take a citizen on, and the swearing that follows
 carries the master's mark for ever.
@@ -13710,7 +13744,7 @@ master is visibly a school.
 
 ## 5z. A Master Fighter's Arm Comes Back Sooner
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16874` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16903` by `spec-stubs.mjs`.
 
 §5z: A MASTER FIGHTER'S ARM COMES BACK SOONER.
 
@@ -13728,7 +13762,7 @@ visible to whoever they are fighting, which is the point.
 
 ## 6af-ii. The Cost
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16853` by `spec-stubs.mjs`. Amends §6af.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16882` by `spec-stubs.mjs`. Amends §6af.
 
 THE COST: the arm is spent for this cycle AND the next
 §6af-ii: THE COST, and it must be the cost the VALIDATOR quoted.
@@ -13754,7 +13788,7 @@ often as its own rule allowed: 208% of neutral, measured.
 
 ## 6af-iii. A Burst Is A Compression, And The Pause Is Its Price
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16764` by `spec-stubs.mjs`. Amends §6af.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16793` by `spec-stubs.mjs`. Amends §6af.
 
 §6af-iii: A BURST IS A COMPRESSION, AND THE PAUSE IS ITS PRICE.
 
@@ -13791,7 +13825,7 @@ blow and its gambit can never share a moment.
 
 ## 6af-iv. And The Heavy Weapon Commits Harder
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16776` by `spec-stubs.mjs`. Amends §6af.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16805` by `spec-stubs.mjs`. Amends §6af.
 
 §6af-iii: A BURST IS A COMPRESSION, AND THE PAUSE IS ITS PRICE.
 
@@ -13828,7 +13862,7 @@ blow and its gambit can never share a moment.
 
 ## 6af-v. And Blow Count Is The Variance Of A Burst
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16705` by `spec-stubs.mjs`. Amends §6af.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16734` by `spec-stubs.mjs`. Amends §6af.
 
 §6af-v: AND BLOW COUNT IS THE VARIANCE OF A BURST.
 
@@ -13847,7 +13881,7 @@ stays a flurry. A citizen now picks a shape as well as a weapon.
 
 ## 6af-vi. And A Haymaker May Not Be A One-shot
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3480` by `spec-stubs.mjs`. Amends §6af.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3482` by `spec-stubs.mjs`. Amends §6af.
 
 §6af-vi: AND A HAYMAKER MAY NOT BE A ONE-SHOT.
 
@@ -13870,7 +13904,7 @@ looking for the distinction it draws. There is none.
 
 ## 6af-vii. And The Bursts Were Tuned Against Ninety-nine Flesh
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3465` by `spec-stubs.mjs`. Amends §6af.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3467` by `spec-stubs.mjs`. Amends §6af.
 
 §6af-vii: AND THE BURSTS WERE TUNED AGAINST NINETY-NINE FLESH.
 
@@ -13887,7 +13921,7 @@ fight somebody was already losing, never enough to end one they were not.
 
 ## 6ah. And A Sigil In The Binding
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17424` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17453` by `spec-stubs.mjs`.
 
 §6ah: AND A SIGIL IN THE BINDING.
 
@@ -13904,7 +13938,7 @@ somebody who goes in -- which is the whole point.
 
 ## 6ai. What A Dragon Is Worth To The People Who Killed It
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4549` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4551` by `spec-stubs.mjs`.
 
 §6ai: WHAT A DRAGON IS WORTH TO THE PEOPLE WHO KILLED IT.
 
@@ -13922,7 +13956,7 @@ fourteen hundred hours -- a reason to come here.
 
 ## 6aj. Unmaking At Range
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4746` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4748` by `spec-stubs.mjs`.
 
 §6aj: UNMAKING AT RANGE, which is denial and not theft.
 
@@ -13977,7 +14011,7 @@ average, sometimes one, sometimes nine -- which is how a tree behaves.
 
 ## 6al. Whose Stall, And The Most That Will Be Paid For It
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6366` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6368` by `spec-stubs.mjs`.
 
 §6al: WHOSE STALL, AND THE MOST THAT WILL BE PAID FOR IT.
 
@@ -14045,7 +14079,7 @@ now, so it is the last time.
 
 ## 6an. The Deep Broth
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3281` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3283` by `spec-stubs.mjs`.
 
 §6an: THE DEEP BROTH, and why it is eight rather than ten.
 
@@ -14066,7 +14100,7 @@ cooking as a trade. A deep fish makes ONE draught; there is no second in it.
 
 ## 6ao. A Mending Has A Rhythm
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4708` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4710` by `spec-stubs.mjs`.
 
 §6ao: A MENDING HAS A RHYTHM.
 
@@ -14085,7 +14119,7 @@ the Wilds. It is the emergency, not the diet.
 
 ## 6ap. Armour Is Not A Subtraction
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5872` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5874` by `spec-stubs.mjs`.
 
 §6ap: ARMOUR IS NOT A SUBTRACTION.
 
@@ -14121,7 +14155,7 @@ iron keeps two. The choice is now the one the design promised: bare, or not.
 
 ## 6ap-ii. And The Beasts Are Rolled For The Same Way
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:18574` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:18603` by `spec-stubs.mjs`.
 
 §6ap-ii: AND THE BEASTS ARE ROLLED FOR THE SAME WAY.
 
@@ -14133,7 +14167,7 @@ Wilds. The same steel cannot mean two things.
 
 ## 6aq. Repealed
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6011` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6013` by `spec-stubs.mjs`.
 
 §6aq (REPEALED, v0.87): STEEL IS NOT TAXED, AND NEVER NEEDED TO BE.
 
@@ -14190,7 +14224,7 @@ empty ones; see the migration below.
 
 ## 6as-ii. Strength'
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:18584` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:18613` by `spec-stubs.mjs`.
 
 §6as-ii: and the blow is STRENGTH's here too, or the only place to
 raise a max hit would be on other citizens.
@@ -14216,7 +14250,7 @@ else. Buy a sword and it has never applied to you.
 
 ## 6as-iii. Where The Lesson Goes Is The Citizen's Choice, Not The Weapon's
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6233` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6235` by `spec-stubs.mjs`.
 
 §6as-iii: WHERE THE LESSON GOES IS THE CITIZEN'S CHOICE, NOT THE WEAPON'S.
 
@@ -14236,7 +14270,7 @@ answer for the flail, the chain or the wand.
 
 ## 6as-iv. Style Shapes The Blow, Not Its Size
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3840` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3842` by `spec-stubs.mjs`.
 
 §6as-iv: STYLE SHAPES THE BLOW, NOT ITS SIZE.
 
@@ -14260,7 +14294,7 @@ did: an eighth of the range trimmed off each end, the mean untouched.
 
 ## 6as-v. Eight, And Each Style Wins Somewhere
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4083` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4085` by `spec-stubs.mjs`.
 
 §5s: STYLE IS THE SWING, NOT THE SCHOOL.
 
@@ -14295,7 +14329,7 @@ trade only stays a trade at eight.
 
 ## 6au. A Maul Swings At The Same Speed As Everything Else
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3433` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3435` by `spec-stubs.mjs`.
 
 §6au: A MAUL SWINGS AT THE SAME SPEED AS EVERYTHING ELSE.
 
@@ -14318,7 +14352,7 @@ where the honest build gets 1.22. A flat number is a low-level number.
 
 ## 6av. The Handgonne
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3820` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3822` by `spec-stubs.mjs`.
 
 THE DRAGONBOW (spec 6w). There is one, and there will only ever be one.
 Reach 9 is the whole weapon: nothing else in the world touches past five,
@@ -14354,7 +14388,7 @@ was `hit: 30`.
 
 ## 6av-ii. The Noise Belongs To The Gunshot, Not To Every Blow
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:15284` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:15313` by `spec-stubs.mjs`.
 
 §6av-ii: THE NOISE BELONGS TO THE GUNSHOT, NOT TO EVERY BLOW.
 
@@ -14375,7 +14409,7 @@ perceives, which is what §6aa says and what the ladder needs.
 
 ## 6ax. A Vault Will Not Take A Hood
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17576` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17605` by `spec-stubs.mjs`.
 
 §6ax: A VAULT WILL NOT TAKE A HOOD.
 
@@ -14404,7 +14438,7 @@ cost fell on the person and none of it on the thing §8 worries about.
 
 ## 6ba. The Lots Are Drawn From This Tick's Deeds, Not The Last One's
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:14679` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:14708` by `spec-stubs.mjs`.
 
 §6ba: THE LOTS ARE DRAWN FROM THIS TICK'S DEEDS, NOT THE LAST ONE'S.
 
@@ -14434,7 +14468,7 @@ place, and only a founding may change where.
 
 ## 6bb. A Wider Lot, Because One Byte Cannot Say 'rare'
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:8450` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:8479` by `spec-stubs.mjs`.
 
 §6bb: A WIDER LOT, BECAUSE ONE BYTE CANNOT SAY 'RARE'.
 
@@ -14456,7 +14490,7 @@ different tag.
 
 ## 6bf. The Sapling And The Hollow Bow, Which The World Minted And Could
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5670` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5672` by `spec-stubs.mjs`.
 
 §6bf: THE SAPLING AND THE HOLLOW BOW, WHICH THE WORLD MINTED AND COULD
 NOT HOLD. The same fault as the `rod` above, found the same way and twice
@@ -14483,7 +14517,7 @@ pipeline takes its list from ITEMS and had never heard of one.
 
 ## 6bk. One Bone In
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17467` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17496` by `spec-stubs.mjs`.
 
 §6bk: ONE BONE IN, one lesson -- so take ONE, not the slot. This
 nulled the whole slot, which is right for a bone (they do not stack)
@@ -14518,7 +14552,7 @@ exactly like a unique monument nobody has walked to.
 
 ## 6br. And She Gives Up The Graver
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4424` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4426` by `spec-stubs.mjs`.
 
 THE SIREN (spec 6ac). The third thing, and the only one that FORBIDS a
 party. The dragon needs one because you die alone; the spider needs one
@@ -14564,7 +14598,7 @@ about the handgonne's powder.
 
 ## 6bt. The Great Arms
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3713` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3715` by `spec-stubs.mjs`.
 
 §6bt: THE GREAT ARMS. Level seventy, where woodcraft, earthcraft and shorecraft
 each got a mastery tool and combat got nothing at all -- attack's last
@@ -14624,7 +14658,7 @@ TWO RULES MAKE IT CONSTITUTIONAL, and without either it could not exist:
 
 ## 6bv. And Whoever Puts One Down May Get The Horn
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4630` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4632` by `spec-stubs.mjs`.
 
 §6ao (v6): THE INCURSION. A thing that walks out of the dark, fixes on ONE
 citizen, and takes a while to put down -- long enough that the neighbours
@@ -14654,7 +14688,7 @@ is conjured of the country, not a beast with a skeleton to leave.
 
 ## 6bv-ii. And What It Teaches Follows What Came Apart
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4882` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4884` by `spec-stubs.mjs`.
 
 §6bv-ii: AND WHAT IT TEACHES FOLLOWS WHAT CAME APART.
 
@@ -14695,7 +14729,7 @@ called from the apply path, long after both exist.)
 
 ## 6by. The Mere-lamprey
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4607` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4609` by `spec-stubs.mjs`.
 
 §7cn: THE MERE-LAMPREY, and the first creature in this world that can be
 USED UP.
@@ -14735,7 +14769,7 @@ eight people will each want a piece of.
 
 ## 6bz. Two Hands Or One, And What The Off Hand Holds
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5976` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5978` by `spec-stubs.mjs`.
 
 6bz: TWO HANDS OR ONE, AND WHAT THE OFF HAND HOLDS.
 
@@ -14764,7 +14798,7 @@ nobody asked it.
 
 ## 6cg. The Records
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:14106` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:14135` by `spec-stubs.mjs`.
 
 §7dk: THE RECORDS -- the one prize on this island that never runs out.
 
@@ -14808,7 +14842,7 @@ is what an island with an economy is FOR.
 
 ## 6ch. By Nodeid
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:13844` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:13873` by `spec-stubs.mjs`.
 
 reference: every matching node, BY NODEID -- the same canonical order the
 indexed path below uses.
@@ -14826,7 +14860,7 @@ the comparison ran over an empty list and agreed with itself.
 
 ## 6cy-ii. A Fight For One, And You Must Fight It Or Run
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4635` by `spec-stubs.mjs`. Amends §6cy.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4637` by `spec-stubs.mjs`. Amends §6cy.
 
 §6ao (v6): THE INCURSION. A thing that walks out of the dark, fixes on ONE
 citizen, and takes a while to put down -- long enough that the neighbours
@@ -14875,7 +14909,7 @@ and the only such ground on Tallyholm.
 
 ## 6cz-ii. The Hollow Bow Is Not Made
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5290` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5292` by `spec-stubs.mjs`.
 
 §7bq: bone and gut. A fletcher's first bow, and it costs no metal at all.
 §6cz-ii: THE HOLLOW BOW IS NOT MADE. It was `{ bones: 4, logs: 1 }` at
@@ -14897,7 +14931,7 @@ the only build the world offers them. Steel, and not much of it.
 
 ## 6cz-iii. Twelve Hours, And It Is A Floor Rather Than A Rate
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4533` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4535` by `spec-stubs.mjs`.
 
 TWELVE HOURS, because the bow now lives exactly as long as the
 dragon is dead. At six it changed hands fourteen hundred times a
@@ -14946,7 +14980,7 @@ question for the spec and the engine, not for this table.
 
 ## 6m-ii. And It Costs A Swing
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17768` by `spec-stubs.mjs`. Amends §6m.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17797` by `spec-stubs.mjs`. Amends §6m.
 
 §6m-ii: AND IT COSTS A SWING.
 
@@ -15000,7 +15034,7 @@ The value stays for old states, which carry `lastAte`, and for nothing else.
 
 ## 6m-iv. And It Spends The Arm
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17136` by `spec-stubs.mjs`. Amends §6m.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17165` by `spec-stubs.mjs`. Amends §6m.
 
 §6m-iv: AND IT SPENDS THE ARM, as a meal does.
 
@@ -15107,7 +15141,7 @@ still decided by damage, and an endless brew stays where it was at 4:16.
 
 ## 6t. Take Back Out Of A Bank
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6218` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6220` by `spec-stubs.mjs`.
 
 §6t: a chart is a thing a citizen can hold, so it is a thing they can
 take back out of a bank. `deposit` takes a SLOT and `isItemName` accepts
@@ -15117,7 +15151,7 @@ survey reward, from two gates disagreeing about what an item is.
 
 ## 6x-ii. And The Accuracy Is A Ratio, Not A Clamp
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6047` by `spec-stubs.mjs`. Amends §6x.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6049` by `spec-stubs.mjs`. Amends §6x.
 
 §6ap: AND THE ACCURACY IS A RATIO, NOT A CLAMP.
 
@@ -15147,7 +15181,7 @@ always meant, expressed in the new currency.
 
 ## 6y. The Sigil-bow
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5823` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5825` by `spec-stubs.mjs`.
 
 §6y: THE SIGIL-BOW. Not made -- IMBUED. You bring a horn-bow that already
 works and three sigils, and you bind them to the limbs, which is why the
@@ -15297,7 +15331,7 @@ Downs is doing a job.
 
 ## 7ai. Ten Burials Make A Flask
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17553` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17582` by `spec-stubs.mjs`.
 
 §7ai: TEN BURIALS MAKE A FLASK.
 
@@ -15346,7 +15380,7 @@ island left three of its dead standing. It tries until nine have a place.
 
 ## 7al. The Spade Pays Prowess, And It Is The Only Thing That Does
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:18931` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:18960` by `spec-stubs.mjs`.
 
 §7al: THE SPADE PAYS PROWESS, AND IT IS THE ONLY THING THAT DOES
 WITHOUT A FIGHT.
@@ -15370,7 +15404,7 @@ real fight at ninety-five health, which is the cost; finding one is not.
 
 ## 7am. The Siphon
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3510` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3512` by `spec-stubs.mjs`.
 
 §7am: THE SIPHON. A brass tube on a pump, and what comes out of it sticks
 and keeps burning.
@@ -16096,7 +16130,7 @@ the answer: more unkept rooms than stalls, so the order cannot matter.
 
 ## 7bq. The Hollow Bow
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3690` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3692` by `spec-stubs.mjs`.
 
 §7bq: THE HOLLOW BOW, and the asymmetry it answers.
 
@@ -16122,7 +16156,7 @@ nothing, and it is exempt from `clubbed` for the same reason a javelin is.
 
 ## 7br. Fire Arrows
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3874` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3876` by `spec-stubs.mjs`.
 
 §7br: FIRE ARROWS, if the archer is carrying them and nothing else.
 
@@ -16143,7 +16177,7 @@ fire carries only fire.
 
 ## 7bs. Which Shaft Is On The String
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:11686` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:11715` by `spec-stubs.mjs`.
 
 §7bs: WHICH SHAFT IS ON THE STRING.
 
@@ -16225,7 +16259,7 @@ of boards in the snow with the hearth standing on grass beside it.
 
 ## 7bw. Salting Is Cooking Without A Fire
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17813` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17842` by `spec-stubs.mjs`.
 
 §7i/§7j: FLOUR BECOMES BREAD, on the same tally as every other cook.
 Grain goes to the mill first (see `grind`); a loaf is two steps and a
@@ -16251,7 +16285,7 @@ the common bite: it is a poor fish however you keep it.
 
 ## 7bx. The Hollow Bow Is Not Made
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17395` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17424` by `spec-stubs.mjs`.
 
 §7bx: THE HOLLOW BOW IS NOT MADE. It was four bones and a log at
 woodcraft 12 -- an hour's work for a weapon that removes the arrow
@@ -16266,7 +16300,7 @@ for never buying another shaft.
 
 ## 7by. The Gold Chain
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5501` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5503` by `spec-stubs.mjs`.
 
 §7by: THE GOLD CHAIN. Gold armour is quick armour's equal in defence and
 nothing more -- a pure cosmetic, worn because it is worth being seen in.
@@ -16279,7 +16313,7 @@ version cast in gold. Same numbers exactly. Somebody will carry it.
 
 ## 7c. undrafted
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:13535` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:13564` by `spec-stubs.mjs`.
 
 §11e: TILES. Chebyshev between store tiles, exactly as survey XP is paid by
 chebyshev to the anchor (§7c). A walk graph would be truer and cannot be
@@ -16287,7 +16321,7 @@ computed every interval by every node; this can.
 
 ## 7ca. A Flurry Is Six Blows And Said So Once
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16824` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16853` by `spec-stubs.mjs`.
 
 §7ca: A FLURRY IS SIX BLOWS AND SAID SO ONCE.
 
@@ -16304,7 +16338,7 @@ way to show six numbers is for the engine to have said six.
 
 ## 7cb. The Gibbet-dead
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4355` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4357` by `spec-stubs.mjs`.
 
 BARROW-WIGHT -- the Moor again, and the reason to be careful there. It is
 what the Moorgrave is full of, if anybody had dug.
@@ -16331,7 +16365,7 @@ It never wanders, because it cannot. It hurls what comes to hand.
 
 ## 7cd. Fall In
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:14392` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:14421` by `spec-stubs.mjs`.
 
 §7cd: FALL IN -- the step, and everything that breaks it.
 
@@ -16358,7 +16392,7 @@ In id order, because one follower may be following another.
 
 ## 7ce. The Second Book
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:11537` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:11566` by `spec-stubs.mjs`.
 
 §7ce: THE SECOND BOOK.
 
@@ -16378,7 +16412,7 @@ like everybody else.
 
 ## 7cf. Two Books, And Nothing In Both
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:2936` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:2938` by `spec-stubs.mjs`.
 
 §7cf: TWO BOOKS, AND NOTHING IN BOTH.
 
@@ -16398,7 +16432,7 @@ to change their mind.
 
 ## 7cg. The Rot
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3010` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3012` by `spec-stubs.mjs`.
 
 §7cg: THE ROT, and where the barrow book's rungs actually go.
 
@@ -16425,7 +16459,7 @@ exact inverse of the fire arrow, where plate counts double.
 
 ## 7ci. The Taking
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3057` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3059` by `spec-stubs.mjs`.
 
 §7ci: THE TAKING, priced against the mend it replaces.
 
@@ -16446,7 +16480,7 @@ it, and this world charges for the worse thing.
 
 ## 7cj. The Bone Staff
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3621` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3623` by `spec-stubs.mjs`.
 
 §7cj: THE BONE STAFF. Not a better weapon -- a worse one.
 
@@ -16464,7 +16498,7 @@ carry a spell, and it is the only thing that will.
 
 ## 7ck. The Withering
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3074` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3076` by `spec-stubs.mjs`.
 
 §7ck: THE WITHERING, and what an endgame spell has to be the inverse OF.
 
@@ -16488,7 +16522,7 @@ sigils, two tiles -- you must be close enough to be in the fight yourself.
 
 ## 7cl. And The Barrow Book Had No Cadence At All
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3094` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3096` by `spec-stubs.mjs`.
 
 §7cl: AND THE BARROW BOOK HAD NO CADENCE AT ALL.
 
@@ -16513,7 +16547,7 @@ kind of thing:
 
 ## 7cm. The Desperate Curve
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5908` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5910` by `spec-stubs.mjs`.
 
 §7cm: THE DESPERATE CURVE. `bare` pays you for what you are not wearing;
 `desperate` pays you for what you have already lost. They are the same
@@ -16543,7 +16577,7 @@ invented to pay for it, which is the same sentence §7l ends on.
 
 ## 7cn. The Mere-lamprey
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4575` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4577` by `spec-stubs.mjs`.
 
 §7cn: THE MERE-LAMPREY, and the first creature in this world that can be
 USED UP.
@@ -16583,7 +16617,7 @@ eight people will each want a piece of.
 
 ## 7cn-ii. And A Cleave May Not Spend What It Cannot Pay For
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:18643` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:18672` by `spec-stubs.mjs`.
 
 §7cn-ii: AND A CLEAVE MAY NOT SPEND WHAT IT CANNOT PAY FOR.
 
@@ -16643,7 +16677,8 @@ of crows would be the fastest ladder in the world, and it is right.
 
 The counted tally comes with it (v0.64): the rate is per citizen per drop, so
 five bodies in one interval advance one counter five times and the promised
-rate is the rate. A second copy of this loop is how the two halves drifted
+rate is the rate. WHERE in the count a drop falls is the citizen's own (see
+dropDue). A second copy of this loop is how the two halves drifted
 apart in the first place, which is the fault §11h is about.
 
 ## 7cp. A Built Thing Is Built Of Boards
@@ -16710,7 +16745,7 @@ stall costs, which is a rule, and said nothing rather than guessing.
 
 ## 7cs. The Lists
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3140` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3142` by `spec-stubs.mjs`.
 
 §7cs: THE LISTS. What the isle refuses.
 
@@ -16733,7 +16768,7 @@ check when you sail rather than a check every interval forever.
 
 ## 7ct. And The Boat Is Not An Escape Hatch
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:11664` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:11693` by `spec-stubs.mjs`.
 
 §7ct: AND THE BOAT IS NOT AN ESCAPE HATCH.
 
@@ -16765,7 +16800,7 @@ nothing on it is allowed to grow.
 
 ## 7cv. The Charter
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3163` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3165` by `spec-stubs.mjs`.
 
 §7cv: THE CHARTER, and why it is not a chart.
 
@@ -16787,7 +16822,7 @@ sold to people about to lose everything they carry.
 
 ## 7cw. A Charter Is Spent Once, And You Are Chartered For Good
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:11645` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:11674` by `spec-stubs.mjs`.
 
 §7cw: A CHARTER IS SPENT ONCE, AND YOU ARE CHARTERED FOR GOOD.
 
@@ -16809,7 +16844,7 @@ each time.)
 
 ## 7cx. And A Siphon Has To Beat The Flail It Copies
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3535` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3537` by `spec-stubs.mjs`.
 
 §7am: THE SIPHON. A brass tube on a pump, and what comes out of it sticks
 and keeps burning.
@@ -16852,7 +16887,7 @@ weapon that pierces AND burns, and the only one that drinks brimstone.
 
 ## 7cy. The Hands That Have Been Here
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:10340` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:10369` by `spec-stubs.mjs`.
 
 §7cy: THE HANDS THAT HAVE BEEN HERE.
 
@@ -16882,7 +16917,7 @@ could ever read and it was gone a minute later.
 
 ## 7cz. Rubble, Which Did Nothing At All
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5102` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5104` by `spec-stubs.mjs`.
 
 §7cz: RUBBLE, WHICH DID NOTHING AT ALL.
 
@@ -16986,7 +17021,7 @@ stall costs, which is a rule, and said nothing rather than guessing.
 
 ## 7dc. Coal Burns Longer Than Charcoal, And Is Now Worth Mining
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3239` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3241` by `spec-stubs.mjs`.
 
 §7r: one coal buys the furnace this many intervals of heat, and it will not
 bank more than the cap -- so a fire cannot be stoked once and left for a
@@ -17028,7 +17063,7 @@ being stoked once and left for a week.
 
 ## 7dd. And Coal Banks A Watchfire
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5842` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5844` by `spec-stubs.mjs`.
 
 §7dd: AND COAL BANKS A WATCHFIRE. Six seams feed ONE furnace, which is why
 coal is thirty times oversupplied -- the demand does not grow with the number
@@ -17047,7 +17082,7 @@ burner supplies the gunner, and none of the three can do the others' work.
 
 ## 7dg. Smoking, And The Window
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3034` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3036` by `spec-stubs.mjs`.
 
 §7dg: SMOKING, AND THE WINDOW.
 
@@ -17105,7 +17140,7 @@ Pure arithmetic on seats that already exist, so no cycle and no hash draw.
 
 ## 7di. The Scene Nouns
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:9522` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:9551` by `spec-stubs.mjs`.
 
 §7di: THE SCENE NOUNS (worldgen-scenes-v7).
 
@@ -17128,7 +17163,7 @@ adds texture to the world without adding a rule to the world.
 
 ## 7dj. Gravable
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:9572` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:9601` by `spec-stubs.mjs`.
 
 §7dj: and four that exist only because the obvious word already has a job.
 A stone-heap is not a cairn, a way-post is not a milestone, a slag-lump is
@@ -17139,7 +17174,7 @@ cosmetic and nothing else, so scenery gets its own words.
 
 ## 7dk. The Records
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:14077` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:14106` by `spec-stubs.mjs`.
 
 §7dk: THE RECORDS -- the one prize on this island that never runs out.
 
@@ -17220,7 +17255,7 @@ came out.
 
 ## 7dm. The High-water Mark
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:18904` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:18933` by `spec-stubs.mjs`.
 
 §7dm: THE HIGH-WATER MARK -- the hardest rung this citizen has ever
 worked in this skill.
@@ -17344,7 +17379,7 @@ made in the dark, three slots deep, past the knight.
 
 ## 7dp-ii. A Thing With A Weapon's Stats Can Be Held, Without Anybody
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5517` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5519` by `spec-stubs.mjs`.
 
 §6ad:  is listed here BY NAME because it is no longer in
 RECIPES -- it is fletched, not forged. EQUIPPABLE was built from the recipe
@@ -17437,7 +17472,7 @@ surface it can light differently.
 
 ## 7dq-iii. And A Window Has To Know
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7295` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:7297` by `spec-stubs.mjs`.
 
 §7dq-iii: AND A WINDOW HAS TO KNOW, so there is one definition and not two.
 
@@ -17510,7 +17545,7 @@ gap first. A warning nobody passes is not a warning.
 
 ## 7dt. A Torch Is A Log And Nothing Else
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:12473` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:12502` by `spec-stubs.mjs`.
 
 §6ad: THE HEARTWOOD BOW IS FLETCHED, NOT FORGED.
 
@@ -17618,7 +17653,7 @@ because one is what it uses.
 
 ## 7dw. Closing Time
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6929` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6931` by `spec-stubs.mjs`.
 
 §7dw: CLOSING TIME.
 
@@ -17648,7 +17683,7 @@ citizen in a state that has to hash.
 
 ## 7dw-ii. The Ledger Keeps Its Own Clock Now, Separate From The Promise
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:9006` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:9035` by `spec-stubs.mjs`.
 
 §7dw-ii: THE LEDGER KEEPS ITS OWN CLOCK NOW, SEPARATE FROM THE PROMISE.
 
@@ -17676,7 +17711,7 @@ to ten minutes of somebody's day; at one it is worth two.
 
 ## 7dw-iii. Attendance Pay Requires Somebody To Be Attending
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:14824` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:14853` by `spec-stubs.mjs`.
 
 §7dw-iii: ATTENDANCE PAY REQUIRES SOMEBODY TO BE ATTENDING.
 
@@ -17705,7 +17740,7 @@ the ceiling's one hole.
 
 ## 7dx. A Voice Is Not A Licence Any More
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6993` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:6995` by `spec-stubs.mjs`.
 
 §7dx: A VOICE IS NOT A LICENCE ANY MORE.
 
@@ -17729,7 +17764,7 @@ there is to do here.
 
 ## 7dy. The Grove
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5054` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5056` by `spec-stubs.mjs`.
 
 §7dy: THE GROVE. A ring of empty plots around each of the two stands worth
 tending, and a tree takes two days to come on. Days rather than minutes
@@ -17759,7 +17794,7 @@ stands -- which is what the stands were placed for.
 
 ## 7dz. The Eels Belong To Whoever Pulls Them Out
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16934` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16963` by `spec-stubs.mjs`.
 
 §7dz: THE EELS BELONG TO WHOEVER PULLS THEM OUT. THE SKILL BELONGS
 TO WHOEVER WOVE THE TRAP AND CHOSE THE RUN.
@@ -18107,7 +18142,7 @@ building three separate times.
 
 ## 7i. A Gonne Is Not A Magic Item
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5318` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5320` by `spec-stubs.mjs`.
 
 §6av: quickmetal, because that is where the scarcity already lives -- a
 quick-stone is mined in the WILDS, so every one has survived a trip
@@ -18126,7 +18161,7 @@ two bottlenecks for one weapon; it is now zero.
 
 ## 7j. Flour Becomes Bread
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17810` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17839` by `spec-stubs.mjs`.
 
 §7i/§7j: FLOUR BECOMES BREAD, on the same tally as every other cook.
 Grain goes to the mill first (see `grind`); a loaf is two steps and a
@@ -18152,7 +18187,7 @@ the common bite: it is a poor fish however you keep it.
 
 ## 7j-ii. Bread Is The Hearth's, Not The Shore's
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17842` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17871` by `spec-stubs.mjs`.
 
 §7j-ii: BREAD IS THE HEARTH'S, NOT THE SHORE'S.
 
@@ -18189,7 +18224,7 @@ and the only such ground on Tallyholm.
 
 ## 7l. The Bare-blade
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3551` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3553` by `spec-stubs.mjs`.
 
 §7l: THE BARE-BLADE. Its damage is what you are NOT wearing.
 
@@ -18217,7 +18252,7 @@ that has always fitted the fighting is ber-serkr: BARE of shirt.)
 
 ## 7m. The Fall-stone
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:8759` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:8788` by `spec-stubs.mjs`.
 
 §7m: THE FALL-STONE. Rubble is what the mountain gives everybody; a
 fall-stone is what it gives the citizen who finished a boulder. Same rock,
@@ -18240,7 +18275,7 @@ first week, and the seam is deleted afterwards. Nothing issues another.
 
 ## 7n. A Field Is Not A Wall
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:13297` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:13326` by `spec-stubs.mjs`.
 
 §7n: A FIELD IS NOT A WALL. A plot blocked its tile, so a block of them
 was a solid mass and only the outer ring could be stood beside -- and
@@ -18305,7 +18340,7 @@ stock and iron stock the same substance.
 
 ## 7p-ii. Count The Units, Not The Slots, And Spend Only What Is Asked
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16494` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16523` by `spec-stubs.mjs`.
 
 §7p-ii: COUNT THE UNITS, NOT THE SLOTS, AND SPEND ONLY WHAT IS ASKED.
 
@@ -18318,7 +18353,7 @@ single forging.
 
 ## 7p-iii. What A Recipe Costs, Paid In One Place
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:11045` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:11074` by `spec-stubs.mjs`.
 
 Removes qty units from a slot; clears the slot when it empties.
 Returns true if the slot held at least qty units.
@@ -18339,7 +18374,7 @@ logs before heartwood.
 
 ## 7p-iv. And Nothing Drops A Word This Founding Does Not Mine
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4191` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4193` by `spec-stubs.mjs`.
 
 §7p-iv: AND NOTHING DROPS A WORD THIS FOUNDING DOES NOT MINE.
 
@@ -18364,7 +18399,7 @@ forage, and no material at all.
 
 ## 7q. A Round Log Is Not A Plank
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:11701` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:11730` by `spec-stubs.mjs`.
 
 §7q: A ROUND LOG IS NOT A PLANK.
 
@@ -18380,7 +18415,7 @@ a sawyer standing in it and nothing to saw since the day it was drawn.
 
 ## 7r. The Furnace Burns Too, And Somebody Has To Keep It Lit
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:12436` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:12465` by `spec-stubs.mjs`.
 
 §7r: THE FURNACE BURNS TOO, AND SOMEBODY HAS TO KEEP IT LIT.
 
@@ -18398,7 +18433,7 @@ and is paid in earthcraft for doing it.
 
 ## 7s. And A Lit Public Fire Cooks As Well As A Hearth
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17892` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17921` by `spec-stubs.mjs`.
 
 6bf: a proper hearth forgives a cook what a field fire does not
 §7s: AND A LIT PUBLIC FIRE COOKS AS WELL AS A HEARTH.
@@ -18420,7 +18455,7 @@ no, and the keeper's fee needs the node itself
 
 ## 7t. The Yard
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4301` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:4303` by `spec-stubs.mjs`.
 
 THE SHEEP (spec 6ag). The Downs is downland: twenty-two thousand tiles
 of it, twenty-eight living things on it, and a locale in the middle
@@ -18450,7 +18485,7 @@ not to roll for it.
 
 ## 7u. The Trees That Are Not Timber
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:9469` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:9498` by `spec-stubs.mjs`.
 
 ---- and the nouns the world was short of ----
 
@@ -18524,7 +18559,7 @@ middle where the crowd can reach it from three sides at once.
 
 ## 7x. And Steel Is A Bar
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5492` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:5494` by `spec-stubs.mjs`.
 
 §7x: AND STEEL IS A BAR. It was the last incoherent corner: every other
 metal in the world is smelted, and steel gear was forged straight out of
@@ -18616,7 +18651,7 @@ can stand beside. test/spots.test.mjs asks it of every spot on the island.
 
 ## 8a. Smoking, And The Window
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3045` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:3047` by `spec-stubs.mjs`.
 
 §7dg: SMOKING, AND THE WINDOW.
 
@@ -18643,7 +18678,7 @@ own has been short of.
 
 ## 8e. The Clamp
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:8624` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:8653` by `spec-stubs.mjs`.
 
 §6bo: THE CLAMP. Ten ironbark charred at a burning
 watchfire make one charcoal. The constants live here
@@ -18653,7 +18688,7 @@ itself with eight and forks nothing.
 
 ## 9b-ii. And The Record Of What Happened
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:9210` by `spec-stubs.mjs`. Amends §9b.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:9239` by `spec-stubs.mjs`. Amends §9b.
 
 Imported citizens are FOUNDING data: they enter the world before any
 input is ever validated, so they get a dedicated, complete validator
@@ -18670,7 +18705,7 @@ are the new world's business and are deliberately absent.
 
 ## 9b-iii. Or From The World Before This One
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:15777` by `spec-stubs.mjs`. Amends §9b.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:15806` by `spec-stubs.mjs`. Amends §9b.
 
 ---------- §9b-iii: OR FROM THE WORLD BEFORE THIS ONE ----------
 
@@ -18696,7 +18731,7 @@ long enough to be archived, and come home again on the same file.
 
 ## 9b-iv. And The Mark Goes On The Citizen
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:19150` by `spec-stubs.mjs`. Amends §9b.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:19179` by `spec-stubs.mjs`. Amends §9b.
 
 §9b-iv: AND THE MARK GOES ON THE CITIZEN, not only in the index.
 
@@ -18714,7 +18749,7 @@ because it is what answers "who holds this" in one lookup and what
 
 ## 21d-ii. Has To Be Re-read, Because It Is No Longer The Same
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16610` by `spec-stubs.mjs`. Amends §21d.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:16639` by `spec-stubs.mjs`. Amends §21d.
 
 §21d-ii: AND `q` HAS TO BE RE-READ, BECAUSE IT IS NO LONGER THE SAME
 OBJECT.
@@ -18733,7 +18768,7 @@ phase, where the target is already owned.
 
 ## 2287. Interval To Stop Them Equivocating -- Signing Two Different Futures
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17618` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:17647` by `spec-stubs.mjs`.
 
 §7.3a: and the pack, in one deed. §2287 gives a citizen one INPUT an
 interval to stop them equivocating -- signing two different futures

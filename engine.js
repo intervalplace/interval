@@ -2449,7 +2449,8 @@ const BURN_EVERY = 4;    // one point every four of them
 //
 // The counted tally comes with it (v0.64): the rate is per citizen per drop, so
 // five bodies in one interval advance one counter five times and the promised
-// rate is the rate. A second copy of this loop is how the two halves drifted
+// rate is the rate. WHERE in the count a drop falls is the citizen's own (see
+// dropDue). A second copy of this loop is how the two halves drifted
 // apart in the first place, which is the fault §11h is about.
 function spillDrops(s, beacon, pid, p, m, mid, stats) {
   if (!p.slain) p.slain = {};
@@ -2461,7 +2462,7 @@ function spillDrops(s, beacon, pid, p, m, mid, stats) {
     if (d.chance !== undefined) {
       const tally = tallyKey + ':' + di;
       p.slain[tally] = (p.slain[tally] ?? 0) + 1;
-      if (!countedSuccess(p.slain[tally], d.chance, DROP_DEN)) continue;
+      if (!dropDue(s.genesis.genesisSeed, pid, tally, p.slain[tally], d.chance)) continue;
     }
     const gid = 'g' + s.tick + '-' + mid + '-' + di + '-' + d.item; // di keeps twin drops distinct
     s.ground[gid] = { item: d.item, x: m.x, y: m.y,
@@ -2528,7 +2529,8 @@ function fellBeast(s, beacon, pid, p, m, mid, stats) {
   // certainty for anyone willing to wait twenty seconds, which is not a
   // rare drop at all. Loot is therefore COUNTED, exactly as cooking and
   // kindling are: the tally is per citizen and per drop, so the rate is
-  // the promised rate and no timing can bend it.
+  // the promised rate and no timing can bend it. Unlike those two it is
+  // counted unevenly, by an amount fixed before the fight (dropDue).
   // §6cz: an incursion's drops are chosen by the FACE it wore, and the
   // tally key carries the face so each face's rate is counted on its own.
   spillDrops(s, beacon, pid, p, m, mid, stats);   // §7cn-iii
@@ -4565,7 +4567,7 @@ const MOB_STATS = {
                     { item: 'dragon-bones' }, { item: 'dragon-bones' }, { item: 'dragon-bones' },
                     { item: 'quick-stone' }, { item: 'quick-stone' }, { item: 'quick-stone' },
                     { item: 'quick-stone' }, { item: 'quick-stone' }, { item: 'quick-stone' },
-                    // §6da: THE CINDER-CROWN, one dragon in thirty-two. Counted
+                    // §6da: THE CINDER-CROWN, about one dragon in thirty-two. Counted
                     // per citizen like every rare drop (the Reading Rule, §6ba),
                     // so it cannot be timed by holding the dragon at a point of
                     // life and reading the beacon -- and it falls into the same
@@ -8437,6 +8439,33 @@ delayChain._memo = new Map();
 const DROP_DEN = 65536;
 function countedSuccess(n, q, den = 256) {
   return Math.floor((n * q) / den) > Math.floor(((n - 1) * q) / den);
+}
+
+// §60g-ii: THE COUNT IS UNEVEN, AND NOTHING IS ROLLED.
+//
+// Counting alone put a drop on exactly every Nth kill, the same N for everybody.
+// So each drop is moved off its even place by an amount that belongs to the
+// citizen, the beast, the drop and how many of it they have had. It comes from
+// the founding seed and their key and never from the beacon, so there is no
+// moment to wait for and no order that steers it.
+//
+// The kth drop falls due at k*DROP_DEN + lean + stray, where a kill is worth
+// `q`. Each of the two is within a quarter of an interval between drops, so any
+// wait, the first one included, is between half and one and a half times the
+// even one. They never add up over many drops, so nobody is unlucky for life.
+function dropShift(seed, pid, tally, k) {
+  const h = sha256(Buffer.from(seed + '|drop|' + pid + '|' + tally + '|' + k));
+  return h.readUInt16BE(0) % (DROP_DEN / 2) - DROP_DEN / 4;
+}
+// true iff kill n (1-based) is one that a drop falls due on. q is at most half
+// of DROP_DEN, so no two drops can fall due on the same kill.
+function dropDue(seed, pid, tally, n, q) {
+  const from = (n - 1) * q, to = n * q, half = DROP_DEN / 2;
+  for (let k = Math.max(1, Math.ceil((from - half) / DROP_DEN)); k * DROP_DEN - half <= to; k++) {
+    const due = k * DROP_DEN + dropShift(seed, pid, tally, 0) + dropShift(seed, pid, tally, k);
+    if (due > from && due <= to) return true;
+  }
+  return false;
 }
 
 function roll(beacon, playerId, tag) {
@@ -19441,7 +19470,7 @@ module.exports = {
   // question anybody asks of that path.
   livingRootOf, livingPathOf, provesLiving, recordDigest: _recordDigest, rootOfLeaves, pathInLeaves, provesDigest, EMPTY_ROOT,
   FERRY_PAIR, LISTS_FERRY, SAIL_AFTER_BLOW,
-  MASTERY, VIGIL_TICKS, SLEEP_AFTER, isAwake, effLevel, standingOf, callingOf, unaidedOf, WEAPONS, SWORN, SWEAR_LEVEL, SWEAR_COUNTRIES, maxHealth, callingHit, guardOf, armourOf, hitOf, accOf, WIELD_REQS, countedSuccess, validateState, validateGenesis, validateImports, carriedFrom, validateInputShape, normalizeInput, slotOf, supportsWorldGenerator, minQuorumFor, maxByzantine, byzantineSafe, initCrypto, SKILLS, EQUIP_SLOTS, NODE_TYPES, INV_SLOTS, ITEMS, isValidName, cityRectOf, norwickRectOf, wildsRectOf, inCity, PRICES, inWilds, spawnOf, makeGenesis, newWorld, sameWorld, addPlayer, seatImport, landingVaultId, addNode, addMob, nextState, MOB_STATS, RECIPES, EQUIPPABLE,
+  MASTERY, VIGIL_TICKS, SLEEP_AFTER, isAwake, effLevel, standingOf, callingOf, unaidedOf, WEAPONS, SWORN, SWEAR_LEVEL, SWEAR_COUNTRIES, maxHealth, callingHit, guardOf, armourOf, hitOf, accOf, WIELD_REQS, countedSuccess, dropDue, DROP_DEN, validateState, validateGenesis, validateImports, carriedFrom, validateInputShape, normalizeInput, slotOf, supportsWorldGenerator, minQuorumFor, maxByzantine, byzantineSafe, initCrypto, SKILLS, EQUIP_SLOTS, NODE_TYPES, INV_SLOTS, ITEMS, isValidName, cityRectOf, norwickRectOf, wildsRectOf, inCity, PRICES, inWilds, spawnOf, makeGenesis, newWorld, sameWorld, addPlayer, seatImport, landingVaultId, addNode, addMob, nextState, MOB_STATS, RECIPES, EQUIPPABLE,
   // §6m-viii: the larder, so a window can tell food from goods rather than
   // carrying a guess. healOf reads this table; it is not a second copy.
   HEALS, healOf, FEED_RATE,

@@ -1888,13 +1888,13 @@ page('', `
          costs you a helm, and that is their only price. Anyone wearing a
          second has been given it, and being given anything shows on every
          board for ever.`],
-       ['graver', `A chisel off the siren, one kill in
+       ['graver', `A chisel off the siren, about one kill in
          ${Math.round(65536 / CONST('GRAVER_DROP'))}. With it you may cut
          <b>somebody else's</b> name into a standing thing: never your own, and
          never twice, because a name once cut is cut. No level, no trade and no
          standing qualifies you. You either have the chisel and the friend or
          you do not.`],
-       ['cinder-crown', `One dragon in thirty-two. It is worn on the head, it
+       ['cinder-crown', `About one dragon in thirty-two. It is worn on the head, it
          defends nothing, and it does nothing at all. It is the only object in
          this world whose entire purpose is that somebody can see you have
          one.`],
