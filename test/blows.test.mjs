@@ -193,18 +193,20 @@ function hands (G) {
     const window = {}, facing = {}, myId = 'me', W = 100, H = 100, WALK_MAX_STEPS = 512, TALKERS = new Set(), MOB_STATS = {}
     const RANGED_ITEMS = new Set(['wooden-bow', 'dragonbow']), hasAmmoFor = () => true, ammoForItem = () => 'arrows', nockedIsFire = () => false
     const reachOfItem = () => G.reach, dryWeapon = () => null, mayStrikeC = () => true, whyStrike = () => '', callName = () => 'them', say1 = String
-    const blockedAt = () => false, bareSite = () => null, inTheWay = () => null, feed = (t) => G.said.push(t), send = (a) => G.sent.push(a)
+    const blockedAt = () => false, bareSite = () => null, inTheWay = () => null, feed = (t) => G.said.push(t), send = (a) => { const t = a.do === 'wield' && !G.practice ? allocTick() : a._tick; if (t !== null) G.sent.push({ ...a, _tick: t }) }
     const spendGambit = () => {}, castWithin = () => false
     ${code}
     return {
       go () { intent = { kind: 'pvpattack', id: 'them', announced: true }; closeIn(world, world.players.me) },
+      swap (kept) { const a = { do: 'wield', slot: 0 }; if (!kept || !holdSwap(a)) send(a) },
       walk (x, y) { intent = { kind: 'walk', x, y }; travel(world, world.players.me, intent, false) },
-      see (s) { world = s; const me = s.players.me
+      see (s) { world = s; if (G.practice) { inNought = true; nought = { state: s } }; const me = s.players.me
         if (moveLock && ((me.x === moveLock.x && me.y === moveLock.y) || s.tick >= moveLock.until)) moveLock = null
         if (intent?.id && me.action?.targetId === intent.id) intent = null
         else if (intent?.kind === 'walk') { travel(s, me, intent, false)
           if (intent && me.x === intent.x && me.y === intent.y && !me.action) intent = null }
-        else if (intent) closeIn(s, me) },
+        else if (intent) closeIn(s, me)
+        if (heldSwaps.length) loosenSwap(s, me) },
     }`)(G)
 }
 function chase ({ weapon, reach, theirs = () => [0, 0], from = 14, intervals = 40 }) {
@@ -263,25 +265,36 @@ test('somebody moving is walked to where they are, not where they were', () => {
 
 // "I first walk the original spot I clicked and then walk to the second spot.
 // And I can't even interrupt it."
-function stroll (presses, { action = null, struckAt = -1, intervals = 14 } = {}) {
-  const G = { reach: 1, said: [], sent: [] }, W9 = hands(G), queue = [], path = []
+function stroll (presses, { action = null, struckAt = -1, intervals = 14, swapAt = -1, swaps = 1, kept = true, practice = false } = {}) {
+  const G = { practice, reach: 1, said: [], sent: [] }, W9 = hands(G), queue = [], path = []
   let s = { tick: 100, mobs: {}, nodes: {}, ground: {}, players: {
     me: { x: 20, y: 50, hp: 60, equipment: {}, inventory: [], action } } }
-  const take = () => { for (const a of G.sent.splice(0)) queue.push(a) }
+  let held = null
+  const take = () => { for (const a of G.sent.splice(0)) {
+    // the practice world keeps one deed: a deed beats a step, and a second deed waits
+    const i = practice ? queue.findIndex((q) => q._tick === s.tick) : -1
+    if (practice) a._tick = s.tick
+    if (i === -1) queue.push(a)
+    else if (a.dx !== undefined) continue
+    else if (queue[i].dx === undefined) held = a
+    else queue[i] = a
+  } }
   W9.see(structuredClone(s))
   for (let i = 0; i < intervals; i++) {
     for (const [x, y] of presses[i] ?? []) { W9.walk(x, y); take() }
+    if (i === swapAt) for (let n = 0; n < swaps; n++) { W9.swap(kept); take() }
     s = structuredClone(s)
     const me = s.players.me, now = queue.filter((a) => (a._tick ?? s.tick + 1) === s.tick)
     assert.ok(now.length < 2, 'two deeds on one interval annihilate')
-    const w = now[0]?.dx !== undefined ? { ...now[0], remaining: now[0].steps ?? 1 } : now.length ? null : me.action
+    const w = now[0]?.dx !== undefined ? { ...now[0], remaining: now[0].steps ?? 1 } : now.length && now[0].do !== 'wield' ? null : me.action
     if (w?.dx !== undefined) { me.x += w.dx; me.y += w.dy
       me.action = w.remaining > 1 ? { type: 'walk', dx: w.dx, dy: w.dy, remaining: w.remaining - 1 } : null }
     if (i === struckAt) me.action = { type: 'attackp', targetId: 'them' }
     s.tick++; path.push([me.x, me.y])
+    if (held) { queue.push({ ...held, _tick: s.tick }); held = null }
     W9.see(structuredClone(s)); take()
   }
-  return { path, deeds: queue.length }
+  return { path, deeds: queue.length, swaps: queue.filter((a) => a.do === 'wield').length }
 }
 
 test('the picture leans to a foe past its edge, and keeps you both in it', () => {
@@ -328,4 +341,23 @@ test('being struck does not end a walk', () => {
   const r = stroll({ 0: [[30, 50]] }, { struckAt: 4, intervals: 16 })
   assert.deepEqual(r.path.at(-1), [30, 50])
   assert.ok(r.path.findIndex((p) => p[0] === 30) <= 11, JSON.stringify(r.path))
+})
+
+// "If I switch weapon while walking I kind of stop walking." A two-handed one
+// is two deeds, because what is in the other hand comes off first.
+test('a change of weapon does not stop the feet, and neither does a bend', () => {
+  for (const to of [[30, 44], [24, 44], [21, 44]]) for (const practice of [false, true]) for (const swaps of [1, 2]) {
+    const arrives = (o) => { const r = stroll({ 0: [to] }, { intervals: 26, practice, ...o })
+      return { at: r.path.findIndex(([x, y]) => x === to[0] && y === to[1]), swaps: r.swaps } }
+    const plain = arrives({}).at
+    assert.equal(plain, Math.max(to[0] - 20, 50 - to[1]) - (practice ? 1 : 0), 'an interval a tile, bends and all')
+    let slowed = 0
+    for (let swapAt = 0; swapAt < plain; swapAt++) {
+      const r = arrives({ swapAt, swaps }), say = JSON.stringify({ to, practice, swaps, swapAt })
+      assert.equal(r.at, plain, 'the walk stood still: ' + say)
+      assert.equal(r.swaps, swaps, 'and the change is made: ' + say)
+      if (arrives({ swapAt, swaps, kept: false }).at !== plain) slowed++
+    }
+    if (practice || swaps > 1) assert.ok(slowed > 0, 'nothing here to be slowed by: ' + JSON.stringify({ to, practice, swaps }))
+  }
 })

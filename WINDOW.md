@@ -1257,3 +1257,21 @@ shows it at once.
   every item. Nothing answers with a line that something else uses too.
 - **It says what a thing is and what it is for,** and never how much, how long or how
   likely.
+
+## The map
+
+- **It opens over the view, not in another page.** The country's name under the
+  little map opens it, and so does `map` in the top bar once you are in the world.
+  Escape puts it away, and so does a press beside it or on its cross.
+- **The talk stays in sight.** It covers the view and nothing else.
+- **The land only.** The countries by name, the water and what cannot be climbed.
+  No town, no road, no seam and no creature: what was built is painted as the
+  country it stands in. The towns and the roads are for finding.
+- **You, and where you are walking to.** Nobody else is on it.
+
+## A walk does not stop to change hands
+
+There is one deed to an interval, and the feet need one at every bend. So the
+next leg of a walk is asked for while the last is still being walked, and a
+change of gear made on the way goes in an interval the feet have no use for,
+after at most three. In a fight it goes at once.

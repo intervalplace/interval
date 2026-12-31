@@ -3519,18 +3519,18 @@ export function makeExpanse7Genesis(genesisSeed, rulesHash, anchorMs = 0, W = V7
   // these numbers are Tallyholm's, and a founding may tune its own. A world
   // that omits `events` (every v1-v5 world) runs the event step as a no-op.
   g.events = {
-    // incursion cadence: one per this many CITIZEN-ticks (larger is rarer). At
-    // 200000 and, say, 20 present citizens, an incursion lands about every
-    // 10000 ticks (~100 minutes) somewhere -- witnessed often, starred-in rarely.
-    oneInPerCitizen: 200000,
+    // incursion cadence: one per this many CITIZEN-ticks (larger is rarer). A
+    // citizen may play ninety minutes a day, which is 5,400 of them, so this is
+    // about one a week for anybody out in the country every day.
+    oneInPerCitizen: 37800,
     maxAtOnce: 2,                 // never a swarm; the island holds at most two at once
-    lifetimeTicks: 600,          // ~6 minutes: longer than a solo kill, short enough to be now-or-never
+    lifetimeTicks: 900,          // fifteen minutes: longer than a solo kill, and longer than it can be ignored
     leashTiles: 40,              // it can be led a country's width toward help, then it is lost
-    hpPerCombat: 6,              // HP scales with the target's combat so time-to-kill stays ~constant
+    hpPerCombat: 3,              // health scales with the target's prowess so the fight stays about as long
     defPerCombat: 0.4,           // and a little harder to hit the tougher its quarry
     // bloom cadence: a rich spot every `bloomPeriod`, live for `bloomWindow`.
-    bloomPeriod: 3600,           // a new bloom cycle every ~36 minutes
-    bloomWindow: 1200,           // rich for ~12 of those minutes, then it moves
+    bloomPeriod: 3600,           // a new bloom cycle every hour
+    bloomWindow: 1200,           // rich for twenty of those minutes, then it moves
     bloomXpPerTick: 4,           // continuous bonus XP each tick you WORK the bloom (watchfire-style)
   }
   if (g.founderKey === undefined) g.founderKey = FOUNDER_KEY

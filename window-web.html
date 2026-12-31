@@ -627,7 +627,7 @@ body.sandbox:not(.at-door) #tabbody:not([hidden]) { height: 62vh; }
     <rect x="0" y="7" width="4" height="1"/><rect x="5" y="7" width="4" height="1"/>
   </g></svg>INTERVAL</a>
   <span class="ndiv" aria-hidden="true"></span>
-  <a href="/map" target="_blank" rel="noopener">map</a>
+  <a href="/map" target="_blank" rel="noopener" onclick="if (typeof openMap === 'function' && curState?.players?.[myId]) { openMap(); return false }">map</a>
   <a href="/manual" target="_blank" rel="noopener">manual</a>
   <a href="/standings" target="_blank" rel="noopener">standings</a>
   <a href="/board" target="_blank" rel="noopener">board</a>
@@ -6106,7 +6106,7 @@ const MOB_STATS = {
   dragon:             { maxHp:    420, atk: 115, def: 24, maxHit: 28, respawn: 43200, aggro:  9, every: 4, breath: 5, breathHit: 14, breathEvery: 5, meleeOnly: true },
   'mere-lamprey':     { maxHp:     44, atk:  62, def: 15, maxHit:  8, respawn:   400, aggro:  3, every: 2, finite: 64 },
   'skeleton-knight':  { maxHp:     18, atk:   5, def:  6, maxHit:  4, respawn:   120, aggro:  5 },
-  incursion:          { maxHp:    120, atk:  30, def:  8, maxHit:  4, respawn:     0, aggro:  6 },
+  incursion:          { maxHp:     50, atk:  30, def:  4, maxHit:  2, respawn:     0, aggro:  6 },
   risen:              { maxHp:     12, atk:  22, def:  3, maxHit:  5, respawn:     0, aggro:  6, summoned: true },
   'gibbet-king':      { maxHp:    200, atk:  55, def: 16, maxHit: 22, respawn:  9000, aggro:  8, every: 4, raiseEvery: 5, raiseCap: 4, meleeOnly: true, raises: true },
 }
@@ -7437,7 +7437,7 @@ function tellClosing(s) {
   _leftWas = left
   const day = Math.round(c.allow * TICK_MS / 60000) + ' minutes'
   if (left <= 0 && (was === null || was > 0)) {
-    intent = null; _heldDeed = null
+    intent = null; _heldDeed = null; heldSwaps = []
     feed('Your ' + day + ' for today are spent, so you stand down. Nothing is taken: you keep all you hold, and you stay where you stand.')
     for (const line of whatWaits(me)) feed(line)
     feed('You can still talk. Your time starts to come back ' + backWord() + '.')
@@ -8560,7 +8560,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b247'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b250'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8780,6 +8780,7 @@ const send = a => {
     if (a.do === 'chat') feed('Nobody hears you in the sandbox.')
     return
   }
+  if (holdSwap(a)) return
   // WHAT WE JUST DID, REMEMBERED HERE AND NOWHERE ELSE. Hooked at the one
   // place every deed passes through, so a verb wired next session is animated
   // the day it is wired. The engine's word is what the input carries, not the
@@ -9384,9 +9385,13 @@ function travel (s, me, goal, reach) {
   const tk = footTick()
   if (tk === null || moveLock && moveLock.tick >= tk) return                   // this interval has its step
   const carried = me.action?.type === 'walk' || moveLock?.tick >= s.tick
-  if (carried && walkGoal && walkGoal.x === goal.x && walkGoal.y === goal.y) return
-  const o = intent, at = standingAt(s, me, tk)
+  const o = intent, at = standingAt(s, me, tk), g = walkGoal
+  const same = carried && g && g.x === goal.x && g.y === goal.y
+  // THE NEXT LEG IS ASKED FOR WHILE THE LAST ONE IS STILL BEING WALKED. It used
+  // to be asked for once the last was over, and an interval was stood at every bend.
+  if (same && at.ahead?.n > 0) return
   if (stepToward(s, { ...at, action: null }, goal, reach) !== 'arrived') return
+  if (same) { walkGoal = g; return }
   // there already: all that is left is to stand still
   if (!me.action && !(at.ahead?.n > 0) || s.tick - (o.stopped ?? -9) <= 1) return
   o.stopped = s.tick; send({ do: 'stop' })
@@ -9498,6 +9503,33 @@ function stepToward(s, me, goal, reach, stampTick) {
     why('sent move ' + step.dx + ',' + step.dy + ' at tick ' + tk)
     send({ do: 'move', dx: step.dx, dy: step.dy, _tick: tk })
   }
+}
+
+// A CHANGE OF GEAR DOES NOT STOP THE FEET. There is one deed to an interval, and
+// a walk asks for one at every turn in the road: a swap pressed just before a
+// turn took the turn's interval, and the walk stood still until the one after.
+// So on an errand it goes in an interval the feet have no use for, or after
+// three if there is none. In a fight it goes at once, as it always has.
+let heldSwaps = [], swapAt = -1
+function swapWaits (s, me) {
+  if (!intent || ORDERS.has(intent.kind) || me.action?.type !== 'walk' && !moveLock) return false
+  const tk = footTick()
+  if (tk === null || swapAt === s.tick || moveLock && moveLock.tick >= tk) return true
+  const at = standingAt(s, me, tk)
+  return !(at.ahead?.n > 0) && !(intent.kind === 'walk' && at.x === intent.x && at.y === intent.y)
+}
+function holdSwap (a) {
+  const s = world, me = s?.players?.[myId]
+  if (a.do !== 'wield' && a.do !== 'unwield' || !me) return false
+  if (a.held || !heldSwaps.length && !swapWaits(s, me)) { swapAt = s.tick; return false }
+  heldSwaps.push({ a: { ...a, held: true }, item: me.inventory?.[a.slot]?.item, until: s.tick + 3 })
+  return true
+}
+function loosenSwap (s, me) {
+  const h = heldSwaps[0]
+  if (!h || s.tick < h.until && swapWaits(s, me)) return
+  heldSwaps.shift()
+  if (h.a.do !== 'wield' || me.inventory?.[h.a.slot]?.item === h.item) send(h.a)
 }
 
 // §feel: ACT ON THE CLICK, NOT ON THE NEXT STATE. The intent driver in onState
@@ -10882,19 +10914,19 @@ function groundMarks(s, tNow, now) {
   }
   return out
 }
+const CHART_INK = { meadow: '#3d5a23', trail: '#8a7449', cobble: '#7a756b', plaza: '#6e5f3e',
+  flag: '#847b66', gravel: '#8d8578', sand: '#c9b98a',
+  scree: '#5d5a52', cave: '#2e2c33', wilds: '#4a3d2e', sea: '#2a5f7d', mountain: '#6e6a60', bridge: '#8a6a3a',
+  river: '#2f6a86', greenwood: '#26401b', crags: '#6a6358', fens: '#43512f',
+  heartlands: '#3d5a23', downs: '#8d9058', moor: '#4e4352',
+  chalk: '#c4bd98', peat: '#4a3f3a', causey: '#7d7a63', floor: '#6b5335' }
 const miniCv = document.createElement('canvas')
 let miniReady = false
 function buildMini() {
   miniCv.width = W; miniCv.height = H
   const g = miniCv.getContext('2d')
-  const cols = { meadow: '#3d5a23', trail: '#8a7449', cobble: '#7a756b', plaza: '#6e5f3e',
-    flag: '#847b66', gravel: '#8d8578', sand: '#c9b98a',
-    scree: '#5d5a52', cave: '#2e2c33', wilds: '#4a3d2e', sea: '#2a5f7d', mountain: '#6e6a60', bridge: '#8a6a3a',
-    river: '#2f6a86', greenwood: '#26401b', crags: '#6a6358', fens: '#43512f',
-    heartlands: '#3d5a23', downs: '#8d9058', moor: '#4e4352',
-    chalk: '#c4bd98', peat: '#4a3f3a', causey: '#7d7a63', floor: '#6b5335' }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    g.fillStyle = cols[terrainOf(x, y)] ?? '#3d5a23'
+    g.fillStyle = CHART_INK[terrainOf(x, y)] ?? '#3d5a23'
     g.fillRect(x, y, 1, 1)
   }
   // §7eo: AND WHAT YOU CANNOT WALK ON, which this chart has never shown.
@@ -10933,6 +10965,81 @@ function buildMini() {
   miniReady = true
 }
 let travelMark = null          // { x, y } the far place the citizen is walking to
+// THE MAP: the whole island over the view, from the strip under the little one.
+// THE LAND ONLY, as on the site. The towns and the roads are for finding, so
+// what was built is painted as the country it stands in.
+const BUILT_INK = new Set(['trail', 'cobble', 'plaza', 'flag', 'gravel', 'causey', 'chalk', 'peat', 'cave', 'floor'])
+let _landCv = null, _landNames = null, _landOf = '', _mapBox = null
+function buildLand() {
+  _landCv = document.createElement('canvas'); _landCv.width = W; _landCv.height = H
+  _landNames = []; _landOf = GEN + W
+  const g = _landCv.getContext('2d'), sums = new Map(), towns = ssE()
+  const inTown = (x, y) => towns.some((t) => Math.abs(x - t.x) <= (t.w >> 1) + 1 && Math.abs(y - t.y) <= (t.h >> 1) + 1)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const land = biomeToldAt(x, y) ?? 'heartlands', k = terrainOf(x, y)
+    const wall = groundWalled(x, y) && !isWetAt(x, y) && !inTown(x, y)
+    g.fillStyle = wall ? ((tileHash(x, y, 11) % 3) ? '#6b645a' : '#5d564d')
+      : CHART_INK[k === 'bridge' ? 'river' : BUILT_INK.has(k) ? land : k] ?? CHART_INK[land]
+    g.fillRect(x, y, 1, 1)
+    if (land === 'sea' || k === 'sea') continue
+    const n = sums.get(land) ?? [0, 0, 0]; n[0] += x; n[1] += y; n[2]++; sums.set(land, n)
+  }
+  for (const [b, [x, y, n]] of sums) if (n > 400 && REGION_NAMES[b]) _landNames.push([REGION_NAMES[b], x / n, y / n])
+}
+function closeMap() { _mapBox?.remove(); _mapBox = null }
+function openMap() {
+  if (_mapBox) return closeMap()
+  if (!curState?.players?.[myId]) return
+  if (_landOf !== GEN + W) buildLand()
+  closeMenu()
+  const box = _mapBox = document.createElement('div')
+  box.id = 'bigmap'
+  box.style.cssText = 'position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(8,7,5,.6)'
+  box.innerHTML = '<div style="position:relative;line-height:0;border-radius:8px;background:#241b10;padding:6px;'
+    + 'box-shadow:0 0 0 1.5px var(--gold),0 0 0 3.5px var(--ink)"><canvas style="border-radius:4px"></canvas>'
+    + '<button aria-label="close the map" style="position:absolute;right:10px;top:10px;width:34px;height:34px;padding:0;'
+    + 'font:16px/1 Verdana,Geneva,sans-serif;color:#e2b63e;background:#241b10;border:1px solid #c6941e;border-radius:6px;cursor:pointer">\u00d7</button></div>'
+  box.onclick = (e) => { if (e.target.tagName !== 'CANVAS') closeMap() }
+  cv.parentNode.appendChild(box)
+  drawMap(performance.now())
+}
+function drawMap(now) {
+  const me = curState?.players?.[myId]
+  if (!_mapBox) return
+  if (!me) return closeMap()
+  const c = _mapBox.querySelector('canvas'), dpr = Math.min(3, devicePixelRatio || 1)
+  const k = Math.min((_mapBox.clientWidth - 36) / W, (_mapBox.clientHeight - 36) / H)
+  const w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k))
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px' }
+  const g = c.getContext('2d')
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = k < 1
+  g.drawImage(_landCv, 0, 0, w, h)
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'
+  g.font = 'bold ' + Math.max(9, Math.min(15, w / 52)).toFixed(1) + 'px Verdana'
+  const { x, y } = lerpPos(prevState?.players[myId], me, renderT(now))
+  const mx = (x + 0.5) * k, my = (y + 0.5) * k
+  for (const [name, x9, y9] of _landNames) {
+    const lx = x9 * k, under = Math.abs(lx - mx) < g.measureText(name).width / 2 + 8 && Math.abs(y9 * k - my) < 16
+    const ly = under ? my - 20 : y9 * k                    // out from under your own mark
+    g.lineWidth = 3; g.strokeStyle = 'rgba(26,20,12,.75)'; g.strokeText(name, lx, ly)
+    g.fillStyle = '#e8d9a6'; g.fillText(name, lx, ly)
+  }
+  const to = travelMark ?? (intent?.kind === 'walk' ? intent : null)
+  if (to) {
+    const tx = (to.x + 0.5) * k, ty = (to.y + 0.5) * k
+    g.setLineDash([4, 4]); g.lineWidth = 1.5; g.strokeStyle = 'rgba(226,182,62,.8)'
+    g.beginPath(); g.moveTo(mx, my); g.lineTo(tx, ty); g.stroke(); g.setLineDash([])
+    for (const [ink, lw] of [['#1a140c', 4], ['#e2b63e', 2]]) { g.strokeStyle = ink; g.lineWidth = lw; g.beginPath(); g.arc(tx, ty, 5, 0, 7); g.stroke() }
+  }
+  const beat = (now % 1600) / 1600
+  g.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - beat)).toFixed(2) + ')'; g.lineWidth = 1.5
+  g.beginPath(); g.arc(mx, my, 4 + beat * 9, 0, 7); g.stroke()
+  g.fillStyle = '#fff'; g.strokeStyle = '#1a140c'; g.lineWidth = 2
+  g.beginPath(); g.arc(mx, my, 4, 0, 7); g.fill(); g.stroke()
+}
+// in the capture phase, so the key that puts the map away does nothing else
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && _mapBox) { closeMap(); e.stopImmediatePropagation(); e.preventDefault() } }, true)
 // §7ef: the tile under the cursor, or null. Declared HERE rather than beside
 // the listener that fills it, because `drawScene` reads it three thousand
 // lines earlier and a `let` is in the dead zone until its line has run.
@@ -13440,7 +13547,8 @@ function _onState(s, worldId, local) {
   if (pendingWield && meL && !handsBarred(meL, pendingWield.item)) {
     const pw = pendingWield; pendingWield = null
     if (meL.inventory?.[pw.slot]?.item === pw.item) {
-      send({ do: 'wield', slot: pw.slot })
+      // after the feet have had their say below: see swapWaits
+      heldSwaps.unshift({ a: { do: 'wield', slot: pw.slot, held: true }, item: pw.item, until: s.tick + 3 })
       feed('You ' + wearWord(pw.item) + ' the ' + say1(pw.item) + '.')
     }
   }
@@ -14128,6 +14236,7 @@ function _onState(s, worldId, local) {
       if (intent?.kind === 'walk' && me.x === goal.x && me.y === goal.y && !me.action) { intent = null; _arrived = s.tick }
     }
   }
+  if (me && heldSwaps.length) loosenSwap(s, me)
   try { lootTick(s, me) } catch (e) { console.debug('loot: ' + e) }
   // event feed from state diffs
   if (prev && me && prev.players[myId]) try {
@@ -21564,7 +21673,7 @@ function drawScene(now) {
       if (meP && huntsMe(m, myId, meP.x, meP.y)) {
         const coming = m.mad === myId
         const beat = 0.5 + 0.5 * Math.sin(now / (coming ? 260 : 520))
-        const ey = Y - (coming ? 14 : 11)
+        const ey = Y - (coming ? 14 : 11) - (BAR_HIGH[m.type] ? 9 : 0)   // clear of a tall one's name
         if (coming) {
           cx.strokeStyle = 'rgba(226,90,40,' + (0.35 + 0.4 * beat) + ')'
           cx.lineWidth = 1.6
@@ -22511,70 +22620,157 @@ function drawScene(now) {
         if (_showHp) { _barDone = true; healthBar(X + 20, Y - 3.5, 18, id, m.hp, 18, now) }
         return
       }
-      // §6cz: THE INCURSION. One silhouette -- a tall, hunched, hooded thing
-      // that walks out of the dark and fixes on one citizen -- wearing the
-      // MATERIAL of the country it came from. woodwraith (bark & leaf), gargoyle
-      // (stone & ore), drownling (drowned green, dripping), wilds-shade (near
-      // black), haunt (pale, translucent). Drawn by m.face, not m.type, so all
-      // five read as the same event in different skins.
+      // §6cz: THE INCURSION. One event with five bodies, one for each country it
+      // walks out of, drawn by m.face and not by m.type. They used to be one
+      // hooded cloak in five colours, so a thing of stone and a drowned thing
+      // had the same outline. Now the outline alone says which has come.
       if (m.type === 'incursion') {
-        const FACE = {
-          woodwraith:   { body: '#4a5a2c', dark: '#2c3a18', hi: '#6a7d3c', eye: '#c8e070', mote: '#7a9a3a' },
-          gargoyle:     { body: '#5a5650', dark: '#343029', hi: '#7c766a', eye: '#e0b050', mote: '#8a8478' },
-          drownling:    { body: '#2f5a52', dark: '#183430', hi: '#3f7a6c', eye: '#7ce0d0', mote: '#4a8a7a' },
-          'wilds-shade':{ body: '#241f2a', dark: '#0e0b12', hi: '#3a3244', eye: '#c060e0', mote: '#5a4a6a' },
-          haunt:        { body: '#6a6a72', dark: '#3e3e46', hi: '#8e8e98', eye: '#d0d0e0', mote: '#8a8a94' },
+        const hit = Math.max(0, blow), slow = Math.sin(now / 620 + m.x), O = '#17130f'
+        cx.save()
+        if (MF < 0) { cx.translate(X + 20, 0); cx.scale(-1, 1); cx.translate(-(X + 20), 0) }
+        cx.lineCap = 'round'; cx.lineJoin = 'round'
+        // a limb: an inked line with its own colour laid inside it
+        const limb = (pts, w, c, ink = O) => {
+          for (const [c9, w9] of [[ink, w + 1.6], [c, w]]) {
+            cx.strokeStyle = c9; cx.lineWidth = w9; cx.beginPath()
+            pts.forEach(([a, b], i) => i ? cx.lineTo(X + a, Y + b) : cx.moveTo(X + a, Y + b)); cx.stroke()
+          }
         }
-        const f = FACE[m.face] || FACE.haunt
-        const sway = Math.sin(now / 620 + m.x) + blow * 5
-        const hover = Math.sin(now / 780 + m.y) * 1.4       // it drifts; it has no feet
-        const lean = MF * 2.2
-        // a faint seep on the ground instead of a solid shadow -- nothing stands here
-        cx.globalAlpha = 0.22; cx.fillStyle = f.dark
-        cx.beginPath(); cx.ellipse(X + 20, Y + 33, 8, 2.4, 0, 0, 7); cx.fill(); cx.globalAlpha = 1
-        // drifting motes of the material
-        cx.fillStyle = f.mote
-        for (let k = 0; k < 5; k++) {
-          const a = now / 700 + k * 1.5 + m.x
-          cx.globalAlpha = 0.3 + 0.25 * Math.sin(a * 1.3)
-          cx.fillRect(X + 20 + Math.cos(a) * (8 + k * 1.6), Y + 17 + Math.sin(a * 1.2) * 8 + hover, 1.5, 1.5)
+        const shape = (pts, c, ink) => poly(pts.map(([a, b]) => [X + a, Y + b]), c, ink)
+        const eye = (a, b, r, c) => {
+          cx.globalAlpha = 0.35; cx.fillStyle = c; cx.beginPath(); cx.arc(X + a, Y + b, r * 2.1, 0, 7); cx.fill()
+          cx.globalAlpha = 1; cx.beginPath(); cx.arc(X + a, Y + b, r, 0, 7); cx.fill()
         }
-        cx.globalAlpha = 1
-        // THE CLOAK: narrow hooded shoulders that TAPER to a ragged, legless hem.
-        // Not a bucket -- the sides pull inward and the bottom is torn into
-        // points, so it reads as a hanging robe with nothing under it.
-        const topY = Y + 6 + hover, hemY = Y + 30 + hover
-        // main silhouette: narrow at the shoulders (x 13..27), pulling in to a
-        // narrow waist and flaring only slightly, then torn at the hem
-        poly([[X + 20 + lean, topY], [X + 26, Y + 12 + hover], [X + 24, Y + 22 + hover],
-              [X + 25, hemY], [X + 20, hemY - 1], [X + 15, hemY],
-              [X + 16, Y + 22 + hover], [X + 14, Y + 12 + hover]], f.body, f.dark)
-        // inner highlight, a slimmer version of the same shape
-        poly([[X + 20 + lean, topY + 3], [X + 23, Y + 14 + hover], [X + 22, Y + 24 + hover],
-              [X + 20, hemY - 2], [X + 18, Y + 24 + hover], [X + 17, Y + 14 + hover]], f.hi)
-        // the ragged hem: four torn points hanging below, in the dark tone
-        for (const hx of [14.5, 18, 21.5, 25]) {
-          poly([[X + hx - 1.4, hemY - 2], [X + hx + 1.4, hemY - 2],
-                [X + hx + Math.sin(now / 300 + hx) * 0.8, hemY + 3.5]], f.dark)
+        if (m.face === 'woodwraith') {
+          // A TREE THAT GOT UP: roots for feet, a split trunk, boughs for arms
+          const b = slow * 0.6, r = hit * 9
+          limb([[17, 27], [13 + stride, 31], [9 + stride, 33.6]], 2.6, '#4b3722')
+          limb([[23, 27], [27 - stride, 31], [31 - stride, 33.6]], 2.6, '#4b3722')
+          limb([[20, 28], [20.5, 33.8]], 2.4, '#3d2c1b')
+          limb([[16, 15 + b], [9, 12 + b], [6, 18 + b]], 2.4, '#4b3722')                        // the far bough
+          limb([[6, 18 + b], [3.4, 21 + b]], 1.1, '#4b3722'); limb([[6, 18 + b], [7, 22 + b]], 1.1, '#4b3722')
+          shape([[15, 9 + b], [25.4, 9 + b], [24.2, 17 + b], [26, 29], [14, 29], [16, 18 + b]], '#604630', O)
+          shape([[21.6, 10 + b], [24.6, 10 + b], [23.4, 17 + b], [24.8, 28], [21.8, 28]], '#7a5b3e')
+          cx.strokeStyle = '#3d2c1b'; cx.lineWidth = 0.9                                        // the bark
+          for (const [a, c, d] of [[17.4, 19, 27], [19.8, 21, 28], [22.6, 19.6, 25]]) {
+            cx.beginPath(); cx.moveTo(X + a, Y + c + b); cx.lineTo(X + a - 0.5, Y + d); cx.stroke()
+          }
+          for (const [a, c, q, col] of [[13, 6.5, 5, '#33501f'], [27, 6.5, 5, '#33501f'], [20, 3.6, 6, '#44682a']]) { // the crown
+            cx.beginPath(); cx.arc(X + a, Y + c + b, q, 0, 7); cx.fillStyle = O; cx.fill()
+            cx.beginPath(); cx.arc(X + a, Y + c + b, q - 0.8, 0, 7); cx.fillStyle = col; cx.fill()
+          }
+          cx.fillStyle = '#6a9440'
+          for (const [a, c] of [[18, 1.6], [22, 2.6], [12, 5], [27.4, 5], [20, 5.4]]) { cx.beginPath(); cx.arc(X + a, Y + c + b, 1.3, 0, 7); cx.fill() }
+          limb([[24, 15 + b], [30, 14 + b - r * 0.4], [34 + hit * 3, 18 + b - r * 0.5]], 2.6, '#604630') // the near bough
+          for (const [a, c] of [[37, 17], [36.6, 20.6], [33.6, 22]]) limb([[34 + hit * 3, 18 + b - r * 0.5], [a + hit * 3, c + b - r * 0.5]], 1.1, '#604630')
+          shape([[17.4, 12.6 + b], [20.4, 13.8 + b], [18, 15.4 + b]], '#1d140c'); shape([[25, 12.6 + b], [22, 13.8 + b], [24.2, 15.4 + b]], '#1d140c')
+          eye(18.8, 14 + b, 0.9, '#d8f07a'); eye(23.6, 14 + b, 0.9, '#d8f07a')
+          shape([[19, 18 + b], [24, 17.6 + b], [22.4, 20.4 + b], [21.4, 18.8 + b], [20.2, 20.6 + b]], '#1d140c')
+        } else if (m.face === 'gargoyle') {
+          // CARVED STONE, CROUCHED: horns, folded wings, fists that reach the floor
+          const w = slow * 1.2 - hit * 4, h = hop * 0.4
+          const wing = (d) => shape([[15 + d, 15], [7 + d, 2 - w], [2 + d, 10 - w], [1.6 + d, 21 - w * 0.4], [6 + d, 18], [8.4 + d, 24], [12 + d, 20], [16 + d, 24]], d ? '#4a4742' : '#5f5b54', O)
+          wing(5); wing(0)
+          cx.strokeStyle = '#3b3833'; cx.lineWidth = 0.9
+          for (const [a, c] of [[2.4, 20], [8.4, 23]]) { cx.beginPath(); cx.moveTo(X + 7.4, Y + 4 - w); cx.lineTo(X + a, Y + c - w * 0.4); cx.stroke() }
+          limb([[11, 28], [5, 30], [3, 26 + slow]], 1.6, '#5f5b54')                             // the tail
+          shape([[12 + stride, 34], [12 + stride, 27], [19 + stride, 26], [20 + stride, 34]], '#5f5b54', O)
+          shape([[21 - stride, 34], [21 - stride, 27], [27 - stride, 27], [28 - stride, 34]], '#6f6a62', O)
+          shape([[13, 28.6], [12, 17 - h], [18, 12 - h], [27, 13 - h], [29, 21 - h], [26, 29]], '#77726a', O)
+          shape([[19, 14 - h], [26, 14.6 - h], [27.4, 20 - h], [21, 19 - h]], '#96907f')
+          cx.strokeStyle = '#403c36'; cx.lineWidth = 0.9                                        // it is cracked
+          cx.beginPath(); cx.moveTo(X + 16, Y + 18 - h); cx.lineTo(X + 18.4, Y + 21 - h); cx.lineTo(X + 17, Y + 24 - h); cx.lineTo(X + 20, Y + 27 - h); cx.stroke()
+          cx.fillStyle = '#e0a848'; for (const [a, c] of [[23, 24], [15, 26], [25, 22.4]]) cx.fillRect(X + a, Y + c - h, 1.3, 1.3) // ore in it
+          shape([[23, 5 - h], [21, -1 - h], [26.4, 3.6 - h]], '#403c36', O); shape([[30, 4.6 - h], [32.6, -1 - h], [33, 6 - h]], '#403c36', O)
+          shape([[21.6, 6 - h], [25, 3.4 - h], [31, 3.8 - h], [34, 8 - h], [33, 13 - h], [27, 15 - h], [22, 12.4 - h]], '#857f74', O)
+          shape([[24.6, 6.4 - h], [34, 7.4 - h], [33.8, 9 - h], [25, 8.6 - h]], '#5a554d')      // the brow
+          eye(28, 9.4 - h, 1, '#ffbf4a'); eye(32, 9.6 - h, 0.9, '#ffbf4a')
+          cx.fillStyle = '#2a2723'; cx.fillRect(X + 27, Y + 11.8 - h, 5.6, 1.1)
+          shape([[28, 12.8 - h], [29.4, 12.8 - h], [28.7, 10.8 - h]], '#cfc8b6'); shape([[31, 12.8 - h], [32.2, 12.8 - h], [31.6, 10.8 - h]], '#cfc8b6')
+          const fx = 32 + hit * 5, fy = 28 - hit * 10
+          limb([[25, 18 - h], [31 + hit * 2, 21 - hit * 5], [fx, fy]], 4, '#77726a')
+          shape([[fx - 3.6, fy - 1], [fx, fy - 3], [fx + 3.8, fy - 1], [fx + 3.6, fy + 4], [fx - 3, fy + 4.4]], '#8d877b', O)
+        } else if (m.face === 'drownling') {
+          // DROWNED: bloated and stooped, weed for hair, wet from head to foot
+          const g = slow * 0.8
+          cx.globalAlpha = 0.5; cx.fillStyle = '#3f7f86'; cx.beginPath(); cx.ellipse(X + 20, Y + 34, 12 + g, 3, 0, 0, 7); cx.fill()
+          cx.globalAlpha = 0.6; cx.strokeStyle = '#9fd6d2'; cx.lineWidth = 0.7
+          cx.beginPath(); cx.ellipse(X + 20, Y + 34, 4 + (now / 160) % 9, 0.8 + ((now / 160) % 9) * 0.2, 0, 0, 7); cx.stroke(); cx.globalAlpha = 1
+          limb([[16, 27], [15 + stride, 33]], 3.6, '#4f8272'); limb([[23, 27], [24 - stride, 33]], 3.6, '#5f9583')
+          limb([[15, 17 + g], [10, 23 + g], [11, 29 + g]], 2.6, '#4f8272')
+          shape([[11, 24 + g], [13, 15 + g], [20, 12 + g], [27, 15 + g], [28.6, 23 + g], [25, 29.4], [15, 29.4]], '#5f9583', O)
+          cx.fillStyle = '#93bfa4'; cx.beginPath(); cx.ellipse(X + 22.6, Y + 22.6 + g, 4.8, 5.4, 0, 0, 7); cx.fill() // the belly
+          shape([[12.6, 15 + g], [7, 12 + g], [9.4, 17 + g], [6.6, 19 + g], [12, 21 + g]], '#38665a', O) // a fin down the back
+          cx.beginPath(); cx.ellipse(X + 25, Y + 9 + g, 7, 6, 0.1, 0, 7); cx.fillStyle = '#6da48f'; cx.fill(); cx.strokeStyle = O; cx.lineWidth = 0.8; cx.stroke()
+          for (const [a, c, d, k] of [[18.6, 6, 20, 0], [20.6, 4.4, 17, 1], [22.8, 3.4, 9, 2], [17.8, 8, 24, 3]]) { // the weed
+            cx.strokeStyle = k % 2 ? '#2f5a34' : '#1f4427'; cx.lineWidth = 2
+            cx.beginPath(); cx.moveTo(X + 24, Y + 3.2 + g)
+            cx.quadraticCurveTo(X + a - 2, Y + c + g, X + a - 1.4 + Math.sin(now / 400 + k) * 0.9, Y + d + g); cx.stroke()
+          }
+          for (const [a, q] of [[25, 2], [30, 1.8]]) {
+            cx.fillStyle = '#eef6dc'; cx.beginPath(); cx.arc(X + a, Y + 8 + g, q, 0, 7); cx.fill(); cx.strokeStyle = O; cx.lineWidth = 0.6; cx.stroke()
+            cx.fillStyle = '#15302c'; cx.beginPath(); cx.arc(X + a + 0.5, Y + 8.2 + g, 0.8, 0, 7); cx.fill()
+          }
+          cx.fillStyle = '#17302b'; cx.beginPath(); cx.ellipse(X + 28, Y + 12.4 + g, 2.8, 1 + hit * 1.4, 0, 0, 7); cx.fill()
+          const hx = 35 + hit * 4, hy = 21 + g - hit * 5
+          limb([[25, 17 + g], [31, 21 + g - hit * 3], [hx, hy]], 2.8, '#6da48f')
+          shape([[hx - 1, hy - 1.6], [hx + 4, hy - 2.4], [hx + 3, hy], [hx + 4.4, hy + 1.4], [hx + 2, hy + 1.8], [hx + 2, hy + 4], [hx - 1.6, hy + 1.6]], '#93bfa4', O) // webbed
+          cx.fillStyle = '#a9e0e0'
+          for (let k = 0; k < 4; k++) { const t9 = (now / 900 + k * 0.27) % 1; cx.globalAlpha = 1 - t9; cx.fillRect(X + [12, 19, 27, 34][k], Y + 20 + t9 * 13, 1.1, 2) }
+          cx.globalAlpha = 1
+        } else if (m.face === 'wilds-shade') {
+          // ANTLERS AND SMOKE: tall, black, thin, and no legs under it
+          const g = Math.sin(now / 780 + m.y) * 1.2
+          for (let k = 0; k < 6; k++) {
+            const t9 = (now / 1500 + k / 6) % 1
+            cx.globalAlpha = 0.42 * (1 - t9); cx.fillStyle = '#19141f'
+            cx.beginPath(); cx.arc(X + 20 + Math.sin(k * 2.3 + t9 * 3) * (4 + t9 * 8) - stride, Y + 33 - t9 * 8, 3 + t9 * 3, 0, 7); cx.fill()
+          }
+          cx.globalAlpha = 1
+          const horn = (pts, w = 1.5) => limb(pts.map(([a, b]) => [a, b + g]), w, '#4d4260', '#0b090e')
+          horn([[19, 6], [14, 3], [11, -2]]); horn([[14, 3], [9, 3.4]], 1.1); horn([[12.4, 0.4], [15, -3]], 1.1)
+          horn([[23, 6], [28, 3], [31, -2]]); horn([[28, 3], [33, 3.4]], 1.1); horn([[29.6, 0.4], [27, -3]], 1.1)
+          limb([[16, 15 + g], [10, 20 + g], [9, 28 + g]], 1.8, '#19141f', '#0b090e')
+          for (const d of [-2, 0, 2]) limb([[9, 28 + g], [9 + d, 32 + g]], 0.6, '#4d4260', '#0b090e')
+          shape([[20.6, 9 + g], [27, 13 + g], [24.6, 21 + g], [26, 28 + g], [23.4, 34 + slow], [21, 29 + g], [18.6, 35 - slow], [17, 28 + g], [14.4, 32 + slow], [17, 21 + g], [14.4, 13.6 + g]], '#19141f', '#0b090e')
+          shape([[23, 12 + g], [26, 13.6 + g], [23.8, 20 + g], [24.4, 27 + g], [22.6, 21 + g]], '#362c44')
+          shape([[17, 5 + g], [25, 5 + g], [27, 9 + g], [23.4, 15 + g], [20.6, 15 + g], [16.8, 9.4 + g]], '#231c2c', '#0b090e') // a long skull of a head
+          eye(19.8, 8.8 + g, 1.1, '#d06cf2'); eye(24.4, 8.8 + g, 1.1, '#d06cf2')
+          const hx = 34 + hit * 4, hy = 23 + g - hit * 9
+          limb([[25, 15 + g], [31, 17 + g - hit * 5], [hx, hy]], 1.8, '#231c2c', '#0b090e')
+          for (const [a, c] of [[4.4, 1], [3.6, 3.6], [1, 5]]) limb([[hx, hy], [hx + a, hy + c]], 0.7, '#6a5a84', '#0b090e')
+        } else {
+          // THE HAUNT: a pale shroud with nobody in it, and you can see through
+          const g = Math.sin(now / 780 + m.y) * 1.8, t = Math.sin(now / 420) * 1.6
+          const veil = () => {
+            cx.beginPath(); cx.moveTo(X + 12, Y + 14 + g)
+            cx.quadraticCurveTo(X + 12, Y + 3 + g, X + 21, Y + 3.4 + g)
+            cx.quadraticCurveTo(X + 30, Y + 3 + g, X + 30, Y + 14 + g)
+            cx.quadraticCurveTo(X + 30, Y + 25 + g, X + 20, Y + 30 + g)
+            cx.quadraticCurveTo(X + 14, Y + 33 + g, X + 5, Y + 31 + g + t)
+            cx.quadraticCurveTo(X + 11, Y + 27 + g, X + 12, Y + 14 + g); cx.closePath()
+          }
+          cx.fillStyle = '#dfe8f6'; cx.globalAlpha = 0.07                                       // it gives off a little light
+          for (const q of [10, 12.5, 15, 17.5]) { cx.beginPath(); cx.arc(X + 20, Y + 17 + g, q, 0, 7); cx.fill() }
+          cx.globalAlpha = 0.72; veil(); cx.fillStyle = '#cfd8e6'; cx.fill()
+          cx.globalAlpha = 0.9; cx.strokeStyle = '#5b6577'; cx.lineWidth = 1; cx.stroke()
+          cx.globalAlpha = 0.6; cx.strokeStyle = '#94a0b4'; cx.lineWidth = 1.1                  // the folds
+          for (const a of [15.4, 19.4, 23.6]) { cx.beginPath(); cx.moveTo(X + a, Y + 18 + g); cx.quadraticCurveTo(X + a, Y + 24 + g, X + a - 4, Y + 28 + g); cx.stroke() }
+          cx.globalAlpha = 0.85
+          for (const [a, c, k] of [[12.6, 16, 0], [26, 16, 1]]) {                               // two empty sleeves
+            const ex = a + 9 + hit * 4, ey = c + 1 - hit * 6 + (k ? 0 : 2)
+            cx.beginPath(); cx.moveTo(X + a, Y + c - 2 + g)
+            cx.quadraticCurveTo(X + a + 5, Y + c - 4 + g, X + ex, Y + ey - 2 + g)
+            cx.quadraticCurveTo(X + ex + 2.4, Y + ey + 2 + g, X + ex + 0.4, Y + ey + 7 + g + t * 0.5)
+            cx.quadraticCurveTo(X + ex - 1.6, Y + ey + 2.6 + g, X + a + 1, Y + c + 4 + g); cx.closePath()
+            cx.fillStyle = '#dde5f0'; cx.fill(); cx.strokeStyle = '#5b6577'; cx.lineWidth = 1; cx.stroke()
+          }
+          cx.globalAlpha = 1; cx.fillStyle = '#1d2330'
+          for (const a of [20.4, 26]) { cx.beginPath(); cx.ellipse(X + a, Y + 9.4 + g, 1.7, 2.5, 0, 0, 7); cx.fill() }
+          cx.beginPath(); cx.ellipse(X + 23.4, Y + 14.8 + g, 1.7, 2 + hit * 1.6, 0, 0, 7); cx.fill()
+          eye(20.6, 9.8 + g, 0.6, '#bfe2ff'); eye(26.2, 9.8 + g, 0.6, '#bfe2ff')
         }
-        // THE HOOD: a distinct dark cowl above the shoulders -- a peaked hollow,
-        // not a lid. Narrower than the shoulders, coming to a point at the top.
-        poly([[X + 20 + lean, Y + 2 + hover], [X + 24, Y + 9 + hover],
-              [X + 20 + lean * 0.5, Y + 13 + hover], [X + 16, Y + 9 + hover]], f.dark)
-        // two burning eyes deep in the cowl, with a soft glow
-        const ex = X + 20 + lean * 0.6 + MF * 0.5, ey = Y + 8 + hover
-        cx.globalAlpha = 0.4; cx.fillStyle = f.eye
-        cx.beginPath(); cx.arc(ex - 2.2, ey, 2.4, 0, 7); cx.arc(ex + 2.2, ey, 2.4, 0, 7); cx.fill()
-        cx.globalAlpha = 1
-        cx.fillRect(ex - 3, ey - 0.9, 1.9, 1.9); cx.fillRect(ex + 1.1, ey - 0.9, 1.9, 1.9)
-        // a reaching wisp of an arm toward the target when engaged
-        if (engaged) {
-          cx.strokeStyle = f.dark; cx.lineWidth = 2.6; cx.lineCap = 'round'
-          cx.beginPath(); cx.moveTo(X + 20, Y + 16 + hover); cx.lineTo(X + 20 + MF * (11 + sway), Y + 19 + sway + hover); cx.stroke()
-          cx.strokeStyle = f.hi; cx.lineWidth = 1.2
-          cx.beginPath(); cx.moveTo(X + 20, Y + 16 + hover); cx.lineTo(X + 20 + MF * (11 + sway), Y + 19 + sway + hover); cx.stroke()
-        }
-        // hp bar (scaled body: bar tracks hp against m.maxHp)
+        cx.restore()
         const mh = m.maxHp || 120
         if (_showHp) { _barDone = true; healthBar(X + 20, Y - 4.5, 20, id, m.hp, mh, now) }
         return
@@ -24674,14 +24870,13 @@ cv.parentNode.appendChild(sunCv)
 const sunCtx = sunCv.getContext("2d")
 // the minimap walks (v0.78): tap the little map and your citizen goes
 // there, the oldest navigation in the genre, finally wired. The
-// country-name strip beneath is the door to the FULL chart at /map,
-// where your mark breathes on the island itself.
+// country-name strip beneath is the door to the whole map.
 sunCv.addEventListener('pointerup', (e2) => {
   const me = curState?.players?.[myId]; if (!me) return
   const rect = sunCv.getBoundingClientRect()
   const mx = (e2.clientX - rect.left), my2 = (e2.clientY - rect.top)
   const MW = 104, MH = 64, CX = MW / 2, CY = MH / 2, pad = 4
-  if (my2 > MH) { window.open('/map', '_blank'); return } // the strip is the door
+  if (my2 > MH) return openMap() // the strip is the door
   const scale = (CX - pad) / 16
   const gx = Math.round(me.x + (mx - CX) / scale)
   const gy = Math.round(me.y + (my2 - CY) / scale)
@@ -24843,6 +25038,7 @@ function drawSunMap(s, now) {
   if (!miniReady) return
   if (now - _miniAt < 66) return   // ~15fps is plenty for a map
   _miniAt = now
+  drawMap(now)
   const g = sunCtx, MW = 104, MH = 64, SS = 3, pad = 4, CX = MW / 2, CY = MH / 2
   const NAMEH = 13 // a strip beneath the map: the country you are standing in
   if (sunCv.width !== MW * SS) { sunCv.width = MW * SS; sunCv.height = (MH + NAMEH) * SS; sunCv.style.width = MW + "px"; sunCv.style.height = (MH + NAMEH) + "px" }

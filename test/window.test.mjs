@@ -3177,3 +3177,34 @@ test('a player is never told about the machinery', () => {
   assert.deepEqual(bad, [], 'a line in the log names a part of the machine')
   assert.match(win, /Connection lost\. Please wait/)
 })
+
+// The map over the view shows the land and leaves the finding to the citizen.
+// This paints a small island with every kind of ground on it and looks.
+test('the big map shows no road and no town', () => {
+  const from = win.indexOf('const CHART_INK = {'), ink = win.slice(from, win.indexOf('}', from) + 1)
+  const at = win.indexOf('const BUILT_INK = '), end = win.indexOf('function closeMap()', at)
+  assert.ok(from > 0 && at > 0 && end > at, 'the map moved')
+  const kinds = ['meadow', 'trail', 'cobble', 'plaza', 'flag', 'gravel', 'causey', 'chalk', 'peat', 'cave', 'floor', 'bridge', 'river', 'sea', 'sand', null]
+  const { CHART_INK, painted } = new Function('kinds', `
+    const painted = {}, W = kinds.length, H = 40, GEN = 'g'
+    const g = { fillStyle: '', fillRect (x, y) { painted[x + ',' + y] = this.fillStyle } }
+    const document = { createElement: () => ({ getContext: () => g }) }
+    const ssE = () => [{ x: 0, y: 30, w: 4, h: 4 }], REGION_NAMES = { moor: 'the Moor' }
+    const biomeToldAt = () => 'moor', terrainOf = (x) => kinds[x], isWetAt = () => false, tileHash = () => 1
+    const groundWalled = (x, y) => y >= 29 && y <= 31 && x <= 1
+    ${ink}
+    ${win.slice(at, end)}
+    buildLand()
+    return { CHART_INK, painted }`)(kinds)
+  for (const built of ['trail', 'cobble', 'plaza', 'flag', 'gravel', 'causey', 'chalk', 'peat', 'cave', 'floor'])
+    assert.equal(painted[kinds.indexOf(built) + ',5'], CHART_INK.moor, built + ' shows on the map')
+  assert.equal(painted[kinds.indexOf('bridge') + ',5'], CHART_INK.river, 'a bridge is a road over water')
+  assert.equal(painted[kinds.indexOf('sea') + ',5'], CHART_INK.sea)
+  assert.equal(painted['1,30'], CHART_INK.moor, 'a town wall gives the town away')
+})
+
+test('the map opens over the view, and Escape puts it away first', () => {
+  assert.ok(!/window\.open\([^)]*map/.test(win), 'the map opens another page')
+  assert.match(win, /e\.key === 'Escape' && _mapBox\) \{ closeMap\(\); e\.stopImmediatePropagation\(\)[^\n]*, true\)/)
+  assert.match(win, /if \(e\.target\.tagName !== 'CANVAS'\) closeMap\(\)/)
+})

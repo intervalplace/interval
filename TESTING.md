@@ -1,7 +1,7 @@
 # Interval. Testing & Freeze Evidence
 
 Release 1.0.6, protocol spec v1.05, consensus spec v1.10, rules hash
-`31540d7fc1834444…`.
+`6dbdf8e2870f5a5e…`.
 
 This document states exactly what is tested, with what inputs, for how
 long. Coverage is **finite and enumerated**, the claims below are about
@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 927 tests across:
+`node --test test/*.test.mjs`, 934 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes
@@ -202,7 +202,9 @@ possible executions.
 - `span.test.mjs` (§14d), the wild span, founded plank by plank and contested
 - `vault.test.mjs` (§6g), that vaults are local and stay local
 - `incursion.test.mjs` (§6ao), one body wearing faces, no face stronger than
-  another, and never seated in a town
+  another, and never seated in a town; and real fights with one in the real
+  engine: whoever stands up to it wins, whoever ignores it dies, whoever runs
+  gets away
 - `items.test.mjs` (§6bf), that everything the world prices, equips, stacks,
   makes or hands to a citizen is in ITEMS. A word that is not is an item the
   world can mint and cannot keep: `carriedFrom` strips it out of the pack at a
@@ -365,6 +367,8 @@ possible executions.
   for ground that wears into its neighbour, grass creeping over a yard or a
   beach eating a bank; a floor ends at a wall, which is a built edge and a
   straight one, and boards crumbling into the road look like a ruin
+- in `window.test.mjs`, that the big map shows the land and gives away no road
+  and no town
 - `tables.test.mjs`, every constitutional table a window COPIES, against the
   engine's own export, on every run. Neither window can import `engine.js`:
   both are one file served to a browser with no build step, so the tables are

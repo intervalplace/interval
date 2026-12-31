@@ -53,7 +53,7 @@
   "protocol": {
     "specVersion": "1.05",
     "consensusVersion": "1.10",
-    "rulesHash": "31540d7fc1834444"
+    "rulesHash": "6dbdf8e2870f5a5e"
   },
   "engines": {
     "node": ">=22.5.0"

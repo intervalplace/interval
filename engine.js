@@ -4155,8 +4155,10 @@ const inReach = (p, t) => {
 // prayer -- and a resource that can kill you is a tax on gathering, not a
 // fight. What changed is the four things that were supposed to be dangerous
 // and were not: the King, the spider, the risen the King calls up, and an
-// incursion. They now kill a master in two to seven minutes, which is long
-// enough to eat, mend or run, and short enough to mean it.
+// incursion. The first three kill a master in two to seven minutes, which is
+// long enough to eat, mend or run, and short enough to mean it. The incursion
+// comes to somebody who did not go looking for it, so it is a fight they can
+// win alone (§6cy-ii).
 //
 // This is also why defence keeps mattering past fifty, and why a shield would
 // be worth carrying: there is finally something in the world whose blows land.
@@ -4630,14 +4632,18 @@ const MOB_STATS = {
   // long enough that help can arrive. The reward for having answered a call
   // being the power to MAKE one is the tightest loop in this world: the item
   // is worth nothing to somebody alone, and everything to somebody who is not.
-  // §6cz: maxHit LOWERED to 4 (was 8). The incursion's whole job is to last
-  // long enough that neighbours come -- the danger was never the point, the
-  // gathering is -- so it must be safe to turn your back on and go help someone
-  // else's. It keeps its high HP (the fight LASTS) and its atk (so it connects),
-  // but a single blow can no longer be frightening. Its drops are chosen PER
+  // §6cy-ii: A FIGHT FOR ONE, AND YOU MUST FIGHT IT OR RUN. It hit for four
+  // every other interval with an attack of thirty, off a frame that became
+  // sixty-four for everybody (§5j), and its own health counted prowess twice.
+  // Measured: whoever it came for died of it alone, at every level, in full
+  // steel with twenty fish, and three neighbours did not change that. Now it
+  // is `matched`: its aim is the citizen's own prowess, so armour is what
+  // turns it, and it strikes for one or two every fourth interval. Whoever
+  // stands up to it with a weapon wins. Whoever turns their back on it until
+  // it is done dies, and whoever runs gets away. Its drops are chosen PER
   // FACE (see INCURSION_FACE_DROPS) -- and no bones: a woodwraith or a drownling
   // is conjured of the country, not a beast with a skeleton to leave.
-  'incursion': { maxHealth: 120, atk: 30, def: 8, maxHit: 4, respawn: 0, aggro: 6,
+  'incursion': { maxHealth: 50, atk: 30, def: 4, maxHit: 2, every: 4, matched: true, respawn: 0, aggro: 6,
             drops: [{ item: 'horn', chance: HORN_DROP }] },
   // §6ao (v6): THE RISEN, and THE GIBBET KING. The Moor was dead space -- goblins
   // and wolves already found in three other countries, and nothing of its own.
@@ -14217,28 +14223,25 @@ function stepEvents(s, beacon, _ctx) {
   });
   const liveIncursions = Object.values(s.mobs).filter(m => m.type === 'incursion' && m.health > 0).length;
   if (present.length > 0 && liveIncursions < (ev.maxAtOnce ?? 1)) {
-    const denom = Math.max(1, ev.oneInPerCitizen ?? 200000);
+    const denom = Math.max(1, ev.oneInPerCitizen ?? 37800);
     const chance = Math.min(0xffffffff, Math.floor((0xffffffff / denom) * present.length));
     if (eventRoll(beacon, 'incursion-spawn') < chance) {
       const pick = eventRoll(beacon, 'incursion-target') % present.length;
       const tid = present[pick];
       const t = s.players[tid];
       const base = MOB_STATS['incursion'];
-      // §5j: prowess counts TWICE here, standing in for the attack and defence
-      // it replaced, so an incursion scales against the same figure it always
-      // did. Halving it silently would have made every incursion easier the
-      // day the skills merged.
-      const combat = Math.max(1, 2 * effLevel(t.skills.prowess)
-        + effLevel(t.skills.marksmanship) + effLevel(t.skills.sorcery));
-      const scaleHp = Math.round(base.maxHealth + combat * (ev.hpPerCombat ?? 6));
+      // §6cy-ii: SIZED TO THE PROWESS IT WILL BE FOUGHT WITH. It used to add
+      // prowess twice and the bow and the staff on top, so a citizen good at
+      // three things met a body three times theirs with one weapon in hand.
+      const combat = effLevel(t.skills.prowess);
+      const scaleHp = Math.round(base.maxHealth + combat * (ev.hpPerCombat ?? 3));
       const scaleDef = Math.round(base.def + combat * (ev.defPerCombat ?? 0.4));
       let sx = t.x, sy = t.y, seated = false;
       for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,0],[-2,0],[0,2],[0,-2]]) {
         const nx = t.x + dx, ny = t.y + dy;
         if (nx < 1 || ny < 1 || nx >= s.genesis.worldW - 1 || ny >= s.genesis.worldH - 1) continue;
         if (terrainBlocked(s.genesis, nx, ny)) continue;
-        // §6ao: NOT IN A TOWN. The incursion's whole job is that neighbours
-        // notice and come, and it hits softly so they safely can -- but a town
+        // §6ao: NOT IN A TOWN. It comes for somebody who is out, and a town
         // is where this world promises nothing may strike you (§6dd says so of
         // the well, §6al of a stall). A thing walking out of the dark into the
         // middle of Anchor breaks the one place that was safe, and it does it
@@ -14259,32 +14262,11 @@ function stepEvents(s, beacon, _ctx) {
         addMob(s, iid, 'incursion', sx, sy);
         const m = s.mobs[iid];
         m.maxHealth = scaleHp; m.health = scaleHp; m.def = scaleDef;
-        // §6cz: ITS BLOW SCALES TO THE ONE IT CAME FOR -- and since §5j this
-        // scaling is DEAD, deliberately left standing.
-        //
-        // It was written when hitpoints were a skill and a newcomer had ten, so
-        // a flat 4 was a third of them. A tenth of the target's frame, capped at
-        // the table's maxHit, meant a newcomer took 1 and a veteran took 4.
-        //
-        // §5j made the frame FLAT at sixty-four for everyone. Sixty-four tenths
-        // is six, capped back to four, so every citizen now takes four whatever
-        // they are -- and that is correct, because four against a frame of
-        // sixty-four is the "come help, never flee" this was reaching for. The
-        // flat frame does the job the scaling was invented to do.
-        //
-        // Left in place rather than replaced with the constant: a calling moves
-        // the frame (§5k, the berserker at forty-eight) and the day one moves it
-        // far enough, this starts working again on its own.
-        const tgtHp = Math.max(1, maxHealth(t));
-        m.maxHit = Math.max(1, Math.min(base.maxHit, Math.round(tgtHp / 10)));
         m.mad = tid;
         // §6ao (v6): THE LIFETIME MUST OUTLAST A SOLO KILL. The despawn is for
-        // the ABANDONED case (nobody came), never to end a fight in progress. A
-        // committed lone citizen should finish it before it leaves, so the
-        // window is set against the scaled HP with a wide margin; a crowd only
-        // makes it faster.
-        const soloKillTicks = Math.ceil(scaleHp / 2) + 60;
-        m.goneBy = s.tick + Math.max(ev.lifetimeTicks ?? 600, soloKillTicks);
+        // the one it lost, never to end a fight in progress, so the window is
+        // set against the scaled health with a wide margin.
+        m.goneBy = s.tick + Math.max(ev.lifetimeTicks ?? 900, scaleHp * 3);
         m.leash = ev.leashTiles ?? 40;
         m.spawnX = sx; m.spawnY = sy;
         // §6ao (v6): CONTEXTUAL. The incursion wears a face chosen by what the
@@ -15435,7 +15417,7 @@ function nextState(state, inputs, _legacyBeacon) {
         const defLvl = effLevel(target.skills.prowess);
         // mirrored: her accuracy is the citizen's own attack against their own
         // defence, which is what makes it a coin flip decided by supplies
-        const useAtk = st.mirrors ? effLevel(target.skills.prowess) : st.atk;
+        const useAtk = st.mirrors || st.matched ? effLevel(target.skills.prowess) : st.atk;
         // §6ap: the beasts roll on the same ratio as everybody else, and
         // armour enters HERE for them too. Leaving them on the old clamp with
         // a subtraction would have made steel work one way against a citizen

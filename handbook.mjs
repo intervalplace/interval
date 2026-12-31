@@ -1690,7 +1690,8 @@ const ST = (st, key, who) => {
 }
 
 const OWN_RULE = ['quencher', 'barrow-wight', 'great-spider', 'dragon',
-                  'gibbet-dead', 'gibbet-king', 'siren']
+                  'gibbet-dead', 'gibbet-king', 'siren', 'incursion']
+// the incursion is told under the ladder: it has no health of its own to print
 const MOBS = Object.entries(T('MOB_STATS'))
   .filter(([, st]) => st && st.dummy !== true)
   .filter(([m]) => !OWN_RULE.includes(m))
@@ -1728,6 +1729,12 @@ for (let i = 0; i < MOBS.length; i += MOBS_PER) {
         <td class="lv">${ST(st, 'maxHealth', m)}</td>
         <td class="lv">${ST(st, 'maxHit', m)}</td>
         <td class="lv">${st.harmless === true || !st.aggro ? 'no' : 'yes'}</td></tr>`).join('')}
+      ${i + MOBS_PER >= MOBS.length ? `<tr>
+        <td class="em">${pic('incursion')}</td>
+        <td class="k">${esc(say('incursion'))}</td>
+        <td colspan="3">Comes out of open country for one person, in one of five
+          shapes, and is as strong as whoever it came for. Fight it or run from
+          it. Anybody may help, and it will not turn on them.</td></tr>` : ''}
     </table>
     ${i + MOBS_PER >= MOBS.length
       ? `${orn}${p('<i>This book does not say where they live.</i>')}`
