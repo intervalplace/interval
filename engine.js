@@ -69,8 +69,8 @@ const SPEC_VERSION = '1.05';
 // comparison moved together and the argument is unchanged. See §4b-ii, which
 // says the same of every figure given in hours.
 //
-// It makes the clock legible. An interval is a second, so the Brand is
-// twenty-five minutes and a duel is thirty-five seconds and a watchfire is five
+// It makes the clock legible. An interval is a second, so a sown row is
+// twelve minutes and a duel is thirty-five seconds and a watchfire is five
 // days, and a citizen can do that arithmetic in their head. At 600ms every
 // duration was a number you had to convert before you could feel it, and a
 // world meant to outlive the person who wrote it should keep time in units a
