@@ -1223,6 +1223,8 @@ page('', `
       rest. One thing in the world clears them. See what dying costs.`)}
   ${p(`Which is also the long way home. Dying in the Wilds costs you what you
       were carrying and the walk back out.`)}
+  ${p(`<b>If you are left with nothing</b>, no staff and not the coin for one,
+      go to Oberon at the Ring of stones. You will be given a staff.`)}
 `)
 
 page('', `

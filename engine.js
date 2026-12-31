@@ -1516,6 +1516,36 @@ function talkTool(s, from, kind, item = Object.keys(STALL_SELLS[kind])[0]) {
 }
 const talkHasStaff = (p) => TALK_STAVES.has(p.equipment?.weapon?.item)
   || (p.inventory ?? []).some((q) => q && TALK_STAVES.has(q.item));
+// §66: OBERON'S STAFF. Somebody who lost everything had no way back alone: no
+// keeper buys, and coin wants a staff in hand. The one thing a death spares is
+// the dearest, which may be a dagger or a rod, and in the Wilds it is nothing.
+// So the wizard at the Ring gives a plain staff to anybody with no staff and
+// not the coin for one. One place, and once a day, so a staff put down and
+// asked for again is worth a walk to nobody.
+const OBERON = 'kpr-wizard-oberon';
+const OBERON_EVERY = 86400;    // intervals: a day of the island's
+const talkDestitute = (p) => {
+  const vaults = Object.values(p.vaults ?? {});
+  return !talkHasStaff(p) && !vaults.some((v) => [...TALK_STAVES].some((k) => (v[k] ?? 0) > 0))
+    && vaults.reduce((t, v) => t + (v.gold ?? 0), p.gold ?? 0) < STALL_SELLS.bows.staff;
+};
+const oberonRested = (s, p) => p.staffAt === undefined || s.tick - p.staffAt >= OBERON_EVERY;
+function talkOberon(s, p) {
+  if (!talkDestitute(p)) return talkHasStaff(p)
+    ? 'You have a staff. The rest of what I know is cut into these stones.'
+    : 'I give a staff to those who have nothing, and you are not one of them. The rest of what I know is cut into these stones.';
+  if (!oberonRested(s, p)) return 'I gave you a staff not a day ago. Come back when the day has gone round.';
+  if (firstFreeSlot(p.inventory) === -1) return 'You have no staff, and I would give you one, but your pack is full. Put something down and ask me again.';
+  return 'You have nothing left, and that is no way to live. Take this staff. In your hand it turns anything with a price into coin, in a town or in the wilds. Try the bones of a goblin.';
+}
+// what anybody else says to the same citizen. Not to one with an axe: their
+// staff is in the next tree.
+function talkToOberon(s, p, from) {
+  const o = s.nodes[OBERON];
+  if (!o || !s.genesis.transmuteWhere || !talkDestitute(p) || !oberonRested(s, p) || talkHasTool(p, 'trees')) return null;
+  return 'You have no staff and no coin for one. Oberon, at the Ring of stones, gives one to anybody in your state and asks nothing: '
+    + talkWhere(s.genesis, from, o) + '.';
+}
 // THE LAST COIN. Played as three strangers who put their coin into seeds, a
 // dagger and a rod: no keeper buys, so not one of them had a way to a coin
 // alone for the rest of the evening. Said only while there is still a staff's
@@ -1619,8 +1649,9 @@ function talkLine(s, p, n) {
     const w = talkNearest(Object.entries(s.nodes), n, (q) => q.type === 'well');
     if (w) return 'You are hurt, and waiting will not mend it. The well will, and it asks nothing: ' + talkWhere(s.genesis, n, w) + '.';
   }
+  const lost = talkToOberon(s, p, n);
   if (n.type === 'guard')
-    return (newcomer && talkPoint(s, p, n, 'goblins')) || 'The road is watched, citizen.';
+    return lost || (newcomer && talkPoint(s, p, n, 'goblins')) || 'The road is watched, citizen.';
   if (n.type === 'smith') {
     // ORE AT THE ANVIL. Played as a stranger: eight iron ore carried to the one
     // anvil in the world, and the smith there said nothing about the furnace.
@@ -1642,10 +1673,11 @@ function talkLine(s, p, n) {
     && q.kind === n.kind && Math.max(Math.abs(q.x - n.x), Math.abs(q.y - n.y)) <= TALK_STALL_REACH);
   if (atStall) {
     const shelf = talkShelf(n.kind);
-    const more = newcomer && TALK_STALL_POINTS[n.kind] ? talkPoint(s, p, n, TALK_STALL_POINTS[n.kind], true) : null;
+    const more = lost ? lost : newcomer && TALK_STALL_POINTS[n.kind] ? talkPoint(s, p, n, TALK_STALL_POINTS[n.kind], true) : null;
     return shelf.charAt(0).toUpperCase() + shelf.slice(1) + '.' + (newcomer ? talkKeepForStaff(s, p, n.kind) : '')
       + (more ? ' ' + more : '');
   }
+  if (lost) return lost;
   if (newcomer && TALK_POINTS[n.kind]) {
     const said = talkTrade(s, p, n, TALK_POINTS[n.kind]);
     // THE MOURNER NAMES THEIR OWN CRAFT. They pointed at goblins and never said
@@ -9693,6 +9725,8 @@ function validateState(state) {
     'calling', 'offered', 'wounds', 'deaths', 'lightsTried', 'rootedUntil', 'rootImmuneUntil', 'rootCdUntil', 'stilledUntil', 'stillImmuneUntil', 'stillCdUntil', 'slain', 'lastSwing', 'lastAte', 'look', 'hurtTick', 'hurtFrom', 'heldAt', 'lastTransmute', 'stillAt', 'deed', 'lastMend', 'shotsFired', 'consignment', 'paidUntil', 'brewing', 'buried', 'nocked', 'blows', 'following', 'book', 'rottingUntil', 'rotBy', 'witheredUntil', 'fedLeft', 'fedRate', 'lastTaking', 'lastWaking', 'friends', 'chartered',
     // §63: what a keeper last said to them
     'heard',
+    // §66: when Oberon last gave them a staff
+    'staffAt',
     // §64: the winters they took a keepsake in
     'keepsakes',
     // §5r-iv: the countries this citizen has stood in, which is half the door
@@ -9979,6 +10013,8 @@ function validateState(state) {
       if (typeof h.said !== 'string' || !h.said.length || h.said.length > TALK_SAID_MAX) return 'malformed heard words';
       if (!Number.isInteger(h.at) || h.at < 0) return 'malformed heard tick';
     }
+    // §66: when Oberon last gave them a staff
+    if (p.staffAt !== undefined && !isInt(p.staffAt, 0, state.tick)) return 'malformed staff stamp';
     // §64: the winters, each once, in order
     if (p.keepsakes !== undefined) {
       // no winter that has not begun, which is also what bounds the list
@@ -18051,7 +18087,12 @@ function nextState(state, inputs, _legacyBeacon) {
       // §63: the reply goes into the asker's record, and nowhere else
       const n = s.nodes[inp.nodeId];
       if (n && TALKERS.has(n.type) && Math.max(Math.abs(p.x - n.x), Math.abs(p.y - n.y)) <= TALK_REACH)
-        p.heard = { by: inp.nodeId, said: talkLine(s, p, n), at: s.tick };
+        p.heard = { by: inp.nodeId, said: inp.nodeId === OBERON ? talkOberon(s, p) : talkLine(s, p, n), at: s.tick };
+      // §66: and one of them has something to give
+      if (n && inp.nodeId === OBERON && p.heard?.at === s.tick && talkDestitute(p) && oberonRested(s, p)) {
+        const free = firstFreeSlot(p.inventory);
+        if (free !== -1) { p.inventory[free] = { item: 'staff', qty: 1 }; p.staffAt = s.tick; }
+      }
     } else if (inp.type === 'befriend') {
       const fl = p.friends ?? [];
       announce(s, callName(p, pid) + ' will remember '

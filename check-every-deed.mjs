@@ -155,6 +155,8 @@ await T('pickup','pickup',async()=>{await sit({...field,ground:{gg:{item:'logs',
 await T('unwield','unwield',async()=>{await sit({...field,worn:{weapon:'iron-sword'}}); const e=Q('data-worn','weapon'); if(e){e.click();e.click()} await run(3); return !P().equipment.weapon})
 // ---- people of the island
 for(const k of ['guard','smith','keeper']){const b=beside(k); await T('talk '+k,'talk',async()=>{await sit({...pos(b)}); if(left(b).length)choose(at(b),/talk|speak/); await run(3); return h.said().length>0})}
+{const n=W.nodes['kpr-wizard-oberon']
+for(const far of [1,6]) await T('talk oberon from '+far,'talk',async()=>{await sit({x:n.x-far,y:n.y,me:{gold:0}}); const e=left({n,x:n.x-far,y:n.y}); if(e.length)choose([n.x,n.y],/talk|speak/); await run(far+5); return has('staff')===1&&h.said().some(q=>/Take this staff/.test(q))})}
 // ---- fighting, spells
 const foe=(o={})=>({f1:{...Object.values(W.mobs).find(m=>m.type==='goblin'),x:field.x+1,y:field.y,health:200,hp:200,...o}})
 for(const w of ['iron-sword','wooden-bow','crossbow','handgonne','staff','fire-siphon','iron-javelin','barb',null]) await T('attack with '+w,'attack',async()=>{await sit({...field,lvl:99,pack:[['arrows',20],['shot',20],'brimstone','brimstone','sigil',['iron-javelin',5]],worn:w?{weapon:w}:{},mobs:foe()}); choose([field.x+1,field.y],/attack/); await run(w==='handgonne'?40:12); return st().mobs.f1.health<200})

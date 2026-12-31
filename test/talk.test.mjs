@@ -106,10 +106,11 @@ test('a newcomer is told the staff comes first, and where', () => {
   assert.match(said, /, in any town but Anchor and in the wilds\. Even a goblin's bones have a price\.$/)
 })
 
-test('a newcomer who spent their coin is told a staff is still the way', () => {
+test('a newcomer who spent their coin on an axe is told a staff is still the way', () => {
   const [id] = nodeOf((n) => n.type === 'keeper' && n.kind === 'banker')
   const { s, who } = beside(id)
   s.players[who.playerId].gold = 2
+  s.players[who.playerId].inventory[0] = { item: 'iron-hatchet', qty: 1 }
   const said = ask(s, who, id).players[who.playerId].heard.said
   assert.ok(said.startsWith('You carry 2 gold. Until you hold a staff, what you gather is worth what another citizen will give for it. The fletcher sells a staff for 12 gold, '), said)
   assert.ok(said.endsWith(' Or a log can be shaped into one.'), said)
@@ -245,4 +246,71 @@ test('a newcomer wakes beside the fountain, with somebody to talk to in sight', 
   const near = (pred, d) => nodeOf((q) => pred(q) && Math.abs(q.x - at.x) <= d && Math.abs(q.y - at.y) <= d)
   assert.ok(near((q) => q.type === 'fountain', 2), 'the fountain')
   assert.ok(near((q) => q.type === 'keeper', 4), 'a keeper')
+})
+
+// §66: OBERON'S STAFF.
+const OB = 'kpr-wizard-oberon'
+function lostAt(id, edit = () => {}) {
+  const { s, who } = beside(id)
+  const p = s.players[who.playerId]
+  p.gold = 0; p.inventory.fill(null); edit(p, s)
+  return { s, who }
+}
+const staves = (p) => p.inventory.filter((q) => q?.item === 'staff').length
+
+test('Oberon gives a staff to somebody with nothing, and once a day', () => {
+  let { s, who } = lostAt(OB)
+  s = ask(s, who, OB)
+  let p = s.players[who.playerId]
+  assert.equal(staves(p), 1); assert.match(p.heard.said, /Take this staff/)
+  assert.equal(E.validateState(s) ?? null, null)
+  // put down and asked for again
+  const again = (later) => {
+    const t = structuredClone(s), q = t.players[who.playerId]
+    q.inventory.fill(null); t.tick += later
+    const r = ask(t, who, OB).players[who.playerId]
+    return [staves(r), r.heard.said]
+  }
+  assert.deepEqual(again(60)[0], 0); assert.match(again(60)[1], /not a day ago/)
+  assert.equal(again(86398)[0], 0)
+  assert.equal(again(86400)[0], 1)
+})
+
+test('Oberon gives nothing to somebody who has a staff, the coin for one, or no room', () => {
+  const vault = Object.entries(W0.nodes).find(([, n]) => n.type === 'vault')[0]
+  for (const [why, edit, words] of [
+    ['a staff in the pack', (p) => { p.inventory[3] = { item: 'staff', qty: 1 } }, /You have a staff/],
+    ['a wand in hand', (p) => { p.equipment.weapon = { item: 'wand', qty: 1 } }, /You have a staff/],
+    ['a staff in a vault', (p) => { p.vaults[vault] = { staff: 1 } }, /not one of them/],
+    ['twelve gold', (p) => { p.gold = 12 }, /not one of them/],
+    ['twelve gold in all', (p) => { p.gold = 5; p.vaults[vault] = { gold: 7 } }, /not one of them/],
+    ['a full pack', (p) => { p.inventory.fill(null).forEach((_, i) => { p.inventory[i] = { item: 'bones', qty: 1 } }) }, /pack is full/],
+  ]) {
+    const { s, who } = lostAt(OB, edit)
+    const had = staves(s.players[who.playerId]), p = ask(s, who, OB).players[who.playerId]
+    assert.equal(staves(p), had, why); assert.match(p.heard.said, words, why); assert.equal(p.staffAt, undefined, why)
+  }
+  // and nothing from across the Ring
+  const far = lostAt(OB); far.s.players[far.who.playerId].x += 3
+  assert.equal(staves(ask(far.s, far.who, OB).players[far.who.playerId]), 0)
+})
+
+test('dying does not bring the next staff sooner', () => {
+  let { s, who } = lostAt(OB)
+  s = structuredClone(ask(s, who, OB))
+  const at = s.players[who.playerId].staffAt
+  s.nodes = { [OB]: s.nodes[OB] }; s.mobs = {}
+  Object.assign(s.players[who.playerId], { health: 0, deadUntil: s.tick + 5 })
+  for (let i = 0; i < 40; i++) s = E.nextState(s, [])
+  assert.ok(s.players[who.playerId].health > 0, 'they never woke')
+  assert.equal(s.players[who.playerId].staffAt, at)
+})
+
+test('everybody sends somebody with nothing to Oberon, except a citizen with an axe', () => {
+  for (const pred of [(q) => q.type === 'guard', (q) => q.kind === 'banker', (q) => q.kind === 'merchant', (q) => q.type === 'keeper' && q.kind === 'arms']) {
+    const [id] = nodeOf(pred), said = (edit) => { const { s, who } = lostAt(id, edit); return ask(s, who, id).players[who.playerId].heard.said }
+    assert.match(said(), /Oberon, at the Ring of stones, gives one to anybody in your state and asks nothing: .+ of here/)
+    assert.doesNotMatch(said((p) => { p.inventory[0] = { item: 'iron-hatchet', qty: 1 } }), /Oberon/)
+    assert.doesNotMatch(said((p) => { p.gold = 30 }), /Oberon/)
+  }
 })

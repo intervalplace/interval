@@ -4281,7 +4281,7 @@ export function buildWorld(genesis) {
           //
           // Three stones stood empty, which is exactly enough.
           '\u201cUnmaking is the first magic and the last one you will still be doing. Everything else here is an emergency.\u201d',
-          '\u201cA keeper will always pay you more than the air will. The air is always closer.\u201d',
+          '\u201cNo keeper will buy what you carry. The air will, and it is always closer.\u201d',
           '\u201cThe log teaches what the crown teaches. What differs is what you are left holding.\u201d',
         ]
         // the ring was laid above as ring-0..n; carve the first five that

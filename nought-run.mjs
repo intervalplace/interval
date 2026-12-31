@@ -93,7 +93,7 @@ function badPath (o, path, out = [], seen = new Set(), d = 0) {
 // EVERY BODY WRITTEN ON IS A FRESH COPY, for the reason given over `kit`.
 // ---------------------------------------------------------------------------
 const PEN_ID = '5a'.repeat(8)        // what this file stood up, by the front of its id
-const RESTS = ['lastMend', 'lastTaking', 'lastWaking', 'lastTransmute', 'lastAte', 'stillCdUntil', 'rootCdUntil']
+const RESTS = ['staffAt', 'lastMend', 'lastTaking', 'lastWaking', 'lastTransmute', 'lastAte', 'stillCdUntil', 'rootCdUntil']
 const ILLS = ['stilledUntil', 'stillImmuneUntil', 'rottingUntil', 'witheredUntil', 'rootedUntil', 'rootImmuneUntil', 'deadUntil']
 
 // the five bodies an incursion comes in, each asked for by its own name

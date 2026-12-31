@@ -1,7 +1,7 @@
 # Interval. Testing & Freeze Evidence
 
 Release 1.0.6, protocol spec v1.05, consensus spec v1.10, rules hash
-`d882b97b09777c55…`.
+`736984bcd00da737…`.
 
 This document states exactly what is tested, with what inputs, for how
 long. Coverage is **finite and enumerated**, the claims below are about
@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 946 tests across:
+`node --test test/*.test.mjs`, 950 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes
@@ -44,7 +44,8 @@ possible executions.
 - `talk.test.mjs`, §63: a keeper's reply is the world's, written into the
   asker's record: the coin line, a stall's shelf off its own table, never a
   number that is not a price, out of reach refused, the fade at thirty
-  intervals without touching the state before, and two engines agreeing.
+  intervals without touching the state before, two engines agreeing, and §66:
+  who Oberon gives a staff to, and how often.
 
 - `market.test.mjs`, §6al: a purchase is from the stall it names at no more
   than it says, a new stall has no price, a fallen one pays its owner, and the

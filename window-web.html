@@ -4152,7 +4152,10 @@ function gearShape(c, item, now = 0) {
       shape([[-3, 14], [-1.4, 10.4, 3.4, 10.8], [8.7, 11.6], [8.8, 12.4], [4.6, 14], [-1, 14.2]], '#a8a498', 0)
       stroke([[4.2, 12.5], [8.4, 11.9]], '#2e2b27', 0.6)
       dot(8.2, 10.4, 0.9, '#17120c')
-      shape([[1.2, 8.8], [3.4, 7.8], [3, 9.4]], '#e0d048', 0.4)
+      // the brow comes DOWN to the muzzle: sloped the other way it looked sorry
+      shape([[0.4, 7.2], [4, 9.1], [2.6, 9.7, 1.1, 8.9]], '#f0c832', 0.4)
+      stroke([[2.6, 8.2], [2.5, 9.2]], '#17120c', 0.6)
+      shape([[-1, 5.9], [2, 6.4, 4.9, 9], [4.1, 9.4], [2.2, 7.9, -1, 5.9]], '#2e2b27', 0)
     } else if (fam === 'raven') {
       shape([[3.4, 7], [8.6, 7, 10.8, 12], [7.4, 10.8, 3.6, 11.4]], '#c08a24')
       stroke([[4, 9.5], [7.4, 9.2, 9.6, 10.9]], '#6e4a10', 0.6)
@@ -8586,7 +8589,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b254'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b255'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9335,6 +9338,14 @@ function walkBeside(me, x, y) {
 // and the fresh walk replaces the old action in the engine's one action slot.
 let walkGoal = null
 const TALKERS = new Set(['guard', 'smith', 'keeper'])
+// §66: somebody Oberon gives a staff to, as the engine asks it
+const TALK_STAVES = new Set(['staff', 'wand', 'heartwood-staff', 'goo-staff'])
+const needsStaff = (p) => {
+  const vaults = Object.values(p.vaults ?? {})
+  return ![p.equipment?.weapon, ...(p.inventory ?? [])].some((q) => q && TALK_STAVES.has(q.item))
+    && !vaults.some((v) => [...TALK_STAVES].some((k) => (v?.[k] ?? 0) > 0))
+    && vaults.reduce((t, v) => t + (v?.gold ?? 0), p.gold ?? 0) < STALL_SELLS.bows.staff
+}
 // WALKING INTO REACH, AND NO NEARER.
 //
 // Every attack walked to a tile beside its target, in one long stride, and was
@@ -14379,6 +14390,9 @@ function _onState(s, worldId, local) {
       feed('You wake in Anchor. What you carried is gone'
         + (kept.length ? ', except ' + kept.join(' and ') : '')
         + '. Your gold, your vaults and everything you have learned are as you left them.')
+      // §66: and the one place to go with nothing at all
+      if (world.nodes?.['kpr-wizard-oberon'] && needsStaff(me))
+        feed('You have no staff and no coin for one. Oberon, at the Ring of stones to the south-west, gives one to anybody in your state.')
     }
     // The follow ends by itself when the leader is lost, and a citizen who was
     // looking at the country would otherwise be left standing in a field with
@@ -14622,6 +14636,7 @@ function _onState(s, worldId, local) {
       const nm = sp?.type === 'guard' ? 'The guard' : sp?.type === 'smith' ? 'The smith'
         : (sp?.name ?? kFromId(me.heard.by))
       feed(nm + ': \u201c' + me.heard.said + '\u201d')
+      if (me.staffAt !== old.staffAt) ACTION_VOICE.pickup()
     }
 
     // withdrawals are not catches: vault decreases mark their items
@@ -29207,16 +29222,6 @@ function worldPress(e, asLeft) {
         return
       }
       if (n.type === 'keeper') {
-        if (id === 'kpr-wizard-oberon') {
-          // His teaching stands among the stones now, in the world, where the
-          // hash covers it and every window reads the same words. It used to
-          // live here and only here -- one HTML file's JavaScript, cycling on
-          // click -- which meant it was never part of the founding at all.
-          // The last thing he says is about exactly that.
-          feed('Oberon looks at you, and then at the stones.')
-          flashClick(n.x, n.y, false)
-          return
-        }
         // the world names them now; the window only reads
         // NAME AND CALLING. The name was here already; the job was not, so a
         // banker, a shepherd and somebody's neighbour all sounded alike.
