@@ -8589,7 +8589,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b255'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b256'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -10965,7 +10965,7 @@ function groundMarks(s, tNow, now) {
   }
   // a far place, and the counter a consignment is bound for
   const c9 = me9?.consignment, leg = c9 && s.nodes[(c9.route ?? [])[c9.leg ?? 0]]
-  for (const f of [travelMark, leg]) {
+  for (const f of [farMark(), leg]) {
     if (!f) continue
     const on = out.find((m) => same(m, f))
     if (on) on.r = Math.max(on.r, RING_FAR)
@@ -11035,7 +11035,12 @@ function buildMini() {
   }
   miniReady = true
 }
-let travelMark = null          // { x, y } the far place the citizen is walking to
+let travelMark = null          // the walk begun on the little map, while it is still the one being walked
+// The mark IS that walk, so anything pressed instead of it takes the mark away.
+function farMark() {
+  if (travelMark !== intent) travelMark = null
+  return travelMark
+}
 // THE MAP: the whole island over the view, from the strip under the little one.
 // THE LAND ONLY, as on the site. The towns and the roads are for finding, so
 // what was built is painted as the country it stands in.
@@ -11096,7 +11101,7 @@ function drawMap(now) {
     g.lineWidth = 3; g.strokeStyle = 'rgba(26,20,12,.75)'; g.strokeText(name, lx, ly)
     g.fillStyle = '#e8d9a6'; g.fillText(name, lx, ly)
   }
-  const to = travelMark ?? (intent?.kind === 'walk' ? intent : null)
+  const to = farMark() ?? (intent?.kind === 'walk' ? intent : null)
   if (to) {
     const tx = (to.x + 0.5) * k, ty = (to.y + 0.5) * k
     g.setLineDash([4, 4]); g.lineWidth = 1.5; g.strokeStyle = 'rgba(226,182,62,.8)'
@@ -11124,7 +11129,7 @@ let hoverT = null
 // same brown room. Dragon Quest hangs a sign; so does every real shop that
 // ever wanted to be found.
 function drawTravel(s) {
-  if (!travelMark) return
+  if (!farMark()) return
   const me = s.players[myId]; if (!me) return
   if (Math.abs(me.x - travelMark.x) <= 1 && Math.abs(me.y - travelMark.y) <= 1) { travelMark = null; return }
   cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0)
@@ -25017,7 +25022,7 @@ sunCv.addEventListener('pointerup', (e2) => {
   if (near.x === me.x && near.y === me.y) return   // already as near as the ground allows
   intent = { kind: 'walk', x: near.x, y: near.y }
   nudgeIntent()
-  travelMark = { x: near.x, y: near.y }
+  travelMark = intent
   const where = (IS_EXPANSE4() && typeof localeAt4 === 'function')
     ? (localeAt4(gx, gy) ?? '') : ''
   // only when it has something to say: a bare "Setting out." at every press
@@ -25138,7 +25143,7 @@ let _miniAt = 0
 // an indicator that vanishes the moment the journey gets long is an
 // indicator for journeys nobody needed help with.
 function drawSunMark(g, me, CX, CY, scale, pad, MW, MH) {
-  if (!travelMark || !me) return
+  if (!farMark() || !me) return
   let dx = (travelMark.x - me.x) * scale, dy = (travelMark.y - me.y) * scale
   const lim = Math.min(CX, CY) - pad
   const d = Math.hypot(dx, dy)

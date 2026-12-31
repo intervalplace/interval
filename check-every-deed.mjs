@@ -16,6 +16,7 @@
 //
 // Run: node check-every-deed.mjs             all of them, about four minutes
 //      node check-every-deed.mjs 'smith|eat' only the ones so named
+import vm from 'node:vm'
 import {W,E,g,WG,h,ctx,doc,sit,menu,takeMenu,labels,pick,choose,beside,free,run,deeds,P,st,ID,A,B,has,other,winErrors} from './deed-stand.mjs'
 const res=[]; const only=process.argv[2]&&new RegExp(process.argv[2])
 let n=0
@@ -157,6 +158,14 @@ await T('unwield','unwield',async()=>{await sit({...field,worn:{weapon:'iron-swo
 for(const k of ['guard','smith','keeper']){const b=beside(k); await T('talk '+k,'talk',async()=>{await sit({...pos(b)}); if(left(b).length)choose(at(b),/talk|speak/); await run(3); return h.said().length>0})}
 {const n=W.nodes['kpr-wizard-oberon']
 for(const far of [1,6]) await T('talk oberon from '+far,'talk',async()=>{await sit({x:n.x-far,y:n.y,me:{gold:0}}); const e=left({n,x:n.x-far,y:n.y}); if(e.length)choose([n.x,n.y],/talk|speak/); await run(far+5); return has('staff')===1&&h.said().some(q=>/Take this staff/.test(q))})}
+// ---- the mark on the little map goes when the walk it stood for does
+{const n=W.nodes['kpr-wizard-oberon'], ev=c=>vm.runInContext(c,ctx)
+const far=()=>ev('(()=>{const t=performance.now();return groundMarks(world,t,t).filter(m=>m.r===RING_FAR).length})()')
+const tapMap=()=>{const r=ev('sunCv').getBoundingClientRect(); ev('sunCv').dispatchEvent({type:'pointerup',clientX:r.left+52+27,clientY:r.top+32})}
+for(const [nm,then] of [['another walk',()=>L(n.x-1,n.y+4)],['a deed',()=>choose([n.x,n.y],/talk|speak/)],['nothing',null]])
+  await T('little map, then '+nm,null,async()=>{await sit({x:n.x-6,y:n.y+4,mobs:{}}); await run(1); tapMap(); await run(2)
+    if(far()!==1)throw new Error('no mark to begin with: '+far())
+    if(then){then(); await run(1); return far()===0} await run(20); return far()===0})}
 // ---- fighting, spells
 const foe=(o={})=>({f1:{...Object.values(W.mobs).find(m=>m.type==='goblin'),x:field.x+1,y:field.y,health:200,hp:200,...o}})
 for(const w of ['iron-sword','wooden-bow','crossbow','handgonne','staff','fire-siphon','iron-javelin','barb',null]) await T('attack with '+w,'attack',async()=>{await sit({...field,lvl:99,pack:[['arrows',20],['shot',20],'brimstone','brimstone','sigil',['iron-javelin',5]],worn:w?{weapon:w}:{},mobs:foe()}); choose([field.x+1,field.y],/attack/); await run(w==='handgonne'?40:12); return st().mobs.f1.health<200})
