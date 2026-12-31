@@ -96,6 +96,9 @@ const PEN_ID = '5a'.repeat(8)        // what this file stood up, by the front of
 const RESTS = ['lastMend', 'lastTaking', 'lastWaking', 'lastTransmute', 'lastAte', 'stillCdUntil', 'rootCdUntil']
 const ILLS = ['stilledUntil', 'stillImmuneUntil', 'rottingUntil', 'witheredUntil', 'rootedUntil', 'rootImmuneUntil', 'deadUntil']
 
+// the five bodies an incursion comes in, each asked for by its own name
+export const FACES = ['woodwraith', 'gargoyle', 'drownling', 'wilds-shade', 'haunt']
+
 function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
   const g = get().genesis
   const flags = { deathless: true, restless: false }
@@ -206,7 +209,16 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
   // ---- somebody to try it on
   const beast = (type, at) => {
     const id = hex(), s = { ...get(), mobs: { ...get().mobs } }
-    E.addMob(s, id, type, at.x, at.y)
+    const face = FACES.includes(type)
+    E.addMob(s, id, face ? 'incursion' : type, at.x, at.y)
+    if (face) {
+      // sized to you and come for you, as stepEvents does it in the world
+      const m = s.mobs[id], ev = g.events ?? {}, n = E.levelForXp(s.players[me].skills.prowess ?? 0)
+      m.maxHealth = m.health = Math.round(E.MOB_STATS.incursion.maxHealth + n * (ev.hpPerCombat ?? 3))
+      m.def = Math.round(E.MOB_STATS.incursion.def + n * (ev.defPerCombat ?? 0.4))
+      m.mad = me; m.leash = ev.leashTiles ?? 40; m.face = type
+      m.goneBy = s.tick + Math.max(ev.lifetimeTicks ?? 900, m.maxHealth * 3)
+    }
     set(s); return id
   }
   const calling = () => {
@@ -364,7 +376,7 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
 
     // ---- beasts
     beast: ({ type, d = 2 }) => {
-      if (!E.MOB_STATS[type]) return
+      if (!E.MOB_STATS[type] && !FACES.includes(type)) return
       const at = across(get().players[me], d, open())
       if (!at) { said('There is no room here to stand anything.'); return }
       beast(type, at)

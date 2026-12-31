@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import * as WG from '../worldgen-expanse7.mjs'
-import { makeNought } from '../nought-run.mjs'
+import { makeNought, FACES } from '../nought-run.mjs'
 const E = createRequire(import.meta.url)('../engine.js')
 
 const quiet = console.log; console.log = () => {}
@@ -107,6 +107,30 @@ test('every calling, every beast and every place', () => {
   for (const type of new Set(Object.values(s.n.state.nodes).map((n) => n.type))) { s.say('kind', { type }); s.good(type) }
   s.say('wilds'); assert.ok(E.inWilds(g, s.me().x, s.me().y))
   s.say('go', { x: 359, y: 125 }); s.good('Millbrook')
+})
+
+test('each of the five incursions stands up as the world would have sent it', () => {
+  const eng = readFileSync(new URL('../engine.js', import.meta.url), 'utf8')
+  const drops = eng.match(/const INCURSION_FACE_DROPS = \{([\s\S]*?)\n\};/)[1]
+  assert.deepEqual([...drops.matchAll(/^\s{2}'?([a-z-]+)'?:/gm)].map((m) => m[1]).sort(), [...FACES].sort())
+  for (const lvl of [1, 70]) {
+    // one the engine itself sends, in a world where one always comes
+    const w = sit(); w.say('wilds'); w.say('level', { skill: 'prowess', lvl })
+    w.n.state.genesis.events.oneInPerCitizen = 1; w.n.tick()
+    const own = Object.entries(w.n.state.mobs).find(([id]) => id.startsWith('incursion-'))?.[1]
+    assert.ok(own, 'one came')
+    for (const face of FACES) {
+      const s = sit(); s.say('wilds'); s.say('level', { skill: 'prowess', lvl }); s.say('beast', { type: face }); s.good(face)
+      const m = s.n.state.mobs[newest(s, 'mobs')]
+      for (const k of ['type', 'maxHealth', 'def', 'leash']) assert.equal(m[k], own[k], face + ' ' + k)
+      assert.equal(m.goneBy - s.n.state.tick, own.goneBy - w.n.state.tick, 'and stays as long')
+      assert.equal(m.face, face); assert.equal(m.mad, s.n.me); assert.equal(own.mad, w.n.me)
+      const hp = s.me().health
+      s.say('flag', { name: 'deathless', on: false })
+      for (let i = 0; i < 40 && s.me()?.health >= hp; i++) s.n.tick()
+      assert.ok(s.me().health < hp, face + ' strikes'); s.good(face)
+    }
+  }
 })
 
 test('dying is off until it is turned on, and nothing need be waited for', () => {

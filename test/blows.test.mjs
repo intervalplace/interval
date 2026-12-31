@@ -194,6 +194,7 @@ function hands (G) {
     const RANGED_ITEMS = new Set(['wooden-bow', 'dragonbow']), hasAmmoFor = () => true, ammoForItem = () => 'arrows', nockedIsFire = () => false
     const reachOfItem = () => G.reach, dryWeapon = () => null, mayStrikeC = () => true, whyStrike = () => '', callName = () => 'them', say1 = String
     const blockedAt = () => false, bareSite = () => null, inTheWay = () => null, feed = (t) => G.said.push(t), send = (a) => { const t = a.do === 'wield' && !G.practice ? allocTick() : a._tick; if (t !== null) G.sent.push({ ...a, _tick: t }) }
+    let pendingWield = null
     const spendGambit = () => {}, castWithin = () => false
     ${code}
     return {
@@ -207,6 +208,8 @@ function hands (G) {
           if (intent && me.x === intent.x && me.y === intent.y && !me.action) intent = null }
         else if (intent) closeIn(s, me)
         if (heldSwaps.length) loosenSwap(s, me) },
+      hold (item) { wearSoon('weapon', item); holdSwap({ do: 'wield', slot: 0 }) },
+      wears: (p) => dressed(p).equipment.weapon?.item ?? null,
     }`)(G)
 }
 function chase ({ weapon, reach, theirs = () => [0, 0], from = 14, intervals = 40 }) {
@@ -360,4 +363,19 @@ test('a change of weapon does not stop the feet, and neither does a bend', () =>
     }
     if (practice || swaps > 1) assert.ok(slowed > 0, 'nothing here to be slowed by: ' + JSON.stringify({ to, practice, swaps }))
   }
+})
+
+test('the hand answers the press: the figure is dressed before the world has answered', () => {
+  const W9 = hands({ reach: 1, said: [], sent: [] })
+  const at = (tick, item) => ({ tick, mobs: {}, nodes: {}, ground: {}, players: {
+    me: { x: 20, y: 50, hp: 60, equipment: { weapon: { item } }, inventory: [], action: null } } })
+  let s = at(100, 'iron-sword'); W9.see(s); W9.hold('wooden-bow')
+  const p = s.players.me
+  assert.equal(W9.wears(p), 'wooden-bow'); assert.equal(p.equipment.weapon.item, 'iron-sword', 'the truth is left alone')
+  // refused, it goes back to what is truly worn
+  for (let t = 101; t < 107; t++) W9.see(s = at(t, 'iron-sword'))
+  assert.equal(W9.wears(s.players.me), 'iron-sword')
+  // done, and then changed again by the world: nothing is left over from the press
+  W9.hold('wooden-bow'); for (let t = 107; t < 113; t++) { W9.see(s = at(t, 'wooden-bow')); assert.equal(W9.wears(s.players.me), 'wooden-bow') }
+  W9.see(s = at(113, 'steel-sword')); assert.equal(W9.wears(s.players.me), 'steel-sword')
 })

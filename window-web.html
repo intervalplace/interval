@@ -308,6 +308,8 @@
           border: 1.5px solid var(--ink); border-radius: 7px; }
   .slot img { width: 64% !important; height: 64% !important; }
   .slot:hover { outline: 1px solid var(--gold); }
+  .slot.going { animation: slotgoing 4s; }
+  @keyframes slotgoing { 0%, 90% { opacity: .4 } }
   /* §5c-ii: THE TABLE. One board, one gold rule, the same item pictures the
      pack draws, and both sides of the bargain visible at once on a phone. */
   /* FLEX-NONE, and it is not decoration. The panel is a flex column, so every
@@ -7437,7 +7439,7 @@ function tellClosing(s) {
   _leftWas = left
   const day = Math.round(c.allow * TICK_MS / 60000) + ' minutes'
   if (left <= 0 && (was === null || was > 0)) {
-    intent = null; _heldDeed = null; heldSwaps = []
+    intent = null; _heldDeed = null; heldSwaps = []; wornSoon = {}
     feed('Your ' + day + ' for today are spent, so you stand down. Nothing is taken: you keep all you hold, and you stay where you stand.')
     for (const line of whatWaits(me)) feed(line)
     feed('You can still talk. Your time starts to come back ' + backWord() + '.')
@@ -8560,7 +8562,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b250'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b251'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8780,6 +8782,8 @@ const send = a => {
     if (a.do === 'chat') feed('Nobody hears you in the sandbox.')
     return
   }
+  if (!a.held && a.do === 'unwield') wearSoon(a.gear ?? 'weapon', null)
+  if (!a.held && a.do === 'wield') { const it = world?.players?.[myId]?.inventory?.[a.slot]?.item; if (it) wearSoon(EQUIP_SLOT_OF(it), it) }
   if (holdSwap(a)) return
   // WHAT WE JUST DID, REMEMBERED HERE AND NOWHERE ELSE. Hooked at the one
   // place every deed passes through, so a verb wired next session is animated
@@ -9510,7 +9514,21 @@ function stepToward(s, me, goal, reach, stampTick) {
 // turn took the turn's interval, and the walk stood still until the one after.
 // So on an errand it goes in an interval the feet have no use for, or after
 // three if there is none. In a fight it goes at once, as it always has.
-let heldSwaps = [], swapAt = -1
+//
+// AND THE HAND ANSWERS THE PRESS. `wornSoon` is what has been asked for and has
+// not come back from the world yet, and the figure is drawn in it from the press
+// on. Only the picture: every rule goes on asking what is truly worn.
+let heldSwaps = [], swapAt = -1, wornSoon = {}
+function wearSoon (g, item) { if (g) wornSoon[g] = { item, at: world?.tick ?? 0 } }
+function dressed (p) {
+  let eq = null
+  for (const g in wornSoon) {
+    const w = wornSoon[g], age = (world?.tick ?? 0) - w.at, is = p.equipment?.[g]?.item ?? null
+    if (age < 0 || age > 5 || is === w.item && age > 1 && !heldSwaps.length && !pendingWield) { delete wornSoon[g]; continue }
+    if (is !== w.item) (eq ??= { ...p.equipment })[g] = w.item ? { item: w.item, qty: 1 } : null
+  }
+  return eq ? { ...p, equipment: eq } : p
+}
 function swapWaits (s, me) {
   if (!intent || ORDERS.has(intent.kind) || me.action?.type !== 'walk' && !moveLock) return false
   const tk = footTick()
@@ -12744,8 +12762,10 @@ const sandHead = (t) => '<div class="kithead">' + t + '</div>'
 const sandNote = (t) => '<div class="skitnote">' + t + '</div>'
 const sandFits = (t) => !SAND.find || say1(t).toLowerCase().includes(SAND.find)
 const sandFoeSaid = () => SAND.foe === 'mate' ? 'the companion' : 'the ' + say1(SAND.foe)
+// an incursion is asked for by the body it comes in
+const sandBeasts = () => Object.keys(MOB_STATS).filter((k) => k !== 'incursion')
 function sandFoes() {
-  const list = [...Object.keys(MOB_STATS)].sort((a, b) => (b === 'dummy') - (a === 'dummy') || a.localeCompare(b))
+  const list = [...sandBeasts(), ...NOUGHT_RUN.FACES].sort((a, b) => (b === 'dummy') - (a === 'dummy') || a.localeCompare(b))
   const opt = (v, said) => '<option value="' + v + '"' + (SAND.foe === v ? ' selected' : '') + '>' + said + '</option>'
   return sandBar(sandBtn('who', 'me', 'You do it', SAND.who === 'me'), sandBtn('who', 'mate', 'It is done to you', SAND.who === 'mate'),
     SAND.who === 'me' ? '<select data-act="foe" aria-label="what to try it on">' + opt('mate', 'on the companion')
@@ -12801,9 +12821,13 @@ const SAND_DRAW = {
         sandBtn('book', 'common', 'common book', bookOf(p) === 'common'), sandBtn('book', 'barrow', 'barrow book', bookOf(p) === 'barrow'))
   },
   beasts() {
+    const come = NOUGHT_RUN.FACES.filter((k) => sandFits(k) || sandFits('incursion'))
     return sandBar(sandBtn('clear', '', 'Clear every beast near you'))
       + sandNote('Each press stands one beside you.')
-      + '<div class="slist">' + Object.keys(MOB_STATS).filter(sandFits).sort().map((k) => '<button type="button" data-act="beast" data-a="' + k + '"><span>'
+      + (come.length ? sandHead('Incursions') + sandNote('Each comes for you, as strong as your own prowess makes it. All five are equally strong.')
+        + '<div class="slist">' + come.map((k) => '<button type="button" data-act="beast" data-a="' + k + '"><span>' + cap1(say1(k)) + '</span></button>').join('') + '</div>'
+        + sandHead('Beasts') : '')
+      + '<div class="slist">' + sandBeasts().filter(sandFits).sort().map((k) => '<button type="button" data-act="beast" data-a="' + k + '"><span>'
         + cap1(say1(k)) + ' <small>' + MOB_STATS[k].maxHp + ' health, hits up to ' + MOB_STATS[k].maxHit + '</small></span></button>').join('') + '</div>'
   },
   mate() {
@@ -18339,6 +18363,7 @@ function drawScene(now) {
     const X = px(n.x), Y = py(n.y), dep = n.depletedUntil > s.tick
     const _nw = prevState && prevState !== s ? prevState.nodes?.[id] : null
     const fk = freshly(_nw && (_nw.depletedUntil > prevState.tick) !== dep, t)
+    if (isRich(s, id)) layer.push({ kind: 'rich', z: famOf(n.type) === 'fishing-spot' ? -0.5 : Z(n.y, 2.5), draw: () => drawRich(px(n.x), py(n.y), n, now) })
     if (famOf(n.type) === 'fishing-spot') {
       // ponds paint flat on the ground, below every standing thing, and by row
       // that was only the things in their own: a boat moored from the row
@@ -22931,11 +22956,12 @@ function drawScene(now) {
   }
 
   const HIDE_AFTER = 144000 // ~24h of ticks: the long-departed stop cluttering spawn
-  for (const [pid, p] of (s._playersE ?? Object.entries(s.players))) {
+  for (const [pid, p0] of (s._playersE ?? Object.entries(s.players))) {
+    const p = pid === myId ? dressed(p0) : p0
     if (pid !== myId && p.hp > 0 && s.tick - (p.lastInput ?? 0) > HIDE_AFTER) continue // long gone
     const o = prevState?.players[pid]
     const gamT = (now - (_gambitAt[pid] ?? -9e9)) / TICK_MS, gam9 = gamT >= 0 && gamT < 1
-    const _pp = lerpPos(o, p, t)   // §3.3: a death moves a body; it does not walk it
+    const _pp = lerpPos(o, p0, t)   // §3.3: a death moves a body; it does not walk it
     const ix = _pp.x
     const iy = _pp.y
     // §7ep: AND THE BLOW THAT ENDS IT IS A BLOW. The engine clears the action in
@@ -23817,6 +23843,7 @@ function drawScene(now) {
     for (const [, n] of nodesNear(s, cam.x - 8, cam.y - 8,
         cam.x + Math.ceil(cv.width / (TILE * ZR)) + 8,
         cam.y + Math.ceil(cv.height / (TILE * ZR)) + 8)) {
+      if (n.x === s.bloom?.x && n.y === s.bloom?.y && s.bloom.until > s.tick) push(n.x, n.y, 0.07, 0.04 + glNight * 0.2, [0.95, 0.88, 0.5])
       if (n.type === 'watchfire' && n.fuelUntil > s.tick) push(n.x, n.y, 0.62, 0.95 + glNight * 0.6, [1, 0.68, 0.3])
       else if (n.type === 'campfire' || (n.type === 'fire' && n.expiresAt > s.tick)) push(n.x, n.y, 0.26, 0.75 + glNight * 0.5, [1, 0.62, 0.24])
       else if (n.type === 'midwinter-fire' && inWinter()) push(n.x, n.y, 0.36, 0.9 + glNight * 0.6, [1, 0.62, 0.24])
@@ -24208,12 +24235,13 @@ function panel(s) {
   // the five slots as a figure -- head above, hands either side of the chest,
   // legs below -- so what you are wearing is a picture rather than an
   // inference, and names whatever is selected beneath it with its numbers.
-  const wornSig = EQUIP_SLOTS.map(k => me.equipment?.[k]?.item ?? '-').join(',')
+  const wears = dressed(me).equipment
+  const wornSig = EQUIP_SLOTS.map(k => wears?.[k]?.item ?? '-').join(',')
   if (wornSig !== _wornSig) {
     _wornSig = wornSig
     document.getElementById('worn').innerHTML = '<div class="wfig"><canvas id="wornfig"></canvas></div>'
       + EQUIP_SLOTS.map(k => {
-      const it = me.equipment?.[k]
+      const it = wears?.[k]
       return '<div class="wslot w-' + k + (it ? '' : ' empty') + '"'
         + ' data-worn="' + k + '" title="' + (it ? say1(it.item) : k) + '">'
         + (it ? (ICONS[it.item] ?? '?') : '')
@@ -26366,6 +26394,28 @@ function landmarkSays(n) {
     : 'Half of the first tally. Its other half stands across the water, on Shrine Isle, and each proves the other.'
   return LANDMARK_LOOK[n.kind] ?? 'A ' + say1(n.kind) + '.'
 }
+// THE RICH SPOT. For part of every hour one tree, rock or water teaches more
+// than the rest, and nothing here had ever drawn it or said so. It is shown
+// where it stands and named by a look, and announced nowhere: who has seen it
+// tells somebody, or does not.
+const isRich = (s, id) => s.bloom?.nodeId === id && s.bloom.until > s.tick
+function drawRich(X, Y, n, now) {
+  if (famOf(n.type) !== 'fishing-spot') for (let k = 0; k < 9; k++) {   // small flowers come up round its foot
+    const a = k * 0.7 + tileHash(n.x, n.y, 40 + k) % 10 / 16, fx = X + 20 + Math.cos(a) * (15 + k % 3 * 2), fy = Y + 33 + Math.sin(a) * 5
+    cx.strokeStyle = '#4d7434'; cx.lineWidth = 1
+    cx.beginPath(); cx.moveTo(fx, fy + 3); cx.lineTo(fx, fy); cx.stroke()
+    cx.fillStyle = k % 3 ? '#f3e6a2' : '#fbf8ea'
+    for (const [dx, dy] of [[-1.3, 0], [1.3, 0], [0, -1.3], [0, 1.3]]) { cx.beginPath(); cx.arc(fx + dx, fy + dy, 1.1, 0, 7); cx.fill() }
+    cx.fillStyle = '#d99a2b'; cx.beginPath(); cx.arc(fx, fy, 0.9, 0, 7); cx.fill()
+  }
+  for (let k = 0; k < 8; k++) {                                          // and gold dust lifts off it
+    const u = (now / 3400 + k * 0.377) % 1, side = tileHash(n.x, n.y, 60 + k) % 32
+    cx.globalAlpha = Math.sin(u * Math.PI) * 0.9
+    cx.fillStyle = k % 2 ? '#ffe27a' : '#fff6cf'
+    cx.beginPath(); cx.arc(X + 4 + side + Math.sin(now / 700 + k * 2) * 3, Y + 32 - u * 44, 1.5, 0, 7); cx.fill()
+  }
+  cx.globalAlpha = 1
+}
 function lookAtNode(n) {
   if (!n) return
   const nm = NODE_NAME[n.type] ?? say1(n.type)
@@ -26377,6 +26427,7 @@ function lookAtNode(n) {
     + (mine ? ' It is yours.' : n.type === 'market' ? ' This one is ' + callName(world.players[n.by], n.by) + '\u2019s.' : '')
     + (n.type === 'market' && stallAge(n) > 0 ? ' It ' + untended(stallAge(n)) : '')
     + (n.name ? ' It is called ' + n.name + '.' : '')
+    + (world.nodes[world.bloom?.nodeId] === n && isRich(world, world.bloom.nodeId) ? ' It is rich just now, and whoever works it learns more.' : '')
     + (n.type === 'rockfall' ? (n.struck ? ' It has been struck ' + (n.struck === 1 ? 'once.' : n.struck + ' times.')
       : ' Nobody has struck this one yet.') : ''))
 }
@@ -27261,6 +27312,7 @@ function wieldFrom(i, it) {
       + '. You have ' + short.map(([sk]) => lvlOf(sk)).join(' and ') + '.')
     return false
   }
+  if (wornSoon[EQUIP_SLOT_OF(it.item)]?.item === it.item && dressed(meW) !== meW) return true   // it is on its way
   const bar = handsBarred(meW, it.item)
   const inTheWay = bar ? [bar] : []
   if (inTheWay.length) {
@@ -27284,11 +27336,15 @@ function wieldFrom(i, it) {
       feed('You lower the ' + say1(meW.equipment[gear]?.item ?? gear) + '.')
     }
     pendingWield = { slot: +i, item: it.item }
+    wearSoon(EQUIP_SLOT_OF(it.item), it.item); slotGoing(i)
     return true
   }
   send({ do: 'wield', slot: +i }); feed('You ' + wearWord(it.item) + ' the ' + say1(it.item) + '.')
+  slotGoing(i)
   return true
 }
+// the slot it leaves goes dim until the pack comes back changed
+const slotGoing = (i) => document.querySelector('#inv .slot[data-i="' + i + '"]')?.classList.add('going')
 // §7ek: and the two buttons. A left click does the first thing on the list; a
 // right click shows the list, headed with what you are holding.
 function invClick(i, asMenu) {

@@ -1166,6 +1166,9 @@ The sandbox sets the scene and the engine does the rest. Pressing a gambit or a
 spell puts it in hand with what it needs and something to use it on; the blow is
 the player's own press, on the same button it will be in the world.
 
+An incursion is asked for by the body it comes in. It is sized to the player's own
+prowess and comes for them, as one does in the world.
+
 What it lists is read off the tables the window already plays by. Do not keep a
 list for it by hand.
 
@@ -1275,3 +1278,13 @@ There is one deed to an interval, and the feet need one at every bend. So the
 next leg of a walk is asked for while the last is still being walked, and a
 change of gear made on the way goes in an interval the feet have no use for,
 after at most three. In a fight it goes at once.
+
+The figure is drawn in the new gear from the press on, and the slot it left goes
+dim until the pack comes back changed. That is the picture alone. Every rule the
+window asks goes by what is truly worn.
+
+## The rich spot is shown and not announced
+
+While a tree, rock or water is rich (section 6cy) flowers stand round it, gold
+dust lifts off it, and a look says so. No line in the feed, no mark on a map and
+no word of where. Somebody who has seen it may say so.

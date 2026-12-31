@@ -1530,7 +1530,11 @@ page('', `
       <td class="lv">${GATE[n]?.level ?? 1}</td></tr>`).join('')}
   </table>
   ${gi + GROUND_PER >= ground.length
-    ? `${orn}${p('<i>This book does not say where any of it is on the island.</i>')}`
+    ? `${orn}${p(`Now and then one tree, rock or fishing water on the
+        island is rich. Flowers stand round it and gold dust lifts off it, and
+        whoever works it then learns more. There is enough for everybody
+        there. Nobody will tell you which one it is unless they have seen
+        it.`)}${p('<i>This book does not say where any of it is on the island.</i>')}`
     : ''}`)
 }
 

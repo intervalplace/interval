@@ -3208,3 +3208,14 @@ test('the map opens over the view, and Escape puts it away first', () => {
   assert.match(win, /e\.key === 'Escape' && _mapBox\) \{ closeMap\(\); e\.stopImmediatePropagation\(\)[^\n]*, true\)/)
   assert.match(win, /if \(e\.target\.tagName !== 'CANVAS'\) closeMap\(\)/)
 })
+
+test('the rich spot is shown while it is rich, and is not announced', () => {
+  const src = fs.readFileSync(new URL('../window-web.html', import.meta.url), 'utf8')
+  const isRich = new Function(src.match(/const isRich = .*/)[0] + '; return isRich')()
+  // the end of a bloom is never sent, so an old one is still in the hand
+  assert.equal(isRich({ tick: 10, bloom: { nodeId: 'a', until: 20 } }, 'a'), true)
+  assert.equal(isRich({ tick: 20, bloom: { nodeId: 'a', until: 20 } }, 'a'), false)
+  assert.equal(isRich({ tick: 10, bloom: { nodeId: 'a', until: 20 } }, 'b'), false)
+  assert.equal(isRich({ tick: 10 }, 'a'), false)
+  for (const l of src.split('\n')) if (/\.bloom\b/.test(l)) assert.ok(!/feed\(|chart|minimap/i.test(l), l)
+})
