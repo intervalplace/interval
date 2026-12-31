@@ -1241,7 +1241,12 @@ console.log('\n--- 8c. every creature has a look, and no look is a stat line ---
     for (; j < html.length; j++) { if (html[j] === '{') d++; else if (html[j] === '}') { d--; if (!d) break } }
     return Function('return ' + html.slice(a, j + 1))()
   })()
-  const beasts = Object.keys(ctx.__h.mobs())
+  // an incursion is one creature with five faces, and each face is looked at
+  // by its own name, so the faces are read from the engine too
+  const drops = readFileSync(new URL('./engine.js', import.meta.url), 'utf8')
+    .match(/const INCURSION_FACE_DROPS = \{([\s\S]*?)\n\};?/)[1]
+  const faces = [...drops.matchAll(/^\s*'?([a-z-]+)'?\s*:\s*[\[{]/gm)].map((m) => m[1])
+  const beasts = [...Object.keys(ctx.__h.mobs()), ...faces]
   const missing = beasts.filter((b) => !look[b])
   const phantom = Object.keys(look).filter((b) => !beasts.includes(b))
   ok(missing.length === 0, missing.length

@@ -8560,7 +8560,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b246'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b247'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9249,7 +9249,7 @@ function inTheWay(s, me, goals) {
   const chain = nextStep(s, me, goals, true)?.chain
   if (!chain) return null
   const m = Object.values(s.mobs ?? {}).find((m) => (m.hp ?? m.health ?? 1) > 0 && chain.includes(m.x + ',' + m.y))
-  return m ? 'The ' + say1(m.type) + ' stands in the only way through.' : null
+  return m ? 'The ' + mobName(m) + ' stands in the only way through.' : null
 }
 
 // The tile you can walk to that lies nearest (gx, gy): a breadth-first walk
@@ -13292,7 +13292,7 @@ function intervalOwnWords(s) {
     if (!m) continue
     if (m.health !== undefined) m.hp = m.health
     else if (m.hp === undefined) m.hp = 0
-    m.maxHp = MOB_STATS[m.type]?.maxHp ?? m.maxHp ?? 1
+    m.maxHp = m.maxHealth ?? MOB_STATS[m.type]?.maxHp ?? m.maxHp ?? 1 // an incursion is sized to whoever it came for
   }
   return s
 }
@@ -14476,7 +14476,7 @@ function _onState(s, worldId, local) {
     // your foe fell → its loot is lying there
     if (onACreature(old.action)) {
       const mob = s.mobs[old.action.mobId], mobOld = prev.mobs[old.action.mobId]
-      if (mob && mobOld?.hp > 0 && mob.hp <= 0) feed('The ' + say1(mob.type) + ' falls. Its drops lie where it fell.')
+      if (mob && mobOld?.hp > 0 && mob.hp <= 0) feed('The ' + mobName(mob) + ' falls. Its drops lie where it fell.')
     }
     // your working node just went dark → tell the player why they stopped
     if (old.action?.type === 'gather' && !me.action) {
@@ -21632,7 +21632,7 @@ function drawScene(now) {
         //
         // §5s: with spaces. This printed `m.type` raw, so a scree-imp wore
         // its hyphen in the only place the world ever says its name.
-        const plate = say1(m.type)
+        const plate = mobName(m)
         const nameY = BAR_HIGH[m.type] ?? -3   // clear of its own bar
         wordOver(plate, X + 20, Y + nameY, '#ffe08a', undefined, 2, isDarkAt(m.x, m.y))
       }
@@ -26329,6 +26329,8 @@ function goForMob(id) {
 // takes nothing from a weapon that does not burn, the wight wants holy water
 // -- are in the handbook, because that is a rule a citizen cannot discover by
 // playing without dying for it, which is exactly what the handbook is for.
+// an incursion wears a face, and the face is what it is called
+const mobName = (m) => say1(m.face ?? m.type)
 const MOB_LOOK = {
   goblin: 'Small, green, and never far from another one. Most citizens kill one '
     + 'before they have learned anything else.',
@@ -26353,11 +26355,16 @@ const MOB_LOOK = {
   'mere-lamprey': 'A mouth with a body behind it. There will never be more of them than there are.',
   'skeleton-knight': 'It still keeps the form. Somebody taught it well, and then it died.',
   incursion: 'Not a beast. Something that arrived, and is still arriving.',
+  woodwraith: 'Bark and leaf, standing up. It came out of the wood for somebody.',
+  gargoyle: 'Stone that has got to its feet. It came out of the rock for somebody.',
+  drownling: 'Green and dripping. It came up out of the water for somebody.',
+  'wilds-shade': 'A dark shape with two lit eyes. It came for somebody.',
+  haunt: 'Pale, and not quite there. It came for somebody.',
   risen: 'It has been up before. It does not seem to mind.',
   'gibbet-king': 'The chain was not enough.',
 }
 function lookAtMob(m) {
-  feed(MOB_LOOK[m.type] ?? ('A ' + say1(m.type) + '.'))
+  feed(MOB_LOOK[m.face] ?? MOB_LOOK[m.type] ?? ('A ' + mobName(m) + '.'))
 }
 function whoWorksHere(n) {
   const w = (n.worked ?? []).filter((e) => e.who !== myId)
@@ -27510,7 +27517,7 @@ function worldPress(e, asLeft) {
   }
   if (best?.kind === 'mob') {
     const { id, m } = best
-    _pressName = say1(m.type)
+    _pressName = mobName(m)
     _pressLook = () => lookAtMob(m)
     // 20e: AND A GAMBIT MAY BE SPENT ON A DUMMY. The armed gambit was read on
     // the citizen branch alone, so the yard, the one place in the world built
@@ -27544,7 +27551,7 @@ function worldPress(e, asLeft) {
         { label: 'attack', act: () => goForMob(id) },
         ...(pile.length > 1 ? [{ label: 'search ' + bundleThe(pile), act: () => openLoot(m.x, m.y) }]
           : pile.map(([gid, g3]) => ({ label: 'take the ' + say1(g3.item), act: () => takeGround(gid, g3) }))),
-        { label: 'look at the ' + say1(m.type), act: () => lookAtMob(m) },
+        { label: 'look at the ' + mobName(m), act: () => lookAtMob(m) },
       ])
       return
     }
