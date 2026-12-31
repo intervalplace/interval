@@ -3395,7 +3395,7 @@ const RECORD_FLOOR = 50;
 //            'twice' until it stopped being two, and the horn-bow briefly had
 //            'volley', which was the same mechanic under a second name. One
 //            behaviour, one word.
-//   'whole'  quick-mell, great-mell -- one blow at the weapon's hardest, with
+//   'whole'  quick-mell, great-mell -- two blows at the weapon's hardest, with
 //            the accuracy scaled down to pay for it. It waits for the arm.
 //   'now'    fire-siphon -- gated on a merely SPENT arm rather than the full
 //            cadence, so it interrupts. It pays the recovery in full after.
@@ -3757,9 +3757,10 @@ const WEAPONS = {
   // §6ag: and the great one throws the same blow, because `hit` already says
   // which is bigger. A second number saying it again is two rules for one
   // weapon class -- the argument §6af-vii made when it collapsed the bites.
-  // `rec: 3` stays: it commits for a cycle and a half rather than two, which
-  // is the only thing left distinguishing the pair, and it is the right one.
-  'great-mell':    { gambit: 'whole', blows: 2, rec: 3,   // §6ag
+  // `rec` is the quick-mell's four. At three it threw two blows for the price of
+  // one and a half, a third more over time than its own plain swings, so there
+  // was never a moment not to use it. Two cycles for two blows is neutral.
+  'great-mell':    { gambit: 'whole', blows: 2, rec: 4,   // §6ag
                      hit: 16, every: 2, reach: 1, acc: -10, breaks: true, burns: true },
   // THE CROSSBOW (spec 6x): the mell of the ranged line.
   //
@@ -6669,7 +6670,7 @@ function blowsFault(q) {
 // later. A gambit leaves it `rec - every` beyond that, so the next blow is due
 // `rec` intervals on -- and never less than one interval more than a swing.
 // This was `(tick - 1) + max(1, rec - every)`, and the minus one meant a
-// great-mell or a handgonne, whose `rec` is within one of `every`, came back
+// great-mell or a handgonne, whose `rec` was within one of `every`, came back
 // exactly as soon as after an ordinary swing: a gambit every swing, two full
 // blows each time, at no cost at all. A `now` gambit cuts in while the arm is
 // spent and pays the whole recovery afterwards.
@@ -13711,6 +13712,23 @@ function mayStrike(s2, p2, q2) {
   if (inLists(s2, p2.x, p2.y) && inLists(s2, q2.x, q2.y)) return true;
   return inWilds(s2.genesis, p2.x, p2.y) && inWilds(s2.genesis, q2.x, q2.y);
 }
+// §2b-vi: THE PARTING BLOW. Somebody already fighting you hand to hand gets one
+// swing as you step out of their reach. Answers the tile it is struck across, or
+// null when nothing is owed.
+//
+// Everything is asked of where the step was taken FROM, so the border of the
+// Wilds is no shelter to fight along. The order must have stood since an earlier
+// interval, so a citizen walking past is never caught by one given as they pass.
+// The arm need not have recovered, or a script would leave on the off beat and
+// pay nothing; but an arm already spent this interval, on a meal or a mending,
+// or promised ahead to a gambit, is not given back. A bow is left out: it
+// already reaches a runner. A hunter who moved has no order left to ask about.
+function partingFrom(s2, p2, q2, from) {
+  if (!from || q2.health <= 0 || isRanged(p2)) return null;
+  if (p2.action.since >= s2.tick || (p2.lastSwing ?? -64) >= s2.tick) return null;
+  const was = { ...q2, x: from.x, y: from.y };
+  return inReach(p2, was) && !inReach(p2, q2) && mayStrike(s2, p2, was) ? from : null;
+}
 // §11b: AN EMPTY CONSIGNMENT LIFTS ITSELF. Not tidiness: a citizen bearing an
 // empty one would be attack-capable at no cost at all, and the honesty of §11d
 // rests on nobody becoming dangerous without becoming worth robbing.
@@ -14342,6 +14360,12 @@ function nextState(state, inputs, _legacyBeacon) {
   // It is a per-tick local, never part of state, so it changes no hash beyond
   // the engine's own (the movement rule itself is what changed).
   const _walkedThisTick = new Set();
+  // §2b-vi: where each citizen who took a step this interval took it from. The
+  // parting blow is struck across that tile. Per-tick, never part of state.
+  const _steppedFrom = new Map();
+  // Four things move a citizen's feet: a step, a walk's first tile, the rest of a
+  // walk, and falling in behind somebody. The first in an interval is the one kept.
+  const _stepping = (id, p) => { if (!_steppedFrom.has(id)) _steppedFrom.set(id, { x: p.x, y: p.y }); };
   // §7ca: last interval's blows are last interval's. Cleared at the top, so the
   // list only ever holds what happened THIS tick and cannot accumulate into
   // state that grows without bound.
@@ -14418,6 +14442,7 @@ function nextState(state, inputs, _legacyBeacon) {
       .find(([dx, dy]) => canStep(s, _ctx, _p, dx, dy));
     if (!_step) continue;
     const _q = ownPlayer(s, _pid);
+    _stepping(_pid, _q);
     _q.x += _step[0]; _q.y += _step[1];
     _q.action = null;              // THE FLIGHT RULE. A step is a step. (2b-i)
   }
@@ -15882,7 +15907,7 @@ function nextState(state, inputs, _legacyBeacon) {
       }
     }
     if (inp.type === 'move') {
-      if ((p.rootedUntil ?? 0) <= s.tick) { p.x += inp.dx; p.y += inp.dy; } // rooted: held in place by the quick-dagger
+      if ((p.rootedUntil ?? 0) <= s.tick) { _stepping(pid, p); p.x += inp.dx; p.y += inp.dy; } // rooted: held in place by the quick-dagger
       // ===================================================================
       // THIS LINE IS THE FLIGHT RULE (SPEC 2b-i). DO NOT REMOVE IT.
       // ===================================================================
@@ -15893,7 +15918,8 @@ function nextState(state, inputs, _legacyBeacon) {
       // be robbed by another, the reason the armour tax was repealed (6aq),
       // and the reason an ambusher must already be adjacent. But it never
       // says WHERE that is enforced, and the answer is here: clearing the
-      // action on a move is the whole of it. There is no other check.
+      // action on a move is the whole of it. There is no other check. (The
+      // parting blow, §2b-vi, is struck once by a hunter who STANDS.)
       //
       // Everyone walks at one tile per interval, so if an attack action
       // SURVIVED its owner's movement, a pursuer would step and swing in the
@@ -15972,7 +15998,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // Assigning `action` is also what clears whatever the citizen was doing:
       // there is one action slot, so beginning a journey ends a fight exactly
       // as a step does. The flight rule needs no separate enforcement here.
-      if ((p.rootedUntil ?? 0) <= s.tick) { p.x += inp.dx; p.y += inp.dy; _walkedThisTick.add(pid); }
+      if ((p.rootedUntil ?? 0) <= s.tick) { _stepping(pid, p); p.x += inp.dx; p.y += inp.dy; _walkedThisTick.add(pid); }
       p.action = inp.steps > 1
         ? { type: 'walk', dx: inp.dx, dy: inp.dy, remaining: inp.steps - 1 }
         : null;
@@ -16663,8 +16689,8 @@ function nextState(state, inputs, _legacyBeacon) {
         // other gambit in this world obeys. What a gambit costs is its
         // RECOVERY measured against that weapon's own cadence, `rec / every`,
         // and it is not the same for any two of them: four ordinary blows for
-        // a quick-dagger, three for a horn-bow, two for a mell or a dragonbow,
-        // one and a half for a great-mell, three quarters for a handgonne. The
+        // a quick-dagger, three for a horn-bow, two for either mell or a
+        // dragonbow, three quarters for a handgonne. The
         // default is twice the cadence and no weapon uses it. Each kind pays
         // that cost back in its own coin: 'flurry' in blows, 'whole' in size,
         // 'now' in timing, 'far' in distance, 'report' in one enormous and
@@ -18255,6 +18281,7 @@ function nextState(state, inputs, _legacyBeacon) {
     // held in place by the quick-dagger is not the same as being turned back.
     if ((p.rootedUntil ?? 0) > s.tick) continue;
     if (!canStep(s, _ctx, p, p.action.dx, p.action.dy)) { p.action = null; continue; }
+    _stepping(pid, p);
     p.x += p.action.dx; p.y += p.action.dy;
     p.action = p.action.remaining > 1
       ? { type: 'walk', dx: p.action.dx, dy: p.action.dy, remaining: p.action.remaining - 1 }
@@ -18342,8 +18369,9 @@ function nextState(state, inputs, _legacyBeacon) {
         // apply are two doors, and I keep walking through one.
         && (weaponOf(p)?.noAmmo === true || p.inventory.some((sl) => sl?.item === ammoOf(p)));
       const near = both && (inReach(p, q) || bowHeld);
-      if (!near) { p.action = null; }
-      else if (s.tick - (p.lastSwing ?? -64) < cadenceOf(p, weaponOf(p)?.every ?? 2)) { // §6aq
+      const left = near ? null : partingFrom(s, p, q, _steppedFrom.get(p.action.targetId));   // §2b-vi
+      if (!near && !left) { p.action = null; }
+      else if (!left && s.tick - (p.lastSwing ?? -64) < cadenceOf(p, weaponOf(p)?.every ?? 2)) { // §6aq
         /* combat breathes (6m, 2b-iii): the arm has not recovered, and turning
            to a different foe does not give it back. The chain never rests (6r). */ }
       else {
@@ -18452,8 +18480,8 @@ function nextState(state, inputs, _legacyBeacon) {
           // flag to "the teachMelee call sites" caught this one too, and it
           // threw on every PvP blow: a ReferenceError in the middle of the
           // only fight this world takes seriously. A citizen is never a dummy.
-          else teachMelee(p, dmg, s.tick, cadenceOf(p, weaponOf(p)?.every ?? 2), false);
-          if (q.health > 0 && p.equipment.weapon?.item === 'quick-dagger'
+          else if (!left) teachMelee(p, dmg, s.tick, cadenceOf(p, weaponOf(p)?.every ?? 2), false);
+          if (!left && q.health > 0 && p.equipment.weapon?.item === 'quick-dagger'
               && (p.rootCdUntil ?? 0) <= s.tick && (q.rootedUntil ?? 0) <= s.tick && (q.rootImmuneUntil ?? 0) <= s.tick) {
             p.rootCdUntil = s.tick + ROOT_CD;                    // the dagger sleeps either way
             if (helmedFromRoot(q)) {                             // §6bw: the helm says no, once
@@ -18463,13 +18491,15 @@ function nextState(state, inputs, _legacyBeacon) {
               q.rootImmuneUntil = s.tick + ROOT_TICKS + ROOT_IMMUNE; // then briefly unfreezable
             }
           }
-          if (q.health > 0 && q.action?.type !== 'attackp' && q.action?.type !== 'attack') {
+          if (!left && q.health > 0 && q.action?.type !== 'attackp' && q.action?.type !== 'attack') {
             q.action = { type: 'attackp', targetId: pid, since: s.tick + 1 }; // struck: strikes back
           }
           if (q.health <= 0) {
+            if (left) { q.x = left.x; q.y = left.y; }   // §2b-vi: they never got away
             fallen(s, _ctx, q, p.action.targetId);
           }
         }
+        if (left) p.action = null;   // §2b-vi: they are gone, and the fight with them
       }
       continue;
     }

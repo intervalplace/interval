@@ -37,7 +37,7 @@ const out = arg('out', 'dist')
 // silently reverts your domain on every push is a very annoying way to find
 // this out.
 const domain = arg('domain', '')
-const nodes = arg('nodes', 'https://interval.place')
+const nodes = arg('nodes', 'https://node.interval.place')
   .split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean)
 
 if (!nodes.length) { console.error('--nodes must name at least one node'); process.exit(1) }

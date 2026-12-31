@@ -1278,12 +1278,12 @@ page('', `
       there, and nobody is coming.`)}
   ${p(`Everything worth the most is there, which is the trade: the quick rock,
       the mother lode, the deep water, the gallows-oaks. You cannot reach the
-      end of any craft without going, and every trip back is carrying
-      something worth taking.`)}
-  ${p(`Magic will not carry you out of it, and nothing else will: this world
-      has no way to step out of one place and into another. You walk out of
-      the Wilds or you die in them, and if you die in them nothing you carried
-      comes home.`)}
+      end of any craft without going, and every trip back carries something
+      worth taking.`)}
+  ${p(`Neither magic nor anything else will carry you out. You walk out of
+      the Wilds or you die in them.`)}
+  ${p(`You can walk away from any fight. If it is hand to hand, whoever is
+      fighting you gets one last swing as you step out of reach.`)}
   ${orn}
   ${h('The Lists')}
   ${pd(`An isle off Fenmarch, reached by boat. Anybody may strike anybody, and
@@ -1294,8 +1294,7 @@ page('', `
       ${CONST('CHARTER_LEVEL')}; a chart is what a surveyor of
       ${CONST('EXPLORE_MASTER')} brings home. The way onto the Lists runs
       through somebody else's mastery.`)}
-  ${p(`It is for a fight that is only about the fight: with the magic gone, a
-      mell and a bare blade can be compared honestly.`)}`)
+  ${p(`It is for a fight that is only about the fight, with the magic gone.`)}`)
 
 // ---- THE TIDE ----
 //
@@ -1393,7 +1392,7 @@ if (!gambits.length) {
 // the heading counts them rather than claiming a number.
 const GAMBIT_IS = {
   flurry: 'several blows in one go, each rolled to hit as usual',
-  whole: "one blow at the weapon's hardest, and harder to land",
+  whole: "two blows at the weapon's hardest, and harder to land",
   now: 'does not wait for your arm after an ordinary swing',
   far: 'the damage comes from the range, not the weapon',
   report: 'one shot carrying all of it, and the least likely to land',
@@ -1418,7 +1417,7 @@ const word = (n) => WORDS[n] ?? String(n)
 page('', `
   ${h('Gambits')}
   ${p(`Seven weapons have a move of their own, and it may be spent on a
-      citizen or a beast. Blows is how many it lands. Rests is how many
+      citizen or a beast. Blows is how many it throws. Rests is how many
       intervals pass before your arm can strike again. Costs is that rest
       measured against the weapon's ordinary swing: how many normal blows you
       gave up to make this one.`)}

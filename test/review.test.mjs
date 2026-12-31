@@ -112,6 +112,13 @@ test('gambits: the arm always pays more than an ordinary swing', () => {
   }
 })
 
+test('gambits: several blows cost as many swings', () => {
+  for (const [weapon, w] of Object.entries(E.WEAPONS)) {
+    if (!w.gambit || !(w.blows > 1)) continue
+    assert.equal(w.rec, w.blows * w.every, `${weapon}: ${w.blows} blows for ${w.rec} intervals of arm`)
+  }
+})
+
 test('mourning: bones are laid to rest beside an ossuary and nowhere else', () => {
   const s = E.newWorld(G)
   const a = E.generateIdentity()

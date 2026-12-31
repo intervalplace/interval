@@ -5,7 +5,7 @@
 // divergence detection judges its hashes like anyone else's.
 //
 //   usage: node join.mjs <world> [name] [--chop]
-//   e.g.   node join.mjs interval.place wulfric --chop
+//   e.g.   node join.mjs node.interval.place wulfric --chop
 //
 // By default your citizen simply exists: a full peer, verifying every
 // tick. Add --chop for the example executor (trains woodcutting and
@@ -36,10 +36,10 @@ const usage = () => {
   console.log('')
   console.log('  usage: node join.mjs [world] <name> [--chop] [--port=N]')
   console.log('')
-  console.log('  With no world named, you join interval.place. Name one to go')
+  console.log('  With no world named, you join node.interval.place. Name one to go')
   console.log('  anywhere else: this tool has no home world, only a default.')
   console.log('')
-  console.log('    node join.mjs wulfric                          interval.place')
+  console.log('    node join.mjs wulfric                          node.interval.place')
   console.log('    node join.mjs wulfric --chop                   an example executor')
   console.log('    node join.mjs localhost:8787 wulfric           a world on this machine')
   console.log('    node join.mjs some.other.place wulfric         somebody else\'s world')
@@ -63,10 +63,10 @@ function asWorldUrl(a) {
 }
 
 // The world most people mean, so they need not say it. This is a convenience,
-// not an authority: interval.place is one world among any number, and every
+// not an authority: node.interval.place is one world among any number, and every
 // other one is reachable by naming it. INTERVAL_WORLD overrides, which is what
 // anyone running their own will want.
-const DEFAULT_WORLD = process.env.INTERVAL_WORLD || 'interval.place'
+const DEFAULT_WORLD = process.env.INTERVAL_WORLD || 'node.interval.place'
 
 let URL_ = asWorldUrl(ARG)
 let NAME_ARG = process.argv[3]
@@ -98,6 +98,19 @@ if (NAME) console.log('called ' + NAME + ' in this window. A name in the ledger'
 // 1. fetch the founding record: from the pillar if it lives, from our
 // own cache if it does not. A node that needs the pillar to be BORN
 // is sovereign only between restarts.
+const foundingAt = async (u) => {
+  const res = await fetch(u.replace(/\/$/, '') + '/api/genesis', { signal: AbortSignal.timeout(10000) })
+  const got = JSON.parse(await res.text()) // an HTML error page is not a founding
+  if (!got?.genesis) throw new Error('that address is not a node')
+  return got
+}
+let asked = await foundingAt(URL_).catch(() => null)
+if (!asked && /^https:/.test(URL_)) {
+  // A world's name is often a web page, and the node a name beside it.
+  const beside = URL_.replace('https://', 'https://node.')
+  asked = await foundingAt(beside).catch(() => null)
+  if (asked) URL_ = beside
+}
 const host = new URL(URL_).hostname
 // a loopback door is only real if the pillar itself is local (our tests);
 // otherwise it is proxy poisoning, and dialing it calls our own empty room
@@ -124,8 +137,8 @@ const G_CACHE = `identities/genesis-${host}.json`
 const P_BOOK = `identities/peers-${host}.json`
 let info
 try {
-  const res = await fetch(URL_.replace(/\/$/, '') + '/api/genesis', { signal: AbortSignal.timeout(10000) })
-  info = JSON.parse(await res.text()) // an HTML error page is not a founding
+  if (!asked) throw new Error('no answer')
+  info = asked
   fs.writeFileSync(G_CACHE, JSON.stringify(info))
 } catch {
   try {

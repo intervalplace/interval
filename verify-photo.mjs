@@ -2,7 +2,7 @@
 // verify-photo.mjs: read the plate off an Interval photograph.
 //
 //   node verify-photo.mjs shot.png
-//   node verify-photo.mjs shot.png --pillar https://interval.place
+//   node verify-photo.mjs shot.png --pillar https://node.interval.place
 //   node verify-photo.mjs shot.png --json
 //
 // A photograph taken in the photo window leaves that window carrying an

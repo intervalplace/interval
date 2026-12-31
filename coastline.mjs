@@ -4,7 +4,7 @@
 // which is the one shape in this world that means nothing to anybody who has
 // not walked it. Taken from `isWater` on the LIVE founding, so it is the shore
 // the world actually has and not a likeness of it.
-//   curl -s https://interval.place/api/genesis > genesis.json
+//   curl -s https://node.interval.place/api/genesis > genesis.json
 //   node coastline.mjs genesis.json          # writes site/coastline.svg
 //
 // It reads a FOUNDING RECORD rather than a running world, so it needs no node

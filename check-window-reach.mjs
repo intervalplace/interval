@@ -659,7 +659,7 @@ console.log('\n--- 5. no table says the same thing twice ---')
 // is a number it will show a citizen, so the real payload has to go through
 // the real reader at least once.
 //
-//   node check-window-reach.mjs --live https://interval.place
+//   node check-window-reach.mjs --live https://node.interval.place
 const live = (() => { const i = process.argv.indexOf('--live'); return i > 0 ? process.argv[i + 1] : null })()
 if (live) {
   console.log('\n--- 6. the live pillar, read by the window\u2019s own reader (' + live + ') ---')

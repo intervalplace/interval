@@ -2,7 +2,7 @@
 
 *A world with a constitution instead of an owner.*
 
-*Release 1.0.6 · protocol spec v1.05 · consensus spec v1.10 · rules hash `3e9eaee8d32eb884`…
+*Release 1.0.6 · protocol spec v1.05 · consensus spec v1.10 · rules hash `045c01e7925244bb`…
 These four move together; a change to any one of them is a new release, and a
 change to the constitution is a new world.*
 
@@ -97,6 +97,17 @@ accountability store's quorum-signed certificates, trusting nothing it cannot
 verify.
 
 ## Join as a sovereign peer
+
+To play through a node of your own, paste one line. It fetches everything into
+one folder, joins, and opens the game in your browser. `site/node.html` says
+the rest.
+
+```bash
+curl -fsSL https://interval.place/node.sh | sh      # a Mac or Linux
+irm https://interval.place/node.ps1 | iex           # Windows, in PowerShell
+```
+
+From a checkout the same thing is `node door.mjs --open`.
 
 Two sovereign machines already run this world. Any stranger runs
 `node join.mjs <name>` and becomes a full peer: the machine fetches the founding
@@ -194,6 +205,8 @@ Some things on the island are not in this file on purpose.
 | `node.mjs` | a full node: p2p, witnessing, finality, storage |
 | `agreement.mjs` | quorum finality, safety frontier, certified recovery |
 | `serve.mjs` | the pillar: founds, witnesses, serves the site and windows |
+| `door.mjs` | your own node, with the game on it |
+| `world-http.mjs` · `practice-build.mjs` | what a pillar and a door both answer with |
 | `join.mjs` | become a sovereign peer of an existing world |
 | `recover.mjs` | rebuild the finalized present from certificates alone |
 | `worldgen-expanse7.mjs` | Tallyholm: the island as pure functions of the seed |

@@ -19,10 +19,13 @@ test('the site builds as files that ask a named node for the world', () => {
   execFileSync(process.execPath, [path.join(root, 'build-site.mjs'), '--out=' + out,
     '--nodes=https://a.example,https://b.example'], { stdio: 'pipe' })
   for (const f of ['index.html', 'standings.html', 'board.html', 'map.html', 'manual.html',
-                   'play/flat.html', 'play/peers.json', '_redirects', 'site/nav.js'])
+                   'play/flat.html', 'play/peers.json', '_redirects', 'site/nav.js',
+                   'node.html', 'node.sh', 'node.ps1'])
     assert.ok(fs.existsSync(path.join(out, f)), f + ' is in the build')
   assert.match(fs.readFileSync(path.join(out, 'site/nav.js'), 'utf8'),
     /const SITE_NODES = \['https:\/\/a\.example', 'https:\/\/b\.example'\]/)
+  // PowerShell is handed words rather than a download
+  assert.match(fs.readFileSync(path.join(out, '_headers'), 'utf8'), /^\/node\.ps1\n  Content-Type: text\/plain/m)
   // a retired window is sent to a node, because it only works from one
   assert.match(fs.readFileSync(path.join(out, '_redirects'), 'utf8'),
     /^\/play\/mist https:\/\/a\.example\/play\/mist 302$/m)

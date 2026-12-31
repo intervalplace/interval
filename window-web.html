@@ -6992,7 +6992,7 @@ if (!uid) {
 //   4. NODE_FALLBACKS            -- baked in, for a page on a static host
 //
 // A page on a CDN, a USB stick or IPFS is now a complete client.
-const NODE_FALLBACKS = ['https://interval.place']
+const NODE_FALLBACKS = ['https://node.interval.place']
 
 // A PEER LIST BESIDE THE PAGE.
 //
@@ -8560,7 +8560,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b244'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b246'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8918,7 +8918,7 @@ function askBox({ title, body, warn, no, yes, num }, onYes) {
     + 'justify-content:center;background:rgba(8,7,5,.72)'
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-  box.innerHTML = '<div style="background:#17140f;border:1px solid #4a3f28;border-radius:4px;'
+  box.innerHTML = '<div style="background:#17140f;border:1px solid #4a3f28;border-radius:9px;'
     + 'padding:20px 22px;max-width:42ch;font:13px/1.6 Verdana,Geneva,sans-serif;'
     + 'color:#c9bd9a;box-shadow:0 8px 40px rgba(0,0,0,.6)">'
     + '<div style="color:#d9c98a;font-weight:600;letter-spacing:.06em;margin-bottom:10px">'
@@ -8926,13 +8926,13 @@ function askBox({ title, body, warn, no, yes, num }, onYes) {
     + '<div>' + esc(body) + '</div>'
     + (warn ? '<div style="margin-top:12px;color:#c98a3a">' + esc(warn) + '</div>' : '')
     + (num ? '<div style="margin-top:12px"><input id="_askNum" inputmode="numeric" maxlength="10" autocomplete="off" value="'
-      + esc(num.value) + '" style="width:9ch;background:#0f0d0a;color:#e2b63e;border:1px solid #6b5a34;border-radius:3px;'
+      + esc(num.value) + '" style="width:9ch;background:#0f0d0a;color:#e2b63e;border:1px solid #6b5a34;border-radius:6px;'
       + 'padding:6px 8px;font:16px Verdana,Geneva,sans-serif;text-align:right"> ' + esc(num.unit) + '</div>' : '')
     + '<div style="margin-top:18px;display:flex;gap:10px;justify-content:flex-end">'
     + '<button id="_askNo" style="background:#171410;color:#8d8168;border:1px solid #2c2619;'
-    + 'padding:7px 15px;font:inherit;cursor:pointer;border-radius:3px">' + esc(no) + '</button>'
+    + 'padding:7px 15px;font:inherit;cursor:pointer;border-radius:6px">' + esc(no) + '</button>'
     + '<button id="_askYes" style="background:#2a2418;color:#e8d9a6;border:1px solid #6b5a34;'
-    + 'padding:7px 15px;font:inherit;cursor:pointer;border-radius:3px">' + esc(yes) + '</button>'
+    + 'padding:7px 15px;font:inherit;cursor:pointer;border-radius:6px">' + esc(yes) + '</button>'
     + '</div></div>'
   const close = () => { box.remove(); _askBox = null }
   box.querySelector('#_askNo').onclick = close
@@ -10531,7 +10531,7 @@ const GAMBIT_REC = {
   "quick-dagger": {"rec": 8, "every": 2},
   "quick-mell": {"rec": 4, "every": 2},
   "fire-siphon": {"rec": 4, "every": 2},
-  "great-mell": {"rec": 3, "every": 2},
+  "great-mell": {"rec": 4, "every": 2},
   "horn-bow": {"rec": 6, "every": 2},
   "handgonne": {"rec": 3, "every": 4},
   "dragonbow": {"rec": 4, "every": 2}
@@ -10542,7 +10542,7 @@ const GAMBIT_REC = {
 // they are not.
 const GAMBIT_SAYS = {
   flurry: 'several blows at once',
-  whole: 'one blow at full strength',
+  whole: 'two blows at full strength',
   now: 'strike again at once',
   far: 'hits harder from further off',
   report: 'one shot with everything in it',
@@ -12998,7 +12998,7 @@ function noughtCard() {
   d.id = 'ncard'
   d.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(6,5,4,.86);'
     + 'display:flex;align-items:center;justify-content:center;padding:18px'
-  d.innerHTML = '<div style="max-width:460px;background:#14110d;border:1px solid #4a3f2e;'
+  d.innerHTML = '<div style="max-width:460px;background:#14110d;border:1px solid #4a3f2e;border-radius:9px;'
     + 'padding:20px 22px;font:13px/1.65 Verdana,Geneva,sans-serif;color:#cdbf9f">'
     + '<div style="font-size:11px;letter-spacing:.2em;color:#e0a94a;text-transform:uppercase;margin-bottom:12px">You are not in the world yet</div>'
     + '<p style="margin:0 0 11px"><b style="color:#e8dcc0">There are two worlds here.</b> Tallyholm is the real one: '
@@ -13010,10 +13010,10 @@ function noughtCard() {
     + 'When you cross you start over with a little gold, an empty pack and no tools.</p>'
     + '<p style="margin:0 0 16px;color:#9a8f78">' + (ripe ? 'You can cross now' : 'In ' + wordFor(VIGIL_TICKS) + ' you can cross') + '. Walk to the <b style="color:#cdbf9f">fountain in Anchor</b>, '
     + 'the town you are standing in, and click it. That happens once and cannot be undone.</p>'
-    + '<p style="margin:0 0 16px;padding:9px 11px;background:#0d0b08;border-left:2px solid #5d4e37;color:#9a8f78">'
+    + '<p style="margin:0 0 16px;padding:9px 11px;background:#0d0b08;border-radius:6px;color:#9a8f78">'
     + '<b style="color:#cdbf9f">Not sure you believe any of that?</b><br>'
     + 'Open the standings in another tab: everyone in Tallyholm is in them, and you are not, yet.</p>'
-    + '<button id="ncardok" style="width:100%;padding:9px;background:#2a2418;border:1px solid #5d4e37;'
+    + '<button id="ncardok" style="width:100%;padding:9px;background:#2a2418;border:1px solid #5d4e37;border-radius:6px;'
     + 'color:#e8dcc0;font:12px Verdana,Geneva,sans-serif;cursor:pointer">Start practising</button></div>'
   document.body.appendChild(d)
   document.getElementById('ncardok').onclick = () => d.remove()

@@ -22,8 +22,11 @@ import http from 'node:http'
 import { parentPort, workerData } from 'node:worker_threads'
 
 const PORT = workerData?.port ?? 8787
+// a door joins a world somebody else founded, and whoever is waiting at it is a
+// person who wants to play rather than the person who runs the place
+const JOINING = workerData?.joining === true
 const started = Date.now()
-let stage = 'founding the world'
+let stage = JOINING ? 'finding the world' : 'founding the world'
 let pct = 0
 
 // THE BAR MUST MOVE WHILE THE MAIN THREAD CANNOT SPEAK.
@@ -39,7 +42,7 @@ let pct = 0
 // and this world is not in the business of those.
 let told = 0
 let live = null
-setInterval(() => { if (pct < told + 6) pct = Math.min(told + 6, pct + 1) }, 900).unref?.()
+setInterval(() => { if (pct < Math.min(told + 6, 99)) pct++ }, 900).unref?.()
 
 // The main thread posts progress. It cannot post while it is blocked inside a
 // worldgen chunk, so the bar advances in steps at stage boundaries rather than
@@ -67,7 +70,7 @@ parentPort?.on('message', (m) => {
 
 const PAGE = () => `<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Interval: founding</title>
+<title>Interval: ${JOINING ? 'starting' : 'founding'}</title>
 <style>
  html,body{margin:0;height:100%;background:#14110b;color:#c9a227;
    font:13px Verdana,Geneva,sans-serif;display:flex;align-items:center;justify-content:center}
@@ -81,30 +84,35 @@ const PAGE = () => `<!doctype html><meta charset="utf-8">
 </style>
 <div class="box">
   <h1>INTERVAL</h1>
-  <div class="sub">This node is founding its world.</div>
+  <div class="sub">${JOINING ? 'Your node is getting ready.' : 'This node is founding its world.'}</div>
   <div class="bar"><div class="fill" id="f"></div></div>
   <div class="stage" id="s">starting</div>
-  <div class="note">Paid once, at startup. The world itself is already running:
-    if you are in a hurry, any other peer will serve you now.</div>
+  <div class="note">${JOINING
+    ? 'The first start is the long one. Your node works the whole island out for itself, and keeps it, so it starts much quicker after this.'
+    : 'Paid once, at startup. The world itself is already running: if you are in a hurry, any other peer will serve you now.'}</div>
 </div>
 <script>
-// Polls its own origin. When /api/status stops reporting a boot, the node has
-// taken the port back and a reload lands in the world.
+// Polls its own origin. The port changes hands at the end, and for a moment
+// nobody holds it, so the page waits for the node itself to answer /api/world
+// before it reloads: a reload into that moment is a browser's own error page,
+// which never tries again.
+let missed = 0
 setInterval(async () => {
+  const say = (t) => { document.getElementById('s').textContent = t }
   try {
     const r = await fetch('/api/status', { cache: 'no-store' })
     const j = await r.json()
+    missed = 0
     if (!j.booting) {
       const n = j.live && j.live.tick
       document.getElementById('f').style.width = '100%'
-      document.getElementById('s').textContent = n
-        ? 'This world is live at interval ' + n.toLocaleString() + '.':
-        'This world is live.'
-      return setTimeout(() => location.reload(), 900)
+      say(n ? 'This world is live at interval ' + n.toLocaleString() + '.' : 'This world is live.')
+      if ((await fetch('/api/world', { cache: 'no-store' })).ok) location.reload()
+      return
     }
     document.getElementById('f').style.width = (j.pct || 0) + '%'
-    document.getElementById('s').textContent = j.stage || ''
-  } catch { location.reload() }   // port handed over mid-poll: try the world
+    say(j.stage || '')
+  } catch { if (++missed > 14) say('The node has stopped. The window it was started from says why.') }
 }, 700)
 </script>`
 

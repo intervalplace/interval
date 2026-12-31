@@ -72,6 +72,17 @@ for (const [route, file] of pages) {
   built.push(name)
 }
 
+// ---- the lines on /node fetch these ----
+const scripts = /const SCRIPTS = \{([^}]*)\}/.exec(serve)
+if (!scripts) { console.error('serve.mjs has no SCRIPTS table'); process.exit(1) }
+const headers = []
+for (const [, route, file] of scripts[1].matchAll(/'(\/[a-z0-9.]+)':\s*'([a-z0-9.]+)'/g)) {
+  put(route.slice(1), fs.readFileSync(here('site/' + file)))
+  // as words, so PowerShell reads it as words and a browser shows it
+  headers.push(route, '  Content-Type: text/plain; charset=utf-8')
+}
+put('_headers', headers.join('\n') + '\n')
+
 // ---- the shared script, told which nodes to ask ----
 let nav = fs.readFileSync(here('site/nav.js'), 'utf8')
 if (!/const SITE_NODES = \[\]/.test(nav)) { console.error('site/nav.js has no SITE_NODES'); process.exit(1) }
@@ -118,13 +129,13 @@ put('play/peers.json', peers)
 // from the page's own origin, because under a pillar that is where they are.
 // Here the origin serves files and nothing else, so they are files: the same
 // ones the pillar serves, taken from the same tables. The vendor list is read
-// from serve.mjs rather than copied, so the two cannot drift.
+// from world-http.mjs rather than copied, so the two cannot drift.
 for (const f of fs.readdirSync(here('audio'))) {
   if (/\.(mp3|ogg|m4a|wav|opus|flac)$/i.test(f)) put('audio/' + f, fs.readFileSync(here('audio/' + f)))
 }
 for (const f of ['engine.js', 'engine-browser.mjs', 'nought-run.mjs', 'dial.mjs']) put(f, fs.readFileSync(here(f)))
-const vendorTable = /const VENDOR = \{([^}]*)\}/.exec(serve)
-if (!vendorTable) { console.error('serve.mjs has no VENDOR table'); process.exit(1) }
+const vendorTable = /const VENDOR = \{([^}]*)\}/.exec(fs.readFileSync(here('world-http.mjs'), 'utf8'))
+if (!vendorTable) { console.error('world-http.mjs has no VENDOR table'); process.exit(1) }
 for (const [, leaf, src] of vendorTable[1].matchAll(/'([a-z0-9_.-]+\.js)':\s*'([^']+)'/gi))
   put('vendor/' + leaf, fs.readFileSync(here(src.replace(/^\.\//, ''))))
 

@@ -41,8 +41,8 @@ const runs = (at, none) => {
   }
   return rows
 }
-// the tables are the ones serve.mjs sends, lifted from it rather than copied
-const serve = fs.readFileSync(HERE + 'serve.mjs', 'utf8')
+// the tables are the ones a node sends, lifted from it rather than copied
+const serve = fs.readFileSync(HERE + 'world-http.mjs', 'utf8')
 const tablesFrom = serve.indexOf("if (path === '/api/tables')")
 const tablesSrc = serve.slice(serve.indexOf('{', tablesFrom) + 1, serve.indexOf('\n    }\n', tablesFrom))
 const tables = new Function('E', 'GENESIS', 'json', tablesSrc)(ENGINE, g, (v) => v)

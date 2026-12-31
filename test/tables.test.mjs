@@ -172,9 +172,9 @@ test('the windows outside this check are the ones outside service', () => {
 // `smelted` was correct only because it appeared twice in that object literal
 // and the second spelling, a list, overwrote the first.
 test('every table /api/tables serves survives JSON', () => {
-  const serve = fs.readFileSync(path.join(root, 'serve.mjs'), 'utf8')
+  const serve = fs.readFileSync(path.join(root, 'world-http.mjs'), 'utf8')
   const open = serve.indexOf("if (path === '/api/tables')")
-  assert.ok(open > 0, 'serve.mjs no longer has an /api/tables handler')
+  assert.ok(open > 0, 'world-http.mjs no longer has an /api/tables handler')
   const body = serve.slice(open, serve.indexOf('\n    }', open))
   const faults = []
   for (const [name, value] of Object.entries(E)) {

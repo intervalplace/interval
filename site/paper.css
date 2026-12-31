@@ -295,6 +295,9 @@ pre {
   color: var(--bk-ink);
 }
 pre code { background: none; padding: 0; color: var(--bk-ink); }
+/* a line somebody has to copy: upright, every stroke told apart, taken in one press */
+pre.paste, pre.paste code { font: normal 15px/1.5 Menlo, Consolas, "Courier New", monospace; }
+pre.paste code { white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
 
 /* THE WORLD'S OWN COUNT, set as a book sets a figure: the number large and
  * quiet, the word under it in small caps. Not a dashboard tile. */

@@ -1910,9 +1910,12 @@ test('the book\u2019s art does not change between two runs of the same code', as
 
 // AND THE PILLAR CAN STILL ANSWER.
 test('the pillar serves the ground it founded', () => {
-  const serve = fs.readFileSync(path.join(root, 'serve.mjs'), 'utf8')
-  assert.ok(serve.includes("path === '/api/ground'"), 'serve.mjs no longer serves the ground')
-  assert.ok(/groundKindOf/.test(serve), 'serve.mjs does not ask the generator for it')
+  // what a pillar and a door both answer is in one file, and both use it
+  const serve = fs.readFileSync(path.join(root, 'world-http.mjs'), 'utf8')
+  for (const f of ['serve.mjs', 'door.mjs'])
+    assert.ok(/worldDoor\(/.test(fs.readFileSync(path.join(root, f), 'utf8')), f + ' does not answer with it')
+  assert.ok(serve.includes("path === '/api/ground'"), 'nothing serves the ground')
+  assert.ok(/groundKindOf/.test(serve), 'world-http.mjs does not ask the generator for it')
   const win = fs.readFileSync(path.join(root, 'window-web.html'), 'utf8')
   assert.ok(/api\('\/api\/ground'\)/.test(win), 'window-web no longer fetches the ground')
   assert.ok(/function groundToldAt/.test(win), 'window-web has nowhere to put it')

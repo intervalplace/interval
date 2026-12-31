@@ -15,10 +15,10 @@
 // Otherwise the easy path (open a browser at somebody else's pillar) is the
 // one that costs the network most, and the expensive path buys you a log file.
 //
-// This closes it. `node door.mjs interval.place` joins that world exactly the
+// This closes it. `node door.mjs` joins that world exactly the
 // way join.mjs does -- same founding record, same constitution check, same
 // lockstep verification, same divergence detection -- and then serves the
-// windows at http://localhost:8788 against ITS OWN copy of the state.
+// window at http://localhost:8788 against ITS OWN copy of the state.
 //
 // What that buys, precisely:
 //
@@ -36,9 +36,10 @@
 // to. No pillar could ever act as you. What it could do is lie to you about
 // the world, and that is the thing this removes.
 //
-//   usage: node door.mjs [world] [--http=8788] [--port=4601] [--witness=f.json]
+//   usage: node door.mjs [world] [--http=8788] [--port=4601] [--witness=f.json] [--open]
 //
-//     node door.mjs                       join interval.place, door on 8788
+//     node door.mjs                       join node.interval.place, door on 8788
+//     node door.mjs --open                and open the game in the browser
 //     node door.mjs localhost:8787        join a world on this machine
 //     node door.mjs some.other.place      somebody else's world
 //
@@ -59,6 +60,8 @@ import { DEFAULT_STARTUP_VERIFY_RECENT_N } from './errors.mjs'
 import { buildWorld } from './worldgen-any.mjs'
 import { readFounding, writeFounding } from './worldcache.mjs'
 import { Archive } from './archive.mjs'
+import { worldDoor, sayJson, fileSender } from './world-http.mjs'
+import { spawn } from 'node:child_process'
 import { Worker } from 'node:worker_threads'
 
 const argOf = (k, d) => {
@@ -67,6 +70,28 @@ const argOf = (k, d) => {
 }
 const HTTP_PORT = Number(argOf('http', process.env.INTERVAL_HTTP_PORT || 8788))
 const P2P_PORT = Number(argOf('port', process.env.INTERVAL_P2P_PORT || 0))
+
+const OPEN = process.argv.includes('--open')
+const GAME = 'http://localhost:' + HTTP_PORT + '/play/flat'
+
+// Put the game in front of whoever asked for it. Nothing here depends on it
+// working: a machine with no browser to open prints the address and carries on.
+function openGame () {
+  const [cmd, args] = process.platform === 'darwin' ? ['open', [GAME]]
+    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', GAME]] : ['xdg-open', [GAME]]
+  try { spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref() } catch {}
+}
+
+// STARTED TWICE IS NOT A FAULT. Somebody who runs the line again while their
+// node is already up wants the game, not a complaint about a port.
+try {
+  const up = await (await fetch('http://127.0.0.1:' + HTTP_PORT + '/api/status', { signal: AbortSignal.timeout(1500) })).json()
+  if (up?.live || up?.booting) {
+    console.log('\n  your node is already running: ' + GAME + '\n')
+    if (OPEN) openGame()
+    process.exit(0)
+  }
+} catch { /* nothing there, which is the ordinary case */ }
 
 const DOOR_DATA = (process.env.INTERVAL_DATA || '.').replace(/\/$/, '')
 // §0: the founding cache. Keyed on genesis + generator bytes + engine bytes,
@@ -93,10 +118,14 @@ const foundingCache = {
 let bootWorker = null
 try {
   bootWorker = new Worker(new URL('./boot-server.mjs', import.meta.url), {
-    workerData: { port: HTTP_PORT },
+    workerData: { port: HTTP_PORT, joining: true },
   })
   bootWorker.unref()
   bootWorker.on('message', (m) => {
+    if (m?.type === 'error' && m.code === 'EADDRINUSE') {
+      _log('\n  something else on this machine is using port ' + HTTP_PORT + '. Choose another with --http=8799\n')
+      process.exit(1)
+    }
     if (m?.type === 'error') {
       console.warn('  (boot server stood down: ' + m.message + ')')
       bootWorker = null
@@ -118,15 +147,20 @@ let _stages = 0
 function _tap (line) {
   if (!/^(WORLDGEN|FOUNDING|\[door\])/.test(line)) return
   _stages++
-  bootSay(line.replace(/^WORLDGEN:?\s*/, '').replace(/^\[door\]\s*/, '').slice(0, 70),
-    Math.round(92 * (1 - Math.exp(-_stages / 12))))
+  bootSay(/^\[door\]/.test(line) ? 'joining the world' : 'working out the island',
+    Math.round(55 * (1 - Math.exp(-_stages / 12))))
 }
-console.log = (...a) => { if (typeof a[0] === 'string') _tap(a[0]); _log(...a) }
-console.warn = (...a) => { if (typeof a[0] === 'string') _tap(a[0]); _warn(...a) }
+// Whoever started this with --open pasted a line to play a game. What the
+// generator moved out of what, and which address did not answer, is for whoever
+// starts it without.
+const _hush = (a) => OPEN && typeof a[0] === 'string' && /^\s*(WORLDGEN|FOUNDING|\[[a-z-]+\]|founding cached)/.test(a[0])
+const _tell = (say) => (...a) => { if (!_hush(a)) say(...a) }
+console.log = (...a) => { if (typeof a[0] === 'string') _tap(a[0]); _tell(_log)(...a) }
+console.warn = (...a) => { if (typeof a[0] === 'string') _tap(a[0]); _tell(_warn)(...a) }
 
 async function releaseBootPort () {
   if (!bootWorker) return
-  console.log = _log; console.warn = _warn
+  console.log = _tell(_log); console.warn = _tell(_warn)
   // The tick travels with the handover so the page can name what it waited for.
   try {
     bootWorker.postMessage({ type: 'done', tick: node?.state?.tick ?? null,
@@ -140,7 +174,7 @@ async function releaseBootPort () {
 }
 
 
-const DEFAULT_WORLD = process.env.INTERVAL_WORLD || 'interval.place'
+const DEFAULT_WORLD = process.env.INTERVAL_WORLD || 'node.interval.place'
 const RAW = process.argv.slice(2).find(a => !a.startsWith('--')) || DEFAULT_WORLD
 
 function asWorldUrl(a) {
@@ -153,7 +187,7 @@ function asWorldUrl(a) {
   return t
 }
 let URL_ = asWorldUrl(RAW)
-if (!URL_) { console.log('  "' + RAW + '" is not a world. Try: node door.mjs interval.place'); process.exit(1) }
+if (!URL_) { console.log('  "' + RAW + '" is not a world. Try: node door.mjs node.interval.place'); process.exit(1) }
 let host = new URL(URL_).hostname
 
 // a peer that dies of a wrong number is no peer at all
@@ -180,6 +214,8 @@ let P_BOOK = `identities/peers-${host}.json`
 // curl tries every address a name resolves to; so do we, rather than betting.
 async function reachGenesis() {
   const alts = [URL_]
+  // A world's name is often a web page, and the node a name beside it.
+  if (/^https:/.test(URL_)) alts.push(URL_.replace('https://', 'https://node.'))
   const h = new URL(URL_).hostname
   if (h === 'localhost') alts.push(URL_.replace('//localhost', '//127.0.0.1'))
   else if (h === '127.0.0.1') alts.push(URL_.replace('//127.0.0.1', '//localhost'))
@@ -190,6 +226,7 @@ async function reachGenesis() {
       // answers must not hang the boot before we even have the founding.
       const res = await fetch(u + '/api/genesis', { signal: AbortSignal.timeout(10000) })
       const got = JSON.parse(await res.text())
+      if (!got?.genesis) throw new Error('that address is not a node')
       URL_ = u; host = new URL(u).hostname
       return got
     } catch (e) { last = e }
@@ -208,7 +245,7 @@ try {
     console.log('[door] that world is not answering: rising from the cached founding')
   } catch {
     console.log('cannot reach ' + host + ', and no cached founding for it.')
-    console.log('open the door once while the world lives; after that the cache carries you.')
+    console.log('is this machine online? Try again when it is.')
     process.exit(1)
   }
 }
@@ -217,13 +254,16 @@ try {
 // §0-i: the constitution is THREE documents, hashed in order.
 const myRulesHash = rulesHash(new URL('./', import.meta.url))
 if (myRulesHash !== info.genesis.rulesHash) {
-  console.log('constitution mismatch: that world runs different rules than your SPEC.md')
+  console.log('That world runs different rules from this node, so it cannot join.')
   console.log(`  theirs: ${info.genesis.rulesHash.slice(0, 16)}…  yours: ${myRulesHash.slice(0, 16)}…`)
-  console.log('pull the matching version, or found your own with serve.mjs.')
+  console.log('If you started this from the line at interval.place/node, run that line again later:')
+  console.log('one of the two is about to be brought up to date.')
   process.exit(1)
 }
 const WORLD_ID = E.worldId(info.genesis)
 console.log(`world ${WORLD_ID.slice(0, 12)}… (constitution ${info.genesis.rulesHash.slice(0, 12)}…)`)
+if (OPEN) _log('\n  Working out the island. The first time takes a few minutes; the page that has opened shows how far it is.')
+if (OPEN) openGame()   // onto the progress page, which turns into the game
 
 // ---- 3. our node, verifying every tick ------------------------------------
 const W_ARG = argOf('witness', null)
@@ -319,6 +359,7 @@ if (synced) {
 } else {
   // A SERVING door must not publish a divergent view, so unlike join.mjs it
   // refuses to tick from an empty island rather than catch up live.
+  if (OPEN) _log('\n  The world is not answering just now, so your node has nothing to start from. Try again in a while.\n')
   console.log('[door] could not sync a checkpoint from the pillar or the book.')
   console.log('[door] refusing to tick forward from an empty island: nothing would agree with you.')
   console.log('[door] retry once the world\'s pillar (or a known peer) is reachable.')
@@ -351,16 +392,13 @@ borrowArchive(); setInterval(borrowArchive, 30000)
 const MIME = {
   html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json',
   png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml',
-  ico: 'image/x-icon', m4a: 'audio/mp4', mp3: 'audio/mpeg', ogg: 'audio/ogg',
-  wav: 'audio/wav', opus: 'audio/opus', flac: 'audio/flac',
+  ico: 'image/x-icon', pdf: 'application/pdf',
 }
-const WINDOWS = {
-  '/play/lantern': 'window-diablo.html', '/lantern': 'window-diablo.html', '/diablo': 'window-diablo.html',
-  '/play/flat': 'window-web.html', '/window-web': 'window-web.html',
-  '/play/deep': 'window-3d.html', '/deluxe': 'window-3d.html',
-  '/play/photo': 'window-photo.html', '/photo': 'window-photo.html',
-  '/play/holo': 'window-holo.html', '/holo': 'window-holo.html',
-}
+const web = worldDoor({ node, dataDir: DOOR_DATA,
+  says: () => ({ joined: host, divergent: node.divergent?.size ?? 0 }) })
+// the window links to these, and they are the site's: a node keeps the game
+const SITE = 'https://interval.place'
+const SITE_PAGES = ['/map', '/manual', '/standings', '/board', '/node']
 
 const server = http.createServer((req, res) => {
   const path = (req.url || '/').split('?')[0]
@@ -375,16 +413,7 @@ const server = http.createServer((req, res) => {
   // public world, every input is signed by a key the browser holds, and there
   // are no cookies or sessions to steal. There is nothing here CORS protects.
   const CORS = { 'Access-Control-Allow-Origin': '*' }
-  const json = (o) => {
-    res.writeHead(200, { 'Content-Type': 'application/json', ...CORS })
-    res.end(JSON.stringify(o))
-  }
-  const sendFile = (rel, type) => {
-    try {
-      const b = fs.readFileSync(new URL(rel, import.meta.url))
-      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', ...CORS }); res.end(b)
-    } catch { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('nothing here') }
-  }
+  const json = sayJson(res), sendFile = fileSender(res, path)
   if (req.method === 'OPTIONS') {
     res.writeHead(204, { ...CORS, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type' })
@@ -436,32 +465,37 @@ const server = http.createServer((req, res) => {
         count: announced.size,
       })
     }
-    // §0: the same endpoint the boot server answered while this door opened.
-    if (path === '/api/status') return json({
-      booting: false, stage: 'ready', pct: 100,
-      live: { tick: node.state.tick, worldId: node.worldId },
-    })
     if (path === '/api/archive') {
       const [code, body] = archive.page(node.state, new URLSearchParams((req.url || '').split('?')[1] ?? '').get('pid'))
       res.writeHead(code, { 'Content-Type': 'application/json', ...CORS })
       return res.end(JSON.stringify(body))
     }
-    if (path === '/api/world') return json({
-      tick: node.state.tick, finalizedTick: node.finalizedTick, scheduledTick: node.scheduledTick,
-      worldId: node.worldId, joined: host, divergent: node.divergent?.size ?? 0,
-    })
-    if (path === '/api/audio') {
-      let names = []
-      try { names = fs.readdirSync(new URL('./audio/', import.meta.url))
-        .filter(n => /\.(mp3|ogg|m4a|wav|opus|flac)$/i.test(n)) } catch {}
-      return json({ tracks: names })
+    if (path === '/api/home') {
+      // §9b: the way home from the world before this one is a path through a
+      // tree only the pillar that founded this world has read. It proves itself
+      // against the root in the founding, so passing it on asks nobody's trust.
+      fetch(URL_ + '/api/home?' + new URLSearchParams({ pid: new URLSearchParams((req.url || '').split('?')[1] ?? '').get('pid') ?? '' }),
+        { signal: AbortSignal.timeout(8000) })
+        .then(async (r) => { const body = await r.text()
+          res.writeHead(r.status, { 'Content-Type': 'application/json', ...CORS }); res.end(body) })
+        .catch(() => { res.writeHead(503, { 'Content-Type': 'application/json', ...CORS })
+          res.end(JSON.stringify({ error: 'the world this node joined is not answering' })) })
+      return
     }
-    if (path.startsWith('/audio/')) {
-      const f = decodeURIComponent(path.slice(7)).replace(/[^a-zA-Z0-9._-]/g, '')
-      return sendFile('./audio/' + f, MIME[f.split('.').pop()] ?? 'application/octet-stream')
+    if (web.answer(req, res, path)) return
+    if (path === '/play' || path === '/play/flat') return sendFile('./window-web.html', 'text/html')
+    // the window's own link home means the site, and anybody typing this address
+    // means the game
+    if (path === '/' && /\/play\/flat/.test(req.headers.referer ?? '')) {
+      res.writeHead(302, { Location: SITE })
+      return res.end()
     }
-    if (WINDOWS[path]) return sendFile('./' + WINDOWS[path], 'text/html')
-    if (path === '/' || path === '/play' || path === '/windows') return sendFile('./site/windows.html', 'text/html')
+    // the older windows are not kept up, and an old link to one is a wish to play
+    if (path === '/' || path.startsWith('/play/') || path === '/windows') {
+      res.writeHead(302, { Location: '/play/flat' })
+      return res.end()
+    }
+    if (SITE_PAGES.includes(path)) { res.writeHead(302, { Location: SITE + path }); return res.end() }
     if (path.startsWith('/site/')) {
       const f = path.slice(6).replace(/[^a-z0-9.-]/g, '')
       return sendFile('./site/' + f, MIME[f.split('.').pop()] ?? 'text/plain')
@@ -552,16 +586,19 @@ node.onTick = (state) => {
 }
 
 node.startTicking()
+// the window opens on the practice island, so the door waits for it
+let laid = 60
+const laying = setInterval(() => bootSay('laying out the practice island', Math.min(laid++, 92)), 1500)
+await web.buildPracticeApart()
+clearInterval(laying)
 await releaseBootPort()
 server.listen(HTTP_PORT, () => {
   console.log('')
-  console.log('  your door is open: http://localhost:' + HTTP_PORT + '/play/lantern')
+  console.log('  your node is running. Play here: ' + GAME)
   console.log('')
-  console.log('  joined ' + host + ' as a full peer. Every tick you are shown is one')
-  console.log('  this machine computed and verified. Your browser signs its own inputs;')
-  console.log('  this node holds no key for you and could not act as you if it wanted to.')
-  console.log('')
-  console.log('  others may join THROUGH you: node join.mjs <this host>:' + HTTP_PORT + ' <n>')
+  console.log('  Everything you are shown there was worked out on this machine, which')
+  console.log('  checks every interval for itself. Your key stays in your browser.')
+  console.log('  Leave this window open while you play. To stop, press Control and C.')
   console.log('')
 })
 

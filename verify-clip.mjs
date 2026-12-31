@@ -2,7 +2,7 @@
 // verify-clip.mjs: read a signed clip from the deep window's theatre.
 //
 //   node verify-clip.mjs clip.json
-//   node verify-clip.mjs clip.json --pillar https://interval.place
+//   node verify-clip.mjs clip.json --pillar https://node.interval.place
 //   node verify-clip.mjs clip.json --json
 //
 // A photograph carries its pixels and a hash to nail them down. A clip

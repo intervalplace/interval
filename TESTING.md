@@ -1,7 +1,7 @@
 # Interval. Testing & Freeze Evidence
 
 Release 1.0.6, protocol spec v1.05, consensus spec v1.10, rules hash
-`3e9eaee8d32eb884…`.
+`045c01e7925244bb…`.
 
 This document states exactly what is tested, with what inputs, for how
 long. Coverage is **finite and enumerated**, the claims below are about
@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 912 tests across:
+`node --test test/*.test.mjs`, 927 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes
@@ -131,6 +131,10 @@ possible executions.
   both a node and a slot, and both were offered and silently discarded.
 - `wound.test.mjs`, the wound the dead leave, the tally, and the wellspring (§6c-ii)
 - `node.test.mjs`, libp2p node boundary
+- `run-a-node.test.mjs`, what a stranger is told to paste to run a node: the
+  addresses, and that both scripts and the page agree on them
+- `parting.test.mjs`, §2b-vi: leaving a fight at arm's length costs one swing,
+  and what that swing never does
 - `agreement.test.mjs`, proposer rotation, quorum, lock discipline
 - `safety.test.mjs`, one-vote-per-tick, intersecting quorums
 - `persistence.test.mjs`, durable stores, versioned records, stale-round

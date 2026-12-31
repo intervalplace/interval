@@ -112,7 +112,8 @@ function addFootLink() {
 <div class="page">
   <p class="footlink">
     The world's constitution and every line that runs it:
-    <a href="https://github.com/intervalplace/interval" id="ghlink">github.com/intervalplace/interval</a></p>
+    <a href="https://github.com/intervalplace/interval" id="ghlink">github.com/intervalplace/interval</a>
+    <br><a href="/node">Run a node yourself</a></p>
 </div>`)
 }
 if (document.readyState === 'loading') {

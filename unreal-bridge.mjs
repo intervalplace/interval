@@ -18,7 +18,7 @@
 // is layer 1, this process speaks its WS protocol as an adopted external key
 // exactly as window-photo.html does, and Unreal is layer 3: pixels only.
 //
-//   node unreal-bridge.mjs --pillar https://interval.place --port 7777
+//   node unreal-bridge.mjs --pillar https://node.interval.place --port 7777
 //
 // The key is minted locally and written to --key (default ./unreal-key.json).
 // It is the citizen. Copy it between machines and you are the same soul in

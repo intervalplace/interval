@@ -72,7 +72,7 @@ through the same `adopt` / `raw` path `window-photo.html` uses.
 ## 2. Running it
 
 ```bash
-node unreal-bridge.mjs --pillar https://interval.place --port 7777
+node unreal-bridge.mjs --pillar https://node.interval.place --port 7777
 ```
 
 Mints `./unreal-key.json` on first run, **that file is the citizen**. To

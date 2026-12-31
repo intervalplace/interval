@@ -70,7 +70,7 @@ address in it as soon as you have more than one node:
 ```json
 {
   "nodes": [
-    "https://interval.place",
+    "https://node.interval.place",
     "https://second-pillar.example",
     "https://a-friends-door.example"
   ]

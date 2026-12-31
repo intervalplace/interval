@@ -1,0 +1,50 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Run a node yourself: Interval</title>
+<meta name="description" content="Play Interval through your own copy of the world, on your own machine. One line to paste.">
+<link rel="icon" type="image/svg+xml" href="/site/tally.svg">
+<meta property="og:title" content="Run a node yourself: Interval"><meta property="og:description" content="Play Interval through your own copy of the world, on your own machine. One line to paste.">
+<meta property="og:image" content="https://interval.place/site/scene.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/site/site.css"><link rel="stylesheet" href="/site/paper.css">
+</head><body>
+<script src="/site/nav.js"></script>
+<!-- OFF THE BAR ON PURPOSE, and reached from one line at the foot of the front
+     page. Nobody needs any of this to play, and a door that leads with it says
+     that they do. -->
+<div class="page"><main class="stone">
+  <h1>Run a node yourself</h1>
+  <p class="tagline">You do not need this to play. It is here if you want it.</p>
+
+  <p>A node is a program that works out the world for itself. When you play in
+    the browser, somebody else's node tells you what is happening. When you run
+    your own, your machine keeps its own copy of the world, checks every
+    interval, and shows you that.</p>
+
+  <h2>On a Mac or Linux</h2>
+  <p>Open the Terminal, paste this line and press Enter.</p>
+  <pre class="paste"><code>curl -fsSL https://interval.place/node.sh | sh</code></pre>
+
+  <h2>On Windows</h2>
+  <p>Open PowerShell from the Start menu, paste this line and press Enter.</p>
+  <pre class="paste"><code>irm https://interval.place/node.ps1 | iex</code></pre>
+
+  <h2>What happens then</h2>
+  <p>It fetches what it needs, joins the world, and opens the game in your
+    browser. The first start is the long one. Leave the window you
+    pasted into open while you play, and close it when you are done.</p>
+  <p>To start it again, paste the same line. It fetches anything newer first.</p>
+
+  <h2>Playing the citizen you have</h2>
+  <p>Your browser keeps your citizen for the page you played on, and your own
+    node is a different page. Where you play now, press <b>a copy of yourself</b> and
+    <b>save a copy</b>. In the game your node opens, press the same button and
+    <b>come back from a copy</b>. It is the same citizen in the same world.</p>
+
+  <h2>What it does to your machine</h2>
+  <p>Everything goes in one folder called <b>interval-node</b> in your home
+    folder. It asks for no password. To be rid of it, delete the folder.</p>
+  <p>Nodes find each other by internet address, so other nodes can see yours
+    while it runs.</p>
+  <p>You can read the line before you run it: <a href="/node.sh">node.sh</a>
+    for a Mac or Linux, <a href="/node.ps1">node.ps1</a> for Windows. The rest is
+    <a href="https://github.com/intervalplace/interval">on GitHub</a>.</p>
+</main></div></body></html>

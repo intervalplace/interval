@@ -130,6 +130,7 @@ cannot drift from them.
 - **§2b-i** The Flight Rule: no one can be run down
 - **§2b-ii** Repeating an order does not restart it
 - **§2b-iii** One arm, one speed
+- **§2b-vi** The parting blow
 - **§2c** The hedge is law
 - **§2d** The city of Anchor
 - **§2e** The highlands, the cave, and the deep forest
@@ -2202,7 +2203,8 @@ it, and not in one browser's local storage.
 **A struck citizen strikes back.** In the Wilds, when a citizen with
 no combat action of their own is hit by another citizen, they
 automatically engage their attacker. Flight remains possible: any
-move breaks the engagement, and the boundary still protects.
+move breaks the engagement, at the price of a parting blow (§2b-vi), and
+the boundary still protects whoever has crossed it.
 
 The same is true of beasts, anywhere. A citizen with no combat action
 of their own who is struck by a beast engages that beast, and keeps
@@ -2601,10 +2603,13 @@ the same weapon does starting adjacent.
 Because §2b requires attacker and target to stand inside the Wilds,
 running for the border ends any pursuit absolutely.
 
-Therefore: **no citizen may be robbed by one other citizen.** Not the
+(Those figures are for the chase alone, from the interval after the two
+part. Leaving a fight at arm's length has a price of its own, paid once:
+the parting blow, §2b-vi.)
+
+Therefore: **no citizen may be run down by one other citizen.** Not the
 strongest, not the best equipped, not the most patient. In the open, on
-foot, violence in this world requires the consent of the person
-receiving it.
+foot, a fight in this world goes on only while both people stay in it.
 
 **Where this lives, and why that is written down.** The rule is one line of
 `engine.js`: the `move` handler clears the actor's action. There is no other
@@ -2620,7 +2625,7 @@ swing in the same interval, hold adjacency for the whole chase, and land a blow
 every interval until the runner logged off. **Flight would not get harder; it
 would cease to exist**, and nothing else in the world covers that case.
 
-Three things take that consent away, and only three.
+Three things take that choice away, and only three.
 
 **One: standing still.** Every deed costs a tick. Mining, woodcutting,
 fishing, smithing, cooking, lighting a fire, and above all **fighting**
@@ -2647,6 +2652,46 @@ script, and every striker is seen to have struck.
 None of this is enforcement, and none of it can be tuned. It is the
 arithmetic of one deed per interval, and it holds for bots and citizens
 identically because the interval does not care who is spending it.
+
+### 2b-vi. The parting blow
+
+The Flight Rule had a cost nobody chose. A fighter at one hitpoint could
+step out of a sword's reach and owe nothing for it, so a fight with a
+hand weapon could not be lost by anybody willing to leave it.
+
+So: **when a citizen steps out of the reach of somebody already fighting
+them hand to hand, that somebody strikes once as they go.**
+
+- *Already fighting* means their order to attack was standing before this
+  interval. An order given as somebody walks past earns nothing.
+- It is judged from the tile the step was taken from. A step over the
+  border of the Wilds is still a step out of a fight, and a citizen the
+  blow fells falls on the tile they were leaving.
+- The striker must stand. One who moved this interval has no order left.
+- The arm need not have recovered from its last swing, or a script would
+  leave on the off beat and pay nothing. An arm already spent this
+  interval, on a meal or a mending, or promised ahead to a gambit, is not
+  given back.
+- Hand weapons only. A bow already reaches a runner.
+- It is a blow and nothing else. It holds nobody, it does not turn the
+  one leaving round to fight, and it teaches the striker nothing. The
+  order to attack ends with it, as it always ended when somebody left.
+- Every way of moving one's feet counts alike: a step, a walk, and
+  falling in behind somebody.
+- It is between citizens. A beast is owed nothing.
+
+**It does not touch the chase.** The blow is struck once, by somebody
+standing still, and the one who left is then a tile clear with every
+line of §2b-i holding as before. Leaving early is cheap and leaving late
+is not, which is the whole of the intent.
+
+Measured at level sixty with a quick sword, a hundred fights each: a
+citizen with no armour who leaves at once loses about four parts in a
+hundred of their health. One who leaves at a quarter lives. One who
+waits until a tenth is felled more than a third of the time. A worker
+set on by three at once, and leaving at once, lost about fourteen parts
+in a hundred, and none fell. A quick spear costs more in every one of
+these cases, and in the same order.
 
 ## 2c. The hedge is law
 
@@ -12919,8 +12964,10 @@ After a gambit, `lastSwing` is `tick + max(1, rec - every)`, or
 `tick + max(1, rec - 1)` for one that cuts in (`now`); an ordinary swing
 leaves it at `tick`. So a gambit always rests the arm at least one interval
 longer than a swing. It was `(tick - 1) + max(1, rec - every)`, and for the
-great-mell and the handgonne, whose `rec` sits within one of `every`, that
-came back exactly when a swing does: a gambit every swing at no cost. A master
+handgonne, whose `rec` is less than its `every`, that came back exactly when a
+swing does: a gambit every swing at no cost. The great-mell had the same fault
+at a `rec` of three; it is four now, the quick-mell's, so its two blows cost two
+swings and it is neutral over time like the rest. A master
 of prowess still recovers a quarter sooner (§4b). There is still no bar, no
 charge and no cooldown of its own.
 
