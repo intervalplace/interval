@@ -1003,7 +1003,7 @@ test('a bow is drawn and loosed on the beat, not wobbled at by a wall clock', ()
     for (const n of ['GAMBIT_POSE', 'GAMBIT_LOOK', 'GAMBIT_VOICE']) same(n, table(n), theirs)
     // and a flurry shows each of its blows, off the engine's own count
     const look = table('GAMBIT_LOOK')
-    for (const it of ['quick-dagger', 'horn-bow', 'handgonne'])
+    for (const it of ['iron-dagger', 'steel-dagger', 'quick-dagger', 'horn-bow', 'handgonne'])
       assert.ok(look.get(it).includes(`GAMBIT_BLOWS['${it}']`), `the ${it} does not count its blows`)
   })
   // "It should just be left click to attack always I think"

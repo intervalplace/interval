@@ -1,6 +1,6 @@
 // EVERY GAMBIT, FIRED, FRAME BY FRAME.
 //
-// Eight weapons have one and each is a different shape: a flurry of four, a
+// Ten weapons have one, in six shapes: a dagger's flurry of two, three or four, a
 // whole blow that waits for the arm, a shot with everything in it. None of
 // that can be judged from the code, and a still picture of a thing that
 // lasts seven hundred milliseconds is not a judgement either.
@@ -234,7 +234,7 @@ const html = `<!doctype html><meta charset="utf-8"><title>interval: every gambit
   #bar { margin: 0 0 12px; display: flex; gap: 8px; align-items: center }
 </style>
 <h1>EVERY GAMBIT, FIRED</h1>
-<p class="note">The eight weapons that have one, each fired in the window itself and kept frame by
+<p class="note">The ten weapons that have one, each fired in the window itself and kept frame by
 frame. A ring is thrown from the striker; a ranged one at distance sends a shaft and a sound for
 every blow; the hit is counted where it lands. The blow count is the engine's own.</p>
 <div id="bar"><button id="play">pause</button><button id="step">step</button>

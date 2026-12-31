@@ -8067,6 +8067,15 @@ function missSound(item) {
 // a chord. They are laid out of recordings now, and the drawn ones stand in
 // only until the recordings have loaded.
 const GAMBIT_VOICE = {
+  // two short stabs, and no ring to iron
+  'iron-dagger': () => { if (!_sbuf.knife) return GAMBIT_DRAWN['iron-dagger']()
+    for (let k = 0; k < 2; k++) { const at = BURST_LANDS['iron-dagger'](k)
+      sample('airq', 0.45, { at: at - 0.08, rate: 0.95 + k * 0.1 }); sample('knife', 0.55, { at, rate: 0.82 + k * 0.1 }) } },
+  // three, and the last one sings a little
+  'steel-dagger': () => { if (!_sbuf.ring) return GAMBIT_DRAWN['steel-dagger']()
+    for (let k = 0; k < 3; k++) { const at = BURST_LANDS['steel-dagger'](k)
+      sample('airq', 0.48, { at: at - 0.07, rate: 1.08 + k * 0.1 }); sample('knife', 0.52, { at, rate: 0.94 + k * 0.1 })
+      if (k === 2) sample('ring', 0.2, { at, rate: 0.7 }) } },
   // four quick cuts, each a little higher than the last
   'quick-dagger': () => { if (!_sbuf.ring) return GAMBIT_DRAWN['quick-dagger']()
     for (let k = 0; k < 4; k++) { const at = 0.115 * (k + 1)
@@ -8109,6 +8118,10 @@ const GAMBIT_VOICE = {
     sample('fireball', 0.85, { at: 0.35, rate: 0.9 }); sample('punchh', 0.5, { at: 0.46, rate: 0.8 }); sample('fire', 0.5, { at: 0.48 }) },
 }
 const GAMBIT_DRAWN = {
+  'iron-dagger': () => { for (let k = 0; k < 2; k++) { const at = BURST_LANDS['iron-dagger'](k)
+      noise(0.08, 0.07, { hz: 2300, to: 1000, q: 1.2, at: at - 0.06 }); tone(560 + k * 90, 0.08, { type: 'triangle', vol: 0.05, at }) } },
+  'steel-dagger': () => { for (let k = 0; k < 3; k++) { const at = BURST_LANDS['steel-dagger'](k)
+      noise(0.07, 0.07, { hz: 2900, to: 1250, q: 1.3, at: at - 0.05 }); tone(880 * Math.pow(1.189, k), k === 2 ? 0.3 : 0.1, { type: 'triangle', vol: 0.055, at }) } },
   // four quick notes going up, a point behind each
   'quick-dagger': () => { for (let k = 0; k < 4; k++) { const at = 0.115 * (k + 1)
       noise(0.07, 0.07, { hz: 3400, to: 1500, q: 1.4, at: at - 0.05 })
@@ -8573,7 +8586,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b253'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b254'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -10569,6 +10582,8 @@ const CALLING_LINE_W = {
 // out of seven. test/window.test.mjs holds all three to the engine now, the
 // same way the two-handed list and the equip slots are held.
 const GAMBIT_BLOWS = {
+  "iron-dagger": 2,
+  "steel-dagger": 3,
   "quick-dagger": 4,
   "quick-mell": 2,
   "fire-siphon": 1,
@@ -10579,6 +10594,8 @@ const GAMBIT_BLOWS = {
   "dragonbow": 1
 }
 const GAMBIT_OF = {
+  "iron-dagger": "flurry",
+  "steel-dagger": "flurry",
   "quick-dagger": "flurry",
   "quick-mell": "whole",
   "fire-siphon": "now",
@@ -10594,6 +10611,8 @@ const GAMBIT_OF = {
 // intervals after a gambit, or `max(1, rec - 1) + every` after one that cuts
 // in; an ordinary swing rests `every`.
 const GAMBIT_REC = {
+  "iron-dagger": {"rec": 4, "every": 2},
+  "steel-dagger": {"rec": 6, "every": 2},
   "quick-dagger": {"rec": 8, "every": 2},
   "quick-mell": {"rec": 4, "every": 2},
   "fire-siphon": {"rec": 4, "every": 2},
@@ -10615,6 +10634,10 @@ const GAMBIT_SAYS = {
   scatter: 'one load in three pieces',
   aimed: 'one bolt that goes round armour',
 }
+// and a flurry says how many, for a dagger has two, three or four by its metal
+const gambitDoes = (w) => GAMBIT_OF[w] === 'flurry'
+  ? ['', 'one', 'two', 'three', 'four'][GAMBIT_BLOWS[w]] + (RANGED_ITEMS.has(w) ? ' shots' : ' blows') + ' at once'
+  : GAMBIT_SAYS[GAMBIT_OF[w]]
 // ARMED, not fired. A gambit is a decision, so it is taken in two steps:
 // arm it, then choose who. That also means one control works for a mouse and
 // a thumb alike, and you cannot spend your arm by misclicking.
@@ -11615,6 +11638,16 @@ const keyed = (row, t) => {
 }
 const ROUND = Math.PI * 2
 const GAMBIT_POSE = {
+  // two stabs, a low one to make them look and a high one behind it
+  'iron-dagger': {
+    arm: [[0, -0.4], [0.2, -1.2], [0.31, -0.35], [0.46, -1.85], [0.64, -1.85], [1, -1]],
+    lunge: [[0, -2], [0.2, 6], [0.31, 1], [0.46, 12], [0.64, 12], [1, 0]],
+    off: [[0, 0.4], [0.46, 0.8], [0.7, 0.8], [1, 0]], stoop: [[0, 1], [0.18, 4], [0.46, 1], [1, 0]] },
+  // three, high, low and through the middle
+  'steel-dagger': {
+    arm: [[0, -0.5], [0.16, -1.9], [0.235, -0.45], [0.31, -1.1], [0.385, -0.5], [0.46, -1.55], [0.66, -1.55], [1, -1]],
+    lunge: [[0, -2], [0.16, 7], [0.235, 2], [0.31, 9], [0.385, 4], [0.46, 13], [0.66, 13], [1, 0]],
+    off: [[0, 0.5], [0.46, 0.9], [0.7, 0.9], [1, 0]], stoop: [[0, 1], [0.14, 2], [0.31, 4], [0.46, 2], [1, 0]] },
   // four stabs, high and low by turns, a half step nearer with each
   'quick-dagger': {
     arm: [[0, -0.5], [0.115, -1.95], [0.17, -0.5], [0.23, -1.15], [0.285, -0.6], [0.345, -1.95], [0.4, -0.5], [0.46, -1.45], [0.66, -1.45], [1, -1]],
@@ -11750,7 +11783,7 @@ const wake = (S, F, item, t, span, r0, r1, rgb) => {
 
 // when each blow of a burst gets there, in intervals: its cut or its shaft is
 // drawn by this and its number comes up by it
-const BURST_LANDS = { 'quick-dagger': (k) => 0.115 * (k + 1), 'horn-bow': (k) => 0.22 + k * 0.12,
+const BURST_LANDS = { 'iron-dagger': (k) => 0.2 + k * 0.26, 'steel-dagger': (k) => 0.16 + k * 0.15, 'quick-dagger': (k) => 0.115 * (k + 1), 'horn-bow': (k) => 0.22 + k * 0.12,
   'handgonne': (k) => 0.44 + k * 0.05 }
 // WHO STRUCK WHOM THIS INTERVAL, by the one struck: the weapon, and whether it
 // was shot. Two at once with different arms are nobody's in particular.
@@ -11778,18 +11811,22 @@ function burstOf(q, lost) {
   return sum === lost || (q.hp <= 0 && sum > lost) ? b : null
 }
 
+// A DAGGER'S CUTS, left standing in the air one over another until you can count them
+function cuts(n, item, e, t, S, G, slant, streak, edge, core) {
+  for (let k = 0; k < n; k++) {
+    const at = BURST_LANDS[item](k), q = (t - at) / 0.75
+    if (t > at - 0.06 && t < at + 0.06) lineOf([[S.x + e.ux * 14, S.y + e.uy * 14 + (k % 2 ? 4 : -4)], [G.x, G.y + (k % 2 ? 4 : -4)]], 'rgba(' + streak + ',.8)', 2.4)
+    if (q < 0 || q > 1) continue
+    const f = 1 - q, len = 22 * Math.min(1, (t - at) / 0.05), x = G.x + [-3, 4, 5, 0][k], y = G.y + [-4, -5, 4, 2][k]
+    gash(x, y, slant[k], len, 7 * f, 'rgba(' + edge + ',' + (0.75 * f).toFixed(2) + ')')
+    gash(x, y, slant[k], len * 0.9, 3 * f, 'rgba(' + core + ',' + f.toFixed(2) + ')')
+  }
+}
 const GAMBIT_LOOK = {
-  // FOUR CUTS, left standing in the air one over another until you can count them
-  'quick-dagger': (e, t, S, G) => {
-    for (let k = 0; k < GAMBIT_BLOWS['quick-dagger']; k++) {
-      const at = BURST_LANDS['quick-dagger'](k), q = (t - at) / 0.75
-      if (t > at - 0.06 && t < at + 0.06) lineOf([[S.x + e.ux * 14, S.y + e.uy * 14 + (k % 2 ? 4 : -4)], [G.x, G.y + (k % 2 ? 4 : -4)]], 'rgba(150,232,255,.8)', 2.4)
-      if (q < 0 || q > 1) continue
-      const a = [-0.65, 0.65, -1.25, 0.12][k], f = 1 - q, len = 22 * Math.min(1, (t - at) / 0.05)
-      gash(G.x + [-3, 4, 5, 0][k], G.y + [-4, -5, 4, 2][k], a, len, 7 * f, 'rgba(70,190,240,' + (0.75 * f).toFixed(2) + ')')
-      gash(G.x + [-3, 4, 5, 0][k], G.y + [-4, -5, 4, 2][k], a, len * 0.9, 3 * f, 'rgba(240,253,255,' + f.toFixed(2) + ')')
-    }
-  },
+  // two scratches that cross, then three, then four that glow
+  'iron-dagger': (e, t, S, G) => cuts(GAMBIT_BLOWS['iron-dagger'], 'iron-dagger', e, t, S, G, [0.7, -0.6], '226,210,188', '112,92,74', '255,250,240'),
+  'steel-dagger': (e, t, S, G) => cuts(GAMBIT_BLOWS['steel-dagger'], 'steel-dagger', e, t, S, G, [-0.65, 0.65, 0.05], '214,228,246', '104,130,168', '250,252,255'),
+  'quick-dagger': (e, t, S, G) => cuts(GAMBIT_BLOWS['quick-dagger'], 'quick-dagger', e, t, S, G, [-0.65, 0.65, -1.25, 0.12], '150,232,255', '70,190,240', '240,253,255'),
   // A WHEEL OF LIGHT round whoever threw it, and a struck star where it comes down
   'quick-mell': (e, t, S, G) => {
     if (t > 0.18 && t < 0.52) wake({ x: S.x, y: S.y - keyed(GAMBIT_POSE['quick-mell'].hop, t) }, e.F, 'quick-mell', t, 0.16, 12, 33, '90,205,245')
@@ -11960,7 +11997,7 @@ const GAMBIT_LOOK = {
 }
 // what each is gathered in: a ring at the feet, drawing in, from the first
 // instant, so that whoever is about to be hit has been told by what
-const GAMBIT_HUE = { 'quick-dagger': '110,226,255', 'quick-mell': '80,170,250', 'great-mell': '196,132,72', 'fire-siphon': '255,120,30',
+const GAMBIT_HUE = { 'iron-dagger': '206,186,160', 'steel-dagger': '196,212,232', 'quick-dagger': '110,226,255', 'quick-mell': '80,170,250', 'great-mell': '196,132,72', 'fire-siphon': '255,120,30',
   'horn-bow': '255,206,110', 'crossbow': '176,214,140', 'handgonne': '236,232,220', 'dragonbow': '232,56,26' }
 
 const SPELL_LOOK = {
@@ -12837,7 +12874,7 @@ const SAND_DRAW = {
   gambits() {
     const arms = (kitRows().worn.weapon ?? []).filter(sandFits)
     const row = (w) => '<button type="button" data-act="arm" data-a="' + w + '">' + (ICONS[w] ?? '') + '<span>' + cap1(say1(w))
-      + (GAMBIT_OF[w] ? '<br><small>' + GAMBIT_SAYS[GAMBIT_OF[w]] + '</small>' : '') + '</span></button>'
+      + (GAMBIT_OF[w] ? '<br><small>' + gambitDoes(w) + '</small>' : '') + '</span></button>'
     const g = arms.filter((w) => GAMBIT_OF[w]), o = arms.filter((w) => !GAMBIT_OF[w])
     return sandFoes() + sandNote(SAND.who === 'me'
         ? 'Press one and it is in your hand, ready, with something to use it on. Then press your target.'
@@ -24513,7 +24550,7 @@ const gambitFace = (me, s) => {
   else {
     const resting = (me.lastSwing ?? -9) > s.tick
     const is = gambitArmed ? 'armed' : resting ? 'resting' : ''
-    const does = kind === 'flurry' && RANGED_ITEMS.has(it9) ? 'several shots at once' : kind === 'aimed' && nockedIsFire(me) ? 'one heavy bolt, burning' : GAMBIT_SAYS[kind]
+    const does = kind === 'aimed' && nockedIsFire(me) ? 'one heavy bolt, burning' : gambitDoes(it9)
     const says = !gambitArmed ? does : gambitFor ? 'as soon as your arm is back' : 'goes with your next attack'
     sb.hidden = false; sb.className = is
     sb.title = gambitArmed ? 'Press again to stand down' : 'Gambit: ' + does + '. Your arm rests longer after it. The space bar does the same.'
@@ -26760,8 +26797,8 @@ const USED_FOR = {
   ale: 'Brown ale, with some of the grain still in it.',
   broth: 'Fish and hot water, and better than that sounds.',
   'deep-broth': 'Thick enough to stand a spoon in.',
-  'iron-dagger': 'Short and plain. It finds the gap more often than it does harm.',
-  'steel-dagger': 'A narrow steel point, made for finding the gap.',
+  'iron-dagger': 'Short and plain. It finds the gap more often than it does harm, and it can strike twice at once.',
+  'steel-dagger': 'A narrow steel point, made for finding the gap. It can strike in a flurry.',
   'quick-dagger': 'So light that the hand moves before you have decided. It can strike in a flurry.',
   'iron-sword': 'A plain straight blade, and the first real weapon most people own.',
   'steel-sword': 'It holds an edge that iron will not.',

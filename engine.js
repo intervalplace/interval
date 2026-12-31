@@ -3393,7 +3393,7 @@ const RECORD_FLOOR = 50;
 // Three of them, and each is ONE legible thing you could describe in a
 // sentence, not a number tuned for a burst meta:
 //
-//   'flurry' quick-dagger, horn-bow -- several blows land in one tick. Was
+//   'flurry' the daggers, horn-bow -- several blows land in one tick. Was
 //            'twice' until it stopped being two, and the horn-bow briefly had
 //            'volley', which was the same mechanic under a second name. One
 //            behaviour, one word.
@@ -3432,7 +3432,9 @@ const RECORD_FLOOR = 50;
 // confines it, and a mechanic that selects its own domain is worth more than
 // an exception clause that says the same thing arbitrarily.
 const WEAPONS = {
-  'iron-dagger': { hit: 0, every: 2, reach: 1, acc: 14 },
+  // §65d: a stab fewer for each metal down. At the quick-dagger's four, an iron
+  // one at level seventy did five sixths of its work for a single bar of iron.
+  'iron-dagger': { gambit: 'flurry', blows: 2, rec: 4, hit: 0, every: 2, reach: 1, acc: 14 },
   'iron-sword':  { hit: 2, every: 2, reach: 1, acc: 0 },
   'iron-spear':  { hit: 7, every: 2, reach: 2, acc: 0 },
   // §6au: A MAUL SWINGS AT THE SAME SPEED AS EVERYTHING ELSE.
@@ -3455,10 +3457,11 @@ const WEAPONS = {
   // where the honest build gets 1.22. A flat number is a low-level number.
   'iron-mell':   { hit: 10, every: 2, reach: 1, acc: -12 },
   // §6am (v6): the mid weapons, one notch of `hit` above iron and one below
-  // quick, no gambit -- the gambit is a quickmetal thing, earned with the
-  // metal. A citizen who has reached the middle swings a touch harder than a
+  // quick. A citizen who has reached the middle swings a touch harder than a
   // beginner and a touch softer than a master, which is exactly the middle.
-  'steel-dagger':    { hit: 1, every: 2, reach: 1, acc: 14 },
+  // Only the dagger has a gambit below quickmetal, so that somebody new to a
+  // sword arm has one to try before level fifty (§65d).
+  'steel-dagger':    { gambit: 'flurry', blows: 3, rec: 6, hit: 1, every: 2, reach: 1, acc: 14 },
   'steel-sword':     { hit: 3, every: 2, reach: 1, acc: 0 },
   'steel-spear':     { hit: 8, every: 2, reach: 2, acc: 0 },
   // §6bt: THE STEEL MAUL, which was simply missing. Iron had one and quickmetal

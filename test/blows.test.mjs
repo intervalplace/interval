@@ -31,7 +31,7 @@ function stand(foe, weapon) {
 const press = (c, s, type) => E.signInput({ worldId: WID, playerId: c.who.playerId, tick: s.tick, type,
   ...(type === 'attack' ? { mobId: c.id } : { targetId: c.id }) }, c.who.privateKey)
 
-for (const foe of ['beast', 'citizen']) for (const weapon of ['quick-dagger', 'horn-bow'])
+for (const foe of ['beast', 'citizen']) for (const weapon of ['iron-dagger', 'steel-dagger', 'quick-dagger', 'horn-bow'])
   test(`a ${weapon} gambit on a ${foe} says what each blow did, misses too`, () => {
     const c = stand(foe, weapon), seen = []
     const of = (s) => foe === 'beast' ? s.mobs[c.id] : s.players[c.id]
@@ -73,6 +73,8 @@ for (const foe of ['beast', 'citizen']) for (const [weapon, load, blows, rests] 
         const t = s.tick; s = E.nextState(s, k ? [] : [press(c, s, 'gambit')])
         assert.equal(E.validateState(s) ?? null, null)
         const q = s.players[me]; if (!(q.lastSwing > t)) continue
+        // a beast that stepped up beside them first was struck with the stock
+        const b = s.mobs[c.id]; if (b && Math.max(Math.abs(q.x - b.x), Math.abs(q.y - b.y)) <= 1) break
         gone++
         assert.equal((foe === 'beast' ? s.mobs[c.id] : s.players[c.id]).blows?.length, blows)
         assert.equal(q.inventory.some((sl) => sl?.item === load), false, 'the only round it had')

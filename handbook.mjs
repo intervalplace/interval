@@ -1355,7 +1355,7 @@ page('', `
 
 // ---- GAMBITS ----
 //
-// A gambit is a weapon's own move, and eight weapons have one. It belongs in
+// A gambit is a weapon's own move, and ten weapons have one. It belongs in
 // this book for the same reason the spells do: it is a rule, it is not
 // discoverable by looking at the weapon, and a player who never learns it is
 // simply playing without a mechanic.
