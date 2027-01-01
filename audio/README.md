@@ -131,7 +131,7 @@ held.
 | sfx-gulp-1 | https://freesound.org/people/OwlStorm/sounds/320139/ | Drink Sip and Swallow |
 | sfx-dig-1 | https://freesound.org/people/JeffPearson/sounds/849840/ | shoveling-dirt |
 | sfx-dig-2 | https://freesound.org/people/zepurple/sounds/540264/ | dig.wav |
-| sfx-gun-1..3 | https://opengameart.org/content/gunshots | Black Powder.wav |
+| sfx-gun-1..3 | https://opengameart.org/content/gunshots | Black Powder.wav (the first cut short of the next shot in the recording) |
 | sfx-air-1..3 | https://opengameart.org/content/swishes-sound-pack | swishes 4, 7, 9: the heavy ones |
 | sfx-airq-1..3 | same | swishes 10, 11, 12: the light ones |
 

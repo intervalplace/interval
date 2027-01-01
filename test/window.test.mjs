@@ -2627,8 +2627,9 @@ test('a blow sounds like the weapon that struck it', () => {
   assert.match(win, /function strikeSound\(item\)/, 'there is no weapon voice')
   // the families are the SWING's families, so a weapon cannot look like a
   // spear and sound like a mell
-  for (const fam of ['mell', 'spear', 'chain', 'gonne', 'siphon', 'bow', 'staff'])
+  for (const fam of ['mell', 'spear', 'chain', 'siphon', 'bow', 'staff'])
     assert.ok(new RegExp("case '" + fam + "':").test(win), `no voice for a ${fam}`)
+  assert.match(win, /if \(v === 'gonne'\) \{ report\(\); return \}/, 'no voice for a gonne')
   // quickmetal and the great arms are told apart from iron
   assert.match(win, /const weaponMetal = \(it\) =>/, 'every weapon sounds the same metal')
   assert.match(win, /if \(m === 'quick' && !sample\('ring'[^\n]*\) tone/, 'quickmetal does not ring')

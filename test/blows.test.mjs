@@ -478,3 +478,13 @@ for (const weapon of Object.keys(E.WEAPONS).filter((w) => E.WEAPONS[w].gambit))
     }
     assert.fail('nobody was ever killed')
   })
+
+test('a hand cannon is heard as a report everywhere it goes off', () => {
+  const win = fs.readFileSync(new URL('../window-web.html', import.meta.url), 'utf8')
+  assert.match(win, /if \(v === 'gonne'\) \{ report\(\); return \}/, 'the ordinary shot')
+  const sizes = [...win.matchAll(/^ +report\(0(?:\.36)?, (1\.\d)\)/gm)].map((m) => +m[1])
+  assert.deepEqual(sizes, [1.3, 1.3, 1.5], 'the gambit is bigger than a shot, and the burst bigger again')
+  // what it is built from must go through its ceiling, or it clips
+  const body = win.slice(win.indexOf('function tone(freq'), win.indexOf('function report('))
+  assert.equal(body.match(/g\.connect\(_out \?\? AC\.destination\)/g)?.length, 4)
+})
