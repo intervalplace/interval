@@ -1177,6 +1177,12 @@ breath, so a weapon or a spell can be tried on somebody moving. They press a
 step every interval, as a citizen walking away does, which is why being struck
 does not turn them. Stood in the Wilds, and stood up again if they fall.
 
+A duel is a fight to a finish with the companion, at a weapon, a level, a
+distance and a style of fighting asked for. They begin when the player does.
+They sign one deed an interval, chosen from what the engine will have, so they
+can do nothing a citizen could not. Whoever falls is stood up again with what
+they had, and the page keeps the count.
+
 A deed done in Nought is heard and shown when it is pressed, as in the world.
 
 ## One fight, told once

@@ -192,6 +192,67 @@ test('the companion goes on moving while they are shot at, and stops when told',
   }
 })
 
+const duelling = (s, mine, o, drive, most = 400) => {
+  if (mine) s.n.kit({ wear: { weapon: { item: mine, qty: 1 }, body: { item: 'steel-plate', qty: 1 } } })
+  s.say('duel', o); s.good('standing ready')
+  let t = 0
+  for (; t < most && !s.heard.some((m) => m.t === 'duel'); t++) { drive?.(s, t); s.n.tick() }
+  s.good('the duel'); return s.heard.find((m) => m.t === 'duel')
+}
+const apart = (s) => Math.max(Math.abs(s.me().x - s.mate().x), Math.abs(s.me().y - s.mate().y))
+const rush = (s) => {
+  const a = s.me(), b = s.mate()
+  if (apart(s) > 1) s.n.deed({ type: 'move', dx: Math.sign(b.x - a.x), dy: Math.sign(b.y - a.y) })
+  else if (a.action?.targetId !== s.n.mate) s.n.deed({ type: 'attackp', targetId: s.n.mate })
+}
+
+test('a duel is begun by the player and fought to a finish', () => {
+  const s = sit(); s.say('level', { skill: 'all', lvl: 100 })
+  s.n.kit({ wear: { weapon: { item: 'quick-sword', qty: 1 }, body: { item: 'steel-plate', qty: 1 } } })
+  s.say('duel', { weapon: 'horn-bow', apart: 7 }); s.good('ready'); assert.equal(apart(s), 7)
+  assert.equal(s.mate().equipment.body.item, 'steel-plate', 'dressed alike')
+  const { x, y } = s.mate(), hp = s.me().health
+  for (let i = 0; i < 12; i++) s.n.tick()
+  assert.deepEqual([s.mate().x, s.mate().y, s.me().health], [x, y, hp], 'nothing until you do')
+  let m; for (let i = 0; i < 400 && !(m = s.heard.find((q) => q.t === 'duel')); i++) { rush(s); s.n.tick() }
+  s.good('fought'); assert.ok(m && m.took > 5); assert.ok(m.left > 0 || m.won === 'both')
+  assert.equal(s.me().health, E.maxHealth(s.me())); assert.equal(s.mate().health, E.maxHealth(s.mate()))
+  assert.equal(s.me().equipment.weapon.item, 'quick-sword', 'and nobody has lost anything')
+  const at = s.mate(); for (let i = 0; i < 5; i++) s.n.tick()
+  assert.equal(s.me().health, E.maxHealth(s.me()), 'and it is over'); assert.equal(s.mate().x, at.x)
+})
+
+test('whoever walks in comes, whoever stands stays, and whoever backs away goes', () => {
+  const s = sit(); s.say('level', { skill: 'all', lvl: 1 })
+  const stand = (q, t) => { if (!t) q.n.deed({ type: 'stop' }) }
+  let m = duelling(s, 'iron-sword', { weapon: 'quick-sword', how: 'close', apart: 9 }, stand)
+  assert.equal(m?.won, 'mate', 'they came, and dying being off is no help here')
+  assert.equal(s.me().equipment.weapon.item, 'iron-sword')
+  const z = sit(); z.say('level', { skill: 'all', lvl: 1 })
+  m = duelling(z, 'quick-sword', { weapon: 'horn-bow', how: 'stand', apart: 5 }, rush)
+  assert.equal(m?.won, 'mate'); assert.equal(z.me().equipment.weapon?.item, 'quick-sword', 'and whoever struck first keeps theirs too')
+  assert.equal(z.me().equipment.body?.item, 'steel-plate')
+  const b = sit(), was = []
+  duelling(b, 'iron-sword', { weapon: 'horn-bow', how: 'stand', apart: 5, lvl: 1 }, (q, t) => { stand(q, t); was.push(q.mate().x + ',' + q.mate().y) }, 30)
+  assert.equal(new Set(was).size, 1, 'never moved')
+  const c = sit(), at = new Set()
+  duelling(c, 'iron-sword', { weapon: 'horn-bow', how: 'away', apart: 3 }, (q) => { rush(q); at.add(q.mate().x + ',' + q.mate().y) }, 40)
+  assert.ok(at.size > 6, 'kept moving: ' + at.size)
+  c.say('undo'); const h = c.me().health; for (let i = 0; i < 6; i++) c.n.tick()
+  assert.ok(c.me().health >= h, 'called off')
+})
+
+test('the companion can duel with every weapon and with the barrow book', () => {
+  const s = sit()
+  for (const weapon of [...Object.keys(E.WEAPONS), null]) for (const how of ['close', 'away']) {
+    s.heard.length = 0; s.say('level', { skill: 'all', lvl: 50 })
+    const o = weapon ? { weapon, how } : { spells: true, how }
+    let low = 1e9
+    const m = duelling(s, 'iron-sword', { ...o, apart: 5 }, (q, t) => { if (!t) q.n.deed({ type: 'stop' }); low = Math.min(low, q.me().health) }, 60)
+    assert.ok(m || low < E.maxHealth(s.me()), (weapon ?? 'the barrow book') + ' never struck, ' + how)
+  }
+})
+
 test('the skill guide has a word for everything the engine opens, at the level it opens', () => {
   const cut = (a, b) => { const i = win.indexOf(a); assert.ok(i > 0, a); return win.slice(i, win.indexOf(b, i) + b.length) }
   const rows = new Function('say1', cut('const SKILL_UNLOCKS = ', '\n}\n') + cut('const GUIDE_WORD = {', '\n}\n')

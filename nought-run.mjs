@@ -157,19 +157,19 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
   }
   // open country in the Wilds, wide enough for a fight: citizens may only
   // strike one another there, and the clearing is looked for once
-  let clearing = null
-  const wildField = () => {
-    if (clearing) return clearing
+  const clearings = {}
+  const wildField = (widest = 4) => {
+    if (clearings[widest]) return clearings[widest]
     const w = g.geo?.wilds ?? E.wildsRectOf(g), box = Array.isArray(w) ? w[0] : w, ok = open()
     const cx = (box.x0 + box.x1) >> 1, cy = (box.y0 + box.y1) >> 1
-    for (const span of [4, 2, 1, 0]) {
+    for (const span of [widest, 4, 2, 1, 0]) {
       const wide = (x, y) => {
         for (let dy = -span; dy <= span; dy++) for (let dx = -span; dx <= span; dx++)
           if (!ok(x + dx, y + dy) || !E.inWilds(g, x + dx, y + dy)) return false
         return true
       }
       const at = near(cx, cy, Math.max(box.x1 - box.x0, box.y1 - box.y0) >> 1, wide)
-      if (at) return (clearing = at)
+      if (at) return (clearings[widest] = at)
     }
     return null
   }
@@ -263,6 +263,7 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
     wear(p, weapon)
     for (const [sk, n] of Object.entries(E.WIELD_REQS[weapon] ?? {})) atLeast(id, p, sk, n)
     if (w.powder) want(p, 'shot', 100)
+    else if (w.selfAmmo && !w.noAmmo) want(p, weapon, 10)
     else if (w.ranged && !w.selfAmmo && !w.noAmmo) want(p, 'arrows', 100)
     if (w.fuel) want(p, w.fuel, 8)
     rested(p); if (p.health < E.maxHealth(p)) whole(p)
@@ -302,7 +303,91 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
     return EIGHT.filter(can).sort((a, b) => away(b) - away(a))[0] ?? null
   }
 
+  // ---- a fight to a finish
+  //
+  // The companion stands off, waits for the first deed pressed, and then fights
+  // by the style asked for. Each interval they sign ONE deed, the first of what
+  // they would like to do that the engine will have, so they can do nothing a
+  // citizen could not. They eat nothing.
+  const DUEL_FIELD = 10, DUEL_LOST = 25
+  const CHASED = 6, AT_BAY = 4       // steps before they turn on whoever is at their heels, and how long they stay turned
+  let duel = null
+  const swearMate = (lvl) => body(mate.playerId, (p) => {
+    for (const k of E.SKILLS) p.skills[k] = E.XP_TABLE[lvl]
+  })
+  const duelOver = () => {
+    if (!duel) return
+    duel = null
+    if (mate && get().players[mate.playerId]) { swearMate(100); body(mate.playerId, (p) => { p.action = null }) }
+  }
+  const duelDeed = () => {
+    const s = get(), c = s.players[mate.playerId], at = s.players[me], ok = open()
+    const w = E.WEAPONS[c.equipment.weapon?.item] ?? {}, mine = E.WEAPONS[at.equipment.weapon?.item] ?? {}
+    const far = (x, y) => Math.max(Math.abs(x - at.x), Math.abs(y - at.y)), d = far(c.x, c.y)
+    if (d > DUEL_LOST) { said('You have left the fight.'); duelOver(); return null }
+    const ready = s.tick + 1 - (c.lastSwing ?? -64) >= (w.every ?? 2)
+    const steps = (way) => EIGHT.filter(([dx, dy]) => ok(c.x + dx, c.y + dy) && E.inWilds(g, c.x + dx, c.y + dy)
+        && Math.sign(far(c.x + dx, c.y + dy) - d) === way)
+      .map(([dx, dy]) => [way * Math.hypot(c.x + dx - at.x, c.y + dy - at.y), dx, dy])
+      .sort((a, b) => b[0] - a[0]).map(([, dx, dy]) => ({ type: 'move', dx, dy }))
+    const want = [], on = { targetId: me }
+    // backing away: off between blows, and off again at once from anybody who
+    // has come right up, until it is plain they cannot be shaken
+    if (duel.ran >= CHASED) { duel.ran = 0; duel.turned = s.tick + AT_BAY }
+    const shoots = w.ranged || duel.spells
+    if (duel.how === 'away' && s.tick >= duel.turned && ((d <= 2 && !ready) || (shoots && d <= 1 && duel.ran < CHASED))) want.push(...steps(1))
+    if (duel.spells) {
+      const mark = (k) => (at[k] ?? 0) > s.tick
+      if (c.health < E.maxHealth(c) * 0.7) want.push({ type: 'taking', ...on })
+      if (!mark('rottingUntil')) want.push({ type: 'rot', ...on })
+      if (!mark('witheredUntil')) want.push({ type: 'withering', ...on })
+      want.push({ type: 'waking', ...on }, { type: 'taking', ...on })
+    }
+    // a spear is brought right up to a bow, where the bow is weak
+    if (duel.how === 'close' && d > 1 && mine.ranged && !w.ranged && !duel.spells && s.tick - (at.lastStep ?? -9) > 1) want.push(...steps(-1))
+    if (ready && duel.gambits && w.gambit && (!duel.opened || at.health * 3 <= E.maxHealth(at))) want.push({ type: 'gambit', ...on })
+    if (c.action?.targetId !== me) want.push({ type: 'attackp', ...on })
+    if (duel.how !== 'stand' && d > (duel.spells ? 3 : w.reach ?? 1)) want.push(...steps(-1))
+    for (const f of want) {
+      const signed = E.signInput({ worldId: wid, playerId: mate.playerId, tick: s.tick, ...f }, mate.privateKey)
+      if (!E._phase2Testing.validInput(s, signed)) continue
+      if (f.type !== 'move') duel.ran = 0
+      else if (far(c.x + f.dx, c.y + f.dy) > d) duel.ran++
+      if (f.type === 'gambit') duel.opened = true
+      return signed
+    }
+    return null
+  }
+
   const OPS = {
+    duel: ({ weapon, spells = false, lvl = 100, wear: dress = 'same', how = 'close', gambits = true, apart = 5 }) => {
+      calling()
+      if (foe) { put('mobs', foe, null); foe = null }
+      const c = wildField(DUEL_FIELD)
+      if (!c) { said('There is no open ground in the Wilds to stand two people on.'); return }
+      const id = mate.playerId, ok = open()
+      const spot = (x) => near(x, c.y, 6, ok)
+      gait = null; mateDeeds = []; duel = null
+      move(me, spot(c.x - (apart >> 1))); OPS.clear()
+      const p0 = get().players[me]
+      move(id, near(p0.x + apart, p0.y, 6, open()))
+      swearMate(lvl)
+      body(id, (p) => {
+        p.inventory = p.inventory.map(() => null)
+        p.equipment.weapon = null
+        if (dress !== 'own') for (const k of Object.keys(p.equipment)) p.equipment[k] = null
+        if (dress === 'same') for (const [k, v] of Object.entries(p0.equipment)) if (k !== 'weapon' && v) p.equipment[k] = { ...v }
+        if (spells) { p.book = 'barrow'; lay(p, 'sigil', 200) }
+      })
+      armed(id, spells ? 'bone-staff' : weapon)
+      if (p0.equipment.weapon) armed(me, p0.equipment.weapon.item)
+      for (const q of [me, id]) body(q, (p) => {
+        whole(p); rested(p); p.action = null; p.trade = null; p.lastInput = get().tick
+        if (q === me && ['bone-staff', 'wand', 'goo-staff'].includes(p.equipment.weapon?.item)) want(p, 'sigil', 50)
+      })
+      duel = { how, spells, gambits, lvl, ran: 0, turned: 0, opened: false, began: null, skills: get().players[id].skills }
+    },
+    undo: () => duelOver(),
     // ---- what you are
     empty: () => body(me, (p) => { p.inventory = p.inventory.map(() => null) }),
     give: ({ item, qty = 1 }) => body(me, (p) => lay(p, item, Math.max(1, Math.min(qty, E.STACKABLE.has(item) ? 1e5 : p.inventory.length)))),
@@ -436,19 +521,30 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
   }
   function unswear (p) { for (const k of ['calling', 'sworn', 'sworn_by']) delete p[k] }
 
-  let before = null, mateWas = null
+  let before = null, mateWas = null, groundWas = {}
   return {
     get mate () { return mate?.playerId ?? null },
-    op: (m) => { const f = Object.hasOwn(OPS, m.op) && OPS[m.op]; if (f && get().players[me]) f(m) },
+    op: (m) => {
+      const f = Object.hasOwn(OPS, m.op) && OPS[m.op]; if (!f || !get().players[me]) return
+      if (['mate', 'gambit', 'spell', 'go', 'wilds', 'kind', 'time', 'beast'].includes(m.op)) duelOver()   // another scene is being set
+      f(m)
+    },
     /** before an interval: what the companion does in it, and what need not be waited for */
-    before () {
-      const s = get(); before = s.players[me]; mateWas = mate && s.players[mate.playerId]
-      if (flags.restless) body(me, (p) => {
+    before (pressed) {
+      const s = get(), kept = (p) => p && structuredClone(p)     // a death empties the very pack and slots it was handed
+      before = kept(s.players[me]); mateWas = mate && kept(s.players[mate.playerId]); groundWas = s.ground
+      if (flags.restless && !duel) body(me, (p) => {
         for (const k of RESTS) delete p[k]
         if ((p.lastSwing ?? 0) >= s.tick) delete p.lastSwing   // spent into the future by a gambit
       })
       const ins = [], c = mate && s.players[mate.playerId]
       if (!c) return ins
+      if (duel) {
+        if (duel.began === null && !pressed) return ins         // they begin when you do
+        duel.began ??= s.tick
+        const f = duelDeed()
+        return f ? [f] : ins
+      }
       // at a table the companion puts gold down and agrees to whatever is offered
       const mine = s.players[me]
       if (!mateDeeds.length && mine?.trade?.with === mate.playerId) {
@@ -462,6 +558,23 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
     },
     /** and after it: nobody who may not die is dead, and no level asked for is taken back */
     after () {
+      if (duel && duel.began !== null && before && mateWas) {
+        const fell = (id, was) => { const p = get().players[id]; return !p || p.health <= 0 || p.deadUntil > get().tick || (p.deaths ?? 0) > (was.deaths ?? 0) }
+        const mine = fell(me, before), theirs = fell(mate.playerId, mateWas)
+        if (mine || theirs) {
+          const left = (id) => Math.max(0, get().players[id]?.health ?? 0)
+          post({ t: 'duel', won: mine && theirs ? 'both' : theirs ? 'me' : 'mate', left: mine && theirs ? 0 : left(theirs ? me : mate.playerId),
+            took: get().tick - duel.began, at: get().tick })
+          // whoever fell is stood up again where they were, with what they had
+          for (const [id, was, down] of [[me, before, mine], [mate.playerId, mateWas, theirs]]) {
+            const p = down ? { ...was } : { ...get().players[id] }
+            whole(p); p.action = null; p.lastInput = get().tick; put('players', id, p)
+          }
+          const s = { ...get(), ground: { ...get().ground } }      // and it is not lying there as well
+          for (const [k, h] of Object.entries(s.ground)) if (!groundWas[k] && (h.by === me || h.by === mate.playerId)) delete s.ground[k]
+          set(s); clearDeeds(); duelOver()
+        } else if (get().players[mate.playerId].skills !== duel.skills) body(mate.playerId, (p) => { p.skills = { ...duel.skills } })
+      }
       const now = get().players[me]
       if (flags.deathless && before && now && (now.health <= 0 || now.deadUntil > get().tick)) {
         const p = { ...before }; whole(p); p.action = null
@@ -520,7 +633,7 @@ export function makeNought ({ E, state, key, post, sandbox = false }) {
       // call, so a tick that threw swallowed whatever the person had just done
       // -- which is why a stumbling Nought also felt like a Nought you could
       // not move in, even though only one interval in ten was failing.
-      const theirs = sand ? sand.before() : []
+      const theirs = sand ? sand.before(ins.length > 0) : []
       state = E.nextState(state, theirs.length ? [...ins, ...theirs] : ins)
       inputs = []
       if (sand) sand.after()

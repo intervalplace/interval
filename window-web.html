@@ -8589,7 +8589,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b258'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b259'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -12844,7 +12844,11 @@ function kitShow(on) {
 // ---------------------------------------------------------------------------
 const SAND = { page: 'gear', find: '', foe: 'dummy', who: 'me', wearer: 'me', dying: false, waits: true, pace: 1, then: null }
 const SAND_PAGES = [['gear', 'Gear'], ['gambits', 'Weapons'], ['spells', 'Spells'], ['levels', 'Levels'],
-  ['beasts', 'Beasts'], ['mate', 'Companion'], ['places', 'Places'], ['world', 'World']]
+  ['beasts', 'Beasts'], ['mate', 'Companion'], ['duel', 'Duel'], ['places', 'Places'], ['world', 'World']]
+// a duel, as it was last asked for, and how each matching has gone
+const DUEL = { weapon: 'horn-bow', lvl: 100, wear: 'same', how: 'close', gambits: true, apart: 5, on: null, over: null, tally: {} }
+const DUEL_HOW = [['close', 'Walks in'], ['stand', 'Stands still'], ['away', 'Backs away']]
+const DUEL_WEAR = [['same', 'The same as you'], ['none', 'None'], ['own', 'What they have on']]
 const SAND_HOURS = [['as it goes', null], ['dawn', 0], ['noon', 0.25], ['dusk', 0.5], ['midnight', 0.75]]
 function sandDo(op, more) {
   if (!nought || !SANDBOX) { feed('There is no sandbox in the world itself.'); return false }
@@ -12856,7 +12860,7 @@ function sandDo(op, more) {
 function sandHeard() {
   const f = SAND.then
   if (f && f(world?.players?.[myId])) SAND.then = null
-  if (SAND.page === 'levels') sandPaint()
+  if (SAND.page === 'levels' || SAND.page === 'duel') sandPaint()
 }
 const sandBtn = (act, a, said, on) => '<button type="button" data-act="' + act + '" data-a="' + a + '"'
   + (on === undefined ? '' : ' aria-pressed="' + !!on + '"') + '>' + said + '</button>'
@@ -12942,6 +12946,26 @@ const SAND_DRAW = {
       + sandBar(b('hurt', 'Be wounded'), b('heal', 'Be whole'), b('strip', 'Take everything off'), b('away', 'Go away'))
       + sandNote('To dress them, choose "For the companion" under Gear.')
   },
+  duel() {
+    const p = world?.players?.[myId]; if (!p) return ''
+    const arms = (kitRows().worn.weapon ?? []).filter((w) => w !== 'bone-staff' && w !== 'wand'), set = (k, v, said) => sandBtn('dset', k + ' ' + v, said, String(DUEL[k]) === String(v))
+    const mine = p.equipment?.weapon?.item, lvl = (sk) => XP_TO_LVL(p.skills?.[sk] ?? 0)
+    const rows = Object.entries(DUEL.tally)
+    return sandNote('A fight to a finish with the companion. Nobody loses anything, and both are whole again after it. They begin when you do.')
+      + sandBar(sandBtn('duel', '', DUEL.on ? 'Start over' : rows.length ? 'Fight again' : 'Fight'), DUEL.on ? sandBtn('undo', '', 'Call it off') : '')
+      + sandHead('You') + sandNote('You fight with what you are wearing: ' + (mine ? say1(mine) : 'bare hands') + '. Change it under Gear.')
+      + '<div class="srow3"><span>Your level <b>' + lvl('prowess') + '</b></span>' + [1, 50, 70, 80, 100].map((n) => sandBtn('level', 'all ' + n, n, SKILL_ORDER.every((k) => lvl(k) === n))).join('') + '</div>'
+      + sandHead('Them') + sandBar('<select data-act="dweapon" aria-label="what they fight with">'
+        + [['barrow', 'the barrow book'], ...arms.map((w) => [w, say1(w)])].map(([v, s]) => '<option value="' + v + '"' + (DUEL.weapon === v ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>')
+      + '<div class="srow3"><span>Their level</span>' + [1, 50, 70, 80, 100].map((n) => set('lvl', n, n)).join('') + '</div>'
+      + sandNote('A weapon that asks for a level gives whoever holds it that level.')
+      + sandHead('What they do') + sandBar(...DUEL_HOW.map(([v, s]) => set('how', v, s)))
+      + sandBar(set('gambits', true, 'With gambits'), set('gambits', false, 'Without'))
+      + sandHead('Their armour') + sandBar(...DUEL_WEAR.map(([v, s]) => set('wear', v, s)))
+      + sandHead('Tiles apart at the start') + sandBar(...[1, 3, 5, 7, 9].map((n) => set('apart', n, n)))
+      + (rows.length ? sandHead('How it has gone') + rows.map(([k, t]) => '<div class="srow3"><span>' + k + '</span><b>you ' + t.me + ', them ' + t.mate + (t.both ? ', both fell ' + t.both : '') + '</b></div>').join('')
+        + sandBar(sandBtn('dclear', '', 'Clear the count')) : '')
+  },
   places() {
     const towns = ssE().filter((t) => t.name && sandFits(t.name)), locs = (_localesTold ?? []).filter((L) => L.name && sandFits(L.name))
     const types = new Map()
@@ -13006,6 +13030,18 @@ const SAND_ACT = {
   clear: () => sandDo('clear'), beast: (a) => sandDo('beast', { type: a }),
   // set moving, they are who the next weapon or spell is for
   mate: (a) => { if (a === 'pace' || a === 'run') { SAND.foe = 'mate'; SAND.who = 'me' } sandDo('mate', { what: a }) },
+  dset: (a) => { const [k, v] = a.split(' '); DUEL[k] = typeof DUEL[k] === 'number' ? +v : typeof DUEL[k] === 'boolean' ? v === 'true' : v },
+  dweapon: (a) => { DUEL.weapon = a }, dclear: () => { DUEL.tally = {} },
+  undo: () => { DUEL.on = null; sandDo('undo') },
+  duel: () => {
+    dropSpell(); castFor = null; intent = null; gambitFor = null
+    const spells = DUEL.weapon === 'barrow', me = world?.players?.[myId]
+    if (!sandDo('duel', { weapon: DUEL.weapon, spells, lvl: DUEL.lvl, wear: DUEL.wear, how: DUEL.how, gambits: DUEL.gambits, apart: DUEL.apart })) return
+    SAND.foe = 'mate'; SAND.who = 'me'
+    DUEL.on = cap1(say1(me?.equipment?.weapon?.item ?? 'bare hands')) + ' against ' + (spells ? 'the barrow book' : say1(DUEL.weapon))
+      + ', who ' + DUEL_HOW.find(([v]) => v === DUEL.how)[1].toLowerCase()
+    feed('They are standing ready, and begin when you do.')
+  },
   go: (a) => { const [x, y] = a.split(' '); intent = null; sandDo('go', { x: +x, y: +y }) },
   wilds: () => { intent = null; sandDo('wilds') },
   kind: (a) => { const [type, kind] = a.split(' '); intent = null; sandDo('kind', { type, kind }) },
@@ -13016,6 +13052,13 @@ const SAND_ACT = {
   pace: (a) => { SAND.pace = +a; sandDo('pace', { n: +a }) },
   hour: (a) => { sandHour = SAND_HOURS[+a][1] },
   again: () => location.reload(),
+}
+// a duel is over, and who won it
+function duelHeard(m) {
+  const t = DUEL.tally[DUEL.on ?? 'A fight'] ??= { me: 0, mate: 0, both: 0 }
+  t[m.won]++; DUEL.on = null; DUEL.over = m.at; intent = null
+  feed(m.won === 'both' ? 'You both fell.' : (m.won === 'me' ? 'You won, with ' : 'They won, with ') + m.left + ' health left, in ' + m.took + ' intervals.')
+  sandPaint()
 }
 let _sandHtml = ''
 function sandPaint() {
@@ -13079,6 +13122,7 @@ async function ensureNought(live) {
         else if (m.t === 'born') born = m.me
         else if (m.t === 'err') sayErr(m.text)
         else if (m.t === 'said') feed(m.text)
+        else if (m.t === 'duel') duelHeard(m)
         else if (m.t === 'state' && !nought) {
           if (!born) return
           noughtBorn(born, NOUGHT_RUN.hearNought(null, m.d), home)
@@ -14548,7 +14592,7 @@ function _onState(s, worldId, local) {
     // window was the one asking for it. Neither of you having died is the whole
     // of the condition; the rest was already right.
     const iDied = (me.deadUntil ?? 0) > s.tick || (prev?.players?.[myId]?.hp ?? 1) <= 0 || me.hp <= 0
-    if (old.action?.type === 'attackp' && !me.action && intent === null && _arrived !== s.tick && !gambitFor && !castFor && _castAt !== s.tick && !((me.lastSwing ?? -9) > s.tick) && !iDied) {   // a gambit ends the fight by itself, and so does a spell
+    if (old.action?.type === 'attackp' && !me.action && intent === null && _arrived !== s.tick && !gambitFor && !castFor && _castAt !== s.tick && DUEL.over !== s.tick && !((me.lastSwing ?? -9) > s.tick) && !iDied) {   // a gambit ends the fight by itself, and so does a spell
       const tid2 = old.action.targetId
       const q2 = s.players[tid2]
       const theyDied = q2 && ((q2.deadUntil ?? 0) > s.tick
