@@ -109,10 +109,11 @@
     font: inherit; text-align: left; color: var(--parch); background: var(--board);
     border: 2px solid var(--edge); border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
   #gambitbtn[hidden] { display: none; }
+  /* and clear of the clock, when there is one, with room for its second line */
+  @media (min-width: 901px) { #view:has(#clock:not([hidden])) #gambitbtn { top: 142px; } }
   #gambitbtn .gi { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 7px; background: var(--cell); }
   #gambitbtn .gi svg, #gambitbtn .gi img { width: 32px; height: 32px; margin: 0; }
   #gambitbtn b { display: block; font-size: 17px; line-height: 1.15; color: var(--parch); }
-  #gambitbtn small { display: block; font-size: 11.5px; line-height: 1.25; }
   #gambitbtn:hover { background: var(--cell); }
   #gambitbtn.resting b { color: var(--dim); }
   #gambitbtn.armed { background: var(--gold-hi); border-color: var(--gold-hi); color: var(--ink); box-shadow: 0 0 0 3px rgba(226,182,62,.35), 0 0 22px rgba(226,182,62,.6); }
@@ -568,7 +569,7 @@ body.sandbox:not(.at-door) #tabbody:not([hidden]) { height: 62vh; }
     overflow-y: auto; overscroll-behavior: contain; }
   #tabbody #topnav { margin: 4px 0 0; flex: none; }
   /* said in the strip instead */
-  #noughthud, #wayout, #noughtbanner, #dial { display: none !important; }
+  #noughthud, #wayout, #noughtbanner, #clock { display: none !important; }
 }
 </style>
 </head>
@@ -3597,7 +3598,7 @@ window.addEventListener('resize', () => { fitCanvas() })
 // spells, the kit, skills, a promise, worn, how you swing, the pack, and the
 // log LAST, so the conversation this world is built around sat furthest from
 // the thumb. And four boxes floated over all of it, the practice notice, the
-// way out, the footer and the dial, each pinned to the screen with no idea
+// way out, the footer and the clock, each pinned to the screen with no idea
 // where the others were.
 //
 // So on a phone held upright: one strip over the world says everything the
@@ -3987,7 +3988,7 @@ phoneLayout(true)
 
 // The strip: what the floating boxes said, in one or two lines. Each part is
 // written by the code that owns it (the practice notice, the way out, the
-// dial) and the strip only lays them out.
+// clock) and the strip only lays them out.
 const _strip = { nought: '', tally: '', cross: '', way: '', time: '', tide: '' }
 let _stripHtml = null
 function stripSet(parts) {
@@ -6951,26 +6952,26 @@ let myId = null, myName = '', world = null, intent = null, feedLines = []
 let theSouls = null
 // §7dq-iii: told by the node, never derived. See the 'lit' message.
 let iCarryLight = false
-let _dial = null, _dialHidden = false
+let _clock = null, _clockHidden = false
 ;(async () => {
   try {
-    const { makeDial } = await import('/dial.mjs')
-    // on the world's own bottom-left corner, not the page's bottom-right: there
-    // it sat over the end of the say box, which is the one thing in the panel
-    // a citizen must always be able to reach
-    _dial = makeDial({ corner: 'bottom-left' })
-    _dial.el.id = 'dial'
-    _dial.el.style.left = '30px'; _dial.el.style.bottom = '32px'
-    document.body.appendChild(_dial.el)
-    try { _dialHidden = localStorage.getItem('interval.dial') === 'off' } catch {}
-    _dial.setHidden(_dialHidden)
+    const { makeClock } = await import('/dial.mjs')
+    // under the little map and made like it: it had a corner to itself, in a
+    // grey nothing else here is drawn in
+    _clock = makeClock()
+    _clock.el.id = 'clock'
+    _clock.el.style.position = 'absolute'; _clock.el.style.right = '12px'; _clock.el.style.top = '97px'
+    _clock.el.style.minWidth = '104px'
+    sunCv.after(_clock.el)
+    try { _clockHidden = localStorage.getItem('interval.dial') === 'off' } catch {}
+    _clock.setHidden(_clockHidden)
   } catch (e) { /* a window without the module simply has no clock */ }
 })()
 addEventListener('keydown', (e) => {
-  if (!_dial || !e.altKey || (e.key !== 'c' && e.key !== 'C')) return
-  _dialHidden = !_dialHidden
-  _dial.setHidden(_dialHidden)
-  try { localStorage.setItem('interval.dial', _dialHidden ? 'off' : 'on') } catch {}
+  if (!_clock || !e.altKey || e.code !== 'KeyC') return
+  _clockHidden = !_clockHidden
+  _clock.setHidden(_clockHidden)
+  try { localStorage.setItem('interval.dial', _clockHidden ? 'off' : 'on') } catch {}
 })
 let _lastSurveyTick = -1
 // 6ci: a chart is one plain item now, not a 'chart:<stone>' key.
@@ -8592,7 +8593,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b260'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b262'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -13677,20 +13678,13 @@ function _onState(s, worldId, local) {
   }
   world = s
   tellClosing(s)
-  // §7dv/§7dw: THE DIAL, refreshed on every state the world sends. It is a
-  // clock on a wall, so it lives outside the panels and outside the feed, and
-  // `Alt+C` puts it away for anybody who reads a dial and tenses rather than
-  // relaxes. Closing time is announced in world state either way: putting the
-  // dial away hides the display and never the fact.
-  if (_dial) {
-    _dial.update(s, myId)
-    // once the day is spent the tide is no use to anybody: say when it comes back
-    if (stoodDown() && _dial.el.lastElementChild) _dial.el.lastElementChild.textContent = 'back ' + backWord()
-    // and the same reading in words, for the phone's strip
-    const left = _dial.el.querySelector('text')?.textContent ?? ''
-    const tide = _dial.el.lastElementChild?.textContent ?? ''
-    stripSet(_dialHidden ? { time: '', tide: '' }
-      : { time: left && left !== 'stood down' ? left + ' left today' : left, tide })
+  // §7dv/§7dw: THE CLOCK, refreshed on every state the world sends. `Alt+C`
+  // puts it away for anybody who reads one and tenses rather than relaxes.
+  // Closing time is announced in world state either way: putting the clock away
+  // hides the display and never the fact.
+  if (_clock) {
+    const said = _clock.update(s, myId, stoodDown() ? backWord().replace('about ', '') : '')
+    stripSet(_clockHidden ? { time: '', tide: '' } : { time: said.time, tide: said.tide })   // and on a phone, in the strip
   }
   // RECONCILE THE FACE. A set_look sent in the same interval as a spawn can
   // arrive first and be dropped, so this keeps asking until the world agrees.
@@ -16720,8 +16714,42 @@ function lookOf(pidOrPlayer, maybeId) {
 }
 
 // the little citizen: shadow, legs, tunic, arms, tool, head. ~26px tall.
+// The light round a weapon whose gambit is set, laid down before the weapon is.
+// The weapon is drawn once on a small sheet and the SHEET is lit: lighting every
+// stroke of it as it was drawn cost six milliseconds a frame.
+let gildCv = null
+function gildUnder(draw, now) {
+  const to = cx, m = to.getTransform(), px = Math.hypot(m.a, m.b)
+  const R = Math.ceil(30 * px), beat = 0.5 + 0.5 * Math.sin(now / 420)
+  gildCv ??= document.createElement('canvas')
+  if (gildCv.width !== R * 2) gildCv.width = gildCv.height = R * 2
+  const g = gildCv.getContext('2d')
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, R * 2, R * 2)
+  g.setTransform(m.a, m.b, m.c, m.d, R, R)                    // about the grip
+  cx = g
+  try { draw() } finally { cx = to }
+  to.save()
+  to.setTransform(1, 0, 0, 1, m.e - R, m.f - R)
+  for (const [wide, ink] of [[3.2 + beat * 1.6, '#f0b429'], [1.1, '#ffe08a']]) {
+    to.shadowColor = ink; to.shadowBlur = wide * px           // measured in the screen's own dots
+    to.drawImage(gildCv, 0, 0); to.drawImage(gildCv, 0, 0)
+  }
+  to.restore()
+}
 function drawCitizen(X, Y, o) {
   const now = o.now
+  // §6af-viii: A GAMBIT THAT IS SET SHOWS ON THE WEAPON. Its edge is lit in the
+  // gold the button turns, slowly breathing, wherever the weapon is: at the
+  // side, drawn back or in the swing. It was a ring and three sparks on the
+  // shoulder, a badge beside the thing it was about.
+  //
+  // ON YOUR OWN BODY ONLY. It is the next blow being a different blow, it lives
+  // in your window between the press and the strike, and the world is never
+  // told. What everyone sees is the blow when it lands.
+  const gilt9 = (draw) => {
+    if (o.gambitUp) gildUnder(draw, now)
+    draw()                                                    // and the weapon itself, clean, over its light
+  }
   if (o.mine && !o.portrait) _meLook = o
   // §11: THE LOAD IS ON THEIR BACK, and it is drawn before the body so it sits
   // behind them. Roped crates, stacked as high as the container is full -- a
@@ -17558,8 +17586,8 @@ function drawCitizen(X, Y, o) {
   if (o.anim === 'cast' && o.wepItem) {
     // raised with the arm, and upright whatever the arm is doing
     cx.save(); cx.translate(0, 7.4); cx.rotate(-armTurn9 + F * (0.12 + posed('tilt', 0)))
-    if (BOW_LOOK[o.wepItem]) heldBow(cx, BOW_LOOK[o.wepItem], F, now)
-    else heldWeapon(cx, o.wepItem, F, now)
+    if (BOW_LOOK[o.wepItem]) gilt9(() => heldBow(cx, BOW_LOOK[o.wepItem], F, now))
+    else gilt9(() => heldWeapon(cx, o.wepItem, F, now))
     cx.restore()
     cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
   }
@@ -17661,8 +17689,8 @@ function drawCitizen(X, Y, o) {
       if (/-spear$|^bone-spear$|-javelin$|-sword$|-dagger$|^bare-blade$|^barb$|(^|-)rod$|-mell$|-flail$|chain$|staff$|^wand$|^torch$|^fire-siphon$|^spade$/.test(o.wepItem)) { cx.rotate(Math.PI)
         if (/-spear$|-javelin$/.test(o.wepItem)) cx.translate(0, 4)
       }
-      heldWeapon(cx, o.wepItem, F, o.now, 12, true,
-        lash9 ? lashPts(lash9, o.exchange ? renderT(now) : null, F, armTurn9, now) : null)
+      const lashed9 = lash9 ? lashPts(lash9, o.exchange ? renderT(now) : null, F, armTurn9, now) : null
+      gilt9(() => heldWeapon(cx, o.wepItem, F, o.now, 12, true, lashed9))
       // down the arm, so the turn that pointed the nozzle that way is undone
       // for it: poured inside that turn, the fire went out behind him
       if (o.wepItem === 'fire-siphon' && o.exchange && strikeT > 0.08) { cx.rotate(Math.PI); siphonGout(cx, strikeT, o.now) }
@@ -17672,7 +17700,7 @@ function drawCitizen(X, Y, o) {
       // upright at the side, the grip in the fist and the limbs above and
       // below it, held level against the arm's sway the way a keeper's pole is
       cx.save(); cx.translate(0, 7.4); cx.rotate(-F * 0.15)
-      heldBow(cx, BOW_LOOK[o.wepItem], F, now)
+      gilt9(() => heldBow(cx, BOW_LOOK[o.wepItem], F, now))
       cx.restore()
       cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
     }
@@ -17704,7 +17732,7 @@ function drawCitizen(X, Y, o) {
     // That is "the horn is supposed to be worn in the opposite hand of the
     // weapon, now it is in the same hand as a weapon". The slot was right the
     // whole time and so was the horn; the WEAPON was on the wrong side.
-    // Found by arming a gambit, whose mark is drawn at the tool arm, and
+    // Found by arming a gambit, whose mark was drawn at the tool arm, and
     // watching it appear across the body from the mell it belonged to.
     //
     // HELD BY PHOTOGRAPH, NOT BY A CHECK. Three attempts at measuring this
@@ -17723,12 +17751,12 @@ function drawCitizen(X, Y, o) {
       // and just outside the fist, so it hangs beside the leg rather than
       // standing over the edge of the tunic
       cx.save(); cx.translate(hx + F * 2.4, hy)
-      heldBow(cx, BOW_LOOK[o.wepItem], F, now)
+      gilt9(() => heldBow(cx, BOW_LOOK[o.wepItem], F, now))
       cx.restore()
       cx.beginPath(); cx.arc(hx, hy, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
     } else {
       cx.save(); cx.translate(X + 20 + F * 7 + dx9, Y + 24 + dy9); cx.rotate(F * carryLean(o.wepItem) + (armTurn9 - rest9) * 0.6)
-      heldWeapon(cx, o.wepItem, F, now)
+      gilt9(() => heldWeapon(cx, o.wepItem, F, now))
       cx.beginPath(); cx.arc(0, 0, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
       cx.restore()
     }
@@ -17748,7 +17776,7 @@ function drawCitizen(X, Y, o) {
     const gsx = X + 20 + BF * 6.5, gsy = Y + 18
     const bx = gsx - 7.4 * Math.sin(gth) - BF * 4, by = gsy + 7.4 * Math.cos(gth)
     cx.save(); cx.translate(bx, by); cx.scale(BF, 1); cx.rotate((gunArm9 + 1.45) * 1.19)
-    cx.save(); cx.translate(1, 0); cx.rotate(Math.PI / 2); heldWeapon(cx, 'handgonne', 1, o.now, 12, true); cx.restore()
+    cx.save(); cx.translate(1, 0); cx.rotate(Math.PI / 2); gilt9(() => heldWeapon(cx, 'handgonne', 1, o.now, 12, true)); cx.restore()
     cx.beginPath(); cx.arc(4, 0.6, 2.1, 0, 7); inked(skin, 0.6)   // the fingers round the stock
     if (gT >= 0.5 && gT < 0.62) {                                    // the flash
       const f9 = 1 - (gT - 0.5) / 0.12
@@ -17844,8 +17872,9 @@ function drawCitizen(X, Y, o) {
     const tip8 = !laid8 && o.aim ? BF * Math.max(-0.6, Math.min(0.6, Math.atan2(o.aim.dy, Math.abs(o.aim.dx)))) : 0
     if (tip8) { cx.save(); cx.translate(gx8, gy8); cx.rotate(tip8); cx.translate(-gx8, -gy8) }
     cx.save(); cx.translate(gx8, gy8); cx.scale(BF, 1)
-    if (xbow8) { cx.translate(0, -1.6); crossbowShape(cx, B8, !loosed) }
-    const tips8 = xbow8 ? null : bowShape(cx, B8, span8, o.now)
+    if (xbow8) { cx.translate(0, -1.6); gilt9(() => crossbowShape(cx, B8, !loosed)) }
+    let tips8 = null
+    if (!xbow8) gilt9(() => { tips8 = bowShape(cx, B8, span8, o.now) })
     cx.restore()
     if (tips8) {
     const sx1 = gx8 + BF * tips8[0][0], sy1 = gy8 + tips8[0][1]
@@ -17905,47 +17934,6 @@ function drawCitizen(X, Y, o) {
   if (o.cape) { mantle9(true); offArm9() }
   // head: skin, hair cap, eye toward facing
   rbox(X + 15.5, Y + 6.6, 9, 9.4, 2.4); inked(skin)
-  // §6af-viii: AND YOU CAN SEE THAT YOU ARE SET.
-  //
-  // "When a gambit is active it should be more visible, maybe some effect on
-  // the citizen."
-  //
-  // It was a bar in the panel, which is the wrong place: a fight is watched
-  // on the WORLD, and a citizen deciding whether to spend their arm is
-  // looking at the thing they are about to hit, not at a strip of text on the
-  // other side of the screen.
-  //
-  // Drawn on the hand that will throw it, because that is where the decision
-  // lives: a gold ring that breathes, and three embers turning round it. Gold
-  // because that is the colour this interface already uses for a thing that
-  // is ARMED and waiting, on the bar this replaces.
-  //
-  // ON YOUR OWN BODY ONLY, and it is not a secret being kept. A gambit is not
-  // a state a citizen is in: it is the next blow being a different blow, it
-  // exists in your window between the tap and the strike, and the world is
-  // never told. Nobody else could see it however it were drawn, because there
-  // is nothing there to see. What everyone sees is the blow when it lands.
-  if (o.gambitUp) {
-    const gx9 = X + 18.5 + F * 6.5 + 1.5, gy9 = Y + 18
-    const beat9 = 0.5 + 0.5 * Math.sin(now / 260)
-    cx.save()
-    cx.globalAlpha = 0.30 + 0.30 * beat9
-    cx.fillStyle = '#e2b63e'
-    cx.beginPath(); cx.arc(gx9, gy9, 5.5 + beat9 * 2.2, 0, 7); cx.fill()
-    cx.globalAlpha = 0.85
-    cx.strokeStyle = '#ffe9c0'; cx.lineWidth = 1.2
-    cx.beginPath(); cx.arc(gx9, gy9, 5.2 + beat9 * 1.4, 0, 7); cx.stroke()
-    // the embers, turning
-    for (let e9 = 0; e9 < 3; e9++) {
-      const a9 = now / 420 + (e9 * Math.PI * 2) / 3
-      cx.fillStyle = e9 % 2 ? '#ffe9c0' : '#e2b63e'
-      cx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 200 + e9)
-      cx.beginPath()
-      cx.arc(gx9 + Math.cos(a9) * (7 + beat9), gy9 + Math.sin(a9) * (7 + beat9), 1.3, 0, 7)
-      cx.fill()
-    }
-    cx.restore()
-  }
   const hair9 = () => {
     // hair that follows the head: a crown, falling lower at the back, and a
     // little over the brow at the front
@@ -18077,7 +18065,7 @@ function drawCitizen(X, Y, o) {
     const th = F * aThrow
     const hx7 = X + 20 + F * 6.5 - 7.4 * Math.sin(th), hy7 = Y + 18 + 7.4 * Math.cos(th)
     cx.save(); cx.translate(hx7, hy7); cx.rotate(F * (Math.PI / 2 - 0.2))
-    heldWeapon(cx, o.wepItem, F, o.now, 12, true)
+    gilt9(() => heldWeapon(cx, o.wepItem, F, o.now, 12, true))
     cx.restore()
     cx.beginPath(); cx.arc(hx7, hy7, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over it
   }
@@ -24316,7 +24304,7 @@ function panel(s) {
       // question worth asking, which is not "are they there" but "will they
       // still be there if I walk over".
       //
-      // Rounded to five minutes, like the dial, and for the same reason.
+      // Rounded to five minutes, like the clock, and for the same reason.
       let mark = here ? 'here' : ''
       if (!here && them) {
         const g = world.genesis, t = world.tick
@@ -24636,10 +24624,10 @@ function panel(s) {
       : me.following ? 'walking behind ' + callName(world.players?.[me.following], me.following) : 'idle: click the world'
 }
 
-// §6af: the control appears only when the weapon in hand HAS a gambit, and
-// says what it does in a few words, because a button labelled 'gambit'
-// teaches nothing and one with a paragraph on it is not read. Lit when it is
-// armed, and dull while the arm is still coming back from the last.
+// §6af: the control appears only when the weapon in hand HAS a gambit. The
+// weapon's picture and one word: what the gambit does is said by the weapon's
+// own look and by resting on the button, and was too much to read in a fight.
+// Lit when it is armed, and dull while the arm is still coming back.
 const gambitFace = (me, s) => {
   const sb = document.getElementById('gambitbtn'), it9 = handSoon(me)
   const kind = GAMBIT_OF[it9]
@@ -24648,14 +24636,13 @@ const gambitFace = (me, s) => {
     const resting = (me.lastSwing ?? -9) > s.tick
     const is = gambitArmed ? 'armed' : resting ? 'resting' : ''
     const does = kind === 'aimed' && nockedIsFire(me) ? 'one heavy bolt, burning' : gambitDoes(it9)
-    const says = !gambitArmed ? does : gambitFor ? 'as soon as your arm is back' : 'goes with your next attack'
     sb.hidden = false; sb.className = is
-    sb.title = gambitArmed ? 'Press again to stand down' : 'Gambit: ' + does + '. Your arm rests longer after it. The space bar does the same.'
+    sb.title = gambitArmed ? (gambitFor ? 'It goes as soon as your arm is back.' : 'It goes with your next attack.') + ' Press again to stand down.' : 'Gambit: ' + does + '. Your arm rests longer after it. The space bar does the same.'
     sb.setAttribute('aria-pressed', String(gambitArmed))
     // only when it changes, or a press could land on a button being redrawn
-    const face = it9 + says + gambitArmed
+    const face = it9 + gambitArmed
     if (sb.dataset.face !== face) { sb.dataset.face = face
-      sb.innerHTML = '<span class="gi">' + (ICONS[it9] ?? '') + '</span><span><b>' + (gambitArmed ? 'Gambit ready' : 'Gambit') + '</b><small>' + says + '</small></span>' }
+      sb.innerHTML = '<span class="gi">' + (ICONS[it9] ?? '') + '</span><span><b>' + (gambitArmed ? 'Gambit ready' : 'Gambit') + '</b></span>' }
   }
 }
 document.getElementById('gambitbtn').addEventListener('click', (e) => { e.stopPropagation(); pressGambit() })

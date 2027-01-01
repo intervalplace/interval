@@ -1230,7 +1230,10 @@ shows it at once.
   two things. The right button, or a held finger, has the list. Two who are both
   hauling on a road outside the Wilds may strike each other as well, and there the
   left press still opens the list.
-- **The gambit button is gold when one is set and at no other time.**
+- **The gambit button is gold when one is set and at no other time.** It says
+  `Gambit`, or `Gambit ready`, and no more. What the gambit does comes up when
+  the pointer rests on it. On your own citizen the weapon's edge is lit in the
+  same gold for as long as it is set, and nobody else is shown it.
 - **A hand cannon that bursts is seen and heard to,** by everybody near, and its
   owner is told. Nothing says beforehand when it will.
 - **A press that is refused says why over the citizen's head,** because a line
@@ -1304,3 +1307,15 @@ window asks goes by what is truly worn.
 While a tree, rock or water is rich (section 6cy) flowers stand round it, gold
 dust lifts off it, and a look says so. No line in the feed, no mark on a map and
 no word of where. Somebody who has seen it may say so.
+
+## The clock is one plate under the little map
+
+What is left of the day, in words and to the nearest five minutes. The deep tide
+has a line under it while it is up and in the hour before, and is not mentioned
+otherwise: nothing waits for it, so it is news only when somebody could still
+walk to it. The last ten minutes are written in orange. A day that is spent says
+when it starts to come back. `Alt+C` puts the plate away, and hides the display
+only: the notice at closing time comes either way.
+
+It was a dial of two rings in the corner, and the constitution's section on
+closing time still describes one. What a window draws is this file's business.

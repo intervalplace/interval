@@ -1,7 +1,7 @@
-// THE DIAL MUST NOT LIE.
+// THE CLOCK MUST NOT LIE.
 //
 // `dial.mjs` duplicates the tide and ceiling arithmetic so a window can draw
-// the face without pulling the engine in. Duplication is a promise, and this
+// the clock without pulling the engine in. Duplication is a promise, and this
 // is the test that keeps it: over a long run of intervals and a ledger driven
 // to closing time, the two must agree exactly.
 //
@@ -81,4 +81,38 @@ test('a world with neither tide nor ceiling reads as unbounded, not as zero', ()
   assert.equal(D.ceilingLeft(s, alice.playerId), Infinity)
   assert.equal(D.anyTideOpen(g, 0), false)
   assert.equal(D.ceilingLeft(s, alice.playerId), E.ceilingLeft(s, alice.playerId))
+})
+
+test('the clock says what is left in fives, and the tide only while it is near', () => {
+  const at = (tick) => ({ tick, players: { a: {} }, genesis: {
+    ceiling: { window: 86400, allow: 5400, warn: 600, sample: 60 }, tide: { periods: [43801], opens: [1800] } } })
+  // the ledger is left empty here: the arithmetic is held to the engine above
+  const far = D.clockWords(at(3 * 3600), 'a')
+  assert.equal(far.time, '90 min left today')
+  assert.equal(far.tide, '', 'hours away is not news')
+  assert.equal(D.clockWords(at(43801 - 900), 'a').tide, 'deep tide in 15 min')
+  assert.equal(D.clockWords(at(43801 - 3600), 'a').tide, 'deep tide in 60 min')
+  assert.equal(D.clockWords(at(43801 - 30), 'a').tide, 'deep tide very soon')
+  assert.equal(D.clockWords(at(43801 + 10), 'a').tide, 'the deep tide is up')
+  assert.equal(D.clockWords(at(43801 + 1900), 'a').tide, '')
+})
+
+test('the clock warns near the end, says when the day is spent, and says nothing where there is no ceiling', () => {
+  const g = genesis()
+  delete g.tide
+  const alice = E.generateIdentity()
+  let s = E.newWorld(g)
+  E.addPlayer(s, alice.playerId, 5, 5)
+  const sign = (f) => E.signInput({ worldId: E.worldId(g), playerId: alice.playerId, ...f }, alice.privateKey)
+  const seen = new Set()
+  for (let k = 0; k < 800; k++) {
+    s = E.nextState(s, [sign({ tick: s.tick, type: 'stop' })])
+    const left = E.ceilingLeft(s, alice.playerId), w = D.clockWords(s, alice.playerId)
+    assert.equal(w.spent, left <= 0)
+    assert.equal(w.warn, left > 0 && left <= g.ceiling.warn)
+    seen.add(w.time)
+  }
+  assert.deepEqual([...seen], ['10 min left today', '5 min left today', 'a few min left today', 'done for today'])
+  const plain = E.makeGenesis('clock-plain', RULES, 0, 40, 30)
+  assert.deepEqual(D.clockWords(E.newWorld(plain), alice.playerId), { time: '', tide: '', warn: false, spent: false })
 })

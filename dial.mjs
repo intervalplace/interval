@@ -1,27 +1,21 @@
-// THE DIAL. §7dv (the tide) and §7dw (closing time), on the wall.
+// THE CLOCK. §7dw (closing time) and §7dv (the tide), on a plate under the
+// little map.
 //
-// A WATCH, NOT A TIMER, and the distinction is the whole design. A countdown
-// shows a magnitude draining toward a target, which is the device every other
-// game uses to manufacture urgency. A watch has no zero. It shows POSITION,
-// and you read it and infer. That is what a watch face beside a shower is
-// doing: not counting down, just telling you where you are.
-//
-// So: two rings and no ticking number. The outer ring is the tide -- three
-// markers travelling their own cycles toward the lit arcs where the far
-// channel stands open. The inner ring is what is left of the allowance, and
-// because the ceiling window ROLLS rather than resetting, it refills
-// continuously and never reads as depletion.
+// IT WAS A DIAL, two rings in a corner of its own, and it was drawn when the
+// tide decided who could be heard across the island. Nothing waits for the tide
+// any more (§14g), so a ring that never left the screen was answering a question
+// nobody had to ask. What is left is one reading, in words, and the tide beside
+// it only while the tide is near.
 //
 // EVERYTHING IS ROUNDED TO FIVE MINUTES. A precise interval counter is both
 // the stressful version and the optimisable one -- "twelve hundred left, I can
-// fit one more run" -- and the moment a citizen is playing against the clock
-// rather than reading it, the dial has become the thing it was meant to
-// prevent. A parent said "about ten more minutes", never "nine minutes forty",
-// and that was not imprecision.
+// fit one more run" -- and a citizen would be playing against the clock rather
+// than reading it. A parent said "about ten more minutes", never "nine minutes
+// forty", and that was not imprecision.
 //
 // ---------------------------------------------------------------------------
 // THE ARITHMETIC BELOW MUST MIRROR THE ENGINE EXACTLY (§7dv, §7dw).
-// It is duplicated here so a window can draw the dial without pulling the
+// It is duplicated here so a window can draw the clock without pulling the
 // engine in, and `test/dial.test.mjs` asserts the two agree over a long run.
 // If that test ever fails, the ENGINE is right and this file is wrong.
 // ---------------------------------------------------------------------------
@@ -63,134 +57,71 @@ export function ceilingLeft(world, pid) {
 
 // ---- the face ----
 
-const NS = 'http://www.w3.org/2000/svg'
-const R_OUT = 44, R_IN = 33, CX = 52, CY = 52
 // FIVE MINUTES. Three hundred intervals, which is also the sample, so the
-// dial cannot show a resolution the world does not actually keep.
+// clock cannot show a resolution the world does not actually keep.
 const ROUND = 300
+// how near the tide must be to be worth a line: time enough to walk to it
+const TIDE_NEAR = 3600
 
-const el = (n, a = {}) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e }
-const pol = (r, t) => [CX + r * Math.cos(t - Math.PI / 2), CY + r * Math.sin(t - Math.PI / 2)]
-function arc(r, from, to, w, stroke, op = 1) {
-  const [x0, y0] = pol(r, from), [x1, y1] = pol(r, to)
-  const big = (to - from) > Math.PI ? 1 : 0
-  const p = el('path', { d: `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${big} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`,
-    fill: 'none', stroke, 'stroke-width': w, 'stroke-linecap': 'round', opacity: op })
-  return p
-}
-// "about forty-five minutes", never a countdown to the second
-function coarse(intervals) {
-  if (!isFinite(intervals)) return ''
-  const m = Math.round(intervals / ROUND) * 5
-  if (m <= 0) return 'now'
-  if (m < 60) return '~' + m + 'm'
-  const h = Math.floor(m / 60), r = m % 60
-  return '~' + h + 'h' + (r ? String(r).padStart(2, '0') : '')
+const fives = (intervals) => Math.round(intervals / ROUND) * 5
+
+/**
+ * What the clock says: { time, tide, warn, spent }, each word '' when there is
+ * nothing to say. Only the longest tide is spoken of, as in the world itself.
+ */
+export function clockWords(world, pid) {
+  const g = world?.genesis, t = world?.tick ?? 0
+  const out = { time: '', tide: '', warn: false, spent: false }
+  if (!g) return out
+  if (g.ceiling && world.players?.[pid]) {
+    const left = ceilingLeft(world, pid), m = fives(left)
+    out.spent = left <= 0
+    out.warn = !out.spent && left <= g.ceiling.warn
+    out.time = out.spent ? 'done for today' : (m ? m + ' min' : 'a few min') + ' left today'
+  }
+  const i = (g.tide?.periods.length ?? 0) - 1
+  if (i >= 0 && !out.spent) {
+    if (tideUp(g, t, i)) out.tide = 'the deep tide is up'
+    else {
+      const wait = nextTideTurn(g, t, i) - t
+      if (wait <= TIDE_NEAR) out.tide = fives(wait) ? 'deep tide in ' + fives(wait) + ' min' : 'deep tide very soon'
+    }
+  }
+  return out
 }
 
 /**
- * Mount the dial. Returns { el, update(world, playerId), setHidden(bool) }.
- * `update` is safe to call every frame; it only touches the DOM when the
- * coarse reading actually changes, so it costs nothing at sixty a second.
+ * The plate. Returns { el, update(world, playerId, back), setHidden(bool) }.
+ * `back` is when a spent citizen may act again, in the window's own words.
+ * `update` answers with what it said, and touches the DOM only when that moves.
  */
-export function makeDial({ corner = 'bottom-right', scale = 1 } = {}) {
+export function makeClock() {
   const host = document.createElement('div')
-  const [vy, vx] = corner.split('-')
-  host.style.cssText = `position:fixed;${vy}:14px;${vx}:14px;z-index:60;`
-    + `width:${104 * scale}px;height:${118 * scale}px;pointer-events:none;`
-    + `font:10px/1.3 Verdana,Geneva,sans-serif;color:#9a8f78;text-align:center;`
-    + `transition:opacity .6s ease`
-
-  const svg = el('svg', { viewBox: '0 0 104 104', width: 104 * scale, height: 104 * scale })
-  host.appendChild(svg)
-  const label = document.createElement('div')
-  host.appendChild(label)
-
-  // a dark face behind them: over snow the readings could not be read at all
-  svg.appendChild(el('circle', { cx: CX, cy: CY, r: R_OUT + 3, fill: '#17130d', opacity: 0.72 }))
-  label.style.cssText = 'display:inline-block;padding:1px 6px;border-radius:7px;background:rgba(23,19,13,.72);white-space:nowrap'
-
-  // the two grooves the hands run in
-  svg.appendChild(el('circle', { cx: CX, cy: CY, r: R_OUT, fill: 'none', stroke: '#3a3325', 'stroke-width': 3 }))
-  svg.appendChild(el('circle', { cx: CX, cy: CY, r: R_IN, fill: 'none', stroke: '#3a3325', 'stroke-width': 5 }))
-
-  const lit = [], mark = []
-  const allowArc = arc(R_IN, 0, 0.001, 5, '#c8a24a')
-  svg.appendChild(allowArc)
-  const centre = el('text', { x: CX, y: CY + 4, 'text-anchor': 'middle', fill: '#cdbf9f',
-    'font-family': 'Verdana,Geneva,sans-serif', 'font-size': '11' })
-  svg.appendChild(centre)
-
-  let last = ''
-  function update(world, pid) {
-    const g = world?.genesis
-    if (!g) return
-    const t = world.tick ?? 0
-
-    // ---- outer: the tide, three markers walking toward their lit arcs ----
-    const td = g.tide
-    if (td) {
-      for (let i = 0; i < td.periods.length; i++) {
-        const r = R_OUT - i * 4.5
-        if (!lit[i]) {
-          // the open stretch of this tide's cycle, drawn once and left there:
-          // it is a fixed fraction of the ring and it never moves
-          lit[i] = arc(r, 0, 2 * Math.PI * (td.opens[i] / td.periods[i]) || 0.001, 2, '#e0a94a', 0.55)
-          svg.appendChild(lit[i])
-          mark[i] = el('circle', { r: 2, fill: '#cdbf9f' })
-          svg.appendChild(mark[i])
-        }
-        const phase = ((t % td.periods[i]) + td.periods[i]) % td.periods[i]
-        const [mx, my] = pol(r, 2 * Math.PI * (phase / td.periods[i]))
-        mark[i].setAttribute('cx', mx.toFixed(2))
-        mark[i].setAttribute('cy', my.toFixed(2))
-        // a marker inside the lit arc is a channel that is open right now
-        mark[i].setAttribute('fill', tideUp(g, t, i) ? '#ffd98a' : '#6b6252')
-        mark[i].setAttribute('r', tideUp(g, t, i) ? 2.8 : 2)
-      }
-    }
-
-    // ---- inner: what is left of the allowance ----
-    let left = Infinity, frac = 1
-    if (g.ceiling && pid) {
-      left = ceilingLeft(world, pid)
-      frac = Math.max(0, Math.min(1, left / g.ceiling.allow))
-      const warn = left <= g.ceiling.warn
-      allowArc.setAttribute('stroke', left <= 0 ? '#8a5a3a' : warn ? '#e08a4a' : '#c8a24a')
-      const [x0, y0] = pol(R_IN, 0), [x1, y1] = pol(R_IN, 2 * Math.PI * frac || 0.0001)
-      allowArc.setAttribute('d',
-        `M${x0.toFixed(2)} ${y0.toFixed(2)} A${R_IN} ${R_IN} 0 ${frac > 0.5 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`)
-    }
-
-    // ---- the reading, coarse ----
-    // the soonest a shut channel opens, so the dial answers "when can I be
-    // heard" without anybody counting rings
-    let soonest = null
-    if (td) for (let i = 0; i < td.periods.length; i++) {
-      if (tideUp(g, t, i)) { soonest = 0; break }
-      const at = nextTideTurn(g, t, i)
-      if (at !== null && (soonest === null || at - t < soonest)) soonest = at - t
-    }
-    const openNow = soonest === 0
-    const txt = g.ceiling && pid
-      ? (left <= 0 ? 'stood down' : coarse(left))
-      : ''
-    const sub = td ? (openNow ? 'the tide is up' : 'tide in ' + coarse(soonest)) : ''
-    const line = txt + '|' + sub
-    if (line !== last) {                       // only touch the DOM when the reading moves
+  host.style.cssText = 'box-sizing:border-box;padding:3px 7px;border-radius:7px;text-align:center;white-space:nowrap;'
+    + 'font:bold 9.5px/1.45 Verdana,Geneva,sans-serif;background:var(--board);pointer-events:none;'
+    + 'box-shadow:0 0 0 1.5px var(--gold),0 0 0 3.5px var(--ink)'
+  const time = document.createElement('div'), tide = document.createElement('div')
+  tide.style.cssText = 'font-weight:normal;color:var(--parch)'
+  host.append(time, tide)
+  let last = null, away = false
+  const show = () => { host.hidden = away || !(time.textContent || tide.textContent) }
+  function update(world, pid, back = '') {
+    const w = clockWords(world, pid)
+    if (w.spent && back) w.time = 'back ' + back
+    const line = w.time + '|' + w.tide + '|' + w.warn
+    if (line !== last) {
       last = line
-      centre.textContent = txt
-      centre.setAttribute('fill', left <= 0 ? '#c07a4a' : left <= (g.ceiling?.warn ?? 0) ? '#e8b06a' : '#cdbf9f')
-      label.textContent = sub
-      label.style.color = openNow ? '#e0a94a' : '#7a7160'
+      time.textContent = w.time; tide.textContent = w.tide
+      time.style.color = w.spent ? 'var(--parch)' : w.warn ? '#e88a4a' : 'var(--gold-hi)'
+      show()
     }
+    return w
   }
-
-  // A CITIZEN MAY PUT THE CLOCK AWAY. Some people read a dial and relax; some
-  // read it and tense. Hiding it hides only the DISPLAY -- closing time is
-  // announced in world state ten minutes out and arrives either way, so
-  // nobody is ambushed and nobody has to watch a clock who does not want to.
-  function setHidden(h) { host.style.opacity = h ? '0' : '1' }
-
+  // A CITIZEN MAY PUT THE CLOCK AWAY. Some people read one and relax; some read
+  // it and tense. Hiding it hides only the DISPLAY -- closing time is announced
+  // in world state ten minutes out and arrives either way, so nobody is ambushed
+  // and nobody has to watch a clock who does not want to.
+  function setHidden(h) { away = h; show() }
+  show()
   return { el: host, update, setHidden }
 }

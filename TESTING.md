@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 966 tests across:
+`node --test test/*.test.mjs`, 968 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, where nothing
   lives or grows and two marks can be walked to from the boat, an input

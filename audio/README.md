@@ -7,7 +7,7 @@ stereo AAC at about 256 kbps. What they are played with is under "The music".
 Everything named `sfx-*.m4a` is a sound effect the flat window plays; the
 window keeps them out of the music list by that prefix.
 
-All the effects are AAC in `.m4a`, mono, 64 kbps (the beds 48 kbps), because
+All the effects are AAC in `.m4a`, mono, 64 kbps (the river 48 kbps), because
 Safari, and so every browser on an iPhone, may not decode Ogg at all. The
 originals were Ogg, WAV or MP3 and were re-encoded; nothing else about the
 Kenney files was changed. The OpenGameArt one-shots were also evened in
@@ -86,9 +86,9 @@ Each page below was read on 2026-12-25 and states "License(s): CC0".
 | sfx-pain-1..6 | https://opengameart.org/content/hurt-sound-effects | hurt_01..06 |
 | sfx-death-1..3 | https://opengameart.org/content/death-sounds-0 | 1, 2, 3 (exewinDeathSoundsPack) |
 | sfx-fire-1 | https://opengameart.org/content/fire-crackling | fire-1 |
-| sfx-bed-birds-1 | https://opengameart.org/content/park-ambiences | park_ambience_birds, 30 s from 3:20 |
+| sfx-bed-birds-1 | https://opengameart.org/content/park-ambiences | park_ambience_birds, 30 s from 3:20, everything below 2200 Hz cut: there was traffic under the birds |
 | sfx-bed-river-1 | same | park_ambience_river, 30 s from 4:00 |
-| sfx-bed-wind-1 | same | park_ambience_wind, 30 s from 2:00 |
+| sfx-bed-wind-1 | same | park_ambience_wind, 30 s from 2:00, less a second and a half at 22.3 where a car horn sounds |
 
 ### Freesound, and two more from OpenGameArt
 
