@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import * as WG from '../worldgen-expanse7.mjs'
-import { makeNought, FACES } from '../nought-run.mjs'
+import { makeNought, FACES, WORK } from '../nought-run.mjs'
 const E = createRequire(import.meta.url)('../engine.js')
 
 const quiet = console.log; console.log = () => {}
@@ -283,3 +283,114 @@ test('a level is seen on whoever gained it', () => {
   seen('me', xp(E.XP_TABLE[9]), { ...at, ...xp(E.XP_TABLE[10]) })
   assert.equal(rose.me.skill, 'woodcraft'); assert.equal(loud.length, 1, 'your own is played with the banner')
 })
+
+// EVERY OTHER DEED. The scene is set with one word, and the deed is then sent
+// as a press sends it: the engine must take it, and the world must move.
+const slot = (s, item) => s.me().inventory.findIndex((x) => x?.item === item)
+const nodeBy = (s, type, right = () => true) => Object.entries(s.n.state.nodes)
+  .find(([, n]) => n.type === type && Math.abs(n.x - s.me().x) + Math.abs(n.y - s.me().y) <= 1 && right(n))?.[0]
+const put = (item, type = 'deposit') => (s) => ({ type, slot: slot(s, item) })
+const on = (type, node, more = {}) => (s) => ({ type, nodeId: nodeBy(s, node), ...more })
+const DEEDS = {
+  sigil: [() => ({ type: 'invoke' })], stamp: [put('quick-stone', 'stamp')], turn: [() => ({ type: 'turn' })],
+  stoke: [(s) => ({ type: 'stoke', nodeId: nodeBy(s, 'furnace'), slot: slot(s, 'coal') })],
+  saw: [() => ({ type: 'saw' })],
+  fletch: [['logs', 'bow'], ['logs', 'staff'], ['logs', 'torch'], ['logs', 'rod'], ['oak-logs', 'oak-rod'], ['ironbark', 'ironbark-rod'], ['heartwood', 'heartwood-rod'],
+    ['heartwood', 'heartwood-bow'], ['heartwood', 'heartwood-staff'], ['logs', 'wand']].map(([i, make]) => (s) => ({ type: 'fletch', slot: slot(s, i), make })),
+  arrows: [(s) => ({ type: 'fletch', slot: slot(s, 'bones'), make: 'arrows' }), (s) => ({ type: 'fletch', slot: slot(s, 'arrows'), make: 'fire-arrows' })],
+  nock: [put('fire-arrows', 'nock')],
+  light: ['logs', 'oak-logs', 'ironbark', 'heartwood'].map((i) => put(i, 'light')), kindle: [() => ({ type: 'kindle' })],
+  watch: [(s) => ({ type: 'stoke', nodeId: nodeBy(s, 'watchfire'), slot: slot(s, 'logs') }), put('raw-fish', 'cook')],
+  char: [on('char', 'watchfire')],
+  cook: ['raw-fish', 'eel', 'deep-fish', 'flour'].map((i) => put(i, 'cook')), hearth: ['raw-fish', 'eel', 'deep-fish', 'flour'].map((i) => put(i, 'cook')),
+  salt: ['raw-fish', 'eel', 'deep-fish'].map((i) => put(i, 'cook')),
+  grind: [put('grain', 'grind')], pot: [() => ({ type: 'build_brewpot' })],
+  brew: ['grain', 'raw-fish', 'deep-fish', 'saltpetre'].map((i) => (s) => ({ type: 'brew', nodeId: nodeBy(s, 'brewpot'), slot: slot(s, i) })).concat(on('dismantle', 'brewpot')),
+  collect: [on('collect', 'brewpot')], smoke: [(s) => ({ type: 'brew', nodeId: nodeBy(s, 'smokerack'), slot: slot(s, 'eel') })], smoked: [on('collect', 'smokerack')],
+  sow: [put('seeds', 'plant')], reap: [on('harvest', 'plot')], sapling: [on('sapling', 'grove-plot')],
+  setbuck: [() => ({ type: 'setbuck' })], lift: [on('lift', 'eel-buck')],
+  bury: [put('bones', 'bury'), put('dragon-bones', 'bury')], offer: [put('gold-bar', 'offer')],
+  hoard: [(s) => { const nodeId = nodeBy(s, 'hoard'); return { type: 'rifle', nodeId, item: Object.keys(s.n.state.nodes[nodeId].shelf)[0] } }],
+  grave: [(s) => ({ type: 'grave', nodeId: nodeBy(s, 'landmark'), target: s.n.mate })],
+  vault: [put('logs'), () => ({ type: 'deposit_all' })],
+  raise: [() => ({ type: 'raise_market' })],
+  market: [(s) => ({ type: 'stock_market', slot: slot(s, 'logs') }), () => ({ type: 'price_market', ask: 9 }), () => ({ type: 'take_market' })],
+  theirs: [(s) => ({ type: 'buy', item: 'logs', from: nodeBy(s, 'market'), most: 5 })],
+  consign: [(s) => ({ type: 'consign', slots: [slot(s, 'logs')] })], deliver: [() => ({ type: 'deliver', slot: 0 })],
+  cart: [on('unload', 'cart')], trade: [(s) => ({ type: 'trade', with: s.n.mate, slots: [slot(s, 'logs')], gold: 0 })],
+  ferry: [() => ({ type: 'sail' })], toll: [() => ({ type: 'pay' })], charter: [put('chart', 'charter')],
+  survey: [() => ({ type: 'survey' })],
+  found: [(s) => ({ type: 'found', x: s.me().x, y: s.me().y })], lay: [on('lay', 'spanwork', { n: 5 })],
+  well: [() => ({ type: 'drink' })], spring: [() => ({ type: 'drink' })], bell: [on('haul', 'bellwork')],
+  dedicate: [on('dedicate', 'dedication', { pay: 1e6 })], glass: [() => ({ type: 'set_look', look: 7 })],
+  midwinter: [on('keepsake', 'midwinter-fire')], horn: [() => ({ type: 'sound' })], talk: [on('talk', 'keeper')],
+  swear: [() => ({ type: 'swear', calling: 'smith', attester: '' })], teach: [(s) => ({ type: 'teach', to: s.n.mate })],
+}
+const COUNTRIES = [...new Set(Object.values(W.nodes).map((n) => E.countryOf?.(g, n.x, n.y)).filter(Boolean))]
+const works = (key, make, first) => test(`the sandbox sets up: ${key.recipe ?? key.k}`, () => {
+  for (const f of make) {
+    const s = sit(); first?.(s)
+    s.say('work', { ...key, sites: E.TERRAINS[g.worldGenerator].spanSites(g), countries: COUNTRIES.length ? COUNTRIES : ['a', 'b', 'c', 'd', 'e'] }); s.good('setting it')
+    if (key.k === 'survey') { const m = s.n.state.markers.slice().sort((a, b) => Math.hypot(a.x - s.me().x, a.y - s.me().y) - Math.hypot(b.x - s.me().x, b.y - s.me().y))[0]; s.say('go', m) }
+    const deed = f(s), was = JSON.stringify(s.n.state)
+    const input = E.signInput({ worldId: E.worldId(g), playerId: s.n.me, tick: s.n.state.tick, ...deed }, s.key.privateKey)
+    assert.ok(E._phase2Testing.validInput(s.n.state, input), 'the engine takes ' + JSON.stringify(deed) + ' after: ' + s.heard.map((m) => m.text).filter(Boolean).at(-1))
+    s.n.deed(deed); s.n.tick(); s.good('doing it')
+    assert.ok(JSON.stringify(s.n.state) !== was)
+  }
+})
+for (const w of WORK) works({ k: w.k }, w.recipe ? [() => ({ type: 'smelt', recipe: w.recipe })]
+  : w.head === 'Gather' ? [on('gather', w.go)]
+  : w.kind && w.go === 'stall' ? [() => ({ type: 'buy', item: Object.keys(E.STALL_SELLS[w.kind])[0], from: '', most: 1e4 })] : DEEDS[w.k] ?? [], w.k === 'survey' ? (s) => { for (let i = 0; i < 3; i++) s.n.tick() } : undefined)
+for (const recipe of Object.keys(E.RECIPES)) if (!E.SMELTED.has(recipe) && recipe !== 'quick-grit') works({ k: 'smith', recipe }, [() => ({ type: 'smith', recipe })])
+
+test('the practice island is told where the water is, or no buck could be set on it', () => {
+  const at = E.TERRAINS[g.worldGenerator], had = at.water
+  try {
+    at.water = undefined
+    const s = sit(), { x, y } = s.me()
+    assert.ok(!E.isWaterAt(s.n.state, x + 1, y))
+    const tiles = new Uint8Array(g.worldW * g.worldH); tiles[y * g.worldW + x + 1] = 1
+    s.n.wet(tiles)
+    assert.ok(E.isWaterAt(s.n.state, x + 1, y)); assert.ok(!E.isWaterAt(s.n.state, x, y))
+  } finally { at.water = had }
+  // and the window tells it, whichever of the two is ready last
+  assert.equal(win.match(/^\s+noughtWet\(\)$/gm)?.length, 2)
+})
+
+test('no beast dies as one stiff piece unless it is one, and each way down is drawn', () => {
+  const from = win.indexOf('const FALL_OF = {'), falls = new Function(win.slice(from, win.indexOf('\n}\n', from) + 3) + 'return FALL_OF')()
+  for (const k of Object.keys(falls)) assert.ok(E.MOB_STATS[k] || k === 'dummy' || k === 'butt', k)
+  const body = win.slice(win.indexOf('function layFallen('), win.indexOf('function drawCitizen('))
+  for (const how of new Set(Object.values(falls))) assert.ok(how === 'gone' || body.includes(`kind === '${how}'`), how)
+  // a citizen's two ways end flat and come to rest
+  const a = win.indexOf('const FALL_POSE = ['), pose = new Function(win.slice(a, win.indexOf('\n]\n', a) + 3) + 'return FALL_POSE')()
+  for (const way of pose) {
+    assert.ok(Math.abs(Math.abs(way.tilt.at(-1)[1]) - Math.PI / 2) < 0.1)
+    for (const row of Object.values(way)) if (Array.isArray(row)) {
+      assert.ok(row.every((r, i) => !i || r[0] > row[i - 1][0])); assert.ok(row.at(-1)[0] <= 2)
+    }
+  }
+})
+
+test('no work is left out: every seam, every smelting, every stall, and every verb', () => {
+  for (const w of WORK) if (!w.recipe && w.head !== 'Gather' && w.go !== 'stall') assert.ok(DEEDS[w.k], w.k + ' is tried')
+  const here = new Set(Object.values(W.nodes).map((n) => n.type))
+  const seams = new Set(WORK.filter((w) => w.head === 'Gather').map((w) => w.go))
+  for (const k of Object.keys(E.NODE_YIELD)) if (here.has(k)) assert.ok(seams.has(k), 'a ' + k + ' to work')
+  for (const r of E.SMELTED) assert.ok(WORK.some((w) => w.recipe === r), r)
+  for (const k of new Set(Object.values(W.nodes).filter((n) => n.type === 'stall').map((n) => n.kind))) assert.ok(WORK.some((w) => w.go === 'stall' && w.kind === k), k)
+  const src = readFileSync(new URL('../engine.js', import.meta.url), 'utf8'), from = src.indexOf('const INPUT_SCHEMAS = {')
+  const SHAPES = src.slice(from, src.indexOf('\n};', from))
+  const pages = new Set([...'move walk gather harvest attack attackp gambit smith smelt wield unwield release drop pickup eat cast mendp still rot taking waking withering transmute unmake seal trade settle untrade follow unfollow befriend unfriend buy withdraw part stop chat say halt'.split(' '),
+    // refused always, sworn from the character page, or the other half of one above
+    // or sent by a node rather than by a hand
+    'restore', 'archive', 'attend', 'spawn', 'claim_name',
+    'recall', 'read_chart', 'stint', 'dismantle_market', 'deposit_all'])
+  const tried = new Set(Object.values(DEEDS).flat().map((f) => { try { return f({ me: () => ({ inventory: [], x: 0, y: 0 }), n: { state: { nodes: {} } } }).type } catch { return 'rifle' } }))
+  assert.ok(SHAPES.length > 1000)
+  const left = [...SHAPES.matchAll(/^  ([a-z_]+): \{|(?<=\}, )([a-z_]+): \{/gm)].map((m) => m[1] ?? m[2]).filter((v) => !pages.has(v) && !tried.has(v))
+  assert.deepEqual(left, [])
+})
+
+test('the rock is called what it gives', () => assert.doesNotMatch(win, /magic[ -]stone/i))

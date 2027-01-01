@@ -1068,6 +1068,15 @@ engine clears the action in the interval the beast dies, so the window swings
 the blow that ended the fight from the state before it. A beast stays on its
 feet until then, and what it leaves lies there after it goes down.
 
+NOTHING DIES IN ONE PIECE. A citizen goes down with their knees, their neck and
+their arms each at its own time: struck onto the knees and then the face, or
+thrown onto the back. Who it was and when decide which, so everybody watching
+sees the same. The weapon leaves the hand and lands by itself, and the body lies
+still before it goes. Each beast goes down the way its kind would: four legs
+fold, the fore ones first; a goblin goes over backwards; a skeleton comes apart;
+what was only robes empties; a spirit comes undone. `FALL_OF` in the window says
+which. A beast's own drawing never has to know how to die.
+
 A BEAST SWINGS WHEN IT SWINGS. Its weapon is held at a guard through a fight
 and moves once for each `lastSwing`, landed or missed, arriving at the moment
 its blow does. Nothing with an arm waves it on the clock.

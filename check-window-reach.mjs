@@ -1630,7 +1630,7 @@ console.log('\n--- 8l. a ground that wants a tool says so ---')
   ok(ctx.__h.said().some((l) => l.includes(String(g9.level)) && l.includes(g9.skill)),
     ctx.__h.said().some((l) => l.includes(String(g9.level)) && l.includes(g9.skill))
       ? 'and a gated seam quotes the engine’s own level: "' + ctx.__h.said()[0] + '"'
-      : 'a magic stone at level 0 said: ' + (ctx.__h.said().join(' / ') || 'nothing'))
+      : 'a quick stone at level 0 said: ' + (ctx.__h.said().join(' / ') || 'nothing'))
 }
 
 console.log('\n--- 8m. a thing says its name when it is pointed at, and not before ---')

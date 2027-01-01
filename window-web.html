@@ -1138,6 +1138,7 @@ function takeGroundTold(gd) {
       }
     }
     _waterTold = wf
+    noughtWet()
   }
   if (Array.isArray(gd.biomes) && gd.biomes.length) {
     const bk = ['']
@@ -6609,7 +6610,7 @@ const NODE_NAME = {
   'tree': 'tree', 'oak-tree': 'oak', 'ironbark-tree': 'ironbark',
   'heartwood-tree': 'heartwood', 'gallows-oak': 'gallows oak',
   'rock': 'rock', 'iron-rock': 'iron', 'coal-rock': 'coal', 'gold-rock': 'gold',
-  'quick-rock': 'magic stone', 'mother-lode': 'mother lode',
+  'quick-rock': 'quick stone', 'mother-lode': 'mother lode',
   'brimstone-vent': 'brimstone', 'muck-heap': 'muck heap', 'rockfall': 'rockfall',
   // §7db-ii: and a fishing spot is not "shorecraft". There are FOUR, they yield
   // three different fish, and I named the family instead of the thing -- which
@@ -8615,7 +8616,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b263'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b265'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -10413,11 +10414,11 @@ const hitFlash = {}   // pid -> ms timestamp of last damage taken
 const mobHit = {}     // §7ej: and the same for everything the world sends at you
 // A BEAST DIES WHERE IT STOOD. It vanished on the interval its health reached
 // nothing, so the blow that killed it landed on empty grass. Now it is kept
-// for a moment longer: it falls over on its side, lies there, and goes into
-// the ground in a little dust. When the killing blow lands, not before.
+// for a moment longer: it goes down the way its own body would (see FALL_OF),
+// lies there, and is gone. When the killing blow lands, not before.
 const mobDied = {}
 const fellAt = {}   // the tile -> the same moment, for what it leaves there
-const DEATH_MS = 1500
+const DEATH_MS = 2400
 // §7ef: HOW LONG A WOUND IS NEWS.
 //
 // The first rule was "while wounded", which meant a citizen who took one blow
@@ -12869,7 +12870,7 @@ function kitShow(on) {
 // ---------------------------------------------------------------------------
 const SAND = { page: 'gear', find: '', foe: 'dummy', who: 'me', wearer: 'me', dying: false, waits: true, pace: 1, then: null }
 const SAND_PAGES = [['gear', 'Gear'], ['gambits', 'Weapons'], ['spells', 'Spells'], ['levels', 'Levels'],
-  ['beasts', 'Beasts'], ['mate', 'Companion'], ['duel', 'Duel'], ['places', 'Places'], ['world', 'World']]
+  ['work', 'Work'], ['beasts', 'Beasts'], ['mate', 'Companion'], ['duel', 'Duel'], ['places', 'Places'], ['world', 'World']]
 // a duel, as it was last asked for, and how each matching has gone
 const DUEL = { weapon: 'horn-bow', lvl: 100, wear: 'same', how: 'close', gambits: true, apart: 5, on: null, over: null, tally: {} }
 const DUEL_HOW = [['close', 'Walks in'], ['stand', 'Stands still'], ['away', 'Backs away']]
@@ -12951,6 +12952,17 @@ const SAND_DRAW = {
       + sandHead('The rest') + sandBar(...[0, 1000, 1000000].map((n) => sandBtn('gold', n, n.toLocaleString('en') + ' gold')),
         sandBtn('walked', '', 'been to every country', (p.walked ?? []).length > 6),
         sandBtn('book', 'common', 'common book', bookOf(p) === 'common'), sandBtn('book', 'barrow', 'barrow book', bookOf(p) === 'barrow'))
+  },
+  work() {
+    const smith = Object.keys(FORGE).filter((r) => !SMELTED.has(r) && !STAMPED.has(r))
+    const rows = [...NOUGHT_RUN.WORK.map((w) => ({ a: w.k, head: w.head,
+        said: w.said ?? (w.recipe ? 'smelt ' + say1(w.recipe) : NODE_NAME[w.go] ?? say1(w.go)) })),
+      ...smith.sort().map((r) => ({ a: 'smith ' + r, head: 'Anvil', said: say1(r) }))]
+      .filter((r) => sandFits(r.said) || sandFits(r.head))
+    return sandBar(sandBtn('unwork', '', 'Take away what was stood up'))
+      + sandNote('Press one and you have what it asks for, standing where it is done. Each press empties your pack first, and takes away the last one.')
+      + [...new Set(rows.map((r) => r.head))].map((h) => sandHead(h) + sandBar(...rows.filter((r) => r.head === h)
+        .map((r) => sandBtn('work', r.a, r.said)))).join('')
   },
   beasts() {
     const come = NOUGHT_RUN.FACES.filter((k) => sandFits(k) || sandFits('incursion'))
@@ -13052,6 +13064,13 @@ const SAND_ACT = {
   gold: (a) => sandDo('gold', { n: +a }),
   walked: () => sandDo('walked', { countries: Object.keys(REGION_NAMES) }),
   book: (a) => sandDo('book', { to: a }),
+  work: (a) => {
+    const smith = a.startsWith('smith ')
+    dropSpell(); castFor = null; intent = null; gambitFor = null; gambitArmed = false
+    _stallDown = true        // the last scene is cleared away, and a stall in it did not fall
+    sandDo('work', { k: smith ? 'smith' : a, recipe: smith ? a.slice(6) : undefined, sites: SPAN_SITES, countries: Object.keys(REGION_NAMES) })
+  },
+  unwork: () => { intent = null; _stallDown = true; sandDo('unwork') },
   clear: () => sandDo('clear'), beast: (a) => sandDo('beast', { type: a }),
   // set moving, they are who the next weapon or spell is for
   mate: (a) => { if (a === 'pace' || a === 'run') { SAND.foe = 'mate'; SAND.who = 'me' } sandDo('mate', { what: a }) },
@@ -13169,6 +13188,7 @@ async function ensureNought(live) {
 }
 function noughtBorn(me, state, home) {
   nought = { state, tell: home.tell, stop: home.stop }
+  noughtWet()
   realId = realId ?? myId
   myId = me
   noughtBanner(true)
@@ -13179,6 +13199,8 @@ function noughtBorn(me, state, home) {
   }
   onLocalState(withPeers(state))
 }
+// where the water is, told to the practice island whichever of the two came last
+function noughtWet() { if (nought && _waterTold) nought.tell({ t: 'wet', tiles: _waterTold }) }
 function endNought() {
   if (!nought) return
   nought.stop()
@@ -14522,7 +14544,7 @@ function _onState(s, worldId, local) {
   'iron-helm': 'You hammer out an iron helm.',
   'iron-plate': 'You hammer out an iron plate.', 'logs': 'A length of wood comes away.', 
   'iron-ore': 'A lump of iron ore breaks loose.', 'rubble': 'A piece of the fall comes away. The blow is kept.', 'coal': 'A lump of coal breaks loose.',
-  'gold-ore': 'Gold ore breaks loose.', 'quick-stone': 'A magic stone breaks loose.', 'brimstone': 'You knock a piece of brimstone free.',
+  'gold-ore': 'Gold ore breaks loose.', 'quick-stone': 'A quick stone breaks loose.', 'brimstone': 'You knock a piece of brimstone free.',
   'oak-logs': 'A length of oak comes away.', 'ironbark': 'A length of ironbark comes away.', 'heartwood': 'A length of heartwood comes away.',
                    'raw-fish': 'A fish takes the hook.', 'cooked-fish': 'Cooked through.',
                    'charred-fish': 'Too long over the heat. It is charred.',
@@ -16734,6 +16756,237 @@ function lookOf(pidOrPlayer, maybeId) {
   }
 }
 
+// ---- GOING DOWN ----
+//
+// A fall was a turn and a fade: a citizen stiff as a plank, and a wolf stood up
+// on its tail. What makes a body fall is that it stops being one piece. So a
+// citizen has knees, a neck and two arms that go at their own times, and a
+// beast goes down the way its own kind would.
+//
+// Rows are [when, what] in seconds from the blow. `tilt` is the body from the
+// hips, forward positive; `head` the neck on top of that; `x` and `drop` where
+// the hips have got to; `arm` and `off` as everywhere else; and for each leg
+// the thigh and the shin from straight down, forward positive, against the
+// world and not the body, because it is the ground they have to meet. A third
+// number on a row makes that move gather speed instead of easing, which is
+// what a weight does.
+const FALL_POSE = [
+  // onto the knees, a moment there, then down on the face
+  { tilt: [[0, 0], [0.12, -0.34], [0.46, 0.12, 1], [0.58, 0.3], [0.95, 0.2], [1.38, 1.6, 1], [1.5, 1.46], [1.64, 1.55]],
+    head: [[0, 0], [0.12, -0.5], [0.46, 0.15], [0.58, 0.62], [0.95, 0.5], [1.38, -0.28], [1.5, 0.12], [1.9, 0.05]],
+    x: [[0, 0], [0.12, -2.5], [0.46, -3.5], [1, -4], [1.38, -7]], drop: [[0, 0], [0.14, 0.4], [0.46, 3.8, 1], [0.55, 3.1], [0.66, 3.7], [1.38, 4.4]],
+    arm: [[0, -0.2], [0.14, -1.5], [0.46, -0.7], [0.66, -0.12], [1, -0.3], [1.38, -2.35], [1.7, -2.6]],
+    off: [[0, 0], [0.14, -1.1], [0.46, 0.5], [0.66, -0.2], [1.1, 0.1], [1.38, 0.75], [1.7, 0.42]],
+    th1: [[0, 0], [0.14, 0.35], [0.46, 0.25, 1], [1, 0.1], [1.38, -1.35, 1]], sh1: [[0, 0], [0.14, 0.1], [0.46, -1.5, 1], [1.38, -1.6], [1.6, -1.5]],
+    th2: [[0, 0], [0.14, -0.2], [0.46, -0.1, 1], [1, -0.2], [1.38, -1.75, 1]], sh2: [[0, 0], [0.14, -0.4], [0.46, -1.6, 1], [1.38, -2.3], [1.75, -1.72]],
+    land: 1.38, lies: 1 },
+  // thrown off the feet and onto the back, one knee up and then not
+  { tilt: [[0, 0], [0.13, -0.4], [0.36, -0.52], [0.74, -1.64, 1], [0.86, -1.44], [1, -1.56]],
+    head: [[0, 0], [0.13, -0.45], [0.36, 0.2], [0.74, 0.45], [0.82, -0.25], [1.05, 0.06], [1.5, 0.06], [2, 0.2]],
+    x: [[0, 0], [0.13, -3], [0.36, -6], [0.74, -8]], drop: [[0, 0], [0.36, 1.2], [0.74, 4.6, 1], [0.84, 3.6], [0.96, 4.6]],
+    arm: [[0, -0.2], [0.14, -1.7], [0.4, -2.2], [0.74, -2.5], [0.95, -3.5], [1.2, -3.75]],
+    off: [[0, 0], [0.14, -1.3], [0.4, -1.9], [0.74, -1.2], [0.98, 0.5], [1.2, 0.7]],
+    th1: [[0, 0], [0.14, -0.25], [0.36, 0.5], [0.74, 1.9], [0.9, 2.35], [1.5, 2.25], [1.95, 1.6]], sh1: [[0, 0], [0.14, -0.5], [0.36, 0.1], [0.74, 1.3], [0.9, 0.5], [1.5, 0.55], [1.95, 1.5]],
+    th2: [[0, 0], [0.14, 0.3], [0.36, 0.1], [0.74, 1.5], [0.84, 1.8], [1, 1.5]], sh2: [[0, 0], [0.14, 0.1], [0.36, -0.4], [0.74, 1.2], [0.84, 1.7], [1, 1.45]],
+    land: 0.74, lies: -1 },
+]
+const fallKeyed = (row, t) => {
+  for (let i = 1; i < row.length; i++) if (t < row[i][0] && row[i][2]) {
+    const [a, va] = row[i - 1], [b, vb] = row[i]
+    return t <= a ? keyed(row, t) : va + (vb - va) * ((t - a) / (b - a)) ** 2
+  } else if (t < row[i][0]) break
+  return keyed(row, t)
+}
+function fallPose(way, t) {
+  const row = FALL_POSE[way], at = { land: row.land, lies: row.lies }
+  for (const k in row) if (Array.isArray(row[k])) at[k] = fallKeyed(row[k], t)
+  return at
+}
+// dust where a weight came down, `q` from nought to one
+function fallDust(x, y, q, wide = 1) {
+  if (q <= 0 || q >= 1) return
+  cx.fillStyle = 'rgba(150,132,104,' + (0.5 * (1 - q)).toFixed(3) + ')'
+  const out = 1 - (1 - q) * (1 - q)
+  for (const k of [-1, -0.45, 0.45, 1]) { cx.beginPath(); cx.ellipse(x + k * wide * (7 + out * 9), y - out * 4 * (1.3 - Math.abs(k)), (2 + out * 3.6) * wide, (1.3 + out * 2) * wide, 0, 0, 7); cx.fill() }
+}
+
+// HOW EACH KIND GOES DOWN. A beast's own drawing is taken once, as it stood
+// when the blow landed, and that picture is what comes apart: so none of the
+// drawings has to know how to die, and a new one dies as a man does until it
+// is given a better way here.
+const FALL_OF = {
+  sheep: 'legs', boar: 'legs', 'mountain-goat': 'legs', wolf: 'legs', bear: 'legs', dragon: 'great',
+  'skeleton-knight': 'bones', 'gibbet-dead': 'rags', 'barrow-wight': 'rags', incursion: 'gone', quencher: 'burst',
+  'great-spider': 'over', 'shore-crab': 'over', 'carrion-crow': 'bird', 'fen-adder': 'writhe', 'mere-lamprey': 'neck',
+  'gibbet-king': 'post', dummy: 'post', butt: 'post',
+}
+// when the weight of it comes down, for the dust; the rest raise none
+const FALL_LANDS = { man: 0.66, legs: 0.56, great: 0.95, over: 0.52, post: 0.72, bones: 0.5, bird: 0.5 }
+// the picture: the beast alone, without its shadow and its glow, which do not
+// fall with it
+const _asItFell = {}
+// whose eyes are lit, and how much green is still an eye and not the beast
+const LIT_EYES = { wolf: 75, bear: 75, goblin: 75, troll: 75, 'skeleton-knight': 75, 'great-spider': 75, boar: 150, 'scree-imp': 170 }
+// where a skeleton comes apart, drawn facing left: x, y, w, h, and when it goes
+const BONES = [[-10, -12, 22, 34, 0.2], [28, 12, 22, 20, 0.1], [12, -12, 28, 24, 0.34],
+  [12, 12, 8, 8, 0.22], [20, 12, 8, 8, 0.26], [12, 20, 16, 6, 0.16], [12, 26, 8, 9, 0.06], [20, 26, 8, 9, 0.1]]
+function asItFell(id, type, kind, X, Y, MF, draw) {
+  const was = _asItFell[id]
+  if (was && was.died === mobDied[id]) return was
+  for (const k in _asItFell) if (!(performance.now() - mobDied[k] < DEATH_MS)) delete _asItFell[k]
+  const m = cx.getTransform(), k = Math.hypot(m.a, m.b) || 1, to = cx
+  const c = document.createElement('canvas'), ox = X - 50, oy = Y - 60
+  let dim = null, bones = null
+  c.width = Math.ceil(140 * k); c.height = Math.ceil(110 * k)
+  cx = c.getContext('2d', { willReadFrequently: true }); cx.setTransform(k, 0, 0, k, -ox * k, -oy * k)
+  try { draw() } finally {
+    if (kind !== 'gone') {
+      const d = cx.getImageData(0, 0, c.width, c.height)
+      for (let i = 3; i < d.data.length; i += 4) if (d.data[i] < 110 || (d.data[i] < 215 && d.data[i - 1] + d.data[i - 2] + d.data[i - 3] < 40)) d.data[i] = 0
+      cx.putImageData(d, 0, 0)
+      if (kind === 'bones') bones = BONES.map(([x, y, w, h, at]) => {        // each piece turns about its own middle, so find it
+        if (MF > 0) x = 40 - x - w
+        let l = 1e9, t = 1e9, r = -1, b = -1
+        for (let j = Math.round((y + 60) * k); j < (y + h + 60) * k; j++) for (let i = Math.round((x + 50) * k); i < (x + w + 50) * k; i++)
+          if (d.data[(j * c.width + i) * 4 + 3]) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, j); b = Math.max(b, j) }
+        return r < 0 ? null : { x, y, w, h, at, mx: (l + r) / 2 / k - 50, my: (t + b) / 2 / k - 60, thin: Math.min(r - l, b - t) / 2 / k }
+      })
+      if (LIT_EYES[type]) {                                                 // and the same with the light gone out of its eyes
+        for (let i = 0; i < d.data.length; i += 4) if (d.data[i] > 140 && d.data[i + 1] < LIT_EYES[type] && d.data[i + 2] < 75) { d.data[i] = 34; d.data[i + 1] = 22; d.data[i + 2] = 22 }
+        dim = document.createElement('canvas'); dim.width = c.width; dim.height = c.height
+        dim.getContext('2d').putImageData(d, 0, 0)
+      }
+    }
+    cx = to
+  }
+  return _asItFell[id] = { died: mobDied[id], c, dim, bones, k, MF }
+}
+function layFallen(pic, kind, u, X, Y) {
+  const { k, MF } = pic, c = u > 0.5 && pic.dim || pic.c, G = Y + 33, C = X + 20
+  const cl = (v) => Math.max(0, Math.min(1, v)), to = (a, b) => cl((u - a) / (b - a)), heavy = (a, b) => to(a, b) ** 2
+  const soft = (a, b) => { const q = to(a, b); return q * q * (3 - 2 * q) }
+  const after = (at, fast, slow) => u < at ? 0 : Math.sin((u - at) * fast) * Math.exp(-(u - at) * slow)   // what is left of the knock
+  // a piece of the picture, put down somewhere: both boxes are in the world's measure
+  const put = (x, y, w, h, x1, y1, w1, h1) => {
+    const sx = (x - X + 50) * k, sy = (y - Y + 60) * k
+    if (w1 > 0 && h1 > 0) cx.drawImage(c, sx, sy, w * k, h * k, x1, y1, w1, h1)
+  }
+  const whole = () => put(X - 50, Y - 60, 140, 110, X - 50, Y - 60, 140, 110)
+  const jolt = Math.sin(to(0, 0.16) * Math.PI)
+  // its shadow: what it was standing in, and then what it is lying on
+  const sh = { over: 12, bird: 7, writhe: 9, burst: 13, post: 12, great: 24 }[kind] ?? 11
+  cx.globalAlpha = kind === 'gone' ? 1 - to(0, 0.9) : 1
+  cx.fillStyle = 'rgba(0,0,0,.25)'
+  { const q = kind === 'man' || kind === 'post' || kind === 'neck' ? heavy(0.34, 0.7) : 0
+    if (kind !== 'burst' || u < 0.3) { cx.beginPath(); cx.ellipse(C - MF * 11 * q, G + (kind === 'writhe' ? -1 : 1), sh + 4 * q, sh * 0.3, 0, 0, 7); cx.fill() } }
+  cx.globalAlpha = 1
+  if (kind === 'legs' || kind === 'great') {
+    // the forelegs go, then the hind ones, and the head is the last thing down
+    const big = kind === 'great', slow = big ? 1.65 : 1, H = big ? 8 : 7, B = G - H + 1.5
+    const fore = heavy(0.08 * slow, 0.34 * slow), hind = heavy(0.26 * slow, 0.56 * slow)
+    const nod = soft(0.5 * slow, 0.82 * slow), reach = big ? 24 : 13
+    const flat = after(0.56 * slow, 17, 7) * 0.13 + 0.15 * soft(0.5 * slow, 0.9 * slow) + (big ? 0.2 * soft(0.5, 1.3) : 0)
+    cx.translate(C, G); cx.transform(1, 0, MF * (0.1 * jolt - 0.16 * soft(0.3 * slow, 0.7 * slow)), 1, 0, 0); cx.scale(1 + flat * 0.35, 1 - flat); cx.translate(-C, -G)
+    const W = 2
+    for (const legs of [true, false]) for (let x = X - 50; x < X + 90; x += W) {
+      const a = MF * (x + W / 2 - C) / reach, f = cl((a + 1) / 2)
+      const d = (hind + (fore - hind) * f * f * (3 - 2 * f)) * (H - 1.6)
+      if (legs) {
+        const q = d / H, out = Math.sign(a || 1) * MF * q * 9                      // the feet slide out from under it
+        cx.save(); cx.transform(1, 0, out / H, 1, -out / H * B, 0)
+        put(x, B, W + 0.5, H + 3, x, B + d, W + 0.5, (H + 3) * (1 - q * 0.72)); cx.restore()
+      } else {
+        const neck = Math.max(0, a - 0.62) * nod * (big ? 15 : 7)
+        put(x, Y - 60, W + 0.5, B - Y + 60.6, x, Y - 60 + d + Math.min(neck, big ? 20 : 6), W + 0.5, B - Y + 60.6)
+      }
+    }
+  } else if (kind === 'man' || kind === 'neck') {
+    // the knees, a curl over the blow, and then back, with the head a little
+    // behind the hips all the way down and a little after them on landing
+    const knees = kind === 'neck' ? 0 : 0.5 * heavy(0.08, 0.36), H = 7, B = G - H
+    const turn = (v) => v < 0.08 ? 0 : v < 0.3 ? 0.2 * Math.sin((v - 0.08) / 0.22 * Math.PI)
+      : v < 0.62 ? -1.5 * ((v - 0.3) / 0.32) ** 2 : -1.5 + Math.sin((v - 0.62) * 15) * 0.16 * Math.exp(-(v - 0.62) * 6)
+    const back = kind === 'neck' ? 0 : heavy(0.3, 0.62)
+    let x = C - MF * 5 * back, y = G - 1.5 * back
+    const thin = 1 - 0.2 * heavy(0.34, 0.66), N = 1.2
+    for (let h = -3; h < 58; h += N) {
+      const r = MF * turn(u - Math.max(0, h) * 0.0026) * (kind === 'neck' ? cl((h - 7) / 9) * 1.3 : 1), L = N * (h < H ? 1 - knees : 1)
+      cx.save(); cx.translate(x, y); cx.rotate(r)
+      put(X - 50, G - h - N, 140, N + 0.9, -70 * thin, -L, 140 * thin, L + 0.9); cx.restore()
+      if (h >= 0) { x += Math.sin(r) * L; y -= Math.cos(r) * L }
+    }
+  } else if (kind === 'post') {
+    // one stiff thing, and it goes over on its heel
+    const r = u < 0.74 ? 1.5 * heavy(0.1, 0.74) : 1.5 - Math.abs(after(0.74, 11, 5)) * 0.22
+    cx.translate(C - MF * 8, G); cx.rotate(-MF * r); cx.scale(1 - 0.15 * heavy(0.2, 0.74), 1); cx.translate(-C + MF * 8, -G); whole()
+  } else if (kind === 'rags') {
+    // there was nobody in them. The cloth comes down on itself and the head
+    // comes down on the cloth
+    const fell = 150 * Math.max(0, u - 0.12) ** 2, at = (y) => Math.min(G - (G - y) * 0.24, y + fell)
+    const neck = Y + 15, wide = (y) => 1 + 0.34 * cl((at(y) - y) / 14)
+    for (let y = G + 2; y >= neck; y -= 1) {
+      const w = wide(y), y1 = at(y)
+      put(X - 50, y, 140, 1.2, C - 70 * w, y1, 140 * w, Math.max(0.7, at(y + 1) - y1 + 0.5))
+    }
+    const y1 = at(neck), down = y1 - neck, roll = soft(0.42, 0.85)
+    cx.translate(C + MF * 3 * roll, neck + down + roll); cx.rotate(MF * (0.5 * roll + after(0.45, 16, 6) * 0.12)); cx.translate(-C, -neck)
+    put(X + 8, Y - 20, 24, neck - Y + 20.5, X + 8, Y - 20, 24, neck - Y + 20.5)
+  } else if (kind === 'bones') {
+    // it was only ever standing by agreement
+    const rest = [[-15, 1.35], [13, 1.2], [5, 1.1], [-5, -0.9], [7, 0.8], [0, 0.3], [-9, 1.5], [11, -1.4]]
+    pic.bones.forEach((bone, i) => {
+      if (!bone) return
+      const { x, y, w, h, at, mx, my, thin } = bone, low = 33 - thin - (i > 2 && i < 6 ? 2 : 0)
+      const q0 = Math.max(0, u - at), hit = Math.sqrt(Math.max(0, low - my) / 130)
+      const q = cl(q0 / (hit + 0.14)), up = q0 > hit ? Math.abs(Math.sin((q0 - hit) * 13)) * 4 * Math.exp(-(q0 - hit) * 7) : 0
+      cx.save(); cx.translate(X + mx + (20 - MF * -rest[i][0] - mx) * q * 0.8, Y + Math.min(low, my + 130 * q0 * q0) - up); cx.rotate(-MF * rest[i][1] * q)
+      put(X + x, Y + y, w, h, x - mx, y - my, w, h); cx.restore()
+    })
+  } else if (kind === 'over') {
+    // up off its feet and down on its back, and the legs draw in
+    const q = soft(0.06, 0.5), my = Y + 24, turn = Math.cos(q * Math.PI), kick = after(0.55, 30, 3.2) * 0.07
+    const curl = 1 - 0.22 * soft(0.7, 1.3)
+    cx.translate(C - MF * 5 * q, my - Math.sin(q * Math.PI) * 13 + 2.5 * q); cx.rotate(MF * (after(0.5, 9, 3) * 0.16 - Math.sin(q * Math.PI) * 0.5))
+    cx.scale((1 + kick) * curl, (Math.abs(turn) < 0.12 ? 0.12 : turn) * (1 - 0.1 * q)); cx.translate(-C, -my); whole()
+  } else if (kind === 'bird') {
+    const q = to(0, 0.5), my = Y + 26
+    cx.save(); cx.translate(C - MF * 9 * q, my + 4 * q - Math.sin(q * Math.PI) * 15 - Math.abs(after(0.5, 14, 7)) * 3); cx.rotate(-MF * (Math.PI * 2.9 * q))
+    cx.scale(1, 1 - 0.2 * soft(0.45, 0.6)); cx.translate(-C, -my); whole(); cx.restore()
+    for (let i = 0; i < 6; i++) {                                     // and what came off it
+      const v = to(0.05 + i * 0.03, 1.1 + i * 0.13); if (v <= 0 || v >= 1) continue
+      cx.save(); cx.translate(C + Math.sin(i * 2.4) * 15 * Math.sqrt(v) + Math.sin(v * 9 + i) * 2.5, Y + 20 - 13 * Math.sin(Math.min(1, v * 1.5) * 2.2) + 14 * v)
+      cx.rotate(Math.sin(v * 8 + i * 2)); cx.globalAlpha = 1 - v * v; cx.fillStyle = '#23202a'
+      cx.beginPath(); cx.ellipse(0, 0, 2.5, 0.9, 0, 0, 7); cx.fill(); cx.restore()
+    }
+  } else if (kind === 'writhe') {
+    // it throws itself about, less and less, and stops belly up
+    const live = (1 - to(0.05, 0.95)) ** 1.4, over = soft(0.75, 1.05), my = Y + 30
+    const turn = Math.cos(over * Math.PI), sy = Math.abs(turn) < 0.15 ? 0.15 : turn
+    for (let x = X - 10; x < X + 50; x += 1.5) {
+      const e = (x - C) / 15, d = Math.sin(u * 26 + e * 3.4) * 5 * live * (0.45 + Math.abs(e)) * to(0, 0.1) - Math.abs(Math.sin(u * 11)) * 4 * live
+cx.save(); cx.translate(x, my + d + 1); cx.scale(1, sy); put(x, Y + 5, 2, 34, 0, Y + 5 - my, 2, 34); cx.restore()
+    }
+  } else if (kind === 'burst') {
+    // it swells, and then there is nothing holding it up
+    const swell = Math.sin(to(0, 0.24) * Math.PI * 0.5) * 0.2 * (1 - to(0.24, 0.3)), flat = 1 - (1 - to(0.24, 0.46)) ** 2
+    const w = 1 + swell + flat * 0.55 + after(0.46, 18, 6) * 0.1, h = 1 + swell - flat * 0.83 - after(0.46, 18, 6) * 0.05
+    cx.save(); cx.translate(C, G); cx.scale(w, h); cx.translate(-C, -G); whole(); cx.restore()
+    for (let i = 0; i < 9; i++) {
+      const v = to(0.24, 0.66 + (i % 3) * 0.09), r = (i - 4) / 4; if (v <= 0) continue
+      cx.fillStyle = i % 2 ? '#4f9a8e' : '#69b8a8'
+      const up = Math.sin(v * Math.PI) * (20 - Math.abs(r) * 9)
+      cx.beginPath(); cx.ellipse(C + r * 27 * v, G - 6 * (1 - v) - up + (i % 3), 1.9, v < 1 ? 2.1 : 0.9, 0, 0, 7); cx.fill()
+    }
+  } else {
+    // nothing to fall: it comes undone from the hem up
+    for (let y = Y + 40; y > Y - 40; y -= 1.5) {
+      const h = cl((Y + 38 - y) / 50), q = to(0.06 + h * 0.5, 0.9 + h * 0.6)
+      cx.globalAlpha = (1 - q) ** 1.3
+      put(X - 50, y, 140, 1.9, X - 50 + Math.sin(y * 0.42 + u * 7) * 9 * q, y - 20 * q * q, 140, 1.9)
+    }
+  }
+}
+
 // the little citizen: shadow, legs, tunic, arms, tool, head. ~26px tall.
 // The light round a weapon whose gambit is set, laid down before the weapon is.
 // The weapon is drawn once on a small sheet and the SHEET is lit: lighting every
@@ -16972,7 +17225,7 @@ function drawCitizen(X, Y, o) {
   // before it: the citizen staggered first and was hit afterwards, and
   // `striking` is switched off while hurt, so the swing went with it.
   const _hitAge = o.portrait ? 9999 : o.now - (hitFlash[o.pid] ?? -9999)
-  const hurt = _hitAge >= 0 && _hitAge < 320
+  const hurt = !o.fall && _hitAge >= 0 && _hitAge < 320
   // A GAMBIT AND A SPELL HAVE THE WHOLE BODY, each in its own way: see
   // GAMBIT_POSE and SPELL_POSE. A blow taken in the middle of a gambit does not
   // stop it, because the world did not stop it either.
@@ -17158,7 +17411,7 @@ function drawCitizen(X, Y, o) {
   const FW = (F < 0 ? -1 : 1) * Math.max(0.86, Math.abs(F))
 
   // shadow: in high detail it leans away from the sun and stretches at the golden hours
-  cx.fillStyle = 'rgba(0,0,0,.28)'
+  cx.fillStyle = o.fall ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,.28)'   // somebody falling is given theirs on the ground
   cx.beginPath()
   if (HD && shadowLen > 0.5) cx.ellipse(X + 20 + sunDirX * (4 + shadowLen) * 0.7, Y + 35 + rise - STOOP + hop9, 8 + shadowLen, 2.6, 0, 0, 7)
   else cx.ellipse(X + 20, Y + 35 + rise - STOOP + hop9, 8, 2.6, 0, 0, 7)
@@ -17275,7 +17528,18 @@ function drawCitizen(X, Y, o) {
   // §6cz: A RIDER DOES NOT STAND. Mounted, the legs become one short thigh
   // down the near flank with a boot at the stirrup -- draw the standing pair
   // and the citizen reads as somebody stood behind a horse rather than on it.
-  if (o.mounted) {
+  if (o.fall) {
+    // THEY BEND. Hip, knee and boot, each at the angle the fall has it at; the
+    // canvas is already turned with the body, so that much is taken back out.
+    const col = o.legs === 'felt-boots' ? '#f3efe6' : o.legs ? '#eabd3c' : '#4a3a26', foot = o.legs === 'felt-boots' ? '#8c8a86' : o.legs ? '#c08c22' : '#241a10'
+    for (const [hx, th, sh] of [[22.7, o.fall.th2, o.fall.sh2], [17.7, o.fall.th1, o.fall.sh1]]) {
+      cx.save(); cx.translate(X + hx, Y + 27.6); cx.rotate(-F * (th + o.fall.tilt))
+      cx.save(); cx.translate(0, 3.9); cx.rotate(-F * (sh - th))
+      rbox(-1.7, -1.2, 3.4, 4.6, 1.2); inked(col, 0.7)
+      rbox(-2 + F * 0.3, 2, 4.2, 2.3, 0.9); inked(foot, 0.6); cx.restore()
+      rbox(-1.8, -1.5, 3.6, 6, 1.4); inked(col, 0.7); cx.restore()
+    }
+  } else if (o.mounted) {
     // A SEATED LEG GOES FORWARD AND DOWN THE FLANK. Anchored to the animal
     // rather than to the citizen: the hip is at the hem (which is now the
     // horse's back), the knee is forward over the barrel, and the boot hangs
@@ -17473,7 +17737,7 @@ function drawCitizen(X, Y, o) {
     const rax = X + 18.8 - F * 6.8
     const ray = Y + 17, rl = 7 + swing * 2
     // against the leg on its own side, as an arm goes
-    cx.save(); cx.translate(rax + 1.7, ray); const off9 = F * eased('off', free9 ? posed('off', OFF ?? 0) : OFF ?? 0)
+    cx.save(); cx.translate(rax + 1.7, ray); const off9 = F * eased('off', free9 ? posed('off', OFF ?? o.fall?.off ?? 0) : OFF ?? o.fall?.off ?? 0)
     cx.rotate(off9 + step * (walking ? 0.2 : 0)); cx.translate(-rax - 1.7, -ray)
     rbox(rax, ray - 0.4, 3.4, rl + 0.6, 1.5); inked(sleeveDk, 0.7)
     armour9('cuff', rax + 1.7, ray + rl - 3, 0.85); armour9('pauldron', rax + 1.7, ray + 0.8, 0.9)
@@ -17561,7 +17825,7 @@ function drawCitizen(X, Y, o) {
   // and it goes with the arm it is on. A thing at the hip hangs from the belt
   // and a pole is kept upright, so those two do not turn with the arm.
   const offArm9 = () => {
-    const r9 = walking && !/^(horn|sleigh-bell)$/.test(o.shield ?? '') ? step * 0.2 : 0
+    const r9 = o.fall ? F * o.fall.off : walking && !/^(horn|sleigh-bell)$/.test(o.shield ?? '') ? step * 0.2 : 0
     cx.save()
     if (/^(midwinter-lantern|singers-star)$/.test(o.shield ?? '')) cx.translate(-7.7 * Math.sin(r9), 0)
     else { const sx9 = X + 20.5 - F * 6.8; cx.translate(sx9, Y + 17); cx.rotate(r9); cx.translate(-sx9, -Y - 17) }
@@ -17572,7 +17836,7 @@ function drawCitizen(X, Y, o) {
   const ax = X + 18.5 + F * 6.5, ay = Y + 17
   cx.save()
   cx.translate(ax + 1.5, ay + 1)
-  const armTurn9 = F * eased('arm', WORK ? workSwing
+  const armTurn9 = F * eased('arm', o.fall ? o.fall.arm : WORK ? workSwing
     : heavy ? heavyA
     : o.anim === 'gather' ? -0.6 + swing * 0.9
     // §7er: THE BOW ARM IS HELD OUT, not hanging at the hip. Measured from
@@ -17954,6 +18218,7 @@ function drawCitizen(X, Y, o) {
 
   if (o.cape) { mantle9(true); offArm9() }
   // head: skin, hair cap, eye toward facing
+  if (o.fall) { cx.save(); cx.translate(X + 20, Y + 15); cx.rotate(F * o.fall.head); cx.translate(-X - 20, -Y - 15) }
   rbox(X + 15.5, Y + 6.6, 9, 9.4, 2.4); inked(skin)
   const hair9 = () => {
     // hair that follows the head: a crown, falling lower at the back, and a
@@ -18077,7 +18342,8 @@ function drawCitizen(X, Y, o) {
     cx.lineTo(jx(-2.6), Y + 16.2); cx.closePath()
     inked(flash ? '#ffffff' : look.hair, 0.6)
   }
-  if (!shut9) { cx.fillStyle = '#1c1710'; cx.fillRect(X + 19.25 + F * 2.25, Y + 10, 1.6, 1.6) }
+  if (!shut9) { cx.fillStyle = '#1c1710'; cx.fillRect(X + 19.25 + F * 2.25 - (o.fall?.shut ? 0.6 : 0), Y + (o.fall?.shut ? 10.6 : 10), o.fall?.shut ? 2.8 : 1.6, o.fall?.shut ? 0.8 : 1.6) }
+  if (o.fall) cx.restore()
   // §7er: THE JAVELIN, on the near side of the head. ONCE IT IS GONE IT IS
   // GONE: the shaft in flight belongs to the world's own tracer, and a body
   // that keeps hold of it has thrown nothing.
@@ -21636,7 +21902,7 @@ function drawScene(now) {
     // PUT DOWN IN THIS INTERVAL: it drops the last few inches and settles.
     // What a beast leaves waits for the beast to go down. The state has both
     // at once, so the sack stood behind a creature still on its feet.
-    const from = Math.max(now - t * TICK_MS, (fellAt[g2.x + ',' + g2.y] ?? 0) + 200)
+    const from = Math.max(now - t * TICK_MS, (fellAt[g2.x + ',' + g2.y] ?? -1e9) + 600)
     const fresh = now - from < 300 && prevState && prevState !== s && !stack.some((k) => prevState.ground?.[k])
     const set = (draw) => !fresh ? draw : () => {
       const q = (now - from) / 300, gx = px(g2.x) + 20, gy = py(g2.y) + 34
@@ -21830,20 +22096,6 @@ function drawScene(now) {
       cx.save()
       cx.translate(-MF * _mhurt * 7 + MF * _lunge + (engaged ? MF * 2 : 0), _mhurt * 2.5)
       if (_turnK < 1) { cx.translate(px(mix) + 20, 0); cx.scale(_turnK, 1); cx.translate(-px(mix) - 20, 0) }
-      // the fall: over onto its side away from the blow, about its feet, then
-      // still, then down into the ground. Drawn on the whole beast here, once,
-      // for the same reason the flinch is.
-      const _dk = _dying ? Math.max(0, Math.min(1, (now - _died) / DEATH_MS)) : 0
-      if (_dk > 0) {
-        const fx = px(mix) + 20, fy = py(miy) + 33
-        const tip = 1 - Math.pow(1 - Math.min(1, _dk / 0.3), 3)          // eased, over the first third
-        const sink = _dk > 0.6 ? (_dk - 0.6) / 0.4 : 0
-        cx.translate(fx, fy)
-        cx.rotate(-MF * tip * 1.2)
-        cx.scale(1, 1 - sink * 0.85)
-        cx.translate(-fx, -fy + tip * 3)
-        cx.globalAlpha = 1 - sink * 0.9
-      }
       // whether this creature's own drawing put up its health bar. Eight of
       // them did not -- the boar, the goat, the crow, the adder, the gibbet
       // dead, the wight, the imp and the sheep lost it when they were drawn
@@ -21851,7 +22103,9 @@ function drawScene(now) {
       // finally below puts up a plain one for any drawing that did not, so a
       // new drawing cannot lose it again.
       let _barDone = false, _barWanted = false
-      try {
+      // going down: drawn once as it stood when the blow landed, and from then
+      // on that picture is what falls
+      const paint = (now) => {
 
       const X = px(mix), Y = py(miy)
       // §6aa: A SWING THAT MISSES IS STILL A SWING.
@@ -23131,13 +23385,30 @@ function drawScene(now) {
       cx.restore()
       if (_showHp) { _barDone = true; healthBar(X + 20, Y + 0.5, 14, id, m.hp, m.maxHp || 5, now) }
       // ---- CREATURE CHAIN ENDS ----
+      }
+      try {
+        if (!_dying) paint(now)
+        else {
+          const X = px(mix), Y = py(miy), kind = FALL_OF[m.type] ?? 'man', u = (now - _died) / 1000
+          const pic = asItFell(id, m.type, kind, X, Y, MF, () => paint(_died))
+          cx.save()
+          try {
+            const end = (DEATH_MS - 550) / 1000
+            if (u < end || kind === 'gone') layFallen(pic, kind, u, X, Y)
+            else {                                   // it goes as one thing, not strip by strip
+              const k = pic.k, to = cx, all = document.createElement('canvas')
+              all.width = Math.ceil(180 * k); all.height = Math.ceil(120 * k)
+              cx = all.getContext('2d'); cx.setTransform(k, 0, 0, k, -(X - 70) * k, -(Y - 65) * k)
+              try { layFallen(pic, kind, u, X, Y) } finally { cx = to }
+              const q = Math.min(1, (u - end) / 0.5)
+              cx.globalAlpha = 1 - q * q * (3 - 2 * q); cx.drawImage(all, X - 70, Y - 65, all.width / k, all.height / k)
+            }
+          } finally { cx.restore() }
+          const at = FALL_LANDS[kind]
+          if (at) fallDust(X + 20 - (kind === 'man' || kind === 'post' ? pic.MF * 15 : 0), Y + 33, (u - at) / 0.7, kind === 'great' ? 1.9 : 1)
+        }
       } finally {
         cx.restore()
-        if (_dying && now - _died > DEATH_MS * 0.55) {                  // the dust it goes down in
-          const q = (now - _died - DEATH_MS * 0.55) / (DEATH_MS * 0.45), dx0 = px(mix) + 20, dy0 = py(miy) + 32
-          cx.fillStyle = 'rgba(150,132,104,' + (0.4 * (1 - q)).toFixed(3) + ')'
-          for (const k of [-1, 0, 1]) { cx.beginPath(); cx.ellipse(dx0 + k * (5 + q * 9), dy0 - q * 3 - (k ? 0 : 2), 3 + q * 4, 1.6 + q * 2, 0, 0, 7); cx.fill() }
-        }
         if (_barWanted && !_barDone) {
           const bx = px(mix), by = py(miy), mh = m.maxHp || mobMaxHp(m.type)
           healthBar(bx + 20, by - 1, 20, id, m.hp, mh, now)
@@ -23237,61 +23508,45 @@ function drawScene(now) {
     const ironTool = (famOf(workNode?.type) === 'tree' && wep === 'iron-hatchet')
                     || ((famOf(workNode?.type) === 'rock' || famOf(workNode?.type) === 'quick-rock') && wep === 'iron-pickaxe')
     const awake = isAwake(p, s.tick)
-    const dying = p.hp <= 0, deadStart = (p.deadUntil ?? s.tick) - 5
+    const deadStart = (p.deadUntil ?? s.tick) - 5
+    // and not before the blow that did it has got there
+    const fellFor = s.tick + t - deadStart - BLOW_ANSWER, dying = p.hp <= 0 && fellFor >= 0
     if ((p.stilledUntil ?? 0) > s.tick) layer.push({ z: Z(iy, 5), draw: () => { // the truce, over a citizen
       stilledAt(px(ix) + 20, py(iy) + 34, now)
     } })
     // two may stand on one tile, and yours is the one you must be able to see
     layer.push({ kind: 'citizen', z: Z(iy, pid === myId ? 4.5 : 4), draw: () => {
       if (dying) {
-        // the fall (spec 6c), over the 5 ticks the world holds its breath.
-        //
-        // IT WAS ONE MOTION AND IT LOOKED UNFINISHED. The whole body, still
-        // standing in its idle pose and still bobbing on its idle sway, tipped
-        // forward at an even rate like a plank for five seconds while it faded,
-        // and a dot rose. A fall has parts: the knees go, the body goes over
-        // backward (away from what struck it) faster and faster, lands with a
-        // small bounce and a puff of dust, and the weapon leaves the hand.
-        // Then it lies still, and only then does it fade and something rise.
-        const prog = Math.max(0, Math.min(1, (s.tick + t - deadStart) / 5))
-        const F9 = facing[pid] ?? 1
-        const fx = px(ix) + 20, fy = py(iy) + 34
-        const buckle = Math.min(1, prog / 0.08)                        // the knees
-        const fallK = Math.max(0, Math.min(1, (prog - 0.08) / 0.14))   // over, accelerating
-        const landK = Math.max(0, Math.min(1, (prog - 0.22) / 0.07))   // and the bounce
-        const ang = -F9 * (1.52 * fallK * fallK - Math.sin(landK * Math.PI) * 0.12)
-        const fade = prog > 0.72 ? 1 - (prog - 0.72) / 0.28 : 1
-        // the weapon, dropped: it lies where the hand let go of it
-        if (wep && fallK > 0) {
+        // the fall (spec 6c), over the 5 ticks the world holds its breath. Two
+        // ways to go, and which one is settled by who and when, so everybody
+        // watching sees the same: see FALL_POSE. The weapon leaves the hand as
+        // the blow lands and gets to the ground on its own.
+        const F9 = facing[pid] ?? 1, way = (deadStart + pid.charCodeAt(pid.length - 1)) & 1
+        const fall = fallPose(way, fellFor); fall.shut = fellFor > fall.land
+        const fx = px(ix) + 20, fy = py(iy) + 34, left = 5 - BLOW_ANSWER
+        const fade = 1 - Math.max(0, Math.min(1, (fellFor - left + 0.9) / 0.8))
+        const lieK = Math.min(1, Math.abs(fall.tilt) / 1.5)
+        cx.globalAlpha = fade
+        cx.fillStyle = 'rgba(0,0,0,.28)'
+        cx.beginPath(); cx.ellipse(fx + F9 * (fall.x + fall.lies * 8 * lieK * lieK), fy + 1.5, 8 + 8 * lieK * lieK, 2.6 + lieK, 0, 0, 7); cx.fill()
+        const arms = () => {
+          const q = Math.min(1, fellFor / 0.42), on = Math.max(0, fellFor - 0.42)
           cx.save(); cx.globalAlpha = fade
-          cx.translate(fx + F9 * 10, fy - 2); cx.rotate(F9 * (0.3 + fallK * 1.2))
-          heldWeapon(cx, wep, F9, now)
+          cx.translate(fx + F9 * (7 + 9 * q), fy - 9 - Math.sin(q * 2.4) * 7 + 12.5 * q * q - Math.abs(Math.sin(on * 15)) * 3 * Math.exp(-on * 8))
+          cx.rotate(F9 * (0.2 + 1.32 * q + Math.sin(on * 15) * 0.14 * Math.exp(-on * 7)))
+          if (BOW_LOOK[wep]) heldBow(cx, BOW_LOOK[wep], F9, now)
+          else heldWeapon(cx, wep, F9, now)
           cx.restore()
         }
+        if (wep) arms()
         cx.save()
-        cx.translate(fx, fy); cx.rotate(ang); cx.translate(-fx, -fy + buckle * 3 * (1 - fallK))
+        cx.translate(fx + F9 * fall.x, py(iy) + 28 + fall.drop); cx.rotate(F9 * fall.tilt); cx.translate(-fx, -py(iy) - 28)
         cx.globalAlpha = fade
-        drawCitizen(px(ix), py(iy), { now, pid, player: p, face: F9, anim: 'fallen', tool,
+        drawCitizen(px(ix), py(iy), { now, pid, player: p, face: F9, anim: 'fallen', fall, tool,
           mine: pid === myId, cape: capeOf(p), helm: isHelmWorn(p), hooded: isHoodWorn(p), plate: !!p.equipment?.body,
           starHelm: p.equipment?.head?.item === 'quick-helm', starPlate: p.equipment?.body?.item === 'quick-plate',
           headItem: p.equipment?.head?.item ?? null, bodyItem: p.equipment?.body?.item ?? null,
           crown: p.equipment?.head?.item === 'cinder-crown',   // §6da
-          // §6cz: DERIVED, NOT STORED. A citizen is mounted because of where
-          // they are standing, so the window works it out from the road it is
-          // already drawing. Nothing enters the state, no rule changes, and a
-          // terminal that cannot draw a horse loses nothing but a horse.
-          mounted: mountedNow(pid, p, now),
-          // §11: WHO IS CARRYING. `mayStrike` lets two consignment-bearers
-          // fight ANYWHERE, safe country included -- so a citizen's carrying
-          // is the single fact that decides whether they may be struck where
-          // they stand, and no window drew it. You could not tell a hauler
-          // from a walker, which meant you could not tell whether the person
-          // approaching you on the road was allowed to hit you.
-          hauling: !!p.consignment,
-          haulLoad: p.consignment ? (p.consignment.items ?? []).filter(Boolean).length : 0,
-          // §7bz: and what it is worth, which is the thing that makes them a mark
-          haulWorth: p.consignment ? (p.consignment.items ?? []).filter(Boolean)
-            .reduce((t, it) => t + (PRICES[it.item] ?? 0) * (it.qty ?? 1), 0) : 0,
           burning: (p.burnUntil ?? 0) > (world?.tick ?? 0),
           // §7ch: which book, and whether they are holding anything to read it from
           book: p.book ?? 'common',
@@ -23301,22 +23556,21 @@ function drawScene(now) {
           goldHelm: p.equipment?.head?.item === 'gold-helm', goldPlate: p.equipment?.body?.item === 'gold-plate',
           wepItem: null, name: '', hp: 1, maxHp: 1 })
         cx.restore()
-        if (landK > 0 && prog < 0.5) {                                 // dust where it landed
-          const d9 = (prog - 0.22) / 0.28
-          cx.fillStyle = 'rgba(150,132,104,' + (0.45 * (1 - d9)).toFixed(2) + ')'
-          for (const k of [-1, 1]) {
-            cx.beginPath(); cx.ellipse(fx - F9 * 16 + k * (6 + d9 * 10), fy - 1 - d9 * 3, 3 + d9 * 4, 1.6 + d9 * 1.6, 0, 0, 7); cx.fill()
-          }
-        }
-        if (prog > 0.3) {                                              // the soul, a wisp, not a dot
-          const r9 = (prog - 0.3) / 0.7
-          const sx = fx - F9 * 18 + Math.sin(now / 420) * 2.5 * r9, sy = fy - 4 - r9 * 40
-          cx.globalAlpha = 0.6 * Math.sin(r9 * Math.PI)
+        if (way === 0) fallDust(fx + F9 * fall.x, fy, (fellFor - 0.46) / 0.5, 0.6)          // the knees
+        fallDust(fx + F9 * (fall.x + fall.lies * 15), fy, (fellFor - fall.land) / 0.75)      // and the rest
+        if (fellFor > 2) {                                             // what leaves, out of the chest
+          const r9 = Math.min(1, (fellFor - 2) / (left - 2))
+          const sx = fx + F9 * (fall.x + fall.lies * 9) + Math.sin(now / 420) * 3 * r9, sy = fy - 5 - r9 * r9 * 46
+          cx.globalAlpha = 0.65 * Math.sin(r9 * Math.PI)
           cx.fillStyle = '#e8e6d2'
           cx.beginPath(); cx.ellipse(sx, sy, 3, 4.5, 0, 0, 7); cx.fill()
           cx.beginPath(); cx.moveTo(sx - 3, sy + 1); cx.quadraticCurveTo(sx + Math.sin(now / 300) * 3, sy + 9, sx, sy + 12)
           cx.quadraticCurveTo(sx + 1, sy + 6, sx + 3, sy + 1); cx.fill()
-          cx.globalAlpha = 1
+          for (let i = 0; i < 7; i++) {
+            const v = r9 * 1.5 - i * 0.08; if (v <= 0 || v >= 1) continue
+            cx.globalAlpha = 0.7 * Math.sin(v * Math.PI)
+            cx.fillRect(fx + F9 * (fall.x + fall.lies * (i * 4 - 4)) + Math.sin(v * 6 + i * 2) * 2, fy - 5 - v * (18 + (i % 3) * 8), 1.4, 1.4)
+          }
         }
         cx.globalAlpha = 1
         return
@@ -24709,13 +24963,6 @@ function openSkillGuide(skill) {
     + '<div class="gxp"><span>' + xp.toLocaleString() + ' xp</span><span>'
     + (top ? '' : (XP_TABLE[lvl + 1] - xp).toLocaleString() + ' to level ' + (lvl + 1)) + '</span></div>'
     + (SKILL_NOTE[skill] ? '<p>' + SKILL_NOTE[skill] + '</p>' : '')
-  for (const kind of Object.keys(GUIDE_HEAD)) {
-    const of = rows.filter((r) => r.kind === kind)
-    if (!of.length) continue
-    html += '<h3>' + GUIDE_HEAD[kind] + '</h3><div class="ggrid">' + of.map((r) =>
-      '<div class="' + (r.lvl <= lvl ? 'got' : r.lvl === next ? 'next' : '') + '"><b>' + r.lvl + '</b>'
-      + (r.icon ? ICONS[r.icon] : '') + '<span>' + cap1(r.name) + (r.small ? '<small>' + r.small + '</small>' : '') + '</span></div>').join('') + '</div>'
-  }
   // THE OATH is sworn from here: the ceiling is this trade's, and so are the
   // callings. The engine wants the level and some of the island walked first.
   const callings = CALLINGS_OF[skill] ?? []
@@ -24731,6 +24978,13 @@ function openSkillGuide(skill) {
       + '</p>'
     if (!sworn && lvl >= SWEAR_LEVEL && walked >= SWEAR_COUNTRIES_W)
       html += '<div class="gswear">' + callings.map((c) => '<button type="button" data-swear="' + c + '">Swear ' + say1(c) + '</button>').join('') + '</div>'
+  }
+  for (const kind of Object.keys(GUIDE_HEAD)) {
+    const of = rows.filter((r) => r.kind === kind)
+    if (!of.length) continue
+    html += '<h3>' + GUIDE_HEAD[kind] + '</h3><div class="ggrid">' + of.map((r) =>
+      '<div class="' + (r.lvl <= lvl ? 'got' : r.lvl === next ? 'next' : '') + '"><b>' + r.lvl + '</b>'
+      + (r.icon ? ICONS[r.icon] : '') + '<span>' + cap1(r.name) + (r.small ? '<small>' + r.small + '</small>' : '') + '</span></div>').join('') + '</div>'
   }
   box.innerHTML = html
   document.getElementById('view')?.parentNode?.appendChild(box) ?? document.body.appendChild(box)
@@ -26414,7 +26668,7 @@ const NODE_LOOK = {
   'gallows-oak': 'A gallows oak. There are very few, and they are not replanted.',
   rock: 'A seam of plain stone.',
   'iron-rock': 'An iron seam.', 'coal-rock': 'A coal seam.',
-  'gold-rock': 'Gold in the rock.', 'quick-rock': 'A magic stone, humming.',
+  'gold-rock': 'Gold in the rock.', 'quick-rock': 'A quick stone, humming.',
   'mother-lode': 'The mother lode.',
   'brimstone-vent': 'A brimstone vent, smoking.',
   'muck-heap': 'A muck heap. A spade turns it and it pays a farmer.',
@@ -26445,7 +26699,7 @@ const NODE_LOOK = {
   furnace: 'A furnace. Ore and coal go in and bars come out.',
   sawpit: 'A sawpit. Logs go in and planks come out.',
   stamp: 'A crushing floor: a weighted beam under a roof.',
-  altar: 'An altar. Three magic stones become a sigil here.',
+  altar: 'An altar. Three quick stones become a sigil here.',
   campfire: 'A fire somebody lit. You can cook at it.',
   fire: 'A fire. You can cook at it.',
   hearth: 'A hearth. A fire you can cook at, and the one place a brewpot stands.',
@@ -27192,7 +27446,7 @@ function invOptions(i) {
       if (count < 3) { feed('Three stones make a sigil. You carry ' + count + '.'); return }
       send({ do: 'invoke' })
       feed('You press the stones together. They remember being one.') } }
-    const say = { label: 'look at the magic stone', act: () => feed('A stone with the quick in it. '
+    const say = { label: 'look at the quick stone', act: () => feed('A stone with the quick in it. '
       + 'Three pressed together at an altar make a sigil. You carry ' + count + '.') }
     return { name, opts: count >= 3 && atAltar ? [invoke, say, ...tail] : [say, invoke, ...tail] }
   }
@@ -28602,13 +28856,13 @@ function worldPress(e, asLeft) {
         // Six floors in the crags and no verb could reach them.
         if (!adj(n)) {
           intent = { kind: 'use', id }
-          feed('A crushing floor: a weighted beam under a roof. Magic-stone does not melt, it shatters.')
+          feed('A crushing floor: a weighted beam under a roof. Quick stone does not melt, it shatters.')
           return
         }
         const stones = me.inventory.filter((sl) => sl?.item === 'quick-stone').length
         const slot = me.inventory.findIndex((sl) => sl?.item === 'quick-stone')
         if (stones < 5) {
-          feed('The beam wants five magic stones at a time. You have ' + stones + '.')
+          feed('The beam wants five quick stones at a time. You have ' + stones + '.')
           flashClick(n.x, n.y, false); return
         }
         const shortS = Object.entries(smithReq('quick-grit')).filter(([sk, lv]) => lvlOf(sk) < lv)
@@ -28950,7 +29204,7 @@ function worldPress(e, asLeft) {
         if (!adj(n)) { intent = { kind: 'use', id }
           feed('A low stone altar, worn smooth.'); return }
         const stones = (meA.inventory || []).reduce((a, sl) => a + (sl?.item === 'quick-stone' ? (sl.qty ?? 1) : 0), 0)
-        if (stones < 3) { feed('The altar wants three magic-stones. You have ' + stones + '.'); return }
+        if (stones < 3) { feed('The altar wants three quick stones. You have ' + stones + '.'); return }
         send({ do: 'invoke' }); feed('The stones go dark in your hands, and the sigil is made.')
         flashClick(n.x, n.y, false); return
       }
@@ -29197,7 +29451,7 @@ function worldPress(e, asLeft) {
             + 'somebody hauling a consignment of their own. In the Wilds it is anybody\u2019s.') })
         else if (load.length && me.inventory.some(sl => sl === null))
           opts.push({ label: 'take the ' + say1(load[0][0])
-              + (load.length > 1 ? ' (' + (load.length - 1) + ' more kinds beneath)' : ''),
+              + (load.length > 1 ? ' (' + (load.length - 1) + (load.length > 2 ? ' more kinds' : ' more kind') + ' beneath)' : ''),
             act: () => { send({ do: 'unload', nodeId: id })
               feed('You lift the ' + say1(load[0][0]) + ' off the cart.') } })
         else if (load.length)
@@ -29401,7 +29655,8 @@ function worldPress(e, asLeft) {
       // each of the two stands is a place for ONE kind of tree, which is why
       // the stands are where they are.
       if (n.type === 'grove-plot') {
-        const sp = GROVE_SPECIES[n.species] ? say1(GROVE_SPECIES[n.species]) : 'a tree'
+        const sp0 = GROVE_SPECIES[n.species] ? say1(GROVE_SPECIES[n.species]) : 'tree'
+        const sp = (/^[aeiou]/.test(sp0) ? 'an ' : 'a ') + sp0
         const sapI = me.inventory.findIndex(sl => sl?.item === 'sapling')
         const hc = XP_TO_LVL(me.skills?.hearthcraft ?? 0)
         const sown = !!n.sownAt

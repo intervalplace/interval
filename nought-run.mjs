@@ -99,6 +99,92 @@ const ILLS = ['stilledUntil', 'stillImmuneUntil', 'rottingUntil', 'witheredUntil
 // the five bodies an incursion comes in, each asked for by its own name
 export const FACES = ['woodwraith', 'gargoyle', 'drownling', 'wilds-shade', 'haunt']
 
+// EVERY DEED THAT IS NOT A BLOW OR A SPELL, as a scene the sandbox can set.
+//
+// `stand` puts one of a thing on the next tile; `go` walks to the one that is
+// really there, for what belongs to its place. `pack` is what the work uses up,
+// `need` the levels it asks for, and `age` how long ago it was begun. What is
+// left after that is the press, and `then` says which.
+const LOGS = { logs: 1, 'oak-logs': 1, ironbark: 1, heartwood: 1 }
+const TOOL = { woodcraft: 'steel-hatchet', earthcraft: 'steel-pickaxe', shorecraft: 'oak-rod' }
+const seam = (k, skill, lvl = 1) => ({ k, head: 'Gather', go: k, need: { [skill]: lvl }, hold: TOOL[skill], then: 'Press it to begin.' })
+const shop = (kind) => ({ k: 'stall ' + kind, head: 'Trade', said: 'the ' + kind + ' stall', go: 'stall', kind, then: 'Press the stall.' })
+const smelt = (r) => ({ k: 'smelt ' + r, head: 'Furnace', recipe: r, stand: 'furnace', lit: true, then: 'Press the furnace.' })
+export const WORK = [
+  seam('tree', 'woodcraft'), seam('oak-tree', 'woodcraft', 20), seam('ironbark-tree', 'woodcraft', 45),
+  seam('heartwood-tree', 'woodcraft', 78), seam('gallows-oak', 'woodcraft', 92),
+  seam('iron-rock', 'earthcraft'), seam('coal-rock', 'earthcraft', 20), seam('brimstone-vent', 'earthcraft', 70),
+  seam('quick-rock', 'earthcraft', 78), seam('gold-rock', 'earthcraft', 85), seam('mother-lode', 'earthcraft', 92),
+  seam('rockfall', 'earthcraft'), seam('muck-heap', 'hearthcraft', 25),
+  seam('fishing-spot', 'shorecraft'), seam('eel-spot', 'shorecraft', 20), seam('deep-fish-spot', 'shorecraft', 78),
+  seam('gibbet-shoal', 'shorecraft', 92),
+
+  { k: 'sigil', head: 'Magic', said: 'press a sigil', stand: 'altar', pack: { 'quick-stone': 9 }, then: 'Press the altar.' },
+  { k: 'stamp', head: 'Magic', said: 'crush quick stone', stand: 'stamp', pack: { 'quick-stone': 10 }, need: { earthcraft: 42, sorcery: 22 }, then: 'Press the stamp.' },
+  { k: 'turn', head: 'Magic', said: 'turn to the other book', stand: 'ossuary', need: { sorcery: 50 }, then: 'Press the ossuary.' },
+
+  smelt('iron'), smelt('steel'), smelt('gold-bar'), smelt('quick-ingot'), smelt('quick-alloy'),
+  { k: 'stoke', head: 'Furnace', said: 'light a cold furnace', stand: 'furnace', pack: { coal: 3, charcoal: 1 }, then: 'Press the furnace.' },
+
+  { k: 'saw', head: 'Wood', said: 'saw planks', stand: 'sawpit', pack: LOGS, then: 'Press the sawpit.' },
+  { k: 'fletch', head: 'Wood', said: 'bows, staves, rods and a torch', pack: { logs: 2, 'oak-logs': 2, ironbark: 2, heartwood: 3, sigil: 2 }, need: { woodcraft: 90 }, then: 'Right-click any wood in your pack.' },
+  { k: 'arrows', head: 'Wood', said: 'arrows and fire arrows', hold: 'horn-bow', pack: { bones: 2, logs: 1, arrows: 40, brimstone: 4 }, need: { woodcraft: 24 }, then: 'Right-click the bones, or the arrows.' },
+  { k: 'nock', head: 'Wood', said: 'choose which arrows to shoot', hold: 'horn-bow', pack: { arrows: 40, 'fire-arrows': 40 }, then: 'Right-click the arrows in your pack.' },
+
+  { k: 'light', head: 'Fires and food', said: 'light a fire', pack: LOGS, clear: true, then: 'Right-click a log in your pack.' },
+  { k: 'kindle', head: 'Fires and food', said: 'kindle a watchfire', pack: { logs: 11 }, need: { woodcraft: 80 }, clear: true, then: 'Right-click the logs in your pack.' },
+  { k: 'watch', head: 'Fires and food', said: 'feed a watchfire', stand: 'watchfire', lit: true, pack: { logs: 3, coal: 1, 'raw-fish': 1 }, then: 'Press the fire.' },
+  { k: 'char', head: 'Fires and food', said: 'burn charcoal', stand: 'watchfire', lit: true, pack: { ironbark: 11 }, need: { woodcraft: 60 }, then: 'Press the fire.' },
+  { k: 'cook', head: 'Fires and food', said: 'cook at a campfire', stand: 'campfire', pack: { 'raw-fish': 2, eel: 2, 'deep-fish': 2, flour: 2 }, need: { hearthcraft: 80 }, then: 'Press the fire.' },
+  { k: 'hearth', head: 'Fires and food', said: 'cook at a hearth', stand: 'hearth', pack: { 'raw-fish': 2, eel: 2, 'deep-fish': 2, flour: 2 }, need: { hearthcraft: 80 }, then: 'Press the hearth.' },
+  { k: 'salt', head: 'Fires and food', said: 'salt fish', stand: 'salt-pan', pack: { 'raw-fish': 2, eel: 2, 'deep-fish': 2 }, need: { hearthcraft: 80 }, then: 'Press the salt pan.' },
+  { k: 'grind', head: 'Fires and food', said: 'grind flour', go: 'landmark', kind: 'mill', pack: { grain: 6 }, then: 'Press the mill.' },
+  { k: 'pot', head: 'Fires and food', said: 'build a brewpot', stand: 'hearth', clear: true, pack: { planks: 8, 'iron-ore': 2 }, then: 'Press the hearth.' },
+  { k: 'brew', head: 'Fires and food', said: 'brew, or make gunpowder', stand: 'brewpot', own: true, pack: { grain: 4, 'raw-fish': 1, 'deep-fish': 1, saltpetre: 3, charcoal: 1, brimstone: 1 }, need: { hearthcraft: 80 }, then: 'Press the pot. "Let time pass" on the World page finishes it.' },
+  { k: 'collect', head: 'Fires and food', said: 'collect a finished brew', stand: 'brewpot', own: true, done: 'ale', then: 'Press the pot.' },
+  { k: 'smoke', head: 'Fires and food', said: 'hang an eel to smoke', stand: 'smokerack', pack: { eel: 2 }, need: { shorecraft: 50 }, then: 'Press the rack.' },
+  { k: 'smoked', head: 'Fires and food', said: 'take down a smoked eel', stand: 'smokerack', own: true, done: 'smoked-eel', then: 'Press the rack.' },
+
+  { k: 'sow', head: 'Growing', said: 'sow a plot', stand: 'plot', pack: { seeds: 10 }, then: 'Press the plot.' },
+  { k: 'reap', head: 'Growing', said: 'harvest a ripe plot', stand: 'plot', age: 720, then: 'Press the plot.' },
+  { k: 'sapling', head: 'Growing', said: 'plant a sapling', stand: 'grove-plot', pack: { sapling: 2 }, need: { hearthcraft: 45 }, then: 'Press the grove plot.' },
+  { k: 'setbuck', head: 'Growing', said: 'set an eel buck', shore: true, pack: { logs: 4 }, need: { shorecraft: 80 }, then: 'Right-click the logs in your pack.' },
+  { k: 'lift', head: 'Growing', said: 'lift a full eel buck', stand: 'eel-buck', need: { shorecraft: 80 }, age: 1800, then: 'Press the buck.' },
+
+  { k: 'bury', head: 'The dead', said: 'bury bones', stand: 'ossuary', pack: { bones: 2, 'dragon-bones': 1 }, then: 'Right-click the bones in your pack.' },
+  { k: 'offer', head: 'The dead', said: 'leave an offering', stand: 'ossuary', pack: { 'gold-bar': 2, logs: 1 }, then: 'Press the ossuary.' },
+  { k: 'hoard', head: 'The dead', said: 'take from the hoard', go: 'hoard', then: 'Press the hoard.' },
+  { k: 'grave', head: 'The dead', said: "cut the companion's name on a stone", go: 'landmark', kind: 'grave', mate: true, pack: { graver: 1 }, then: 'Press the stone.' },
+
+  shop('lumber'), shop('delve'), shop('arms'), shop('armour'), shop('bows'), shop('seed'), shop('fisher'),
+  { k: 'vault', head: 'Trade', said: 'the bank', go: 'vault', pack: { logs: 3, iron: 2 }, then: 'Press the vault.' },
+  { k: 'raise', head: 'Trade', said: 'raise a stall of your own', road: true, clear: true, pack: { planks: 10, 'iron-ore': 2 }, then: 'Right-click the planks in your pack.' },
+  { k: 'market', head: 'Trade', said: 'keep a stall', road: true, stand: 'market', own: true, shelf: { logs: 5 }, coin: 40, pack: { logs: 3 }, then: 'Press the stall to stock it, price it or take the gold.' },
+  { k: 'theirs', head: 'Trade', said: "buy at the companion's stall", road: true, stand: 'market', mate: true, shelf: { logs: 5 }, then: 'Press the stall.' },
+  { k: 'consign', head: 'Trade', said: 'take goods on the road', go: 'store', pack: { logs: 3, iron: 2 }, then: 'Press the store.' },
+  { k: 'deliver', head: 'Trade', said: 'deliver goods', go: 'store', sealed: true, then: 'Press the store.' },
+  { k: 'cart', head: 'Trade', said: 'unload a fallen cart', wilds: true, stand: 'cart', shelf: { 'gold-bar': 2, logs: 3 }, then: 'Press the cart.' },
+  { k: 'trade', head: 'Trade', said: 'trade with the companion', mate: true, pack: { logs: 3, iron: 2 }, then: 'Press the companion.' },
+
+  { k: 'ferry', head: 'Travel', said: 'take the ferry', go: 'ferry', bare: true, pack: { charter: 1 }, then: 'Press the ferry.' },
+  { k: 'toll', head: 'Travel', said: 'pay a toll', go: 'tollgate', pack: { planks: 6 }, then: 'Press the gate.' },
+  { k: 'survey', head: 'Travel', said: 'survey a flag', flag: true, then: 'Walk onto the flag and press it.' },
+  { k: 'charter', head: 'Travel', said: 'draw up a charter', pack: { chart: 1 }, need: { wayfaring: 90 }, then: 'Right-click the chart in your pack.' },
+  { k: 'found', head: 'Travel', said: 'lay the first plank of a bridge', span: true, pack: { planks: 6 }, then: 'Press the ground you stand on.' },
+  { k: 'lay', head: 'Travel', said: 'finish a bridge', span: true, stand: 'spanwork', pack: { planks: 6 }, then: 'Press the bridge.' },
+
+  { k: 'well', head: 'The rest', said: 'drink at a well', go: 'well', hurt: true, then: 'Press the well.' },
+  { k: 'spring', head: 'The rest', said: 'drink at the wellspring', go: 'landmark', kind: 'wellspring', hurt: true, then: 'Press the spring.' },
+  { k: 'bell', head: 'The rest', said: 'haul on the bell rope', go: 'bellwork', then: 'Press the bell.' },
+  { k: 'dedicate', head: 'The rest', said: 'put your name on a stone', go: 'dedication', named: true, gold: 1e6, then: 'Press the stone.' },
+  { k: 'glass', head: 'The rest', said: 'change your look', go: 'looking-glass', then: 'Press the looking glass.' },
+  { k: 'midwinter', head: 'The rest', said: 'take a midwinter keepsake', go: 'midwinter-fire', winter: true, need: { prowess: 50, woodcraft: 50 }, then: 'Press the fire.' },
+  { k: 'horn', head: 'The rest', said: 'sound a horn', wear: 'horn', then: 'Right-click the horn you are wearing.' },
+  { k: 'talk', head: 'The rest', said: 'talk to somebody', go: 'keeper', then: 'Press them.' },
+  { k: 'swear', head: 'The rest', said: 'swear a calling', ready: true, then: 'Press a skill, then the calling you want.' },
+  { k: 'teach', head: 'The rest', said: 'take the companion as an apprentice', mate: true, master: true, then: 'Right-click the companion.' },
+]
+
 function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
   const g = get().genesis
   const flags = { deathless: true, restless: false }
@@ -120,7 +206,7 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
     const s = get()
     for (const id of [me, mate?.playerId]) {
       const p = s.players[id]; if (!p) continue
-      const at = p.action?.targetId ?? p.action?.target ?? p.action?.mobId
+      const at = p.action?.targetId ?? p.action?.target ?? p.action?.mobId ?? p.action?.nodeId
       const lost = (at && !s.mobs[at] && !s.players[at] && !s.nodes[at])
       const alone = p.trade && !s.players[p.trade.with]
       if (lost || alone) body(id, (q) => { if (lost) q.action = null; if (alone) q.trade = null })
@@ -128,12 +214,12 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
   }
 
   // ---- ground: somewhere a body can stand
-  const open = () => {
+  const open = (wet = false) => {
     const s = get(), full = new Set()
     for (const m of ['nodes', 'players']) for (const o of Object.values(s[m])) full.add(o.x + ',' + o.y)
     for (const o of Object.values(s.mobs)) if (o.health > 0) full.add(o.x + ',' + o.y)
     return (x, y) => x > 0 && y > 0 && x < g.worldW - 1 && y < g.worldH - 1
-      && !full.has(x + ',' + y) && !E.terrainBlocked(g, x, y) && !E.isWaterAt(s, x, y)
+      && !full.has(x + ',' + y) && !E.terrainBlocked(g, x, y) && (wet || !E.isWaterAt(s, x, y))
   }
   const near = (x, y, far, ok) => {
     for (let r = 0; r <= far; r++)
@@ -172,6 +258,53 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
       if (at) return (clearings[widest] = at)
     }
     return null
+  }
+
+  // ---- somewhere to work
+  const WIDE = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [dx, dy]))
+  /** the nearest tile a citizen can work from: free, with room beside it, and clear all round where there is such a place */
+  const bench = (right = () => true) => {
+    const s = get(), at = s.players[me], free = open()
+    const held = new Set(Object.values(s.nodes).map((n) => n.x + ',' + n.y))
+    const ok = (x, y) => (x === at.x && y === at.y) ? !held.has(x + ',' + y) : free(x, y)
+    return near(at.x, at.y, 40, (x, y) => right(x, y) && WIDE.every(([dx, dy]) => ok(x + dx, y + dy)))
+      ?? near(at.x, at.y, 200, (x, y) => right(x, y) && ok(x, y) && WAYS.some(([dx, dy]) => ok(x + dx, y + dy)))
+  }
+  const beside = (at, ok) => { const w = WAYS.find(([dx, dy]) => ok(at.x + dx, at.y + dy)); return w && { x: at.x + w[0], y: at.y + w[1] } }
+  const hoards = structuredClone(Object.entries(get().nodes).filter(([, n]) => n.type === 'hoard'))
+  /** the nearest one of a thing that somebody can stand beside, and its id */
+  const nearest = (type, kind) => {
+    const s = get(), at = s.players[me], ok = open(true), here = (x, y) => (x === at.x && y === at.y) || ok(x, y)
+    const fits = (n) => n.type === type && (kind === 'grave' ? E.GRAVABLE.has(n.kind) && !n.name : !kind || n.kind === kind)
+    const far = (n) => Math.max(Math.abs(n.x - at.x), Math.abs(n.y - at.y))
+    for (const [id, n] of Object.entries(s.nodes).filter(([, n]) => fits(n)).sort((a, b) => far(a[1]) - far(b[1]))) {
+      const to = beside(n, here); if (to) return { id, n, to }
+    }
+    return null
+  }
+  let stood = null                   // the one thing the last scene put up
+  // and what you built with the last one, because a citizen may keep only so many
+  const BUILT = new Set(['brewpot', 'market', 'watchfire', 'eel-buck'])
+  const unstand = () => {
+    for (const [id, n] of Object.entries(get().nodes))
+      if (id === stood || (BUILT.has(n.type) && (n.by === me || n.setBy === me))) put('nodes', id, null)
+    const id = stood; stood = null; letGo()
+    if (id) body(me, (p) => { if (p.crops?.[id]) { p.crops = { ...p.crops }; delete p.crops[id] } })
+  }
+  const standUp = (w, at) => {
+    const s = get(), like = Object.values(s.nodes).find((n) => n.type === w.stand) ?? {}
+    const n = { type: w.stand, x: at.x, y: at.y, depletedUntil: 0 }
+    for (const k of ['species', 'plantedAt']) if (like[k] !== undefined) n[k] = like[k]
+    if (w.own) n.by = me
+    if (w.lit) n.fuelUntil = s.tick + 5000
+    if (w.done) { n.by = me; n.brewKind = w.done; n.readyAt = s.tick }
+    if (w.shelf) n.shelf = { ...w.shelf }
+    if (w.stand === 'market') Object.assign(n, { by: w.mate ? mate.playerId : me, ask: 5, coin: w.coin ?? 0, lastUsed: s.tick })
+    if (w.stand === 'cart') n.expiresAt = s.tick + 3600
+    if (w.stand === 'eel-buck') Object.assign(n, { setBy: me, setAt: s.tick })
+    if (w.stand === 'spanwork') Object.assign(n, { name: at.name, need: g.span.pool, laid: g.span.pool - 5, foundBy: me, foundAt: s.tick, hands: [me] })
+    stood = hex(); put('nodes', stood, n)
+    if (w.stand === 'plot' && w.age) body(me, (p) => { p.crops = { ...p.crops, [stood]: Math.max(1, s.tick) } })
   }
 
   // ---- the pack
@@ -459,6 +592,83 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
         : sp.v === 'still' || sp.v === 'mendp' ? { type: sp.v, target } : { type: sp.v, targetId: target })
     },
 
+    // ---- work: the scene, the things and the levels, and the press left to you
+    work: ({ k, recipe, sites, countries }) => {
+      const w = k === 'smith' ? { k, stand: 'anvil', recipe } : WORK.find((q) => q.k === k); if (!w) return
+      const make = w.recipe && E.RECIPES[w.recipe]; if (w.recipe && !make) return
+      unstand()
+      if (w.mate) calling()
+      const land = E.TERRAINS[g.worldGenerator]
+      let at = null, put1 = null
+      if (w.span) {
+        // the table of the ground does not carry the crossings, and the window knows them
+        if (land && !land.spanSites && sites) land.spanSites = () => sites
+        const site = land?.spanSites?.(g)[0]
+        if (!site) { said('No bridge can be built on this island.'); return }
+        for (const [id, n] of Object.entries(get().nodes)) if (n.x === site.x && n.y === site.y && /^span/.test(n.type)) put('nodes', id, null)
+        at = put1 = site
+      } else if (w.go) {
+        const f = nearest(w.go, w.kind); if (!f) { said('Nowhere to stand beside one of those.'); return }
+        at = f.to; put('nodes', f.id, { ...f.n, depletedUntil: 0 })
+        for (const [id, n] of hoards) if (id === f.id) put('nodes', id, structuredClone(n))
+      } else if (w.flag) {
+        const s = get(), p = s.players[me], far = (m) => Math.max(Math.abs(m.x - p.x), Math.abs(m.y - p.y))
+        const m = [...(s.markers ?? [])].sort((a, b) => far(a) - far(b))[0]
+        at = m && (near(m.x, m.y, 6, (x, y) => (x !== m.x || y !== m.y) && open()(x, y)))
+        if (!at) { said('There is no flag standing. Try again in a moment.'); return }
+      } else if (w.road) {
+        const road = (x, y) => land.road(g, x, y)
+        at = bench((x, y) => !road(x, y) && WAYS.some(([dx, dy]) => road(x + dx, y + dy)))
+      } else if (w.shore) {
+        at = bench((x, y) => WAYS.some(([dx, dy]) => E.isWaterAt(get(), x + dx, y + dy)))
+      } else {
+        if (w.wilds && !E.inWilds(g, get().players[me].x, get().players[me].y)) { const c = wildField(); if (c) move(me, c) }
+        if (w.stand || w.clear || w.mate) at = bench(w.wilds ? (x, y) => E.inWilds(g, x, y) : undefined)
+      }
+      if (at) move(me, at)
+      else if (w.stand || w.road || w.shore) { said('There is no room here to stand anything.'); return }
+      if (w.stand) standUp(w, put1 ?? beside(at, open()))
+      if (w.mate) {
+        // a name is cut on a stone with both of them standing at it
+        const st = w.kind === 'grave' && nearest('landmark', 'grave').n
+        move(mate.playerId, (st && beside(st, open())) || across(get().players[me], 1, open()))
+        body(mate.playerId, (p) => { whole(p); delete p.calling; p.lastInput = get().tick })
+      }
+      const called = get().players[me].name
+      if (w.named && !called) put('names', 'tester', me)
+      body(me, (p) => {
+        p.action = null; whole(p); rested(p)
+        if (w.named) p.name ??= 'tester'
+        p.inventory = p.inventory.map(() => null)
+        for (const [item, qty] of Object.entries(make ?? w.pack ?? {})) lay(p, item, qty)
+        const levels = { ...w.need, ...(make ? g.gearReqs?.smith?.[w.recipe] ?? E.SMITH_REQS[w.recipe] : {}) }
+        for (const it of [w.hold, w.wear]) if (it) {
+          wear(p, it); Object.entries(E.WIELD_REQS[it] ?? {}).forEach(([sk, n]) => atLeast(me, p, sk, n))
+        }
+        for (const [sk, n] of Object.entries(levels)) atLeast(me, p, sk, n)
+        if (w.bare) for (const sl of ['head', 'body', 'legs', 'offhand']) p.equipment[sl] = null
+        if (w.hurt) p.health = Math.max(1, E.maxHealth(p) >> 2)
+        p.gold = Math.max(p.gold ?? 0, w.gold ?? 10000)
+        p.consignment = null; delete p.brewing
+        if (w.go === 'hoard') delete p.barrowed
+        if (w.winter) delete p.keepsakes
+        if (w.ready) { unswear(p); for (const k of E.SKILLS) atLeast(me, p, k, E.SWEAR_LEVEL); p.walked = [...new Set(countries ?? p.walked ?? [])].sort().slice(0, 16) }
+        if (w.master) { unswear(p); const [c, d] = Object.entries(E.SWORN)[0]; atLeast(me, p, d.skill, E.MASTERY); p.calling = c; delete p.apprentices }
+        if (w.sealed) {
+          const here = nearest('store').id, from = Object.keys(get().nodes).find((id) => get().nodes[id].type === 'store' && id !== here)
+          p.consignment = { from, route: [here], leg: 1, items: p.inventory.map((_, i) => i < 3 ? { item: 'logs', qty: 1 } : null) }
+        }
+      })
+      if (w.age) OPS.time({ n: w.age + 1 })
+      if (w.winter) {
+        let n = 0
+        while (n < 400 && !E.midwinterOf(g, get().tick + n * 86400)) n++
+        if (n) { OPS.time({ n: n * 86400 }); said('It is midwinter now.') }
+      }
+      if (w.then ?? (k === 'smith')) said(w.then ?? 'Press the anvil.')
+    },
+    unwork: () => unstand(),
+
     // ---- beasts
     beast: ({ type, d = 2 }) => {
       if (!E.MOB_STATS[type] && !FACES.includes(type)) return
@@ -526,7 +736,7 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
     get mate () { return mate?.playerId ?? null },
     op: (m) => {
       const f = Object.hasOwn(OPS, m.op) && OPS[m.op]; if (!f || !get().players[me]) return
-      if (['mate', 'gambit', 'spell', 'go', 'wilds', 'kind', 'time', 'beast'].includes(m.op)) duelOver()   // another scene is being set
+      if (['mate', 'gambit', 'spell', 'go', 'wilds', 'kind', 'time', 'beast', 'work'].includes(m.op)) duelOver()   // another scene is being set
       f(m)
     },
     /** before an interval: what the companion does in it, and what need not be waited for */
@@ -675,7 +885,14 @@ export function makeNought ({ E, state, key, post, sandbox = false }) {
     say()
   }
 
-  return { me, tick, deed, kit, say, set, get mate () { return sand?.mate ?? null }, get state () { return state }, get queue () { return inputs } }
+  // the table of the ground says nothing of water, and a buck wants water
+  // beside it: the window knows every wet tile, so it says
+  function wet (tiles) {
+    const g = state.genesis, land = E.TERRAINS[g.worldGenerator]
+    if (land && tiles?.length === g.worldW * g.worldH)
+      land.water = (_, x, y) => x >= 0 && y >= 0 && x < g.worldW && y < g.worldH && tiles[y * g.worldW + x] === 1
+  }
+  return { me, tick, deed, kit, say, set, wet, get mate () { return sand?.mate ?? null }, get state () { return state }, get queue () { return inputs } }
 }
 
 // §63: WHAT THE PLACES ARE CALLED, so a keeper here says "at Millbrook" as one
@@ -752,6 +969,7 @@ export function runNought (post) {
     else if (!n) return
     else if (m.t === 'deed') { if (m.names) names = m.names; n.deed(m.f) }
     else if (m.t === 'kit') n.kit(m)
+    else if (m.t === 'wet') n.wet(m.tiles)
     else if (m.t === 'sandbox') { if (m.op === 'pace') pace = m.n === 10 ? 10 : 1; else n.set(m) }
   }
 }
