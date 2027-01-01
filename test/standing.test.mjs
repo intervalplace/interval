@@ -66,6 +66,25 @@ test('the rot does not bite while its caster is walking, and what it missed is n
   assert.ok(half > 0 && half < whole, 'half of it: ' + half + ' of ' + whole)
 })
 
+test('a rot that cannot bite gives way to somebody else\'s, and to nobody\'s own', () => {
+  for (const [first, second] of [[0, 2], [2, 0]]) {
+    const body = { ...sorcerer }, two = []
+    two[first] = { ...body, at: [6, 20] }; two[1] = { at: [7, 20] }; two[second] = { ...body, at: [8, 20] }
+    const rot = (i) => [i, { type: 'rot', targetId: id(1) }]
+    let s = go(world(...two), rot(first)); const until = of(s, 1).rottingUntil
+    assert.equal(of(go(s, rot(second)), 1).rotBy, id(first), 'it stands while its caster does')
+    s = go(s, [first, step])
+    for (const t of [s, go(s)]) {                          // the two intervals a step counts for
+      assert.equal(of(go(t, rot(first)), 1).rottingUntil, until, 'not their own')
+      const took = of(go(t, rot(second)), 1)
+      assert.equal(took.rotBy, id(second)); assert.ok(took.rottingUntil > until)
+      // and while they go on walking
+      assert.equal(of(go(t, rot(second), [first, { type: 'move', dx: 0, dy: 1 }]), 1).rotBy, id(second))
+    }
+    assert.equal(of(go(go(go(s)), rot(second)), 1).rotBy, id(first), 'standing again, it holds')
+  }
+})
+
 test('the step is a lawful thing to have written down, and a nonsense one is refused', () => {
   const s = world(sorcerer)
   of(s, 0).lastStep = -1

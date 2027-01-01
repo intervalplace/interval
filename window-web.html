@@ -8589,7 +8589,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b257'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b258'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -14485,12 +14485,12 @@ function _onState(s, worldId, local) {
     // reader had walked, with a goblin fight going on behind it
     if (forgeOpen && (me.x !== old.x || me.y !== old.y)
         && !Object.values(s.nodes).some((n) => n.type === 'anvil' && Math.abs(n.x - me.x) <= 1 && Math.abs(n.y - me.y) <= 1)) closeForge()
-    // a bow with the beast already on you is not drawn, it is swung, and it
+    // a bow with the beast or the citizen already on you is not drawn, it is swung, and it
     // teaches prowess and spends no arrow. Said once a visit: it reads as a
     // broken bow to anybody who has not been told.
-    if (!toldClub && onACreature(me.action) && me.lastSwing !== old.lastSwing
+    if (!toldClub && inAFight(me.action) && me.lastSwing !== old.lastSwing
         && RANGED_ITEMS.has(me.equipment?.weapon?.item) && !/javelin|hollow-bow/.test(me.equipment.weapon.item)) {
-      const foe = s.mobs?.[me.action.mobId]
+      const foe = s.mobs?.[me.action.mobId] ?? s.players?.[me.action.targetId]
       const quiver = (p) => p.inventory.reduce((t, sl) => t + (sl?.item === 'arrows' ? sl.qty : 0), 0)
       if (foe && quiver(me) === quiver(old) && Math.abs(foe.x - me.x) + Math.abs(foe.y - me.y) === 1) {
         toldClub = true
@@ -26098,7 +26098,8 @@ function spellRefused(sp, targetId, t, me) {
   if (sp.on !== 'any') return null
   if (on(t.stilledUntil)) return (citizen ? who : 'It') + ' is stilled. Nothing can strike ' + (citizen ? 'them' : 'it') + ' until it lifts.'
   if (citizen && !mayStrikeC(me, t)) return 'You may not strike a citizen here.'
-  if (sp.v === 'rot' && on(t.rottingUntil)) return 'The rot is in ' + (citizen ? who : 'it') + ' already.'
+  const layer = world?.players?.[t.rotBy]   // §7co: one that cannot bite gives way to another's
+  if (sp.v === 'rot' && on(t.rottingUntil) && (t.rotBy === myId || tick - (layer?.lastStep ?? -9) > 1)) return 'The rot is in ' + (citizen ? who : 'it') + ' already.'
   if (sp.v === 'withering' && on(t.witheredUntil)) return 'The withering is on ' + (citizen ? who : 'it') + ' already.'
   return null
 }

@@ -3157,6 +3157,11 @@ const TAKING_EVERY = 12, WAKING_EVERY = 40;
 // Only a step of their own feet counts. Being carried by a boat or a recall is
 // not walking.
 const afoot = (p, tick) => tick - (p?.lastStep ?? -9) <= 1;
+// A rot holds its place against another only while it can bite. Otherwise a
+// friend who laid one and kept walking had made somebody proof against the rot,
+// for a sigil. It never yields to the hand that laid it.
+const rotHeld = (players, t, by, tick) => (t.rottingUntil ?? 0) > tick
+  && (t.rotBy === by || !afoot(players[t.rotBy], tick));
 // §7cm: how many names a citizen may keep. It is state, in the hash, carried by
 // every node forever -- so it is bounded, like everything else here.
 const FRIEND_CAP = 64;
@@ -11708,7 +11713,7 @@ function validInput(state, input, ctx) {
       if (!rt || rt.health <= 0) return false;
       if ((rt.stilledUntil ?? 0) > state.tick) return false; // the truce shields
       if (rq && !mayStrike(state, p, rq)) return false;
-      if ((rt.rottingUntil ?? 0) > state.tick) return false;   // it is already in them
+      if (rotHeld(state.players, rt, input.playerId, state.tick)) return false;   // it is already in them
       return Math.max(Math.abs(p.x - rt.x), Math.abs(p.y - rt.y)) <= ROT_REACH;
     }
     case 'waking': {
@@ -18203,7 +18208,7 @@ function nextState(state, inputs, _legacyBeacon) {
       }
     } else if (inp.type === 'rot') {
       const rt = ownPlayer(s, inp.targetId) ?? s.mobs[inp.targetId];
-      if (rt && rt.health > 0 && (rt.rottingUntil ?? 0) <= s.tick && !truced(rt)) {
+      if (rt && rt.health > 0 && !rotHeld(s.players, rt, pid, state.tick) && !truced(rt)) {
         consumeItem(p.inventory, 'sigil', ROT_SIGILS);
         rt.rottingUntil = s.tick + ROT_TICKS;
         rt.rotBy = pid;

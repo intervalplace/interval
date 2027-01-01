@@ -1442,6 +1442,8 @@ page('', `
       <td class="lv">${cost % 1 ? cost.toFixed(2).replace(/0$/, '') : cost}</td></tr>`
     }).join('')}
   </table>
+  ${p(`A bow is weak up close. With somebody right beside you it is swung, not
+      drawn: a lighter blow, less sure to land, and no arrow spent.`)}
 `)
 
 page('', `
