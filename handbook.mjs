@@ -1174,6 +1174,8 @@ page('', `
   ${orn}
   ${p(`<i>A sigil is spent either way. The barrow book costs more of them: one
       for the rot, four for the withering.</i>`)}
+  ${p(`These four are spoken standing still. If you have just taken a step,
+      wait a moment first. The rot does not bite while you are walking.`)}
   ${p(`No spell from either book works on the Lists.`)}`)
 
 // ---- WHAT A SPELL LEAVES BEHIND ----
@@ -1759,8 +1761,8 @@ page('', `
          four times faster again while nobody is standing beside it. Somebody
          has to hold it. Shooting it from a place it cannot reach does nothing
          at all, however many of you there are.`],
-       ['dragon', `Struck only from right beside it, so a bow or a spear does
-         nothing, and it breathes.`],
+       ['dragon', `Struck only from right beside it, and a bow does nothing to
+         it even there. It breathes.`],
        ['gibbet-dead', `Cannot move and cannot be reached. It throws what
          comes to hand, and is fought at a distance or not at all.`],
        ['gibbet-king', `Raises the dead while you fight it, and is struck only

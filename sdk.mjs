@@ -113,14 +113,15 @@ export class IntervalClient {
   }
   // §5c-ii: THE TABLE. `trade` sits me down opposite somebody and says what is
   // on my side of it, and saying it again replaces my side, so changing what
-  // is up is the same call. `settle` accepts the table as it stands, and both
-  // sides settled is the exchange. Any change clears both acceptances, so the
+  // is up is the same call. `settle` names the other side's goods and coin as you
+  // saw them, and is refused if they are anything else, and both sides settled is
+  // the exchange. Any change clears both acceptances, so the
   // switch -- change your side the instant the other has agreed -- cannot be
   // performed, and a side with nothing on it is a gift.
   trade(withWhom, slots = [], gold = 0) {
     return this.#send({ type: 'trade', with: withWhom, slots: this.#slots(slots), gold })
   }
-  settle() { return this.#send({ type: 'settle' }) }
+  settle(items = [], gold = 0) { return this.#send({ type: 'settle', items: items.map(({ item, qty }) => ({ item, qty })), gold }) }
   untrade() { return this.#send({ type: 'untrade' }) }
   cook(slot) { return this.#send({ type: 'cook', slot }) }
   attack(mobId) { return this.#send({ type: 'attack', mobId }) }

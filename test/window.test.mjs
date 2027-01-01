@@ -1189,7 +1189,7 @@ test('the trade panel builds a table the engine will take', () => {
     { do: 'trade', with: them, slots: [], gold: 0 },        // sitting down
     { do: 'trade', with: them, slots: [0, 3], gold: 0 },    // two things up
     { do: 'trade', with: them, slots: [], gold: 120 },      // coin and no goods
-    { do: 'settle' },
+    { do: 'settle', items: [{ item: 'logs', qty: 1 }], gold: 5 },
     { do: 'untrade' },
   ]
   for (const a of said) {

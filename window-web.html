@@ -6110,7 +6110,7 @@ const MOB_STATS = {
   sheep:              { maxHp:     40, atk:   2, def:  8, maxHit:  1, respawn:   120, every: 4, harmless: true },
   siren:              { maxHp:     60, atk:  20, def: 20, maxHit:  6, respawn:  1200, aggro: 10, every: 2, mirrors: true },
   'great-spider':     { maxHp:    300, atk:  48, def: 18, maxHit: 18, respawn: 36000, aggro:  6, every: 3, mends: 6 },
-  dragon:             { maxHp:    420, atk: 115, def: 24, maxHit: 28, respawn: 43200, aggro:  9, every: 4, breath: 5, breathHit: 14, breathEvery: 5, meleeOnly: true },
+  dragon:             { maxHp:    420, atk: 115, def: 24, maxHit: 28, respawn: 43200, aggro:  9, every: 4, breath: 5, breathHit: 14, breathEvery: 5, meleeOnly: true, turnsBows: true },
   'mere-lamprey':     { maxHp:     44, atk:  62, def: 15, maxHit:  8, respawn:   400, aggro:  3, every: 2, finite: 64 },
   'skeleton-knight':  { maxHp:     18, atk:   5, def:  6, maxHit:  4, respawn:   120, aggro:  5 },
   incursion:          { maxHp:     50, atk:  30, def:  4, maxHit:  2, respawn:     0, aggro:  6 },
@@ -7313,7 +7313,7 @@ const BRIDGE_TO_INPUT = (a) =>
   a.do === 'stint' ? { type: 'stint', n: a.n | 0 }:
   a.do === 'stamp' ? { type: 'stamp', slot: a.slot }:
   a.do === 'trade' ? { type: 'trade', with: a.with, slots: a.slots ?? [], gold: a.gold ?? 0 }:
-  a.do === 'settle' ? { type: 'settle' }:
+  a.do === 'settle' ? { type: 'settle', items: (a.items ?? []).map((i) => ({ item: i.item, qty: i.qty ?? 1 })), gold: a.gold ?? 0 }:
   a.do === 'untrade' ? { type: 'untrade' }:
   a.do === 'name' ? { type: 'claim_name', name: a.name }: // the engine's word since v0.4; a guessed translation cost weeks of nameless citizens
   a.do === 'deposit' ? { type: 'deposit', slot: a.slot }:
@@ -8589,7 +8589,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b256'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b257'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9387,6 +9387,7 @@ function closeIn (s, me) {
   if (o.kind === 'gambitmob' && handSoon(me) !== me.equipment?.weapon?.item) return   // its reach is the new weapon's
   if ((o.kind === 'prowess' || o.kind === 'pvpattack') && dryWeapon(me)) { feed(dryLine(dryWeapon(me))); intent = null; return }
   if (o.kind === 'pvpattack' && !mayStrikeC(me, goal)) { feed('You may not strike a citizen here.'); intent = null; return }
+  if ((o.kind === 'prowess' || o.kind === 'gambitmob') && bowTurned(me, goal)) { intent = null; return }
   if ((o.struck ?? -1) >= s.tick) return                                       // the blow is on its way
   if (!ownKey && !inNought && moveLock) return                                 // cannot stamp: one settled step at a time
   const tk = footTick(); if (tk === null) return
@@ -25582,8 +25583,11 @@ document.getElementById('trade').addEventListener('click', (e) => {
   if (!me?.trade) return
   if (d.dataset.tsettle) {
     const up = (t) => (t?.items ?? []).length > 0 || (t?.gold ?? 0) > 0
-    if (!up(me.trade) && !up(world.players[me.trade.with]?.trade)) { feed('There is nothing on the table yet, on either side.'); return }
-    send({ do: 'settle' })
+    const theirs = world.players[me.trade.with]?.trade
+    if (!up(me.trade) && !up(theirs)) { feed('There is nothing on the table yet, on either side.'); return }
+    // what is being accepted goes with the yes, so a side changed in the same
+    // interval is refused and not agreed to unseen
+    send({ do: 'settle', items: theirs?.items ?? [], gold: theirs?.gold ?? 0 })
     feed('You accept. If they accept it as it stands, the exchange is done.')
     return
   }
@@ -25823,7 +25827,7 @@ const SPELLBOOK = {
   barrow: [
     { v: 'rot', name: 'the rot', lvl: 40, sigils: 1, on: 'any',
       wand: 'bone-staff', reach: 5,
-      says: 'nothing now; they rot where they stand, and plate does not stop it' },
+      says: 'nothing now; they rot where they stand, and plate does not stop it. It does not bite while you walk' },
     { v: 'taking', name: 'the taking', lvl: 60, sigils: 2, on: 'any',
       wand: 'bone-staff', reach: 3, every: 12,
       says: 'some of their life becomes yours' },
@@ -26107,6 +26111,9 @@ function spellRefused(sp, targetId, t, me) {
 // again if the world did not take it, and the fight it broke off is taken up
 // again after: a spell ends whatever the caster was doing.
 let castFor = null             // { sp, id, sent, tries, was }
+// §7co: the barrow book is spoken standing, and a step in either of the last two
+// intervals refuses it in silence. A deed pressed now lands in the next one.
+const fromAStep = (sp, me, s) => SPELLBOOK.barrow.includes(sp) && s.tick + (inNought ? 0 : 1) - (me.lastStep ?? -9) <= 1
 let _castAt = -9               // the interval your last one landed in
 const castDrop = () => { castFor = null; if (intent?.kind === 'spellgo') intent = null }
 const castWithin = (sp, a, b) => !sp.reach || Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= sp.reach
@@ -26131,6 +26138,12 @@ function holdCast (s, me) {
     return
   }
   intent = null
+  const onFoot = me.action?.type === 'walk' || !!me.following
+  if (fromAStep(c.sp, me, s) || onFoot && SPELLBOOK.barrow.includes(c.sp)) {
+    if (!c.stood) { c.stood = true; feed('You stop to cast ' + c.sp.name + '. It is spoken standing still.') }
+    if (onFoot && s.tick - (c.halt ?? -9) > 2) { c.halt = s.tick; send({ do: me.following ? 'unfollow' : 'stop' }) }
+    return
+  }
   if (c.tries++ >= 4) { stop('The spell will not go here.'); return }
   if (c.tries === 1) feed('You cast ' + c.sp.name + ' at ' + (s.players[c.id] ? callName(t, c.id) : (t.name ?? 'them')) + '.')
   c.sent = s.tick; send({ do: c.sp.v, targetId: c.id, target: c.id })
@@ -26661,12 +26674,21 @@ function goForCitizen (pid) {
     nudgeIntent()
   }
 }
+// A bow does nothing to the dragon, drawn or swung, and it is said before the
+// walk up to it rather than after.
+function bowTurned (p, m) {
+  const it = p.equipment?.weapon?.item
+  if (!MOB_STATS[m.type]?.turnsBows || !RANGED_ITEMS.has(it) || /javelin/.test(it)) return false
+  feed('The ' + say1(it) + ' does nothing to the ' + mobName(m) + '. It wants a blow from something made to strike.')
+  return true
+}
 function goForMob(id) {
   const m2 = world?.mobs?.[id]
   const me2 = world?.players?.[myId]
   if (!me2) return
   if (!m2 || m2.hp <= 0) { feed('It is not there any more.'); return }
   flashClick(m2.x, m2.y, true)
+  if (bowTurned(me2, m2)) return
   if (openWithGambit(id, m2, me2)) return
   if (me2.action?.mobId === id) return                        // already fighting it: silent
   const dry = dryWeapon(me2)

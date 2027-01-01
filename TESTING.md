@@ -1,7 +1,7 @@
 # Interval. Testing & Freeze Evidence
 
 Release 1.0.6, protocol spec v1.05, consensus spec v1.10, rules hash
-`736984bcd00da737…`.
+`7db8b91d09e7c916…`.
 
 This document states exactly what is tested, with what inputs, for how
 long. Coverage is **finite and enumerated**, the claims below are about
@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 950 tests across:
+`node --test test/*.test.mjs`, 961 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, an input
   carrying a stance is refused, striking first marks nobody, nothing comes
@@ -41,6 +41,13 @@ possible executions.
   the host's over a century, worn in its slot, never dropped, traded or
   consigned, and handed back by every death, even in the Wilds.
 
+- `standing.test.mjs`, §7co, §6dh: a barrow spell is spoken standing still and
+  being dragged is not a step, the rot does not bite while its caster walks, a
+  bow up close is worth half and is never the best arm there, a dragon is not
+  answered from across the floor, and nothing is settled unseen at the table or
+  cast through a truce laid in the same interval.
+- `crossings.test.mjs`, that every named crossing can be walked from bank to
+  bank.
 - `talk.test.mjs`, §63: a keeper's reply is the world's, written into the
   asker's record: the coin line, a stall's shelf off its own table, never a
   number that is not a price, out of reach refused, the fade at thirty

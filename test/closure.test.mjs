@@ -62,7 +62,7 @@ test('PROPERTY: hundreds of accepted transitions never produce a state the valid
       case 5: { const slot = p.inventory.findIndex(Boolean); return slot === -1 ? sign(id, { type: 'stop' }) : sign(id, { type: 'drop', slot }) }
       case 6: { const g = Object.keys(s.ground)[0]; return g ? sign(id, { type: 'pickup', groundId: g, confirm: false }) : sign(id, { type: 'move', dx: 1, dy: 0 }) }
       case 7: { const other = pick(players.filter(o => o !== id && s.players[o.playerId])); const slot = p.inventory.findIndex(Boolean); return other ? sign(id, { type: 'trade', with: other.playerId, slots: slot === -1 || rnd() < 0.3 ? [] : [slot], gold: rnd() < 0.5 ? 0 : 1 + Math.floor(rnd() * 5) }) : sign(id, { type: 'stop' }) }
-      case 8: return sign(id, { type: 'settle' })
+      case 8: { const o = s.players[p.trade?.with]?.trade; return sign(id, { type: 'settle', items: o?.items ?? [], gold: o?.gold ?? 0 }) }
       case 9: return sign(id, { type: 'claim_name', name: 'p' + id.playerId.slice(0, 6) })
       case 10: { const slot = p.inventory.findIndex(sl => sl && sl.item === 'cooked-fish'); return slot === -1 ? sign(id, { type: 'move', dx: 0, dy: 1 }) : sign(id, { type: 'eat', slot }) }
       // each verb carries the fields its schema names: bury takes a slot,

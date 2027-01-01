@@ -159,7 +159,7 @@ test('the clock moves on, the companion trades and goes away, the pack takes wha
   s.n.deed({ type: 'trade', with: s.n.mate, slots: [], gold: 0 }); s.n.tick(); s.n.tick(); s.n.tick()
   assert.equal(s.mate().trade?.with, s.n.me)
   const gold = s.me().gold
-  s.n.deed({ type: 'settle' }); for (let i = 0; i < 4; i++) s.n.tick()
+  s.n.deed({ type: 'settle', items: s.mate().trade.items, gold: s.mate().trade.gold }); for (let i = 0; i < 4; i++) s.n.tick()
   s.good('a trade'); assert.equal(s.me().gold, gold + 100)
   s.say('mate', { what: 'strike' }); s.n.tick(); s.good('struck')
   s.say('mate', { what: 'away' }); s.good('gone'); assert.equal(s.mate(), undefined)

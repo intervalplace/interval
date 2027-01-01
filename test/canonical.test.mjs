@@ -130,7 +130,7 @@ test('canonical input schemas: one serialized form per action, at every gate', (
   assert.match(E.validateInputShape(raw({ type: 'teleport' })), /unknown input type/)
   // every canonical form is accepted by the shape gate
   const canon = {
-    spawn: {}, stop: {}, invoke: {}, settle: {}, untrade: {},
+    spawn: {}, stop: {}, invoke: {}, settle: { items: [], gold: 0 }, untrade: {},
     move: { dx: 1, dy: 0 }, walk: { dx: 1, dy: 0, steps: 12 },
     gather: { nodeId: 'n' }, harvest: { nodeId: 'n' },
     attack: { mobId: 'm' }, attackp: { targetId: bob.playerId }, recall: { to: 'ws' },

@@ -198,19 +198,25 @@ test('a table is open only when both citizens are sitting at it', () => {
   assert.equal(t.settled, false)
   assert.equal(s.players[bob.playerId].trade, null, 'nobody is seated on their behalf')
   // and settling against a table nobody else is at moves nothing
-  s = step(s, [sign({ tick: 1, type: 'settle' }, bob)])
+  s = step(s, [settle(s, bob, 1)])
   assert.equal(s.players[bob.playerId].trade, null)
   assert.equal(s.players[alice.playerId].trade.settled, false)
 })
+
+// §5c-iii: an acceptance names what it accepts, as the one sending it sees it
+const settle = (s, who, tick) => {
+  const o = s.players[s.players[who.playerId].trade?.with]?.trade
+  return sign({ tick, type: 'settle', items: o?.items ?? [], gold: o?.gold ?? 0 }, who)
+}
 
 test('both sides settled is the exchange, whole, in one tick', () => {
   let s = table()
   s = step(s, [sit(alice, bob.playerId, [0, 1], 0, 0)])
   s = step(s, [sit(bob, alice.playerId, [0, 1], 120, 1)])
-  s = step(s, [sign({ tick: 2, type: 'settle' }, alice)])
+  s = step(s, [settle(s, alice, 2)])
   assert.equal(s.players[alice.playerId].trade.settled, true, 'said once')
   assert.ok(s.players[alice.playerId].inventory[0], 'and nothing has moved yet')
-  s = step(s, [sign({ tick: 3, type: 'settle' }, bob)])
+  s = step(s, [settle(s, bob, 3)])
   const a = s.players[alice.playerId], b = s.players[bob.playerId]
   assert.equal(a.trade, null, 'the table clears on both sides')
   assert.equal(b.trade, null)
@@ -228,7 +234,7 @@ test('any change to either side clears BOTH acceptances', () => {
   let s = table()
   s = step(s, [sit(alice, bob.playerId, [0, 1], 0, 0)])
   s = step(s, [sit(bob, alice.playerId, [0], 0, 1)])
-  s = step(s, [sign({ tick: 2, type: 'settle' }, bob)])
+  s = step(s, [settle(s, bob, 2)])
   assert.equal(s.players[bob.playerId].trade.settled, true)
   // alice quietly takes the hatchet off the table
   s = step(s, [sit(alice, bob.playerId, [0], 0, 3)])
@@ -236,7 +242,7 @@ test('any change to either side clears BOTH acceptances', () => {
     'touching the table un-agrees everybody, which is why there is no second screen')
   assert.equal(s.players[alice.playerId].trade.settled, false)
   // so bob's old yes cannot complete the smaller trade
-  s = step(s, [sign({ tick: 4, type: 'settle' }, alice)])
+  s = step(s, [settle(s, alice, 4)])
   assert.ok(s.players[alice.playerId].trade, 'still a table, not an exchange')
   assert.ok(s.players[bob.playerId].inventory[0], 'and bob has given up nothing')
 })
@@ -248,10 +254,10 @@ test('a side whose goods have changed does not stand', () => {
   let s = table()
   s = step(s, [sit(alice, bob.playerId, [0], 0, 0)])
   s = step(s, [sit(bob, alice.playerId, [0], 0, 1)])
-  s = step(s, [sign({ tick: 2, type: 'settle' }, alice)])
+  s = step(s, [settle(s, alice, 2)])
   // the logs leave the slot and something else takes their place
   s.players[alice.playerId].inventory[0] = { item: 'iron-hatchet', qty: 1 }
-  s = step(s, [sign({ tick: 3, type: 'settle' }, bob)])
+  s = step(s, [settle(s, bob, 3)])
   assert.ok(s.players[alice.playerId].trade, 'the exchange is refused, not partly applied')
   assert.equal(s.players[alice.playerId].inventory[0].item, 'iron-hatchet')
   assert.equal(s.players[bob.playerId].inventory[0].item, 'iron-ore')
@@ -261,8 +267,8 @@ test('a gift is a side with nothing on the other one', () => {
   let s = table()
   s = step(s, [sit(alice, bob.playerId, [0], 0, 0)])
   s = step(s, [sit(bob, alice.playerId, [], 0, 1)])
-  s = step(s, [sign({ tick: 2, type: 'settle' }, alice)])
-  s = step(s, [sign({ tick: 3, type: 'settle' }, bob)])
+  s = step(s, [settle(s, alice, 2)])
+  s = step(s, [settle(s, bob, 3)])
   const a = s.players[alice.playerId], b = s.players[bob.playerId]
   assert.ok(b.inventory.some((sl) => sl?.item === 'logs'), 'they have it')
   assert.ok(!a.inventory.some((sl) => sl?.item === 'logs'), 'and the giver does not')
@@ -275,9 +281,9 @@ test('a table needs both of them standing there, and keeps needing it', () => {
   let s = table()
   s = step(s, [sit(alice, bob.playerId, [0], 0, 0)])
   s = step(s, [sit(bob, alice.playerId, [0], 0, 1)])
-  s = step(s, [sign({ tick: 2, type: 'settle' }, alice)])
+  s = step(s, [settle(s, alice, 2)])
   s.players[bob.playerId].x = 20              // they walk off
-  s = step(s, [sign({ tick: 3, type: 'settle' }, bob)])
+  s = step(s, [settle(s, bob, 3)])
   assert.ok(s.players[alice.playerId].trade, 'nothing settles across the island')
   assert.ok(s.players[alice.playerId].inventory[0])
 })

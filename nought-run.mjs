@@ -93,7 +93,7 @@ function badPath (o, path, out = [], seen = new Set(), d = 0) {
 // EVERY BODY WRITTEN ON IS A FRESH COPY, for the reason given over `kit`.
 // ---------------------------------------------------------------------------
 const PEN_ID = '5a'.repeat(8)        // what this file stood up, by the front of its id
-const RESTS = ['staffAt', 'lastMend', 'lastTaking', 'lastWaking', 'lastTransmute', 'lastAte', 'stillCdUntil', 'rootCdUntil']
+const RESTS = ['staffAt', 'lastMend', 'lastTaking', 'lastWaking', 'lastStep', 'lastTransmute', 'lastAte', 'stillCdUntil', 'rootCdUntil']
 const ILLS = ['stilledUntil', 'stillImmuneUntil', 'rottingUntil', 'witheredUntil', 'rootedUntil', 'rootImmuneUntil', 'deadUntil']
 
 // the five bodies an incursion comes in, each asked for by its own name
@@ -453,7 +453,7 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
       const mine = s.players[me]
       if (!mateDeeds.length && mine?.trade?.with === mate.playerId) {
         if (c.trade?.with !== me) mateDeeds.push({ type: 'trade', with: me, slots: [], gold: 100 })
-        else if (mine.trade.settled && !c.trade.settled) mateDeeds.push({ type: 'settle' })
+        else if (mine.trade.settled && !c.trade.settled) mateDeeds.push({ type: 'settle', items: mine.trade.items, gold: mine.trade.gold })
       } else if (c.trade) mateDeeds.push({ type: 'untrade' })
       const step = gait && !mateDeeds.length && !c.trade && c.health > 0 ? walkOn() : null
       const f = mateDeeds.shift() ?? (step ? { type: 'move', dx: step[0], dy: step[1] } : null) ?? (gait && c.action ? { type: 'stop' } : null) ?? (s.tick - c.lastInput > 200 ? { type: 'stop' } : null)

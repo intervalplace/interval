@@ -85,7 +85,7 @@ test('a bargain struck as one side changes it does not stop the world', () => {
     s.players[P].gold = 9; s.players[Q].inventory[0] = slot('logs')
     s.players[P].trade = { with: Q, slots: [], items: [], gold: 5, settled: false }
     s.players[Q].trade = { with: P, slots: [0], items: [slot('logs')], gold: 0, settled: true }
-    const out = go(s, [p, { type: 'settle' }], [q, { type: 'trade', with: P, slots: [0], gold: 0 }])
+    const out = go(s, [p, { type: 'settle', items: [slot('logs')], gold: 0 }], [q, { type: 'trade', with: P, slots: [0], gold: 0 }])
     assert.equal(count(out, 'logs'), 1)
     assert.equal(out.players[P].gold + out.players[Q].gold, s.players[P].gold + s.players[Q].gold)
   }

@@ -3146,6 +3146,17 @@ const WITHER_LEVEL = 88, WITHER_SIGILS = 4, WITHER_REACH = 2, WITHER_TICKS = 16;
 //                        150, because stopping a fight is worth more than
 //                        hurting everybody in it
 const TAKING_EVERY = 12, WAKING_EVERY = 40;
+// §7co: THE BARROW BOOK IS SPOKEN STANDING.
+//
+// A blade or a bow is an order, and a step ends the order (§2b-i). A spell is a
+// deed of one interval and has no order to end, and the rot goes on biting by
+// itself, so a sorcerer could walk away from a fight and go on winning it. So
+// for the barrow book the step is counted directly: whoever took one in either
+// of the last two intervals cannot speak it, and the rot they laid does not bite.
+//
+// Only a step of their own feet counts. Being carried by a boat or a recall is
+// not walking.
+const afoot = (p, tick) => tick - (p?.lastStep ?? -9) <= 1;
 // §7cm: how many names a citizen may keep. It is state, in the hash, carried by
 // every node forever -- so it is bounded, like everything else here.
 const FRIEND_CAP = 64;
@@ -4011,15 +4022,22 @@ const drawnAt = (p, t) => isRanged(p) && !adjacent(p, t);
 // crossbow's `acc: 21` -- written to describe a bolt that flies flat -- was
 // dagger-grade accuracy for hitting somebody with the stock.
 //
-// So held at arm's length a drawn weapon has no `hit` and a heavy penalty to
-// find its mark. It is not disarmed: the floor of three (6bu) still applies, so
-// an archer cornered still does something. It is simply bad at a thing it was
-// never for, which is the counterweight the reach was always supposed to have.
+// So held at arm's length a drawn weapon keeps HALF its `hit` and is fifteen off
+// the mark. It used to keep none and be thirty off: a citizen standing on
+// your toes won nineteen fights in twenty against a bow, so an archer who was
+// reached had already lost. Half is still bad at a thing it was never for, which
+// is the counterweight the reach was always supposed to have. The handgonne has
+// no half: its thirty-six is the charge, and a stock fires nothing.
 //
 // EXCEPT the javelin, which is a short spear in the hand and is the entire
 // reason `selfAmmo` exists (§6dg). It keeps its numbers at every distance, and
 // that is its identity rather than an oversight.
-const CLUB_ACC = -30;
+const CLUB_ACC = -15, CLUB_ACC_GONNE = -30;
+// §6w: A BOW DOES NOTHING TO THE DRAGON AT ANY DISTANCE, and swinging the stave
+// is not a way round it. The stock of a gonne is the same. A javelin is held as
+// a spear is, so it is steel like any other; the hollow bow is a bow.
+const bowTurned = (p, m) => MOB_STATS[m.type]?.turnsBows === true && isRanged(p)
+  && (weaponOf(p)?.selfAmmo !== true || weaponOf(p)?.noAmmo === true);
 const clubbed = (p, t) => isRanged(p) && adjacent(p, t) && weaponOf(p)?.selfAmmo !== true;
 // §7cm: `desperate` rides in hitOf so it reaches EVERY path -- citizens,
 // beasts and the yard butt alike -- rather than being added at each call site
@@ -4151,12 +4169,12 @@ const callingHit = (p) => p?.calling === 'berserker' ? BERSERK_HIT
 // What an attacker must beat: worn armour plus whatever the guard is owed.
 const guardOf = (q) => armourOf(q) + (q?.calling === 'warden' ? WARD_GUARD : 0);
 const hitOf = (p, t) => {
-  if (clubbed(p, t)) return 0;
   const w = weaponOf(p);
+  if (clubbed(p, t)) return w?.powder === true ? 0 : Math.floor((w?.hit ?? 0) / 2);
   return (w?.hit ?? 0) + callingHit(p)
     + (w?.desperate === true ? desperateBonus(p.health, maxHealth(p)) : 0);
 };
-const accOf = (p, t) => (weaponOf(p)?.acc ?? 0) + (clubbed(p, t) ? CLUB_ACC : 0);
+const accOf = (p, t) => (weaponOf(p)?.acc ?? 0) + (clubbed(p, t) ? (weaponOf(p)?.powder === true ? CLUB_ACC_GONNE : CLUB_ACC) : 0);
 // §6aa: A SHUT CORNER. Two bodies diagonal to one another with a wall on both
 // tiles between. A crab came into the one gap of a hut and held it, and the
 // citizen inside could neither pass it, strike it nor wait it out. Harmless
@@ -4566,7 +4584,7 @@ const MOB_STATS = {
   // up with a breath that comes every five. Measured, walking in from ten
   // tiles in full quick with sixteen broth: one falls, two win at 113 ticks
   // -- sixty-eight seconds, and hard -- three win at 64.
-  dragon: { maxHealth: 420, atk: 115, def: 24, maxHit: 28, every: 4, meleeOnly: true,
+  dragon: { maxHealth: 420, atk: 115, def: 24, maxHit: 28, every: 4, meleeOnly: true, turnsBows: true,
             aggro: 9, breath: 5, breathHit: 14, breathEvery: 5,
             // TWELVE HOURS, because the bow now lives exactly as long as the
             // dragon is dead. At six it changed hands fourteen hundred times a
@@ -6233,6 +6251,15 @@ const T = {
     }
     return true;
   },
+  // §5c-iii: what a citizen says is on the other side of a table, in its order.
+  goods: (v) => {
+    if (!Array.isArray(v) || v.length > INV_SLOTS) return 'must be 0..' + INV_SLOTS + ' things';
+    for (const it of v) {
+      if (it === null || typeof it !== 'object' || Object.keys(it).sort().join() !== 'item,qty') return 'must name an item and a qty each';
+      if (T.id(it.item) !== true || T.qty(it.qty) !== true) return 'must name an item and a qty each';
+    }
+    return true;
+  },
   slotList: (v) => {
     if (!Array.isArray(v) || v.length === 0 || v.length > INV_SLOTS) return 'must be 1..' + INV_SLOTS + ' inventory slots';
     for (let i = 0; i < v.length; i++) {
@@ -6327,14 +6354,19 @@ const INPUT_SCHEMAS = {
   // `settle` says I accept the table AS IT STANDS. Both sides settled, and
   // the world does the exchange at that tick.
   //
-  // THE CHANGE CLEARS BOTH ACCEPTANCES, which is the whole of the protection
+  // THE CHANGE CLEARS BOTH ACCEPTANCES, which is half of the protection
   // and the reason there is no second confirmation screen. The classic switch
   // -- change your side the instant the other has agreed -- cannot be
   // performed, because touching the table un-agrees everybody. A screen you
   // have to read twice is a worse guard than a rule that makes the attack
   // impossible.
+  //
+  // AND `settle` NAMES WHAT IT ACCEPTS (§5c-iii): the other side's goods and
+  // coin. Un-agreeing guards an acceptance already given, and an acceptance
+  // given in the same interval as the change was applied after it, and so agreed
+  // to goods its citizen had never seen.
   trade: { with: T.hex64, slots: T.slotListOrNone, gold: T.nonnegInt },
-  settle: {},
+  settle: { items: T.goods, gold: T.nonnegInt },
   untrade: {},
   still: { target: T.id },
   move: { dx: T.unit, dy: T.unit },
@@ -9722,7 +9754,7 @@ function validateState(state) {
   const PLAYER_REQUIRED = ['x', 'y', 'skills', 'health', 'equipment', 'vaults', 'lastInput', 'gold', 'inventory', 'action', 'name', 'trade'];
   const PLAYER_OPTIONAL = new Set(['hooded', 'crops', 'attuned', 'cooksTried', 'deadUntil',
     // §6c-ii: the wound the dead leave, and the tally that never falls
-    'calling', 'offered', 'wounds', 'deaths', 'lightsTried', 'rootedUntil', 'rootImmuneUntil', 'rootCdUntil', 'stilledUntil', 'stillImmuneUntil', 'stillCdUntil', 'slain', 'lastSwing', 'lastAte', 'look', 'hurtTick', 'hurtFrom', 'heldAt', 'lastTransmute', 'stillAt', 'deed', 'lastMend', 'shotsFired', 'consignment', 'paidUntil', 'brewing', 'buried', 'nocked', 'blows', 'following', 'book', 'rottingUntil', 'rotBy', 'witheredUntil', 'fedLeft', 'fedRate', 'lastTaking', 'lastWaking', 'friends', 'chartered',
+    'calling', 'offered', 'wounds', 'deaths', 'lightsTried', 'rootedUntil', 'rootImmuneUntil', 'rootCdUntil', 'stilledUntil', 'stillImmuneUntil', 'stillCdUntil', 'slain', 'lastSwing', 'lastAte', 'look', 'hurtTick', 'hurtFrom', 'heldAt', 'lastTransmute', 'stillAt', 'deed', 'lastMend', 'shotsFired', 'consignment', 'paidUntil', 'brewing', 'buried', 'nocked', 'blows', 'following', 'book', 'rottingUntil', 'rotBy', 'witheredUntil', 'fedLeft', 'fedRate', 'lastTaking', 'lastWaking', 'lastStep', 'friends', 'chartered',
     // §63: what a keeper last said to them
     'heard',
     // §66: when Oberon last gave them a staff
@@ -10104,6 +10136,7 @@ function validateState(state) {
     // §7cl: the leashes on the two that needed them
     if (p.lastTaking !== undefined && !isInt(p.lastTaking, -1e12, 1e12)) return 'malformed taking stamp';
     if (p.lastWaking !== undefined && !isInt(p.lastWaking, -1e12, 1e12)) return 'malformed waking stamp';
+    if (p.lastStep !== undefined && !isInt(p.lastStep, 0, MAX_TIME)) return 'malformed step stamp';   // §7co
     // §7ck: the door shut on them
     if (p.witheredUntil !== undefined && !isInt(p.witheredUntil, 0, 1e12))
       return 'malformed withering';
@@ -11071,6 +11104,9 @@ function tradeFits(a, b) {
 function tradeOpen(a, b, aPid, bPid) {
   return !!a?.trade && !!b?.trade && a.trade.with === bPid && b.trade.with === aPid;
 }
+// §5c-iii: is this side of the table the one that was accepted?
+const sideIs = (side, said) => side.gold === said.gold && side.items.length === said.items.length
+  && side.items.every((it, i) => it.item === said.items[i].item && it.qty === said.items[i].qty);
 function canAddItem(inv, item) {
   if (STACKABLE.has(item) && inv.some(sl => sl?.item === item)) return true;
   return firstFreeSlot(inv) !== -1;
@@ -11633,6 +11669,7 @@ function validInput(state, input, ctx) {
     }
     case 'withering': {
       if (!speaks(p, 'withering', state)) return false;   // §7cf
+      if (afoot(p, state.tick)) return false;   // §7co
       if (p.equipment?.weapon?.item !== 'bone-staff') return false;   // §7cj
       if (effLevel(p.skills.sorcery) < WITHER_LEVEL) return false;
       if (countItem(p.inventory, 'sigil') < WITHER_SIGILS) return false;
@@ -11646,6 +11683,7 @@ function validInput(state, input, ctx) {
     }
     case 'taking': {
       if (!speaks(p, 'taking', state)) return false;   // §7cf
+      if (afoot(p, state.tick)) return false;   // §7co
       if (p.equipment?.weapon?.item !== 'bone-staff') return false;   // §7cj
       if (effLevel(p.skills.sorcery) < TAKING_LEVEL) return false;
       if (countItem(p.inventory, 'sigil') < TAKING_SIGILS) return false;
@@ -11661,6 +11699,7 @@ function validInput(state, input, ctx) {
     }
     case 'rot': {
       if (!speaks(p, 'rot', state)) return false;   // §7cf
+      if (afoot(p, state.tick)) return false;   // §7co
       if (p.equipment?.weapon?.item !== 'bone-staff') return false;   // §7cj
       if (effLevel(p.skills.sorcery) < ROT_LEVEL) return false;
       if (countItem(p.inventory, 'sigil') < ROT_SIGILS) return false;
@@ -11675,6 +11714,7 @@ function validInput(state, input, ctx) {
     case 'waking': {
       // the second book's own spell, and it is not in the first
       if (!speaks(p, 'waking', state)) return false;   // §7cf
+      if (afoot(p, state.tick)) return false;   // §7co
       if (p.equipment?.weapon?.item !== 'bone-staff') return false;   // §7cj
       if (state.tick - (p.lastWaking ?? -WAKING_EVERY) < WAKING_EVERY) return false;   // §7cl
       if (effLevel(p.skills.sorcery) < WAKING_LEVEL) return false;
@@ -11855,6 +11895,7 @@ function validInput(state, input, ctx) {
       if (p.health <= 0 || o.health <= 0) return false;
       if (!adjacent(p, o)) return false;
       if (p.trade.settled) return false;           // said once is said
+      if (!sideIs(o.trade, input)) return false;   // §5c-iii
       return tradeFits(p, o);
     }
     case 'untrade':
@@ -11908,6 +11949,7 @@ function validInput(state, input, ctx) {
       // but a dragon that can be poked from outside its own stride is not
       // what 'come with steel and company' means. Adjacent, or nothing.
       if (MOB_STATS[m.type]?.meleeOnly && !adjacent(p, m)) return false;
+      if (bowTurned(p, m)) return false;
       if (inReach(p, m)) return true;
       // ranged (spec 6j): a drawn bow and a carried arrow reach further
       const cheb = Math.max(Math.abs(p.x - m.x), Math.abs(p.y - m.y));
@@ -11959,6 +12001,12 @@ function validInput(state, input, ctx) {
       if (dm) {
         if (dm.health <= 0) return false;
         if ((dm.stilledUntil ?? 0) > state.tick || (p.stilledUntil ?? 0) > state.tick) return false;
+        // the two beasts with a rule of their own keep it, whichever verb is used
+        // (see `attack`): one fights one citizen, and one is struck from beside it.
+        const bs = MOB_STATS[dm.type];
+        if (bs?.mirrors && dm.bound !== undefined && dm.bound !== input.playerId) return false;
+        if (bs?.meleeOnly && !adjacent(p, dm)) return false;
+        if (bowTurned(p, dm)) return false;
         if (isRanged(p) && w9?.noAmmo !== true
             && countItem(p.inventory, ammoOf(p)) < gambitRounds(w9)) return false;
         if (inReach(p, dm)) return true;
@@ -14427,7 +14475,10 @@ function nextState(state, inputs, _legacyBeacon) {
   const _steppedFrom = new Map();
   // Four things move a citizen's feet: a step, a walk's first tile, the rest of a
   // walk, and falling in behind somebody. The first in an interval is the one kept.
-  const _stepping = (id, p) => { if (!_steppedFrom.has(id)) _steppedFrom.set(id, { x: p.x, y: p.y }); };
+  const _stepping = (id, p) => { if (!_steppedFrom.has(id)) _steppedFrom.set(id, { x: p.x, y: p.y }); p.lastStep = state.tick + 1; };   // §7co
+  // A stilling spoken earlier in this same interval shields already. The gate asked
+  // of the state before it, so every spell asks again when it lands.
+  const truced = (t) => (t.stilledUntil ?? 0) > s.tick;
   // §7ca: last interval's blows are last interval's. Cleared at the top, so the
   // list only ever holds what happened THIS tick and cannot accumulate into
   // state that grows without bound.
@@ -14452,6 +14503,7 @@ function nextState(state, inputs, _legacyBeacon) {
     for (let [_oid, _o] of Object.entries(bag)) {
       if (!_o || _o.health <= 0 || (_o.rottingUntil ?? 0) <= s.tick) continue;
       if (s.tick % ROT_EVERY !== 0) continue;
+      if (afoot(s.players[_o.rotBy], s.tick)) continue;   // §7co: lost, not owed
       if (bag === s.players) _o = ownPlayer(s, _oid);
       // §6bw-ii: the rot gets the same answer as a blow when it is eating a
       // citizen, and plain arithmetic when it is eating a beast. It almost
@@ -16478,11 +16530,11 @@ function nextState(state, inputs, _legacyBeacon) {
                     return { item: it.item, qty: it.qty ?? 1 };
                   }),
                   gold: inp.gold, settled: false };
-      // AND TOUCHING THE TABLE UN-AGREES EVERYBODY. This is the whole of the
-      // protection against the switch -- change your side the instant the
-      // other has agreed -- and the reason there is no second confirmation
-      // screen. A screen you have to read twice is a worse guard than a rule
-      // that makes the attack impossible.
+      // AND TOUCHING THE TABLE UN-AGREES EVERYBODY. With `settle` naming what it
+      // accepts (§5c-iii), that is the protection against the switch -- change
+      // your side the instant the other has agreed -- and the reason there is no
+      // second confirmation screen. A screen you have to read twice is a worse
+      // guard than a rule that makes the attack impossible.
       const other = s.players[inp.with];
       if (other?.trade?.with === pid && other.trade.settled) ownPlayer(s, inp.with).trade.settled = false;
     } else if (inp.type === 'untrade') {
@@ -16494,7 +16546,7 @@ function nextState(state, inputs, _legacyBeacon) {
       const otherPid = p.trade?.with;
       const o = otherPid ? s.players[otherPid] : null;
       if (o && tradeOpen(p, o, pid, otherPid) && adjacent(p, o)
-          && p.health > 0 && o.health > 0 && !p.trade.settled && tradeFits(p, o)) {
+          && p.health > 0 && o.health > 0 && !p.trade.settled && sideIs(o.trade, inp) && tradeFits(p, o)) {
         p.trade = { ...p.trade, settled: true };
         if (!o.trade.settled) continue;      // waiting on them
         // ---- BOTH HAVE SAID YES. The exchange, whole or not at all. ----
@@ -18116,7 +18168,7 @@ function nextState(state, inputs, _legacyBeacon) {
         announce(s, callName(p, pid) + ' is the FIRST to read what the dead kept.');
     } else if (inp.type === 'withering') {
       const wt = ownPlayer(s, inp.targetId) ?? s.mobs[inp.targetId];
-      if (wt && wt.health > 0 && (wt.witheredUntil ?? 0) <= s.tick) {
+      if (wt && wt.health > 0 && (wt.witheredUntil ?? 0) <= s.tick && !truced(wt)) {
         consumeItem(p.inventory, 'sigil', WITHER_SIGILS);
         wt.witheredUntil = s.tick + WITHER_TICKS;
         gainXp(p, 'sorcery', WITHER_SIGILS * XP_SPEND_SIGIL);
@@ -18132,7 +18184,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // §7ck: a withered caster cannot be filled by a taking either -- the
       // spell still costs them and still hurts the target, because the life
       // leaves whether or not there is anywhere for it to go.
-      if (kt && kt.health > 0 && p.health < cap) {
+      if (kt && kt.health > 0 && p.health < cap && !truced(kt)) {
         const withered = (p.witheredUntil ?? 0) > s.tick;
         consumeItem(p.inventory, 'sigil', TAKING_SIGILS);
         // it moves across: never more than they have, never more than you lack
@@ -18151,7 +18203,7 @@ function nextState(state, inputs, _legacyBeacon) {
       }
     } else if (inp.type === 'rot') {
       const rt = ownPlayer(s, inp.targetId) ?? s.mobs[inp.targetId];
-      if (rt && rt.health > 0 && (rt.rottingUntil ?? 0) <= s.tick) {
+      if (rt && rt.health > 0 && (rt.rottingUntil ?? 0) <= s.tick && !truced(rt)) {
         consumeItem(p.inventory, 'sigil', ROT_SIGILS);
         rt.rottingUntil = s.tick + ROT_TICKS;
         rt.rotBy = pid;
@@ -18164,7 +18216,7 @@ function nextState(state, inputs, _legacyBeacon) {
       // world does. A band that can hold a group still and hit all of them at
       // once is the whole reason to walk to an ossuary.
       const tgt = ownPlayer(s, inp.targetId) ?? s.mobs[inp.targetId];
-      if (tgt && tgt.health > 0) {
+      if (tgt && tgt.health > 0 && !truced(tgt)) {
         consumeItem(p.inventory, 'sigil', WAKING_SIGILS);
         const lvlw = effLevel(p.skills.sorcery);
         let struck = 0;
@@ -18405,6 +18457,11 @@ function nextState(state, inputs, _legacyBeacon) {
     const p = ownPlayer(s, pid);
 
     if (p.action.type === 'attackp') {
+      // §6dh-ii: AN ARCHER WHO STEPPED DOES NOT ALSO ANSWER. A blow sets the answer
+      // in the interval it lands, and an archer walked away from it with an arrow
+      // they had not given up the step for. Whether they got one turned on whose
+      // id sorted first.
+      if (p.action.since > s.tick && isRanged(p) && _steppedFrom.has(pid)) { p.action = null; continue; }
         // §21c: the target of a swing is written to -- damage, fire, plate,
         // the answer -- and did not act this interval, so own them here, once,
         // rather than at each of the writes below.
@@ -18583,6 +18640,12 @@ function nextState(state, inputs, _legacyBeacon) {
       const bowHeld = isRanged(p)
         && Math.max(Math.abs(p.x - m.x), Math.abs(p.y - m.y)) <= reachOf(p);
       if (!inReach(p, m) && !bowHeld) { p.action = null; continue; }
+      // §6w: asked of the blow as well as of the order. A dragon that breathed on
+      // an archer from across the floor was answered from there, with an arrow.
+      if (stats?.meleeOnly && !adjacent(p, m)) { p.action = null; continue; }
+      if (bowTurned(p, m)) { p.action = null; continue; }
+      // §6ac: and two who set on her in one interval were both let in.
+      if (stats?.mirrors && m.bound !== undefined && m.bound !== pid) { p.action = null; continue; }
       // THE BEAST KEEPS ITS OWN TIME (spec 6b.4).
       //
       // Two faults lived in these four lines.

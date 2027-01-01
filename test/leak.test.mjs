@@ -99,8 +99,8 @@ test('no write reaches the caller\'s state: settling a table', () => {
     inputs: (s, ids) => [
       sign(ids[0], { type: 'trade', with: ids[1].playerId, slots: [0], gold: 0 }, s),
       sign(ids[1], { type: 'trade', with: ids[0].playerId, slots: [], gold: 1 }, s),
-      sign(ids[0], { type: 'settle' }, s),
-      sign(ids[1], { type: 'settle' }, s),
+      sign(ids[0], { type: 'settle', items: [], gold: 1 }, s),
+      sign(ids[1], { type: 'settle', items: s.players[ids[0].playerId].inventory.slice(0, 1).map(({ item, qty }) => ({ item, qty })), gold: 0 }, s),
     ],
   }))
   assert.equal(leak, null, leak ?? '')

@@ -32,7 +32,7 @@ const base = (genesis) => {
 const CANON = {
   spawn: {}, stop: {}, invoke: {},
   // §5c-ii: the table. A side of it, accepting it, and standing up.
-  settle: {}, untrade: {},
+  settle: { items: [{ item: 'logs', qty: 1 }], gold: 3 }, untrade: {},
   move: { dx: 1, dy: 0 },
   walk: { dx: 1, dy: 0, steps: 12 },   // §5i: a journey is one deed
   stamp: { slot: 0 },                   // §5u: the crushing floor
@@ -223,8 +223,8 @@ test('§17 transition closure across EVERY input type on one living world', () =
   // sat down and stood up again
   step(alice, { type: 'trade', with: bob.playerId, slots: [0], gold: 0 })
   step(bob, { type: 'trade', with: alice.playerId, slots: [], gold: 0 })
-  step(alice, { type: 'settle' })
-  step(bob, { type: 'settle' })
+  step(alice, { type: 'settle', items: [], gold: 0 })
+  step(bob, { type: 'settle', items: s.players[alice.playerId].trade.items, gold: 0 })
   step(alice, { type: 'trade', with: bob.playerId, slots: [3], gold: 0 })
   step(alice, { type: 'untrade' })
   step(alice, { type: 'wield', slot: 5 })      // helm → head

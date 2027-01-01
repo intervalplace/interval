@@ -12,9 +12,9 @@ const g = WG.makeExpanse7Genesis('blows', 'a'.repeat(64), 0), W = WG.buildWorld(
 console.warn = _w
 const WID = E.worldId(g)
 
-function stand(foe, weapon) {
+function stand(foe, weapon, kind = 'dragon') {
   const s = structuredClone(W), who = E.generateIdentity(), other = E.generateIdentity()
-  const [id, m] = Object.entries(s.mobs).find(([, b]) => b.type === 'dragon')
+  const [id, m] = Object.entries(s.mobs).find(([, b]) => b.type === kind)
   const at = foe === 'beast' ? m : { x: 6, y: 6 }   // the Wilds, where a citizen may be struck
   E.addPlayer(s, who.playerId, at.x, at.y)
   // far from a beast: burned beside it they strike back, and their blow is counted as ours
@@ -33,7 +33,7 @@ const press = (c, s, type) => E.signInput({ worldId: WID, playerId: c.who.player
 
 for (const foe of ['beast', 'citizen']) for (const weapon of ['iron-dagger', 'steel-dagger', 'quick-dagger', 'horn-bow'])
   test(`a ${weapon} gambit on a ${foe} says what each blow did, misses too`, () => {
-    const c = stand(foe, weapon), seen = []
+    const c = stand(foe, weapon, weapon === 'horn-bow' ? 'great-spider' : 'dragon'), seen = []
     const of = (s) => foe === 'beast' ? s.mobs[c.id] : s.players[c.id]
     let s = c.s
     for (let i = 0; i < 300 && seen.length < 12; i++) {
@@ -64,10 +64,10 @@ for (const foe of ['beast', 'citizen']) for (const [weapon, load, blows, rests] 
   test(`a ${weapon} gambit on a ${foe} spends one round, and rests the arm ${rests}`, () => {
     let gone = 0
     for (let i = 0; i < 40 && !gone; i++) {
-      const c = stand(foe, weapon), me = c.who.playerId
+      const c = stand(foe, weapon, 'troll'), me = c.who.playerId
       const p = c.s.players[me]; p.inventory[0] = { item: load, qty: 1 }
       const at = foe === 'beast' ? c.s.mobs[c.id] : c.s.players[c.id]
-      Object.assign(p, { x: at.x + 2, y: at.y })
+      Object.assign(p, { x: at.x + 3, y: at.y })            // a troll may close a tile before the shot
       let s = c.s
       for (let k = 0; k < 3 && !gone; k++) {
         const t = s.tick; s = E.nextState(s, k ? [] : [press(c, s, 'gambit')])

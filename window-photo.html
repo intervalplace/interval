@@ -699,7 +699,7 @@ const BRIDGE = (a) =>
   // settle it or stand up from it. This window has no trade screen of its own;
   // the lines are here so that one can be written without the verb being lost.
   a.do === 'trade' ? { type: 'trade', with: a.with, slots: a.slots ?? [], gold: a.gold ?? 0 }:
-  a.do === 'settle' ? { type: 'settle' }:
+  a.do === 'settle' ? { type: 'settle', items: (a.items ?? []).map((i) => ({ item: i.item, qty: i.qty ?? 1 })), gold: a.gold ?? 0 }:
   a.do === 'untrade' ? { type: 'untrade' }:
   // §7eq: AND THE FORTY-FIVE THIS WINDOW COULD NOT SAY.
   //
@@ -5752,7 +5752,7 @@ const MOB_STATS = {
   sheep:              { maxHp:     40, atk:   2, def:  8, maxHit:  1, respawn:   120, every: 4, harmless: true },
   siren:              { maxHp:     60, atk:  20, def: 20, maxHit:  6, respawn:  1200, aggro: 10, every: 2, mirrors: true },
   'great-spider':     { maxHp:    300, atk:  48, def: 18, maxHit: 18, respawn: 36000, aggro:  6, every: 3, mends: 6 },
-  dragon:             { maxHp:    420, atk: 115, def: 24, maxHit: 28, respawn: 43200, aggro:  9, every: 4, breath: 5, breathHit: 14, breathEvery: 5, meleeOnly: true },
+  dragon:             { maxHp:    420, atk: 115, def: 24, maxHit: 28, respawn: 43200, aggro:  9, every: 4, breath: 5, breathHit: 14, breathEvery: 5, meleeOnly: true, turnsBows: true },
   'mere-lamprey':     { maxHp:     44, atk:  62, def: 15, maxHit:  8, respawn:   400, aggro:  3, every: 2, finite: 64 },
   'skeleton-knight':  { maxHp:     18, atk:   5, def:  6, maxHit:  4, respawn:   120, aggro:  5 },
   incursion:          { maxHp:     50, atk:  30, def:  4, maxHit:  2, respawn:     0, aggro:  6 },
@@ -9939,7 +9939,7 @@ function tableSheet() {
   rows.push(tr.settled
     ? { label: 'you have settled: waiting on them', dim: true,
         act: () => feed('a trade goes through when both sides have settled on what is standing') }
-    : { label: 'settle', act: () => { send({ do: 'settle' }); feed('you settle on what is on the table') } })
+    : { label: 'settle', act: () => { send({ do: 'settle', items: theirs?.items ?? [], gold: theirs?.gold ?? 0 }); feed('you settle on what is on the table') } })
   rows.push({ label: 'stand up from the table',
     act: () => { send({ do: 'untrade' }); tableWith = null; feed('you stand up; nothing changes hands') } })
   openList(null, rows)

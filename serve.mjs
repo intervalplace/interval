@@ -1476,7 +1476,7 @@ function handle(ws, buf) {
     else if (a.do === 'withdraw') client.withdraw(String(a.item))
     // §5c-ii: the table. One side of it per call, replaced whole.
     else if (a.do === 'trade') client.trade(String(a.with), Array.isArray(a.slots) ? a.slots : [], a.gold | 0)
-    else if (a.do === 'settle') client.settle()
+    else if (a.do === 'settle') client.settle(Array.isArray(a.items) ? a.items.map((i) => ({ item: String(i?.item), qty: i?.qty | 0 })) : [], a.gold | 0)
     else if (a.do === 'untrade') client.untrade()
     else if (a.do === 'chat') { if (client.chat) client.chat(String(a.text)) }
     else if (a.do === 'attackp') { if (client.attackp) client.attackp(String(a.targetId)) }
