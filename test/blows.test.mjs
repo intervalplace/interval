@@ -458,3 +458,23 @@ test('a gambit set while its weapon is on the way waits for it and is not lost',
   W9.see(at(101, 'quick-dagger'))
   assert.deepEqual(W9.sent, [{ do: 'gambit', targetId: 'them' }], 'the moment it is there')
 })
+
+// Somebody already fighting is given no answer, so nothing had copied them when
+// the blows landed, and the blows were written on the interval before. Killed,
+// they kept the bytes remembered from when they were alive.
+for (const weapon of Object.keys(E.WEAPONS).filter((w) => E.WEAPONS[w].gambit))
+  test(`a ${weapon} gambit that kills a citizen who is fighting leaves the interval before alone`, () => {
+    for (let i = 0; i < 40; i++) {
+      const c = stand('citizen', weapon), q = c.s.players[c.id], p = c.s.players[c.who.playerId]
+      c.s.tick += i
+      for (const k of E.SKILLS) p.skills[k] = E.XP_TABLE[90]
+      for (const [n, item] of ['arrows', 'shot', 'brimstone', weapon].entries()) p.inventory[n] = { item, qty: item === weapon ? 1 : 50 }
+      q.health = 1; q.action = { type: 'attackp', targetId: c.who.playerId, since: c.s.tick }
+      const was = structuredClone(c.s), hash = E.stateHash(c.s)
+      const after = E.nextState(c.s, [press(c, c.s, 'gambit')])
+      assert.equal(E.stateHash(structuredClone(c.s)), hash, 'the interval before was written on')
+      assert.equal(E.stateHash(after), E.stateHash(structuredClone(after)), 'a node that has just loaded would disagree')
+      if (after.players[c.id].health <= 0 || after.players[c.id].deaths) return
+    }
+    assert.fail('nobody was ever killed')
+  })

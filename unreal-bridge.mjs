@@ -868,6 +868,7 @@ const TILE_NAMES = [
   // and the kinds only the generator ever knew: the worn surface a lane
   // takes in each country, and the ground of the isles.
   'shingle', 'trodden',
+  'worn',
 ]
 const TILE_CODE = new Map(TILE_NAMES.map((n, i) => [n, i]))
 const UNKNOWN = 255

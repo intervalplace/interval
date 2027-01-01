@@ -3123,7 +3123,11 @@ export function groundKindAt(g, x, y) {
     for (const i of islesOf(g)) {
       if (((x - i.x) / i.rx) ** 2 + ((y - i.y) / i.ry) ** 2 > 1) continue
       if (i.tag === 'whiting') return 'shingle'
-      if (i.tag === 'lists') return 'trodden'
+      if (i.tag === 'lists') {
+        // and inside the stones it is worn paler, by everybody who fought there
+        const dx = x - i.x, dy = y - i.y
+        return dx * dx * 16 + dy * dy * 25 < 300 ? 'worn' : 'trodden'
+      }
       return 'chalk'
     }
   }
@@ -5089,6 +5093,15 @@ export function buildWorld(genesis) {
             if (inB(x, y) && free(x, y) && !isWater(g, x, y))
               put('lists-stone-' + a, 'landmark', x, y, { kind: 'standing-stone' })
           }
+          // two flat stones to stand on, facing each other across the middle
+          for (const [side, dx] of [['west', -2], ['east', 2]])
+            if (free(li.x + dx, li.y)) put('lists-mark-' + side, 'mark-stone', li.x + dx, li.y, {})
+          // and a banner either side of the way up from the boat
+          for (const [side, dy] of [['north', -1], ['south', 2]]) {
+            const x = lq[0] + 1, y = lq[1] + dy
+            if (inB(x, y) && free(x, y) && !isWater(g, x, y))
+              put('lists-banner-' + side, 'banner', x, y, { tag: 'lists' })
+          }
         }
         let fq = null
         for (let r = 3; r <= 30 && !fq; r++)
@@ -5128,9 +5141,12 @@ export function buildWorld(genesis) {
           _fieldish.add(n.x + ',' + n.y)
         if (WORKS.has(n.type)) _worky.add(n.x + ',' + n.y)
       }
+      const _lists = islesOf(g).find((i) => i.tag === 'lists')
       const tree = (x, y, kind) => {
         if (!inB(x, y) || blockedAt(g, x, y) || isWater(g, x, y) || onRoad(g, x, y)
             || onLane(g, x, y) || inAnySettlement(x, y) || !free(x, y)) return false
+        // §7cs: nothing grows on the Lists, and one willow stood in the ring.
+        if (_lists && ((x - _lists.x) / _lists.rx) ** 2 + ((y - _lists.y) / _lists.ry) ** 2 <= 1) return false
         // §7u: AND NOT AGAINST A FIELD. A landmark tree blocks its tile, so a
         // tree planted against a hedge is another panel of hedge -- and these
         // are laid AFTER the sealed-enclosure sweep, so they can shut a field
@@ -8051,6 +8067,9 @@ export function buildWorld(genesis) {
         const y = 2 + (hh.readUInt16BE(2) % (H - 4))
         if (biomeAt(g, x, y) !== 'fens') continue
         if (!free(x, y) || blockedAt(g, x, y) || isWater(g, x, y)) continue
+        // §7cs: nor on an isle. One lay four tiles from the boat on the Lists,
+        // where it came at anybody who had crossed to fight somebody else.
+        if (onIsle(g, x, y)) continue
         // WATER IN ONE OF THE FOUR FACED TILES, and nowhere else will do. §2b-i
         // promises nobody can be run down; a beast at the edge of standing
         // water is standing where that promise is worth least, because the
@@ -9451,7 +9470,7 @@ export function buildWorld(genesis) {
     // in a ring of its own trees. The two questions are different: "can I
     // stand next to it" is what the forward sweep asks about a resource;
     // "can I get there at all" is this, and a tree answers no.
-    const WALKABLE_BUILT = new Set(['brewpot', 'watchfire', 'fire'])
+    const WALKABLE_BUILT = new Set(['brewpot', 'watchfire', 'fire', 'mark-stone'])
     const solidTile = new Set()
     for (const n of Object.values(w.nodes)) if (!WALKABLE_BUILT.has(n.type)) solidTile.add(n.x + ',' + n.y)
     const sp5 = spawnDry(g)
@@ -9766,7 +9785,7 @@ export function buildWorld(genesis) {
   // A field that has lost a panel of hedge is a field. A field nobody can
   // enter is nothing.
   {
-    const WALKABLE = new Set(['brewpot', 'watchfire', 'fire', 'market', 'cart', 'dedication', 'plot'])
+    const WALKABLE = new Set(['brewpot', 'watchfire', 'fire', 'market', 'cart', 'dedication', 'mark-stone', 'plot'])
     // the footprints of the hand-drawn places, from the same seating pass the
     // drawings themselves were laid by, so this can never disagree with where
     // they actually ended up

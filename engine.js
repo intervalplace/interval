@@ -863,6 +863,10 @@ const NODE_TYPES = ['landmark', 'keeper', 'fence', 'hedge', 'tree', 'rock', 'qui
   'looking-glass',
   // §64: the midwinter fire in Anchor's square
   'midwinter-fire',
+  // §7cs: A MARK STONE. Set flat in the ground on the Lists, one at each side of
+  // the ring, for two people to stand on before a fight. Nothing is done to it
+  // and it asks nothing: it says where to stand.
+  'mark-stone',
   // §7g: THE ALTAR. Three quick-stones become a sigil here and nowhere else.
   'altar'];
 // The constitutional NAME rule (spec §5a) as ONE shared validator (rev5
@@ -13167,7 +13171,7 @@ const _ownedNodesThisTick = new WeakMap();
 // which goes through `ownNode`. A word missing from here costs a copy; a word
 // wrongly in here is a leak, and `detect` throws on it.
 const SCENERY = new Set(['wall', 'landmark', 'plot', 'hedge', 'palisade', 'fence', 'railing',
-  'banner', 'signpost', 'keeper', 'guard', 'hearth']);
+  'banner', 'signpost', 'keeper', 'guard', 'hearth', 'mark-stone']);
 function ownNode(s, id) {
   const cur = s.nodes[id];
   if (cur === undefined) return cur;
@@ -13442,6 +13446,8 @@ const _WALKABLE_BUILT = new Set(['smokerack', 'brewpot', 'watchfire', 'fire', 'm
   // its tile exactly as the beck under it does, which is the entire reason the
   // crossing is worth fighting over before it is done.
   'span',
+  // §7cs: and a mark stone is there to be stood on.
+  'mark-stone',
   'plot']); // what citizens build never blocks a door (v0.52, v0.53, v0.80)
 // v0.80: the citizen's fire joins them. A fire is the only blocking node a
 // citizen could CREATE, and movement is cardinal, so four logs boxed a
@@ -16758,7 +16764,13 @@ function nextState(state, inputs, _legacyBeacon) {
         //
         // The ordinary path never hit this because it resolves in the action
         // phase, where the target is already owned.
-        q = s.players[inp.targetId];
+        //
+        // Asked for and not merely read: somebody already fighting is given no
+        // answer, so nothing has copied them yet. The blows then landed on the
+        // interval before, and a gambit that killed left a body whose bytes
+        // were remembered from when it was alive, so a node that had been
+        // running and a node that had just loaded hashed one world two ways.
+        q = ownPlayer(s, inp.targetId);
         const drawn9 = drawnAt(p, q);
         // §6df: A ROUND A BLOW, NOT A ROUND A BURST.
         //

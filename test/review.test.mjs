@@ -41,6 +41,35 @@ test('the Lists: a blow may be struck on the isle', () => {
   E.addPlayer(s, b.playerId, q.x + 3, q.y + 2)
   const t = E.nextState(s, [sign(a, { tick: s.tick, type: 'attackp', targetId: b.playerId }, E.worldId(g))])
   assert.equal(t.players[a.playerId].action?.type, 'attackp', 'the strike is taken on the Lists')
+
+  // and the isle is laid out for it
+  const li = WG.islesOf(g).find((i) => i.tag === 'lists')
+  const here = (n) => ((n.x - li.x) / li.rx) ** 2 + ((n.y - li.y) / li.ry) ** 2 <= 1.2
+  const on = Object.values(w.nodes).filter(here)
+  assert.deepEqual([...new Set(on.map((n) => n.kind ?? n.type))].sort(),
+    ['banner', 'ferry', 'mark-stone', 'signpost', 'standing-stone'], 'and nothing else stands on it')
+  assert.equal(on.filter((n) => n.kind === 'standing-stone').length, 8, 'the ring is whole')
+  assert.equal(on.filter((n) => n.type === 'banner' && n.tag === 'lists').length, 2)
+  assert.equal(Object.values(w.mobs).filter(here).length, 0, 'and no beast lives there')
+  const [m1, m2] = on.filter((n) => n.type === 'mark-stone')
+  assert.ok(m1.y === m2.y && Math.abs(m1.x - m2.x) === 4, 'the two marks face each other')
+  assert.equal(WG.groundKindAt(g, li.x, li.y), 'worn')
+  assert.equal(WG.groundKindAt(g, li.x - li.rx + 3, li.y), 'trodden')
+
+  // from the boat to the near mark, and over it to the far one
+  let v = structuredClone(w)
+  const c = E.generateIdentity()
+  E.addPlayer(v, c.playerId, q.x + 1, q.y)
+  const walk = (dx, dy, steps) => {
+    v = E.nextState(v, [sign(c, { tick: v.tick, type: 'walk', dx, dy, steps }, E.worldId(g))])
+    for (let i = 1; i < steps; i++) v = E.nextState(v, [])
+    return v.players[c.playerId]
+  }
+  walk(1, 1, 3)
+  for (const [m, steps] of [[m1, 1], [m2, 4]]) {
+    const p = walk(1, 0, steps)
+    assert.deepEqual([p.x, p.y], [m.x, m.y], 'a citizen can walk from the boat and stand on the mark')
+  }
 })
 
 test('stances: an input carrying a style is refused at the door', () => {

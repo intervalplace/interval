@@ -2903,7 +2903,10 @@ function terrainOfE4(x, y) {
     for (const i of isles4()) {
       if (((x - i.x) / i.rx) ** 2 + ((y - i.y) / i.ry) ** 2 > 1) continue
       if (i.tag === 'whiting') return 'shingle'
-      if (i.tag === 'lists') return 'trodden'
+      if (i.tag === 'lists') {
+        const dx = x - i.x, dy = y - i.y
+        return dx * dx * 16 + dy * dy * 25 < 300 ? 'worn' : 'trodden'
+      }
       return 'chalk'
     }
   }
@@ -8589,7 +8592,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b259'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b260'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -9160,7 +9163,7 @@ const groundWalled = (x, y) => !!_blockedTold && x >= 0 && y >= 0 && x < W && y 
 // What stands on a tile without barring it: a copy of the engine's
 // _WALKABLE_BUILT. This listed four of the nine, so a field was a solid block
 // and only its outer rows could be reached, sown or pulled.
-const WALK_OVER = new Set(['smokerack', 'brewpot', 'watchfire', 'fire', 'market', 'cart', 'dedication', 'span', 'plot'])
+const WALK_OVER = new Set(['smokerack', 'brewpot', 'watchfire', 'fire', 'market', 'cart', 'dedication', 'span', 'mark-stone', 'plot'])
 const spanDeck = (s, x, y) => s._spanAt ? s._spanAt.has(x + ',' + y)
   : Object.values(s.nodes).some((n) => n.type === 'span' && n.x === x && n.y === y)
 // `me` is whoever is walking: the toll bars lift for a citizen who has paid
@@ -10991,7 +10994,7 @@ const CHART_INK = { meadow: '#3d5a23', trail: '#8a7449', cobble: '#7a756b', plaz
   scree: '#5d5a52', cave: '#2e2c33', wilds: '#4a3d2e', sea: '#2a5f7d', mountain: '#6e6a60', bridge: '#8a6a3a',
   river: '#2f6a86', greenwood: '#26401b', crags: '#6a6358', fens: '#43512f',
   heartlands: '#3d5a23', downs: '#8d9058', moor: '#4e4352',
-  chalk: '#c4bd98', peat: '#4a3f3a', causey: '#7d7a63', floor: '#6b5335' }
+  chalk: '#c4bd98', peat: '#4a3f3a', causey: '#7d7a63', floor: '#6b5335', trodden: '#6e6353', worn: '#94825f' }
 const miniCv = document.createElement('canvas')
 let miniReady = false
 function buildMini() {
@@ -15449,7 +15452,7 @@ function edgeOf(draw, w = 0.9) {
 }
 // Already inked by hand, or lying flat on the ground where an edge is wrong.
 const EDGE_NOT = new Set(['keeper', 'guard', 'smith', 'crier', 'tree', 'oak-tree', 'ironbark-tree', 'heartwood-tree',
-  'gallows-oak', 'plot', 'wall', 'palisade', 'campfire', 'fire', 'house'])
+  'gallows-oak', 'plot', 'wall', 'palisade', 'campfire', 'fire', 'house', 'mark-stone'])
 // Flat on the ground, so nothing under it for a shadow to fall from.
 const LIES_FLAT = new Set(['wheel-rut', 'dew-mark', 'scorched-ring', 'charcoal-ring', 'web', 'reeds', 'bog-pool',
   'flowerbed', 'shot-hole', 'wood-chips'])
@@ -15766,6 +15769,7 @@ function tileShade(x, y) {
   // because nothing on the Lists is allowed to grow.
   if (t === 'shingle') return pickShade(['#9a9483', '#8e8878', '#a49e8c'], x, y)
   if (t === 'trodden') return pickShade(['#6e6353', '#786d5c', '#665c4d'], x, y)
+  if (t === 'worn') return pickShade(['#94825f', '#9a8865', '#8e7c5a'], x, y)
   if (t === 'causey') return pickShade(['#7d7a63', '#85826b', '#75725c'], x, y)
   if (t === 'plaza') return pickShade(['#6e5f3e', '#75663f', '#665837'], x, y)
   // the surface canon (v0.79) reached the palettes and the minimap but
@@ -15912,7 +15916,7 @@ function groundDetail(g, x, y, t, live = null) {
 }
 // how deep the snow lies at a point of a tile, nought where none does: deep on
 // open ground, thinner where feet keep a road open, not on a floor or on water
-const TRODDEN = new Set(['trail', 'cobble', 'plaza', 'gravel', 'bridge', 'causey'])
+const TRODDEN = new Set(['trail', 'cobble', 'plaza', 'gravel', 'bridge', 'causey', 'worn'])
 function snowDepth(x, y, fx, fy) {
   const t = terrainOf(x, y)
   if (WET_KINDS.has(t) || t === 'floor' || isWetAt(x, y)) return 0
@@ -20554,15 +20558,43 @@ function drawScene(now) {
         for (const [a, b, y] of [[10, 18, 8], [21, 30, 8], [9, 15, 9.8], [18, 26, 9.8]]) { cx.beginPath(); cx.moveTo(X + a, Y + y); cx.lineTo(X + b, Y + y); cx.stroke() }
         return
       }
+      if (n.type === 'mark-stone') {
+        // a slab let into the ground, with the soles of two feet cut in it. They
+        // point at the other stone, so the two who stand here face each other.
+        const other = nodesNear(s, n.x - 8, n.y, n.x + 8, n.y).find(([, q]) => q.type === 'mark-stone' && q.x !== n.x)
+        const to = other && other[1].x < n.x ? -1 : 1
+        form([[X+4,Y+10],[X+7,Y+8],[X+33,Y+8],[X+36,Y+10],[X+37,Y+33],[X+34,Y+36],[X+6,Y+36],[X+3,Y+33]], 'rgba(40,32,22,.4)')
+        form([[X+4.6,Y+10],[X+7.4,Y+8],[X+32.6,Y+8],[X+35.4,Y+10],[X+36,Y+32],[X+33,Y+34.6],[X+7,Y+34.6],[X+4,Y+32]], '#7b766a')
+        form([[X+5.4,Y+10.4],[X+8,Y+8.6],[X+32,Y+8.6],[X+34.6,Y+10.4],[X+35,Y+30.6],[X+32.4,Y+32.8],[X+7.6,Y+32.8],[X+5,Y+30.6]], '#a39d8e')
+        cx.fillStyle = 'rgba(255,250,235,.16)'; cx.fillRect(X + 8, Y + 8.8, 24, 1.4)
+        for (const fy of [15.6, 25.8]) for (const [dy, ink] of [[0.9, 'rgba(226,220,204,.55)'], [0, '#655c4d']]) {
+          cx.fillStyle = ink
+          cx.beginPath(); cx.ellipse(X + 20 + to * 2.6, Y + fy + dy, 5.4, 3, 0, 0, 7); cx.fill()                         // the ball
+          cx.beginPath(); cx.ellipse(X + 20 - to * 6.4, Y + fy + dy, 2.9, 2.3, 0, 0, 7); cx.fill()                       // the heel
+          cx.fillRect(X + 20 + Math.min(-to * 6.4, to * 1), Y + fy + dy - 1.5, 7.4, 3)
+        }
+        return
+      }
       if (n.type === 'banner') {
         // a gonfalon on a pole, in the trade colours of the town it names
         shadow(X, Y, 7)
+        const lists = n.tag === 'lists'
         const fl = Math.sin(now / 900 + n.x * 1.3 + n.y) * 1.4
         cx.fillStyle = '#6b5130'; cx.fillRect(X + 11, Y - 14, 2.8, 47.6)
         cx.fillStyle = '#6b5130'; cx.fillRect(X + 9, Y - 10.6, 22, 2)                                                // the arm it hangs from
-        form([[X+14.6,Y-9],[X+30,Y-9],[X+30+fl*0.5,Y+2,X+30+fl,Y+13],[X+26+fl,Y+9.4],[X+22.4+fl,Y+15],[X+18.6+fl,Y+9.4],[X+15+fl,Y+13],[X+14.6+fl*0.5,Y+2,X+14.6,Y-9]], '#96382f')
+        form([[X+14.6,Y-9],[X+30,Y-9],[X+30+fl*0.5,Y+2,X+30+fl,Y+13],[X+26+fl,Y+9.4],[X+22.4+fl,Y+15],[X+18.6+fl,Y+9.4],[X+15+fl,Y+13],[X+14.6+fl*0.5,Y+2,X+14.6,Y-9]], lists ? '#2b2a31' : '#96382f')
         form([[X+25.6,Y-9],[X+30,Y-9],[X+30+fl*0.5,Y+2,X+30+fl,Y+13],[X+26+fl,Y+9.4],[X+26,Y,X+25.6,Y-9]], 'rgba(0,0,0,.2)')
-        form([[X+22.4+fl*0.3,Y-5],[X+25.6+fl*0.3,Y-0.6],[X+22.4+fl*0.4,Y+4],[X+19.2+fl*0.3,Y-0.6]], '#d8ab42')
+        if (lists) {                                                                                                  // two blades crossed
+          cx.lineCap = 'round'
+          for (const d of [-1, 1]) {
+            const bx = X + 22.4 + fl * 0.35
+            cx.strokeStyle = '#e4e0d2'; cx.lineWidth = 1.7
+            cx.beginPath(); cx.moveTo(bx - d * 4.6, Y - 6); cx.lineTo(bx + d * 3, Y + 3.4); cx.stroke()
+            cx.strokeStyle = '#d8ab42'; cx.lineWidth = 1.5
+            cx.beginPath(); cx.moveTo(bx + d * 1, Y + 4.4); cx.lineTo(bx + d * 4.2, Y + 1.8); cx.moveTo(bx + d * 3, Y + 3.4); cx.lineTo(bx + d * 4.5, Y + 5.3); cx.stroke()
+          }
+          cx.lineCap = 'butt'
+        } else form([[X+22.4+fl*0.3,Y-5],[X+25.6+fl*0.3,Y-0.6],[X+22.4+fl*0.4,Y+4],[X+19.2+fl*0.3,Y-0.6]], '#d8ab42')
         cx.fillStyle = '#d8ab42'; cx.beginPath(); cx.arc(X + 12.4, Y - 15.4, 2.5, 0, 7); cx.fill()
         return
       }
@@ -26364,6 +26396,7 @@ const NODE_LOOK = {
   hedge: 'A hedge, grown thick and laid over. Older than the fence beside it.',
   railing: 'An iron railing. Whatever stands behind it is meant to stay behind it.',
   banner: 'A banner on a pole, in the colours of the town.',
+  'mark-stone': 'A flat stone to stand on. There is another across the ring, for whoever you came to fight.',
   wall: 'A town wall, old and going nowhere.',
   palisade: 'Oak stakes, split and driven, the tops cut to a point.',
   tree: 'An ordinary tree. Any axe takes it.',
@@ -26586,10 +26619,11 @@ function drawRich(X, Y, n, now) {
   }
   cx.globalAlpha = 1
 }
+const LISTS_BANNER = 'Two blades crossed on black. You are on the Lists, and anybody may strike you here.'
 function lookAtNode(n) {
   if (!n) return
   const nm = NODE_NAME[n.type] ?? say1(n.type)
-  const said = NODE_LOOK[n.type] ?? (n.type === 'landmark' ? landmarkSays(n) : (/^[aeiou]/i.test(nm) ? 'An ' : 'A ') + nm + '.')
+  const said = n.tag === 'lists' ? LISTS_BANNER : NODE_LOOK[n.type] ?? (n.type === 'landmark' ? landmarkSays(n) : (/^[aeiou]/i.test(nm) ? 'An ' : 'A ') + nm + '.')
   const g = NODE_GATE[n.type]
   const mine = n.by && n.by === myId
   feed(said
@@ -27764,7 +27798,7 @@ const ONE_ACTION = {
   // and the things that are scenery and nothing else. They had no verb
   // because they have none; what they lacked was a way to be ASKED.
   fence: 'look at it', hedge: 'look at it', railing: 'look at it',
-  banner: 'look', span: 'look',
+  banner: 'look', span: 'look', 'mark-stone': 'stand on it',
 }
 // §7ek: A FENCE IS NOT A SEAM.
 //
@@ -29435,9 +29469,14 @@ function worldPress(e, asLeft) {
         ])
         return
       }
+      // a stone to stand on is pressed to be stood on
+      if (n.type === 'mark-stone') {
+        if (me.x === x && me.y === y) { feed('You are standing on the mark. The other is across the ring.'); return }
+        intent = { kind: 'walk', x, y }; flashClick(x, y, false); return
+      }
       // §7ek: scenery, answered before the gathering fallback can send the
       // engine a verb it refuses. See the note beside SCENERY.
-      if (SCENERY[n.type]) { feed(SCENERY[n.type]); flashClick(n.x, n.y, false); return }
+      if (SCENERY[n.type]) { feed(n.tag === 'lists' ? LISTS_BANNER : SCENERY[n.type]); flashClick(n.x, n.y, false); return }
       if (!me.inventory.some(sl => sl === null)) {
         feed('Your pack is full: bank it, drop it, or use it.')
         return
