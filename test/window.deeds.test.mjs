@@ -36,3 +36,33 @@ test('and the player layer reads everybody, not only the one playing', () => {
   assert.match(src, /const doing9 = doingOf\(pid\)/)
   assert.match(src, /doingSeen\(verb, pid2\)/)
 })
+
+test('a deed that goes out and comes back is started again each time', () => {
+  const w = make({ players: { me: { x: 5, y: 5 } }, nodes: { o: { type: 'ossuary', x: 6, y: 5 } } })
+  w.doingSeen('offer'); const first = w.doingOf('me').from
+  w.wait(1000); w.doingSeen('offer')
+  assert.equal(w.doingOf('me').from, first + 1000)
+})
+
+test('salting a fish and hanging an eel are not cooking and brewing', () => {
+  const at = (type) => make({ players: { me: { x: 5, y: 5 } }, nodes: { n: { type, x: 6, y: 5 } } })
+  const seen = (type, verb) => { const w = at(type); w.doingSeen(verb); return w.doingOf('me').verb }
+  assert.equal(seen('salt-pan', 'cook'), 'salt')
+  assert.equal(seen('hearth', 'cook'), 'cook')
+  assert.equal(seen('smokerack', 'brew'), 'hang')
+  assert.equal(seen('smokerack', 'collect'), 'unhang')
+  assert.equal(seen('brewpot', 'brew'), 'brew')
+})
+
+test('the boat lies with all of her in water, clear of the fish, or is not drawn', () => {
+  const berth = (sea, nodes) => new Function('world', 'terrainOf', cut('const berths = new Map()', 'let _ferriesFor') + '; return boatBerth(world.nodes.f)')({ nodes }, (x, y) => sea(x, y) ? 'sea' : 'meadow')
+  const sea = (x) => x >= 13, f = { type: 'ferry', x: 10, y: 10 }
+  const nodes = { f, a: { type: 'fishing-spot', x: 13, y: 10 }, b: { type: 'fishing-spot', x: 13, y: 11 } }
+  const b = berth(sea, nodes)
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) {
+    const x = 10 + b.dx + i, y = 10 + b.dy + j
+    assert.ok(sea(x), 'aground at ' + x + ',' + y)
+    assert.ok(!Object.values(nodes).some((n) => n.x === x && n.y === y), 'on the fish')
+  }
+  assert.equal(berth(() => false, { f }), null)
+})

@@ -2239,7 +2239,8 @@ test('every thing the press handler answers can be right-clicked for a menu', ()
         if (from[k] === '{') d2++
         else if (from[k] === '}') { d2--; if (!d2) { stop = k; break } }
       }
-      if (!from.slice(0, stop).includes('chooseAction(')) missing.push(t)
+      // `leftDoes` hands its rows to chooseAction on the right button
+      if (!/\b(chooseAction|leftDoes)\(/.test(from.slice(0, stop))) missing.push(t)
     }
   }
   assert.deepEqual([...new Set(missing)], [],

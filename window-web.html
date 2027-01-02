@@ -3481,11 +3481,24 @@ const mayStrikeC = (a, b) => {
 }
 function riverXC(y) { const cx2 = Math.floor(W / 2)
   return cx2 + 22 + Math.round(Math.sin(y / 9) * 7) + (tileHash(0, y, 11) % 3) - 1 }
+let _riseFor = null, _rise = null
+function fishRiseAt(x, y) {
+  const all = world?.nodes
+  if (!all) return false
+  if (!_rise || _riseFor !== GEN + world.genesis?.genesisSeed) {
+    _riseFor = GEN + world.genesis?.genesisSeed
+    _rise = new Set(Object.values(all).filter((n) => /^(fishing-spot|eel-spot|deep-fish-spot|gibbet-shoal)$/.test(n.type)).map((n) => n.x + ',' + n.y))
+  }
+  return _rise.has(x + ',' + y)
+}
 function terrainOf(x, y) {
   // TOLD BEATS DERIVED, for the ground exactly as for the towns and the roads.
   // A kind the world named wins; anything it did not name falls through to the
   // derivation below, which is also what a window with no pillar gets.
   const told = groundToldAt(x, y)
+  // two planks of the Eastmere pier have a run of fish on them, and nobody can
+  // step where a node stands: drawn as the gap it is, not as a pool on the deck
+  if (told === 'bridge' && fishRiseAt(x, y)) return 'sea'
   if (told) return told
   // EVERY expanse founding goes to the expanse, not just the first one.
   // This read `GEN === 'interval-expanse-v1'`, so a v2, v3, v4 or v5 world --
@@ -6891,28 +6904,36 @@ const isCookedW = (it) => isRawFoodW(it) || it === 'flour'
 // A FIRE IS A HEARTH AS WELL. Every town cooks at one, and the cooking looked
 // for a campfire only, so a hearth said "You start cooking your catch" over a
 // pack of fish that stayed raw. The engine's own set, beside or underfoot.
-// WHERE THE BOAT LIES. She was painted east of the plank whatever was there, and
-// at Eastmere the sea is to the south, so the only ship on the coast stood on a
-// snowfield with the sheep behind her. Five tiles by two: the nearest berth with
-// the most water under it, and never on top of where the fish rise.
+// WHERE THE BOAT LIES: in water, all ten tiles of her, as near the plank as
+// that can be had, clear of where the fish rise and alongside a pier if there is
+// one. Where there is no such water within sight of the plank she is not drawn.
 const berths = new Map()
+const wetAt = (x, y) => /^(sea|water|river)$/.test(terrainOf(x, y))
 function boatBerth (n) {
   const key = n.x + ',' + n.y
   if (berths.has(key)) return berths.get(key)
-  const taken = new Set(Object.values(world?.nodes ?? {}).filter((m) => m !== n && Math.abs(m.x - n.x) < 9 && Math.abs(m.y - n.y) < 6).map((m) => m.x + ',' + m.y))
-  let best = { dx: 1, dy: 0 }, top = -Infinity
-  for (let dy = -4; dy <= 3; dy++) for (let dx = -7; dx <= 3; dx++) {
-    if (dy <= 0 && dy + 1 >= 0 && dx <= 0 && dx + 4 >= 0) continue        // not on the plank itself
-    const away = Math.max(dx > 0 ? dx : dx + 4 < 0 ? -dx - 4 : 0, dy > 0 ? dy : dy + 1 < 0 ? -dy - 1 : 0)
-    let score = -away * 1.6 - (dx > 0 && dy === 0 ? 0 : 0.5)
-    for (let a = 0; a < 5; a++) for (let b = 0; b < 2; b++) {
-      if (/^(sea|water|river)$/.test(terrainOf(n.x + dx + a, n.y + dy + b))) score += 1
-      if (taken.has((n.x + dx + a) + ',' + (n.y + dy + b))) score -= 1.5
+  const taken = new Set(Object.values(world?.nodes ?? {}).filter((m) => m !== n && Math.abs(m.x - n.x) < 22 && Math.abs(m.y - n.y) < 20).map((m) => m.x + ',' + m.y))
+  let best = null, top = -Infinity
+  for (let dy = -12; dy <= 12; dy++) berth: for (let dx = -16; dx <= 12; dx++) {
+    let score = 0, tie = null
+    for (let a = -1; a <= 5; a++) for (let b = -3; b <= 2; b++) {
+      const x = n.x + dx + a, y = n.y + dy + b, hull = a >= 0 && a < 5 && (b === 0 || b === 1)
+      if (hull && (!wetAt(x, y) || taken.has(x + ',' + y))) continue berth
+      if (b >= -1 && taken.has(x + ',' + y)) score -= 2                // the fish beside her
+      else if (a > 0 && a < 4 && taken.has(x + ',' + y)) score -= 1    // and under the sail
+      if (!hull && (b === 0 || b === 1) && terrainOf(x, y) === 'bridge') tie ??= { x, y }
     }
-    if (score > top) { top = score; best = { dx, dy } }
+    score -= Math.max(dx > 0 ? dx : dx + 4 < 0 ? -dx - 4 : 0, dy > 0 ? dy : dy + 1 < 0 ? -dy - 1 : 0) * 1.6
+    if (tie) score += 3
+    if (score > top) { top = score; best = { dx, dy, tie } }
   }
   berths.set(key, best)
   return best
+}
+let _ferriesFor = null, _ferries = []
+const ferriesOf = (s) => {
+  if (_ferriesFor !== s.nodes) { _ferriesFor = s.nodes; _ferries = Object.values(s.nodes).filter((n) => n.type === 'ferry') }
+  return _ferries
 }
 const besideFire = (me, s) => !!me && Object.values(s.nodes).some((n) =>
   (n.type === 'campfire' || n.type === 'fire' || n.type === 'hearth'
@@ -7949,6 +7970,8 @@ function strokeHeard (pid, tool, p) {
   const d = Math.max(Math.abs(q.x - me.x), Math.abs(q.y - me.y))
   heard(pid === myId ? 1 : 0.55 * (1 - d / 12), () => {
     if (tool === 'pick') { if (!sample('mine', 0.42)) { thud(0.06, 0.13, 0, true); tone(900, 0.06, { type: 'square', vol: 0.035, glide: 500 }) } }
+    else if (tool === 'spade' || tool === 'hands') { if (!sample('dig', tool === 'spade' ? 0.4 : 0.22)) noise(0.16, 0.05, { hz: 700, to: 300, q: 0.8 }) }
+    else if (tool === 'eels') { if (!sample('splash', 0.16)) noise(0.3, 0.03, { hz: 800, to: 350, q: 0.5, swell: 1 }) }
     else if (!sample('chop', 0.5)) { thud(0.08, 0.16); tone(190, 0.09, { type: 'square', vol: 0.045, glide: 120 }) }
   })
 }
@@ -8276,8 +8299,16 @@ const coins = () => { if (sample('coins', 0.45)) return; for (let i = 0; i < 3; 
 const steelOn = () => { if (sample('draw', 0.4)) return; noise(0.07, 0.04, { hz: 2600, to: 1300, q: 1.5 })
     tone(1100, 0.07, { type: 'square', vol: 0.035, glide: 600, at: 0.02 }) }
 const water = () => { if (!sample('splash', 0.45)) noise(0.5, 0.07, { hz: 800, to: 350, q: 0.5, swell: 1 }) }
-const sizzle = () => { sample('pot', 0.3); noise(0.6, 0.06, { hz: 2400, to: 1200, q: 0.5, swell: 1 })
-    for (let i = 0; i < 6; i++) noise(0.04, 0.02, { hz: 3000 + Math.random() * 1500, q: 2, at: 0.1 + i * 0.07 }) }
+// fat in a pan: a long soft hiss and the spitting over it, and no pan at all
+const sizzle = () => { noise(1, 0.034, { hz: 3600, to: 2900, q: 0.4, swell: 1 }); noise(0.9, 0.02, { hz: 1500, to: 1100, q: 0.5, swell: 1, at: 0.05 })
+    for (let i = 0; i < 9; i++) noise(0.02 + Math.random() * 0.03, 0.01 + Math.random() * 0.016, { hz: 3200 + Math.random() * 2600, q: 2.5, at: 0.06 + i * 0.1 + Math.random() * 0.06 }) }
+// dry salt, thrown by the handful and rubbed in
+const saltOn = () => { for (let i = 0; i < 3; i++) noise(0.16, 0.035, { hz: 5600, to: 4200, q: 0.9, at: i * 0.27 })
+    noise(0.3, 0.02, { hz: 1900, to: 1300, q: 0.8, swell: 1, at: 0.5 }) }
+// a hook taking a weight, and the slow fire under it
+const hookOn = () => { if (!sample('cloth', 0.22)) noise(0.12, 0.03, { hz: 1500, to: 800, q: 0.9 })
+    thud(0.07, 0.07, 0.34); tone(300, 0.05, { type: 'triangle', vol: 0.03, glide: 210, at: 0.34 })
+    for (let i = 0; i < 4; i++) noise(0.03, 0.012, { hz: 1700 + Math.random() * 900, q: 2, at: 0.4 + i * 0.13 }) }
 const gulp = () => { if (sample('gulp', 0.5)) return; tone(190, 0.1, { type: 'sine', vol: 0.06, glide: 120 })
     tone(150, 0.12, { type: 'sine', vol: 0.05, glide: 95, at: 0.12 }) }
 const resonant = () => { tone(330, 0.5, { type: 'sine', vol: 0.05, glide: 495 })
@@ -8357,7 +8388,7 @@ const ACTION_VOICE = {
   lay: mallet, found: mallet, dismantle_market: mallet, raise_market: mallet,
   saw: sawWood, fletch: sawWood,
   plant: spade, harvest: cloth, bury: spade,
-  sail: water, drink: gulp, brew: water, cook: sizzle,
+  sail: water, drink: gulp, brew: water, cook: sizzle, salt: saltOn, hang: hookOn, unhang: hookOn,
   pickup: () => { if (!sample('drop', 0.4)) cloth() }, drop: () => { if (!sample('drop', 0.4)) cloth() }, collect: cloth, unload: cloth, rifle: cloth,
   deposit: cloth, deposit_all: cloth, withdraw: cloth, consign: cloth, deliver: cloth,
   wield: steelOn, unwield: steelOn, nock: cloth, set_look: cloth,
@@ -8616,7 +8647,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b265'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b266'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8700,7 +8731,7 @@ const DOING_ANIM = {
   smith: 'forge', build_brewpot: 'forge', dismantle: 'forge', dismantle_market: 'forge',
   found: 'forge', lay: 'forge',
   // a small tool in one hand and the work held in the other
-  fletch: 'craft', nock: 'craft', grave: 'craft',
+  fletch: 'craft', grave: 'craft',
   saw: 'saw',
   // over a fire or a pot: stooped, one hand working
   cook: 'tend', brew: 'tend', smelt: 'tend', stoke: 'tend', char: 'tend',
@@ -8737,14 +8768,33 @@ const DOING_ANIM = {
   // and the short ones, done with the off hand so that nobody puts a sword
   // away to pick up a bone
   eat: 'eat', drink: 'eat', drop: 'take', pickup: 'take', wield: 'don', unwield: 'don',
+  // an arrow drawn over the shoulder, with the other hand still on the bow
+  nock: 'nock',
+  // three that are this window's own words: see DEED_OF
+  salt: 'salt', hang: 'reach', unhang: 'reach',
 }
+// ONE WORD, TWO KINDS OF WORK. Salting a fish goes to the world as `cook`, and
+// an eel is hung up and taken down as `brew` and `collect`. What is seen and
+// heard is the work, so it goes by what they are standing at.
+const DEED_OF = { cook: { 'salt-pan': 'salt' }, brew: { smokerack: 'hang' }, collect: { smokerack: 'unhang' } }
+function deedHere(verb, p, nodeId) {
+  const at = DEED_OF[verb]
+  if (!at || !p) return verb
+  const n = nodeId && world?.nodes?.[nodeId]
+  if (n) return at[n.type] ?? verb
+  const by = Object.values(world?.nodes ?? {}).find((m) => at[m.type] && Math.abs(m.x - p.x) + Math.abs(m.y - p.y) === 1)
+  return by ? at[by.type] : verb
+}
+// The deeds that go out and come back once. Done again, they start again; the
+// rest are carried on with.
+const ONCE = new Set(['give', 'eat', 'take', 'don', 'nock', 'reach'])
 // WHAT IS IN THE HANDS WHILE IT IS DONE: the working hand, then the other.
 // See `workProp`, which draws them.
 const DEED_PROP = {
   smith: ['hammer', 'tongs'], build_brewpot: ['hammer'], dismantle: ['hammer'],
   dismantle_market: ['mallet'], raise: ['mallet'], found: ['mallet'], lay: ['mallet'],
-  fletch: ['knife', 'stick'], nock: ['knife', 'stick'], grave: ['mallet', 'chisel'], saw: ['saw'],
-  cook: ['pan'], brew: ['ladle'], smelt: ['tongs'], stoke: ['log'], char: ['log'],
+  fletch: ['knife', 'stick'], nock: [null, 'arrow'], grave: ['mallet', 'chisel'], saw: ['saw'],
+  cook: ['pan'], salt: ['salt', 'fish'], hang: ['eel'], unhang: ['smoked'], brew: ['ladle'], smelt: ['tongs'], stoke: ['log'], char: ['log'],
   kindle: ['flint', 'steel'], light: ['flint', 'steel'], grind: ['sack'], stamp: ['sack'],
   plant: ['seed'], harvest: ['sickle', 'sheaf'], setbuck: ['basket'], lift: ['basket'],
   unload: ['crate'], consign: ['crate'], deliver: ['crate'], release: ['crate'],
@@ -8755,14 +8805,14 @@ const DEED_PROP = {
   eat: [null, 'food'], drink: [null, 'cup'],
 }
 // how many pixels nearer the thing a citizen stands while they do it
-const DEED_STEP = { smith: 16, saw: 6, smelt: 6, stoke: 6, cook: 6, brew: 8, grave: 8, harvest: 6, plant: 6, haul: 8, lift: 6 }
+const DEED_STEP = { smith: 16, saw: 6, smelt: 6, stoke: 6, cook: 6, salt: 8, hang: 14, unhang: 14, brew: 8, grave: 8, harvest: 6, plant: 6, haul: 8, lift: 6 }
 // AND WHAT THEY ARE DONE AT, so that a citizen turns to it. Nothing told the
 // window which way a smith should face, and they hammered away from the anvil
 // as often as at it.
 const DEED_AT = {
   smith: ['anvil'], smelt: ['furnace'], stoke: ['furnace', 'watchfire'], char: ['watchfire'],
-  saw: ['sawpit'], grind: ['landmark'], cook: ['fire', 'hearth', 'campfire', 'salt-pan'],
-  brew: ['brewpot', 'smokerack'], collect: ['brewpot', 'smokerack'], build_brewpot: ['hearth'],
+  saw: ['sawpit'], grind: ['landmark'], cook: ['fire', 'hearth', 'campfire'], salt: ['salt-pan'],
+  hang: ['smokerack'], unhang: ['smokerack'], brew: ['brewpot'], collect: ['brewpot'], build_brewpot: ['hearth'],
   dismantle: ['brewpot'], harvest: ['plot', 'grove-plot'], plant: ['plot'], sapling: ['grove-plot'],
   haul: ['bellwork'], unload: ['cart'], rifle: ['hoard'], dedicate: ['dedication'], grave: ['landmark'],
   invoke: ['altar'], turn: ['ossuary'], offer: ['ossuary'], bury: ['ossuary'], lay: ['spanwork'],
@@ -8799,10 +8849,10 @@ const ACTION_STILL = new Set([
 // What the window calls a verb on its way out, where that differs from the
 // engine's word. BRIDGE_TO_INPUT is the one place that knows, so this is read
 // off the action AFTER translation wherever it can be.
-const doingSeen = (verb, pid = myId) => {
+const doingSeen = (said, pid = myId, nodeId) => {
+  const now = performance.now(), was = _doings[pid], p = world?.players?.[pid], verb = deedHere(said, p, nodeId)
   if (!DOING_ANIM[verb]) return
-  const now = performance.now(), was = _doings[pid], p = world?.players?.[pid]
-  const d = { verb, from: !spellOf(verb) && was && was.verb === verb && now - was.at < DOING_MS + 350 ? was.from : now, at: now, dx: 0, dy: 0 }
+  const d = { verb, said, from: !spellOf(verb) && !ONCE.has(DOING_ANIM[verb]) && was && was.verb === verb && now - was.at < DOING_MS + 350 ? was.from : now, at: now, dx: 0, dy: 0 }
   // turn to the thing it is done at, and step in close enough to reach it
   const kinds = DEED_AT[verb]
   if (kinds && p) {
@@ -8822,6 +8872,20 @@ const doingOf = (pid) => {
   return d && performance.now() - d.at < DOING_MS + (pid === myId ? 0 : 200) ? d : null
 }
 const doingNow = () => { const d = doingOf(myId); return d ? DOING_ANIM[d.verb] : null }
+
+// WHAT IS BUILT WHERE YOU STAND. A fire steps its maker aside and these three
+// do not, so the window walks them off once the thing is there.
+const LEFT_STANDING = { kindle: 'watchfire', build_brewpot: 'brewpot', setbuck: 'eel-buck' }
+let stepOff = null
+function stepAside(s, me) {
+  if (!stepOff) return
+  if (intent || s.tick > stepOff.till || me.x !== stepOff.x || me.y !== stepOff.y) { stepOff = null; return }
+  if (!Object.values(s.nodes).some((n) => n.type === stepOff.type && n.x === me.x && n.y === me.y)) return
+  stepOff = null
+  const to = [[-1, 0], [1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: me.x + dx, y: me.y + dy }))
+    .find((q) => !wetTile(q.x, q.y) && !blockedAt(s, q.x, q.y, me))
+  if (to) { intent = { kind: 'walk', ...to }; nudgeIntent() }
+}
 
 const send = a => {
   // §0: NOTHING A RESIDENT DOES IS IN THE WORLD. Movement is local and stays
@@ -8845,7 +8909,8 @@ const send = a => {
   // window's outgoing name for it.
   // A spell is shown here too, on the press, as its sound is: see SPELL_LOOK.
   { const inp = BRIDGE_TO_INPUT(a), me = world?.players?.[myId], sp = inp && spellOf(inp.type)
-    if (inp && inp.type) doingSeen(inp.type)
+    if (inp && inp.type) doingSeen(inp.type, myId, a.nodeId)
+    if (inp && me && LEFT_STANDING[inp.type]) stepOff = { x: me.x, y: me.y, type: LEFT_STANDING[inp.type], till: world.tick + 5 }
     if (sp && me) spellSeen(sp, myId, me, spellAim(a), false) }
   // §7el-ii: AND WHAT IT SOUNDS LIKE, hooked at the same one place and for
   // the same reason: a verb wired next session is HEARD the day it is wired.
@@ -8860,7 +8925,7 @@ const send = a => {
   // a suspended context start. Doing it here costs nothing and means the
   // window recovers its own sound the first time anybody does anything.
   wakeAudio()
-  actionSound(a.do)
+  actionSound(deedHere(a.do, world?.players?.[myId], a.nodeId))
   // §7ek: and the box over the thing you pressed goes red, because something
   // happened. See flashClick.
   if (_clickEf) _clickEf.act = true
@@ -10898,6 +10963,11 @@ const DEED_FX = {
   plant: 'plant', harvest: 'harvest',
 }
 const _lastDeed = {}
+// the ossuary taking what it is given
+function offerSeen(x, y, loud = 1) {
+  effects.push({ kind: 'offer', x, y, at: performance.now() })
+  heard(loud, () => tone(64, 1.3, { type: 'sine', vol: 0.05 }))
+}
 // WHAT A THING IS WORTH, FOR PUTTING A PILE IN ORDER.
 //
 // Copied from the engine's worthRank. The order a window offers a heap in is
@@ -14673,26 +14743,30 @@ function _onState(s, worldId, local) {
     // `deed` is one word in the state, set on the interval an accepted input
     // lands. Read it for everybody.
     for (const [pid2, q2] of Object.entries(s.players ?? {})) {
-      const was = _lastDeed[pid2]
-      if (q2.deed && q2.deed !== was) {
+      const was = _lastDeed[pid2], anew = q2.deed && (q2.deed !== was || s.tick !== prev.tick)
+      if (anew) {
         const mark = DEED_FX[q2.deed]
         if (mark) effects.push({ kind: mark, x: q2.x, y: q2.y, at: performance.now() })
       }
       // a spell is a spell every time it is spoken, and yours was shown when
       // you pressed it
       const sp2 = q2.deed && spellOf(q2.deed), said = _spokeAt[pid2]
-      if (sp2 && (q2.deed !== was || s.tick !== prev.tick)
+      if (sp2 && anew
           && !(pid2 === myId && said?.spell === sp2 && performance.now() - said.at < 2500))
         spellSeen(sp2, pid2, q2, spellMark(sp2, pid2, q2, prev, s), true)
       _lastDeed[pid2] = q2.deed
       // and the body does it too, whoever they are. Your own was drawn when it
       // was pressed; it is drawn from here only when this window did not press
       // it. `forage` is the world's word for a pickup that was eaten.
-      if (q2.deed) {
+      if (anew) {
         const verb = q2.deed === 'forage' ? 'pickup' : q2.deed, mine = _doings[pid2]
-        if (pid2 !== myId || !mine || mine.verb !== verb || performance.now() - mine.at > 2500) doingSeen(verb, pid2)
+        if (pid2 !== myId || !mine || mine.said !== verb || performance.now() - mine.at > 2500) doingSeen(verb, pid2)
+        // and it is heard, by whoever is near enough
+        if (pid2 !== myId && !sp2) heard(0.5 * nearness(q2.x, q2.y), () => actionSound(deedHere(verb, q2)))
+        if (pid2 !== myId && verb === 'offer') offerSeen(q2.x + (_doings[pid2]?.dx ?? 0), q2.y + (_doings[pid2]?.dy ?? 0), 0.5 * nearness(q2.x, q2.y))
       }
     }
+    stepAside(s, me)
 
     // firemaking talks back, briefly: a runaway retry loop once ate the
     // one-input-per-tick and made walking lose coin-flips against it
@@ -14975,12 +15049,30 @@ function workProp(kind, F, now, turn, into = 0, blow = 1) {
     bar(-1.5, 7.4, 3, 5.4, '#ff9a3c')
     cx.fillStyle = '#ffe2a0'; cx.fillRect(-0.6, 8.2, 1.2, 3.6)
   } else if (kind === 'knife' || kind === 'chisel') {
-    bar(-0.9, -1.5, 1.8, 4, dark, 0.5)
-    poly([[-0.9, 2.4], [0.9, 2.4], [0.7, 7.6], [-0.7, 8.2]], '#c8c8c0', '#66665e')
+    const k = kind === 'knife' ? 1.5 : 1
+    bar(-0.9 * k, -1.5, 1.8 * k, 4, dark, 0.5)
+    poly([[-0.9 * k, 2.4], [0.9 * k, 2.4], [0.7 * k, 7.6 * (k > 1 ? 1.3 : 1)], [-0.7 * k, 8.2 * (k > 1 ? 1.4 : 1)]], kind === 'knife' ? '#dcdcd6' : '#c8c8c0', '#55554e')
   } else if (kind === 'stick') {
     plumb(); cx.rotate(F * -0.5); bar(-7, -1, 15, 1.8, '#c0935a', 0.5)
     cx.fillStyle = '#e8d2a4'                                       // the shavings
     for (let i = 0; i < 3; i++) { const k = (into / 700 + i / 3) % 1; cx.fillRect(F * (3 + i) - 0.7, 1 + k * 12, 1.6, 0.9) }
+  } else if (kind === 'arrow') {
+    if (into > 380) { plumb(); cx.rotate(F * 0.1); bar(F > 0 ? -5 : -11, -0.6, 16, 1.2, '#c0935a', 0.4)
+      poly([[F * 11, -1.9], [F * 15, 0], [F * 11, 1.9]], '#c8c8c0', '#66665e')
+      cx.fillStyle = '#e8e4d8'; cx.fillRect(F > 0 ? -5.4 : 2, -1.9, 3.4, 1.1); cx.fillRect(F > 0 ? -5.4 : 2, 0.8, 3.4, 1.1) }
+  } else if (kind === 'salt') {
+    plumb(); cx.fillStyle = '#fffdf4'
+    for (let i = 0; i < 12; i++) { const k = (into / 480 + i / 12) % 1; cx.fillRect(F * (k * 3 + (i % 4) * 1.5 - 2) - 0.6, 1.5 + k * k * 15, 1.2, 1.2) }
+  } else if (kind === 'fish') {
+    plumb(); cx.beginPath(); cx.ellipse(F * 3, 1, 5.4, 2.3, 0, 0, 7); inked('#9fb0b8', 0.6)
+    poly([[F * -2, 1], [F * -5, -1.4], [F * -5, 3.4]], '#7f929c', '#4a5860'); cx.fillStyle = '#1c2226'; cx.fillRect(F * 6.4 - 0.5, 0, 1, 1)
+  } else if (kind === 'eel' || kind === 'smoked') {
+    // hung up it stays on the rack; taken down it is not in the hand until then
+    if (kind === 'eel' ? into < 520 : into > 430) { plumb(); const live = kind === 'eel' ? Math.sin(into / 85) * 2.2 : 0
+      cx.lineCap = 'round'
+      for (const [w, c] of [[3.8, CIT_INK], [2.5, kind === 'eel' ? '#56663c' : '#8a5426']]) { cx.strokeStyle = c; cx.lineWidth = w
+        cx.beginPath(); cx.moveTo(0, -3); cx.bezierCurveTo(F * 3, 3, -F * 3 + live, 8, F * 1.5 + live * 1.6, 14); cx.stroke() }
+      cx.lineCap = 'butt' }
   } else if (kind === 'saw') {
     bar(-1.8, -2, 3.6, 4, dark)
     poly([[-2.4, 2], [2.4, 2], [1.4, 16], [-1.4, 16]], '#b5b5ad', '#5f5f58')
@@ -17245,13 +17337,28 @@ function drawCitizen(X, Y, o) {
   const forgeP = (into9 / 1000 + 0.55) % 1
   const once9 = Math.sin(Math.PI * Math.min(1, into9 / 950))
   const pull9 = 0.5 - 0.5 * Math.cos(into9 / 1000 * Math.PI * 2)
+  // DIGGING A HEAP, AND FEELING FOR EELS. Each bites at 0.68 of its round, as a
+  // pick does, so the sound comes off the same mark (see strokeHeard).
+  const low9 = o.anim === 'gather' && /^(spade|hands|eels)$/.test(o.tool) ? o.tool : null
+  const lowMs = low9 === 'eels' ? 2600 : 1500, lowP = low9 ? ((now + X * 7.3) % lowMs) / lowMs : 0
+  const lowA = !low9 ? 0
+    : low9 === 'eels'
+      ? lowP < 0.16 ? -0.3 - 1.15 * Math.sin(lowP / 0.16 * Math.PI / 2)                      // one comes up in the fist
+        : lowP < 0.34 ? -1.45 + 0.08 * Math.sin(now / 45)                                    // and will not be held
+        : lowP < 0.44 ? -1.45 + 1.1 * (lowP - 0.34) / 0.1
+        : lowP < 0.68 ? -0.35 + 0.13 * Math.sin(now / 130)                                   // feeling about for it
+        : -0.3 + 0.12 * Math.sin((lowP - 0.68) / 0.32 * Math.PI)
+      : lowP < 0.56 ? -0.3 - (low9 === 'spade' ? 1.05 : 1.2) * (1 - Math.pow(1 - lowP / 0.56, 2))
+        : lowP < 0.68 ? -0.3 - (low9 === 'spade' ? 1.05 : 1.2) * (1 - (lowP - 0.56) / 0.12)
+        : -0.3 + 0.14 * Math.sin((lowP - 0.68) / 0.32 * Math.PI)
+  if (low9 && o.stroke) strokeHeard(o.stroke, low9, lowP)
   // A STOOP, because an arm alone does not read as work. Kneeling drops the
   // whole body; tending and crafting lean it; hauling settles it under the
   // weight. The feet stay where they are and the legs fold by as much: the
   // whole figure used to slide down, boots and shadow and all, into the grass.
   const STOOP = eased('stoop', posed('stoop', undefined) ?? { kneel: 5.5, dig: 3.4, tend: 2.2, craft: 1.4, haul: 1.8,
     forge: forgeP > 0.88 || forgeP < 0.2 ? 2.4 : 0.6, saw: 2.6, strike: 5.5, reap: 4, sow: 1.6, pour: 1.2, pull: 0.5 + 2.6 * pull9,
-    take: 5.6 * once9 }[o.anim] ?? 0)
+    take: 5.6 * once9, salt: 2.6, gather: low9 === 'eels' ? 5.5 : low9 === 'hands' ? 4.6 : low9 ? 2 : 0 }[o.anim] ?? 0)
   let step = Math.sin(stepAt) * gait
   const recoil = hurt ? (1 - _hitAge / 320) : 0
   if (hurt) { X -= (o.face ?? 1) * recoil * 7; Y += recoil * 2.5 } // struck: thrown back
@@ -17499,7 +17606,7 @@ function drawCitizen(X, Y, o) {
   // berries had a third. When the hand is wanted for work the weapon goes on
   // his back, unless it is the thing he is working with; a caster keeps it in
   // the hand he raises.
-  const busy9 = o.anim === 'gather' || ['craft', 'tend', 'kneel', 'haul', 'dig', 'forge', 'saw', 'strike', 'reap', 'sow', 'pour', 'pull', 'blow', 'give', 'read'].includes(o.anim)
+  const busy9 = o.anim === 'gather' || ['craft', 'tend', 'kneel', 'haul', 'dig', 'forge', 'saw', 'strike', 'reap', 'sow', 'pour', 'pull', 'blow', 'give', 'read', 'salt', 'reach'].includes(o.anim)
   const using9 = busy9 && ({ axe: /-hatchet$/, pick: /-pickaxe$/, rod: /(^|-)rod$/, spade: /^spade$/ }[o.tool]?.test(o.wepItem ?? '') ?? false)
   if (o.wepItem && busy9 && !using9 && !o.shooting) {
     cx.save(); cx.translate(X + 20 - F * 1.5, Y + 21); cx.rotate(-F * 0.62)
@@ -17695,6 +17802,9 @@ function drawCitizen(X, Y, o) {
     eat:    [  0.15,  0.15,    0 ],   // these three are the other arm's: see OFF
     take:   [  0.15,  0.15,    0 ],
     don:    [  0.15,  0.15,    0 ],
+    nock:   [  0.15,  0.15,    0 ],
+    salt:   [ -1.35, -1.05,  110 ],   // salt, shaken out of the fist
+    reach:  [ -0.50, -2.35,    0 ],   // up to a hook and down again, once
   }[o.anim]
   const forgeArc = (p) => p < 0.15 ? -1.70 - 0.14 * Math.sin(p / 0.15 * Math.PI)     // the jolt
     : p < 0.80 ? -1.70 - 1.25 * (0.5 - 0.5 * Math.cos((p - 0.15) / 0.65 * Math.PI))   // the lift
@@ -17709,13 +17819,16 @@ function drawCitizen(X, Y, o) {
   // so a citizen sawed and hauled one-handed. Not when there is a shield or a
   // lantern on it, which it is already busy with.
   const free9 = !o.shield || /^(horn|sleigh-bell)$/.test(o.shield)
-  const OFF = !WORK ? null
+  const nockArm = (q) => q < 0.4 ? -3.3 * Math.sin(q / 0.4 * Math.PI / 2) : q < 0.65 ? -3.3 + 1.9 * (q - 0.4) / 0.25 : q < 0.85 ? -1.4 : -1.4 * (1 - (q - 0.85) / 0.15)
+  const OFF = low9 ? (free9 ? (low9 === 'eels' ? -0.45 : lowA - 0.12) : null)
+    : !WORK ? null
     : o.anim === 'eat' ? -1.4 * Math.pow(once9, 0.35) + Math.sin(into9 / 70) * 0.05
     : o.anim === 'take' ? -0.55 * once9
     : o.anim === 'don' ? -2.9 * once9
+    : o.anim === 'nock' ? nockArm(Math.min(1, into9 / 950))
     : !free9 ? null
     : ({ craft: -0.85, forge: -0.80, strike: -0.80, reap: -1.0, sow: -0.7, tend: -0.35, read: workSwing, haul: workSwing,
-      saw: workSwing, pour: workSwing, pull: workSwing + 0.12, dig: workSwing - 0.15, kneel: -1.25 - workSwing * 0.5,
+      saw: workSwing, pour: workSwing, pull: workSwing + 0.12, dig: workSwing - 0.15, kneel: -1.25 - workSwing * 0.5, salt: -0.85,
       cast: o.wepItem ? null : workSwing }[o.anim] ?? null)
   // §7ek: THE REAR ARM IS THE SAME ARM.
   //
@@ -17838,6 +17951,7 @@ function drawCitizen(X, Y, o) {
   cx.translate(ax + 1.5, ay + 1)
   const armTurn9 = F * eased('arm', o.fall ? o.fall.arm : WORK ? workSwing
     : heavy ? heavyA
+    : low9 ? lowA
     : o.anim === 'gather' ? -0.6 + swing * 0.9
     // §7er: THE BOW ARM IS HELD OUT, not hanging at the hip. Measured from
     // straight down, so this is a hair above level: the arm the bow sits on,
@@ -17877,7 +17991,10 @@ function drawCitizen(X, Y, o) {
     cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6)   // the fingers over the grip
   }
   if (propIn9) {
-    cx.save(); cx.translate(0, 7.4); workProp(propIn9, F, now, armTurn9, into9, forgeP); cx.restore()
+    cx.save(); cx.translate(0, 7.4)
+    // behind a shield the other hand is not seen, so the work is shown in this one
+    if (o.deed === 'fletch' && OFF === null) { cx.save(); cx.translate(0, 5); workProp('stick', F, now, armTurn9, into9); cx.restore() }
+    workProp(propIn9, F, now, armTurn9, into9, forgeP); cx.restore()
     cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6)   // the fingers round it
   }
   if (o.holdProp) {
@@ -17924,13 +18041,20 @@ function drawCitizen(X, Y, o) {
     cx.fillStyle = '#6b5334'; cx.fillRect(-1, 6, 2, 13)
     cx.fillStyle = '#9aa2ae'; cx.fillRect(-3.5, 18, 7, 6)
     cx.fillStyle = 'rgba(70,58,42,.7)'; cx.fillRect(-3.5, 22, 7, 2)   // the earth on it
+    if (low9 && lowP < 0.5) { cx.beginPath(); cx.ellipse(0, 20.5, 4.2, 3.2, 0, 0, 7); inked('#4a3b28', 0.6) }   // a spadeful, until it is thrown
+    else if (low9 && lowP < 0.72) { const k = (lowP - 0.5) / 0.22; cx.fillStyle = '#4a3b28'
+      for (let i = 0; i < 4; i++) cx.fillRect(-3 + i * 2, 22 + k * (10 + i * 3), 2, 2) }
+  } else if (low9 === 'eels') {
+    if (lowP > 0.03 && lowP < 0.36) { cx.save(); cx.translate(0, 7.4); workProp('eel', F, now, armTurn9, now % 500); cx.restore()
+      cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6) }
   } else if ((o.anim === 'dig' || o.anim === 'gather') && o.tool === 'hands') {
-    // bare hands: no haft at all, just a low reach and a scoop
-    cx.rotate(F * 0.5)
-    cx.fillStyle = '#e8d9a0'
-    cx.beginPath(); cx.arc(0, 17, 2.6, 0, 7); cx.fill()
-    cx.fillStyle = 'rgba(70,58,42,.6)'
-    cx.beginPath(); cx.arc(F * 2, 20, 2, 0, 7); cx.fill()
+    // bare hands, and what is in them is IN them: a handful of earth, held
+    // while it is lifted and let fall at the top
+    const k = low9 ? lowP : (into9 / 1500) % 1
+    if (k < 0.5) { cx.beginPath(); cx.ellipse(0, 9.4, 3, 2.2, 0, 0, 7); inked('#4a3b28', 0.6); cx.beginPath(); cx.arc(0, 7.4, 2.1, 0, 7); inked(skin, 0.6) }
+    else if (k < 0.72) { cx.save(); cx.translate(0, 9); cx.rotate(-armTurn9); cx.fillStyle = '#4a3b28'
+      for (let i = 0; i < 4; i++) cx.fillRect(-3 + i * 2, (k - 0.5) * (70 + i * 20), 1.8, 1.8)
+      cx.restore() }
   } else if (o.anim === 'gather') { // hatchet
     cx.fillStyle = '#5c4023'; cx.fillRect(-1, 8, 2, 9)
     cx.fillStyle = metal; cx.fillRect(-2.5 + F * 3.5, 14, 5, 4)
@@ -18787,8 +18911,50 @@ function drawScene(now) {
       cx.beginPath(); cx.moveTo(X + 20, Y + 8 + bob); cx.lineTo(X + 32, Y + 12 + bob); cx.lineTo(X + 20, Y + 16 + bob); cx.closePath(); cx.fill()
     } })
   }
+  const drawShip = (n, B) => {
+    const X = px(n.x + B.dx), Y = py(n.y + B.dy), sway = Math.sin(now / 20000 + n.x) * 2.5
+    const mid = B.dx <= 0 && B.dx + 4 >= 0, west = B.dx < 0 && !mid
+    // the mooring rope, from the plank if she lies at it and from the pier if not
+    const far = Math.max(B.dx > 0 ? B.dx : B.dx + 4 < 0 ? -B.dx - 4 : 0, B.dy > 0 ? B.dy : B.dy + 1 < 0 ? -B.dy - 1 : 0)
+    const from = far <= 3 ? n : B.tie
+    if (from) {
+      const rx = px(from.x) + 20, ry = py(from.y) + 16, left = from.x < n.x + B.dx + 2
+      const hx = X + (from.x >= n.x + B.dx && from.x <= n.x + B.dx + 4 ? rx - X : left ? 15 : 185), hy = Y + (from.y > n.y + B.dy + 1 ? 50 : 6)
+      cx.strokeStyle = '#8a7f68'; cx.lineWidth = 2
+      cx.beginPath(); cx.moveTo(rx, ry); cx.quadraticCurveTo((rx + hx) / 2, (ry + hy) / 2 + 12, hx, hy + sway); cx.stroke()
+    }
+    cx.save(); cx.translate(X + (west ? 190 : 10), Y + 22 + sway)
+    if (west) cx.scale(-1, 1)
+    cx.fillStyle = '#3a2c1c'                                    // the hull
+    cx.beginPath(); cx.moveTo(0, -26); cx.lineTo(168, -30)
+    cx.lineTo(196, 8); cx.lineTo(156, 40); cx.lineTo(8, 36); cx.closePath(); cx.fill()
+    cx.fillStyle = '#5f4b30'
+    cx.beginPath(); cx.moveTo(10, -18); cx.lineTo(160, -22)
+    cx.lineTo(180, 6); cx.lineTo(148, 30); cx.lineTo(16, 27); cx.closePath(); cx.fill()
+    cx.fillStyle = '#4a3a26'                                    // strakes
+    for (let i = 0; i < 3; i++) cx.fillRect(14, -12 + i * 12, 150, 3)
+    cx.strokeStyle = '#241a10'; cx.lineWidth = 3                // the gunwale
+    cx.beginPath(); cx.moveTo(0, -26); cx.lineTo(168, -30); cx.stroke()
+    cx.strokeStyle = '#6b5334'; cx.lineWidth = 6                // the mast
+    cx.beginPath(); cx.moveTo(84, -22); cx.lineTo(80, -116); cx.stroke()
+    cx.strokeStyle = '#4a3a26'; cx.lineWidth = 3                // the yard
+    cx.beginPath(); cx.moveTo(44, -96); cx.lineTo(120, -100); cx.stroke()
+    cx.fillStyle = '#ddd2b4'                                    // the sail, brailed up
+    cx.beginPath(); cx.moveTo(46, -96); cx.lineTo(118, -100)
+    cx.lineTo(110, -66); cx.lineTo(54, -63); cx.closePath(); cx.fill()
+    cx.fillStyle = 'rgba(0,0,0,.16)'
+    cx.beginPath(); cx.moveTo(46, -96); cx.lineTo(74, -98); cx.lineTo(70, -64); cx.lineTo(54, -63); cx.closePath(); cx.fill()
+    cx.fillStyle = '#8a2f2a'                                    // a strip of colour on the sail
+    cx.fillRect(52, -84, 60, 6)
+    cx.restore()
+  }
   // only the chunks the camera can see. This was every node on the island.
   const _vw = Math.ceil(cv.width / (TILE * ZR)) + 2, _vh = Math.ceil(cv.height / (TILE * ZR)) + 2
+  for (const n of ferriesOf(s)) {
+    if (Math.abs(n.x - cam.x) > _vw + 20 || Math.abs(n.y - cam.y) > _vh + 20) continue
+    const B = boatBerth(n), bx = B && n.x + B.dx, by = B && n.y + B.dy
+    if (B && bx > cam.x - 7 && bx < cam.x + _vw && by > cam.y - 3 && by < cam.y + _vh + 3) layer.push({ kind: 'ship', z: Z(by + 1, 2), draw: () => drawShip(n, B) })
+  }
   for (const [id, n] of nodesNear(s, cam.x - 2, cam.y - 2, cam.x + _vw, cam.y + _vh)) {
     const X = px(n.x), Y = py(n.y), dep = n.depletedUntil > s.tick
     const _nw = prevState && prevState !== s ? prevState.nodes?.[id] : null
@@ -18817,6 +18983,20 @@ function drawScene(now) {
         // fish darker, the gibbet-shoal a dead violet -- so the master shoals
         // read as different water from across the shore.
         const _wt = tintOf(n.type)
+        // a run of fish in the open sea has no bank: it is the same water, a
+        // little darker, with the fish going round in it
+        const open = terrainOf(n.x, n.y) === 'sea'
+        if (open) {
+          cx.fillStyle = dep ? 'rgba(10,25,40,.16)' : _wt && _wt.water ? _wt.water : 'rgba(10,25,40,.3)'
+          cx.globalAlpha = _wt && _wt.water && !dep ? 0.6 : 1
+          cx.beginPath(); cx.ellipse(X + 20, Y + 21, 18, 14, 0, 0, 7); cx.fill(); cx.globalAlpha = 1
+          if (!dep) for (let i = 0; i < 3; i++) {
+            const a = now / 1900 + i * 2.1 + n.x, fx9 = X + 20 + Math.cos(a) * 11, fy9 = Y + 21 + Math.sin(a) * 7
+            cx.save(); cx.translate(fx9, fy9); cx.rotate(Math.atan2(Math.cos(a) * 7, -Math.sin(a) * 11)); cx.fillStyle = 'rgba(8,18,30,.6)'
+            cx.beginPath(); cx.ellipse(0, 0, 4.4, 1.7, 0, 0, 7); cx.fill()
+            cx.beginPath(); cx.moveTo(-3.6, 0); cx.lineTo(-7, -2.2 + Math.sin(now / 90 + i)); cx.lineTo(-7, 2.2 + Math.sin(now / 90 + i)); cx.fill(); cx.restore()
+          }
+        } else {
         cx.fillStyle = dep ? '#22394a' : (_wt && _wt.water ? _wt.water : '#255a77')
         cx.beginPath()
         cx.roundRect(X + ix0, Y + iy0, ix1 - ix0, iy1 - iy0, [rTL, rTR, rBR, rBL])
@@ -18833,6 +19013,7 @@ function drawScene(now) {
         if (!adj2.w) { cx.moveTo(E2[0], E2[3] - rBL); cx.lineTo(E2[0], E2[1] + rTL) }
         if (rTL) cx.arc(E2[0] + rTL, E2[1] + rTL, rTL, Math.PI, Math.PI * 1.5)
         cx.stroke()
+        }
         cx.save(); cx.beginPath(); cx.roundRect(X + ix0, Y + iy0, ix1 - ix0, iy1 - iy0, [rTL, rTR, rBR, rBL]); cx.clip()                              // what moves on the water stays inside the bank
         if (HD) { // a ring opens and fades, again and again
           const rt = ((now / 2600) + (n.x * 3 + n.y * 5) % 8 / 8) % 1
@@ -18850,7 +19031,7 @@ function drawScene(now) {
         cx.lineTo(X + 27 - drift * 0.3, Y + 26 + Math.sin(now / 900 + n.y) * 2)
         cx.stroke()
         // deep tone in the middle, no per-frame gradient allocation
-        cx.fillStyle = 'rgba(10,25,40,.35)'
+        cx.fillStyle = open ? 'rgba(0,0,0,0)' : 'rgba(10,25,40,.35)'
         const D2 = [adj2.w ? 0 : 9, adj2.n ? 0 : 12, adj2.e ? TILE : TILE - 9, adj2.s ? TILE : TILE - 8]   // runs on into the next tile where the water does
         cx.beginPath(); cx.roundRect(X + D2[0], Y + D2[1], D2[2] - D2[0], D2[3] - D2[1],
           [rTL && 9, rTR && 9, rBR && 9, rBL && 9]); cx.fill()
@@ -20922,42 +21103,15 @@ function drawScene(now) {
         // crossing in the world. Five tiles of hull, a mast above the roofline,
         // and the plank standing proud of the quay so you can see where to
         // stand.
-        const sway = Math.sin(now / 20000 + n.x) * 2.5
-        const B = boatBerth(n), mid = B.dx <= 0 && B.dx + 4 >= 0, west = B.dx < 0 && !mid
+        // The ship herself is `drawShip`, on a layer of her own: she lies where
+        // the water is, which can be some way from the plank.
+        const B = boatBerth(n) ?? { dx: 1, dy: 0 }, mid = B.dx <= 0 && B.dx + 4 >= 0, west = B.dx < 0 && !mid
         cx.save(); cx.translate(X + 20, Y + 20)                     // the gangplank, laid toward her
         if (mid) cx.rotate(B.dy < 0 ? -Math.PI / 2 : Math.PI / 2); else if (west) cx.scale(-1, 1)
         cx.fillStyle = '#a8875a'; cx.fillRect(-16, -6, 44, 11)
         cx.fillStyle = '#7a5f38'
         for (let i = 0; i < 5; i++) cx.fillRect(-14 + i * 9, -6, 2, 11)
         cx.fillStyle = '#5f4b30'; cx.fillRect(-16, 4, 44, 3)
-        cx.restore()
-        // the mooring rope, from the plank to wherever she lies
-        const hx = X + (mid ? 20 : B.dx * 40 + (west ? 185 : 15)), hy = Y + B.dy * 40 + (mid && B.dy < 0 ? 50 : 6)
-        cx.strokeStyle = '#8a7f68'; cx.lineWidth = 2
-        cx.beginPath(); cx.moveTo(X + 20, Y + 16); cx.quadraticCurveTo((X + 20 + hx) / 2, (Y + 16 + hy) / 2 + 12, hx, hy + sway); cx.stroke()
-        cx.save(); cx.translate(X + B.dx * 40 + (west ? 190 : 10), Y + B.dy * 40 + 22 + sway)
-        if (west) cx.scale(-1, 1)
-        cx.fillStyle = '#3a2c1c'                                    // the hull
-        cx.beginPath(); cx.moveTo(0, -26); cx.lineTo(168, -30)
-        cx.lineTo(196, 8); cx.lineTo(156, 40); cx.lineTo(8, 36); cx.closePath(); cx.fill()
-        cx.fillStyle = '#5f4b30'
-        cx.beginPath(); cx.moveTo(10, -18); cx.lineTo(160, -22)
-        cx.lineTo(180, 6); cx.lineTo(148, 30); cx.lineTo(16, 27); cx.closePath(); cx.fill()
-        cx.fillStyle = '#4a3a26'                                    // strakes
-        for (let i = 0; i < 3; i++) cx.fillRect(14, -12 + i * 12, 150, 3)
-        cx.strokeStyle = '#241a10'; cx.lineWidth = 3                // the gunwale
-        cx.beginPath(); cx.moveTo(0, -26); cx.lineTo(168, -30); cx.stroke()
-        cx.strokeStyle = '#6b5334'; cx.lineWidth = 6                // the mast
-        cx.beginPath(); cx.moveTo(84, -22); cx.lineTo(80, -116); cx.stroke()
-        cx.strokeStyle = '#4a3a26'; cx.lineWidth = 3                // the yard
-        cx.beginPath(); cx.moveTo(44, -96); cx.lineTo(120, -100); cx.stroke()
-        cx.fillStyle = '#ddd2b4'                                    // the sail, brailed up
-        cx.beginPath(); cx.moveTo(46, -96); cx.lineTo(118, -100)
-        cx.lineTo(110, -66); cx.lineTo(54, -63); cx.closePath(); cx.fill()
-        cx.fillStyle = 'rgba(0,0,0,.16)'
-        cx.beginPath(); cx.moveTo(46, -96); cx.lineTo(74, -98); cx.lineTo(70, -64); cx.lineTo(54, -63); cx.closePath(); cx.fill()
-        cx.fillStyle = '#8a2f2a'                                    // a strip of colour on the sail
-        cx.fillRect(52, -84, 60, 6)
         cx.restore()
         return
       }
@@ -23492,11 +23646,11 @@ function drawScene(now) {
       && (p.equipment?.weapon?.item === 'spade'
         || (p.inventory ?? []).some((sl) => sl?.item === 'spade'))
     const tool = anim === 'dig' ? (hasSpade ? 'spade' : 'hands'):
-               workNode?.type === 'eel-spot' ? 'hands':           // eels are taken by hand: the world asks for no rod
+               workNode?.type === 'eel-spot' ? 'eels':           // eels are taken by hand: the world asks for no rod
                famOf(workNode?.type) === 'fishing-spot' ? 'rod':
-               workNode?.type === 'muck-heap' || workNode?.type === 'rockfall'
-                 ? (p.equipment?.weapon?.item === 'spade' ? 'spade' : 'hands'):
-               (famOf(workNode?.type) === 'rock' || famOf(workNode?.type) === 'quick-rock'
+               // a rockfall is broken with a pick, like any other rock
+               workNode?.type === 'muck-heap' ? (p.equipment?.weapon?.item === 'spade' ? 'spade' : 'hands'):
+               (workNode?.type === 'rockfall' || famOf(workNode?.type) === 'rock' || famOf(workNode?.type) === 'quick-rock'
                  || workNode?.type === 'brimstone-vent') ? 'pick' : 'axe'
     // a gun that burst this interval is in the fist until it does
     const going = _burstAt[pid] > now, wep = going ? 'handgonne' : p.equipment?.weapon?.item
@@ -23579,7 +23733,8 @@ function drawScene(now) {
       // in close to the work, so that the hammer comes down on the anvil and
       // not on the grass between
       const near9 = DEED_STEP[at9?.verb] ?? 0, F9 = facing[pid] ?? 1
-      const sx9 = poseEase(pid, 'stepx', at9?.verb, at9 && (at9.dx || at9.dy) ? (at9.dx ? at9.dx : -F9) * near9 : 0, now)
+      const sx9 = poseEase(pid, 'stepx', at9?.verb, at9 && (at9.dx || at9.dy) ? (at9.dx ? at9.dx : -F9) * near9
+        : anim === 'gather' && /^(hands|eels|spade)$/.test(tool) && workNode ? Math.sign(workNode.x - p.x) * 11 : 0, now)
       drawCitizen(px(ix) + sx9, py(iy), {
         now, pid, player: p, face: turnOf(pid, facing[pid] ?? 1, now), gait, anim, tool, toolItem, mine: pid === myId,
       // a blow is drawn on the intervals the weapon actually swings, read from
@@ -28809,6 +28964,7 @@ function worldPress(e, asLeft) {
         // in any window. A menu, because turning to the barrow-work and
         // giving a thing up for ever are not the same press.
         const onBarrow = (meO.book ?? 'common') === 'barrow'
+        if (!rightPress && !_pressPick) { turnAtOssuary(n, onBarrow); return }
         const worth = (sl) => PRICES[sl.item] ?? 0
         const givable = (meO.inventory ?? [])
           .map((sl, i) => (sl && worth(sl) > 0 ? { i, item: sl.item, p: worth(sl) } : null))
@@ -28820,8 +28976,7 @@ function worldPress(e, asLeft) {
         // bones (2)" six times over, and laying them to rest not once.
         const giveRow = (o) => ({ label: 'give up the ' + say1(o.item),
           act: () => { send({ do: 'offer', slot: o.i })
-            effects.push({ kind: 'offer', x: n.x, y: n.y, at: performance.now() })
-            tone(64, 1.3, { type: 'sine', vol: 0.05 })
+            offerSeen(n.x, n.y)
             feed('You give the ' + say1(o.item)
               + ' up. Nobody gets it. That is the whole of what it is worth.') } })
         const boneAt = (it) => (meO.inventory ?? []).findIndex((sl) => sl?.item === it)
@@ -29654,14 +29809,20 @@ function worldPress(e, asLeft) {
       // §7ek: THE GROVE PLOT. The plot decides the species, not the sapling:
       // each of the two stands is a place for ONE kind of tree, which is why
       // the stands are where they are.
+      // these three have one thing to do at them, whichever it is just now: the
+      // left button does it, walking there first, and the right one lists it
+      const leftDoes = (rows) => {
+        if (rightPress || _pressPick) { if (!adj(n)) _pressFar = id; chooseAction(rows); return }
+        if (!adj(n)) { intent = { kind: 'use', id }; flashClick(n.x, n.y, true); nudgeIntent(); return }
+        flashClick(n.x, n.y, false); rows[0].act()
+      }
       if (n.type === 'grove-plot') {
         const sp0 = GROVE_SPECIES[n.species] ? say1(GROVE_SPECIES[n.species]) : 'tree'
         const sp = (/^[aeiou]/.test(sp0) ? 'an ' : 'a ') + sp0
         const sapI = me.inventory.findIndex(sl => sl?.item === 'sapling')
         const hc = XP_TO_LVL(me.skills?.hearthcraft ?? 0)
         const sown = !!n.sownAt
-        if (!adj(n)) _pressFar = id
-        chooseAction([
+        leftDoes([
           sown
             ? { label: 'it is sown', dim: true, act: () => feed('Sown already. It comes on in its own '
                 + 'time and stands up as ' + sp + '.') }
@@ -29684,9 +29845,8 @@ function worldPress(e, asLeft) {
         const ripe = age >= BUCK_FILL
         const spoiled = age > BUCK_SPOILS
         const whose = n.setBy === myId ? 'yours' : 'somebody else\u2019s'
-        if (!adj(n)) _pressFar = id
         const catch9 = spoiled ? 0 : XP_TO_LVL(me.skills?.shorecraft ?? 0) >= 75 ? 3 : 2
-        chooseAction([
+        leftDoes([
           ripe && !roomIn(me, 'eel', catch9)
             ? { label: 'lift the buck', dim: true, act: () => feed('Your pack has not the room for what is in it.') }
           : ripe
@@ -29710,8 +29870,7 @@ function worldPress(e, asLeft) {
         const doneAt = n.readyAt ?? 0
         const ready = hung && (world.tick ?? 0) >= doneAt
         const gone = hung && (world.tick ?? 0) > doneAt + SMOKE_WINDOW
-        if (!adj(n)) _pressFar = id
-        chooseAction([
+        leftDoes([
           ...(hung
             ? [ready && mineR && !gone
                 ? { label: 'take the smoked eel', act: () => {

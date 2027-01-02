@@ -886,9 +886,13 @@ for. A thing lifted off the ground is not announced as if it had been made.
   It was yellow over the head and the world's own colour in the box.
 - **A blade is held by its grip, point outward**, and a rod in the hand is a
   fishing rod: bent, with a line and a float.
-- **The boat lies in the water.** Five tiles by two, at the nearest berth with
-  the most sea under it and none of the fishing, with a rope to her plank. She
-  used to be drawn east of the plank whatever was there.
+- **The boat lies in the water.** Five tiles by two, all ten of them water and
+  none with a run of fish on it, as near the plank as can be had and alongside a
+  pier where there is one. She is drawn on a layer of her own, so she may lie
+  some way from the plank. Where no such berth is in sight of the plank, only
+  the plank is drawn. Fish in the open sea are drawn as a darker patch with no
+  bank, and a pier tile with a run of fish on it is drawn as the gap it is,
+  since nobody can step there.
 - **The map draws the Ridge**, unbroken. Its passes are not marked: finding
   them is the traveller's.
 - **Times are reckoned at the interval's real length**, one second. Walks were
@@ -1299,6 +1303,27 @@ shows it at once.
   No town, no road, no seam and no creature: what was built is painted as the
   country it stands in. The towns and the roads are for finding.
 - **You, and where you are walking to.** Nobody else is on it.
+
+## The work is drawn, not the word sent
+
+Salting a fish goes to the world as `cook`, and an eel is hung and taken down as
+`brew` and `collect`. What is drawn and heard goes by what the citizen is
+standing at (`DEED_OF`), for the one playing and for everybody else alike. A
+deed that goes out and comes back once (`ONCE`) starts again every time it is
+done; one that is carried on with does not.
+
+Somebody else's deed is seen and heard in every interval it is done, quieter
+with distance. The world does not say when a citizen uses the stamp, teaches, or
+signs a keepsake, a parting or a price, so nobody else can be shown those.
+
+A rockfall is broken with a pick, like any rock. A muck heap is dug with the
+spade if one is in the hand and with bare hands if not. Eels are felt for in the
+water. What a hand has picked up is drawn in the hand.
+
+At a grove plot, an eel buck and a smoke rack the left button does the first
+thing on the list, walking there first, and at an ossuary it turns the book. The
+right button lists. Whoever builds a watchfire, a brewpot or an eel buck where
+they stand is walked off it, as the world does for a fire.
 
 ## A walk does not stop to change hands
 
