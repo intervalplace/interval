@@ -100,3 +100,13 @@ test('whoever stands in the beck is walked out by the near bank, begun or not', 
   }
   assert.deepEqual(to({ nodes: { w: { type: 'span', x: 10, y: 10 } }, mobs: {} }, 11, 10), [1, 0])
 })
+
+test('a hat rides on the head it is drawn over', () => {
+  const bob = new Function(cut('const idleBreath =', '\nfunction drawCitizen') + '; return { idleBreath, idleShift, idleBob }')()
+  for (let now = 0; now < 9000; now += 370) assert.equal(bob.idleBob(now, 300), bob.idleBreath(now) + bob.idleShift(now, 300))
+  // the body rises by the two, every figure with something drawn over it by their sum, and nobody keeps a copy
+  const body = cut('function drawCitizen(', '\n}\n')
+  assert.match(body, /idleBreath\(now\)/); assert.match(body, /idleShift\(o\.now, X\)/)
+  assert.equal(src.split('const B = Y + idleBob(now, X)').length - 1, 2)
+  assert.equal(src.split('now / 800 + X * 0.1').length - 1, 1)
+})

@@ -170,7 +170,7 @@ test('a buck is lifted when the whole catch fits, and its log is never lost', ()
 
 test('a planted tree that is felled does not stop the world', () => {
   const at = { x: open.x + 1, y: open.y }
-  for (let k = 0; k < 60; k++) {
+  for (let k = 0; k < 600; k++) {   // felling is a roll, and sixty of these once went by without one
     let s = world([{ ...open, weapon: 'iron-hatchet' }],
       { tick: TICK + k * 7, nodes: { gr: { type: 'oak-tree', ...at, grove: true, depletedUntil: 0 } } })
     s = go(s, [0, { type: 'gather', nodeId: 'gr' }])

@@ -8647,7 +8647,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b268'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b269'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -17108,6 +17108,11 @@ function gildUnder(draw, now) {
   }
   to.restore()
 }
+// HOW FAR A BODY STANDING STILL HAS RISEN, in its two beats. A hat drawn over a
+// keeper has to ride on both: on one of them it slid about above the head.
+const idleBreath = (now) => Math.sin(now / 600) * 0.8
+const idleShift = (now, X) => Math.sin(now / 800 + X * 0.1) * 0.7
+const idleBob = (now, X) => idleBreath(now) + idleShift(now, X)
 function drawCitizen(X, Y, o) {
   const now = o.now
   // §6af-viii: A GAMBIT THAT IS SET SHOWS ON THE WEAPON. Its edge is lit in the
@@ -17317,7 +17322,7 @@ function drawCitizen(X, Y, o) {
   const walking = o.anim === 'walk', gait = walking ? (o.gait ?? 1) : 0
   const stepAt = now / 110
   const rise = Math.abs(Math.cos(stepAt)) * 0.9 * gait
-  const bob = o.anim === 'idle' ? Math.sin(now / 600) * 0.8 : -rise
+  const bob = o.anim === 'idle' ? idleBreath(now) : -rise
   // §7ep: and not before it happens. A flash timed to the answering blow is
   // in the future until then, and a bare `< 320` is true of every moment
   // before it: the citizen staggered first and was hit afterwards, and
@@ -17541,7 +17546,7 @@ function drawCitizen(X, Y, o) {
   // a keeper is not a citizen and has no look bits: it brings its trade's
   // colours instead (see the keeper drawing)
   const look = o.lookOver ?? lookOf(o.player ?? null, o.pid)
-  if (o.anim === 'idle') Y += Math.sin(o.now / 800 + X * 0.1) * 0.7
+  if (o.anim === 'idle') Y += idleShift(o.now, X)
   // §7f: WHAT YOU ARE AIMING IS IN FRONT OF YOU.
   //
   // The stance was drawn HERE, before the body, so the tunic was painted
@@ -19174,8 +19179,8 @@ function drawScene(now) {
           helm: armoured, headItem: role === 'yardmaster' ? 'steel-helm' : 'iron-helm',
           hooded: false, cape: null, holdProp: PROPS[role],
         })
-        // the same bob the citizen's idle has, so the hat stays on the head
-        const B = Y + Math.sin(now / 800 + X * 0.1) * 0.7
+        // the citizen's own idle bob, so the hat stays on the head
+        const B = Y + idleBob(now, X)
         const ink = (fill, w = 0.7) => inked(fill, w)
         const eye = () => { cx.fillStyle = '#1c1710'; cx.fillRect(X + 21.5, B + 10, 1.6, 1.6) }
         // a hood: a soft peak, a cowl over the shoulders, the face set in it
@@ -21455,7 +21460,7 @@ function drawScene(now) {
         // whose keepers had been redrawn round them. Drawn by the citizen's
         // own drawing now; only the trade is drawn here.
         const isSmith = n.type === 'smith', isCrier = n.type === 'crier'
-        const B = Y + Math.sin(now / 800 + X * 0.1) * 0.7
+        const B = Y + idleBob(now, X)
         const ink = (fill, w = 0.7) => inked(fill, w)
         const PROP = isSmith ? () => {                 // the hammer, held at his side: he keeps the forge, he is not at it
           rbox(-1.1, -2, 2.2, 10, 0.8); ink('#5c4023', 0.5)
