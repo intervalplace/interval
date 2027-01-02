@@ -8647,7 +8647,7 @@ let _ateAt = -99              // the interval a mouthful was last asked for
 const eatRhythm = (item) => Math.max(8, Math.ceil((HEALS[item] ?? 0) * (STACKABLE.has(item) ? 25 : 12) / 10))
 let _fellOutTick = -9          // the interval an errand last asked to be let out
 let _fellOutAt = 0            // when this citizen last chose to stop following
-const BUILD = 'b266'  // stamp: if your screen says an older build, hard-refresh
+const BUILD = 'b267'  // stamp: if your screen says an older build, hard-refresh
 // ===========================================================================
 // WHAT A CITIZEN IS SEEN TO BE DOING
 //
@@ -8873,12 +8873,13 @@ const doingOf = (pid) => {
 }
 const doingNow = () => { const d = doingOf(myId); return d ? DOING_ANIM[d.verb] : null }
 
-// WHAT IS BUILT WHERE YOU STAND. A fire steps its maker aside and these three
+// WHAT IS BUILT WHERE YOU STAND. A fire steps its maker aside and these four
 // do not, so the window walks them off once the thing is there.
-const LEFT_STANDING = { kindle: 'watchfire', build_brewpot: 'brewpot', setbuck: 'eel-buck' }
+const LEFT_STANDING = { kindle: 'watchfire', build_brewpot: 'brewpot', setbuck: 'eel-buck', raise_market: 'market' }
 let stepOff = null
 function stepAside(s, me) {
   if (!stepOff) return
+  if (me.action?.type === 'raise') stepOff.till = s.tick + 5   // a stall is a while going up
   if (intent || s.tick > stepOff.till || me.x !== stepOff.x || me.y !== stepOff.y) { stepOff = null; return }
   if (!Object.values(s.nodes).some((n) => n.type === stepOff.type && n.x === me.x && n.y === me.y)) return
   stepOff = null
@@ -19406,28 +19407,38 @@ function drawScene(now) {
         return
       }
       if (n.type === 'spanwork' || n.type === 'span') {
-        // A crossing a town lays together: `laid` of `need`, and a name.
+        // A crossing laid by whoever brings planks: `laid` of `need`, and a name.
+        // It is a tile of the same decking as every other bridge, and it runs
+        // on over both banks.
         const done = n.type === 'span'
-        const part = Math.max(0, Math.min(1, (n.laid ?? 0) / Math.max(1, n.need ?? 1)))
-        shadow(X, Y, 14)
-        // the piers stand first, then the deck grows across them
-        cx.fillStyle = '#6b6258'
-        cx.fillRect(X + 5, Y + 20, 5, 14); cx.fillRect(X + 30, Y + 20, 5, 14)
-        const w = 30 * (done ? 1 : part)
-        cx.fillStyle = done ? '#8d8172' : '#766c5f'
-        cx.fillRect(X + 5, Y + 16, w, 5)
-        cx.fillStyle = 'rgba(255,255,255,.14)'; cx.fillRect(X + 5, Y + 16, w, 1.6)
+        const part = done ? 1 : Math.max(0, Math.min(1, (n.laid ?? 0) / Math.max(1, n.need ?? 1)))
+        const x0 = X - 9, full = TILE + 18, w = Math.round(full * part)
+        // the piles, and the two beams between them the boards are laid on
+        cx.fillStyle = '#4b3a22'
+        for (const px2 of [X + 1, X + 34]) for (const py2 of [Y - 3, Y + 35]) cx.fillRect(px2, py2, 5, 9)
+        cx.fillStyle = '#5f4828'
+        cx.fillRect(x0, Y + 3, full, 3); cx.fillRect(x0, Y + 34, full, 3)
+        // the boards, laid from the near bank, which is the west one
+        for (let b = 0; b * 7 < w; b++) {
+          const bw = Math.min(6.2, w - b * 7)
+          cx.fillStyle = ['#8a6a3a', '#93733f', '#816236'][tileHash(n.x + b, n.y, 3) % 3]
+          cx.fillRect(x0 + b * 7, Y, bw, TILE)
+          cx.fillStyle = 'rgba(255,255,255,.07)'; cx.fillRect(x0 + b * 7, Y, 1.2, TILE)
+          cx.fillStyle = 'rgba(30,20,8,.5)'
+          cx.fillRect(x0 + b * 7 + 2.4, Y + 4, 1.4, 1.4); cx.fillRect(x0 + b * 7 + 2.4, Y + 35, 1.4, 1.4)
+        }
+        if (w > 0) { cx.fillStyle = 'rgba(0,0,0,.3)'; cx.fillRect(x0, Y + TILE, w, 2.5) }
         if (!done) {
-          cx.strokeStyle = 'rgba(210,196,160,.5)'; cx.lineWidth = 1; cx.setLineDash([3, 3])
-          cx.beginPath(); cx.moveTo(X + 5 + w, Y + 18.5); cx.lineTo(X + 35, Y + 18.5); cx.stroke()
-          cx.setLineDash([])
-          cx.fillStyle = 'rgba(0,0,0,.45)'; cx.fillRect(X + 6, Y - 4, 28, 3.4)
-          cx.fillStyle = '#8fae5c'; cx.fillRect(X + 6, Y - 4, 28 * part, 3.4)
+          cx.fillStyle = 'rgba(0,0,0,.45)'; cx.fillRect(X + 6, Y - 10, 28, 3.4)
+          cx.fillStyle = '#8fae5c'; cx.fillRect(X + 6, Y - 10, 28 * part, 3.4)
         } else {
-          // a rail, so a finished span reads as something you walk over
-          cx.fillStyle = '#5d5449'
-          cx.fillRect(X + 5, Y + 12, 30, 1.8)
-          for (let i = 0; i < 5; i++) cx.fillRect(X + 7 + i * 7, Y + 12, 1.8, 5)
+          // a rail along each side
+          for (const ry of [Y - 7, Y + 37]) {
+            cx.fillStyle = '#5d4526'
+            for (const px2 of [x0 + 1, X + 18, x0 + full - 5]) cx.fillRect(px2, ry - 2, 4, 11)
+            cx.fillStyle = '#7a5c31'; cx.fillRect(x0, ry, full, 3)
+            cx.fillStyle = 'rgba(255,255,255,.14)'; cx.fillRect(x0, ry, full, 1)
+          }
         }
         return
       }

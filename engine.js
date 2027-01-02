@@ -2101,9 +2101,9 @@ const DEEDS = ['transmute', 'unmake', 'seal', 'char', 'unload', 'rifle', 'haul',
   // with no figure moving. Nobody noticed because the audits counted the rows
   // in the tables rather than asking whether the world could ever name them.
   //
-  // WHAT IS STILL LEFT OUT, and on purpose. Trading, banking a pack whole,
-  // friending, following, naming yourself, reading a chart, archiving, and the
-  // three halves of an apprenticeship. Those are either talk or bookkeeping,
+  // WHAT IS STILL LEFT OUT, and on purpose. Putting things on a trade table,
+  // friending, following, naming yourself and archiving. Those are talk or
+  // bookkeeping,
   // and two of them are nobody else's business: who you befriend and what you
   // call yourself are not acts a bystander watches you perform. `attack`,
   // `attackp`, `gather` and `raise_market` are left out for the opposite
@@ -2123,6 +2123,10 @@ const DEEDS = ['transmute', 'unmake', 'seal', 'char', 'unload', 'rifle', 'haul',
   // something on it is a thing said rather than a thing done, and only the
   // settling moves anything.
   'offer', 'release', 'settle',
+  // and five that were left out and are done in front of people: grit under a
+  // crushing floor, a master taking somebody on, the two parting, a keepsake
+  // had from the midwinter fire, and a price put on a stall.
+  'stamp', 'teach', 'part', 'keepsake', 'price_market',
   // AND ONE WORD HERE IS NOT A VERB. `forage` is the only deed the world names
   // for itself rather than copying off an input: taking it arrives as `pickup`
   // and is nothing like one, so the handler overwrites the word. It is listed

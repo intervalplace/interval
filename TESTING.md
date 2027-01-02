@@ -1,7 +1,7 @@
 # Interval. Testing & Freeze Evidence
 
 Release 1.0.6, protocol spec v1.05, consensus spec v1.10, rules hash
-`ed46cf72a40d98b5…`.
+`7d37fb05d8e41254…`.
 
 This document states exactly what is tested, with what inputs, for how
 long. Coverage is **finite and enumerated**, the claims below are about
@@ -10,7 +10,7 @@ possible executions.
 
 ## Unit + property suite (`npm test`)
 
-`node --test test/*.test.mjs`, 976 tests across:
+`node --test test/*.test.mjs`, 980 tests across:
 
 - `review.test.mjs`, §65: a blow may be struck on the Lists, where nothing
   lives or grows and two marks can be walked to from the boat, an input

@@ -9,6 +9,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import E from '../engine.js'
 import * as WG from '../worldgen-expanse7.mjs'
+import { QUAYS } from '../worldgen-country-v7.mjs'
 
 const _w = console.warn; console.warn = () => {}
 const g = WG.makeExpanse7Genesis('spots', 'a'.repeat(64), 0), w = WG.buildWorld(g)
@@ -44,4 +45,31 @@ test('every spot on the island can be stood beside', () => {
   assert.deepEqual(shut.map(([id, n]) => `${id} (${n.type}) at ${n.x},${n.y}`), [])
   const count = (t) => spots.filter(([, n]) => n.type === t).length
   assert.deepEqual([count('gibbet-shoal'), count('deep-fish-spot'), count('ironbark-tree')], [4, 4, 6])
+})
+
+test('no spot anybody works stands on a deck, and the quays can be walked from the shore', () => {
+  const quays = WG.quayTilesOf(g), deck = (x, y) => quays.has(x + ',' + y) || WG.onBridge(g, x, y)
+  const nodes = Object.entries(w.nodes)
+  assert.deepEqual(nodes.filter(([, n]) => WORKED.has(n.type) && deck(n.x, n.y))
+    .map(([id, n]) => `${id} at ${n.x},${n.y}`), [])
+  const port = nodes.filter(([, n]) => n.type === 'fishing-spot' && Math.abs(n.x - 476) + Math.abs(n.y - 253) < 20)
+  assert.equal(port.length, 8, 'Eastmere keeps its eight')
+  // every tile of every quay, a step at a time from its first
+  const solid = new Set(nodes.map(([, n]) => n.x + ',' + n.y))
+  for (const q of QUAYS) {
+    const [x0, y0] = q.path[0], seen = new Set([x0 + ',' + y0]), go = [[x0, y0]]
+    assert.ok(!E.terrainBlocked(g, x0, y0) && !solid.has(x0 + ',' + y0), q.name + ' starts on open ground')
+    while (go.length) {
+      const [x, y] = go.pop()
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const k = (x + dx) + ',' + (y + dy)
+        if (!seen.has(k) && WG.onBridge(g, x + dx, y + dy) && !solid.has(k)) { seen.add(k); go.push([x + dx, y + dy]) }
+      }
+    }
+    for (const [x, y] of q.path) assert.ok(seen.has(x + ',' + y), `${q.name} cannot be walked to ${x},${y}`)
+    // one end or the other steps off onto the shore
+    assert.ok([q.path[0], q.path.at(-1)].some(([ex, ey]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) =>
+      !WG.onBridge(g, ex + dx, ey + dy) && !E.terrainBlocked(g, ex + dx, ey + dy)
+      && !solid.has((ex + dx) + ',' + (ey + dy)))), q.name + ' has no way on from the land')
+  }
 })

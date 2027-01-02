@@ -201,7 +201,8 @@ test('a gambit keeps the rules of the two beasts that have their own', () => {
     s.mobs.m = { type: 'dragon', x: 21, y: 20, spawnX: 21, spawnY: 20, health: 420, respawnAt: 0 }
     for (const d of [{ type: 'attack', mobId: 'm' }, { type: 'gambit', targetId: 'm' }]) {
       let t = structuredClone(s)
-      for (let i = 0; i < 20; i++) { of(t, 0).health = 60; Object.assign(t.mobs.m, { x: 21, y: 20 }); t = go(t, [0, d]) }
+      // a javelin can miss many times running, so it is thrown until one lands
+      for (let i = 0; i < (may ? 400 : 20) && t.mobs.m.health >= 420; i++) { of(t, 0).health = 60; Object.assign(t.mobs.m, { x: 21, y: 20 }); t = go(t, [0, d]) }
       assert.equal(t.mobs.m.health < 420, may, w + ' ' + d.type)
     }
   }

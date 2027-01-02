@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const src = fs.readFileSync(new URL('../window-web.html', import.meta.url), 'utf8')
 const cut = (from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a); assert.ok(a > 0 && b > a, from); return src.slice(a, b) }
+// a gambit by its weapon, a crossing by the boat, and forage as the pickup it came in as
+const SHOWN_ELSEWHERE = new Set(['gambit', 'sail', 'forage'])
 const make = (world) => new Function('world', "let at = 1000; const myId = 'me', facing = {}, spellOf = (v) => v === 'mend' ? v : null, performance = { now: () => at }; "
   + cut('const DOING_MS =', 'const send = a =>')
   + '; return { doingSeen, doingOf, doingNow, facing, DOING_ANIM, DEED_PROP, wait: (ms) => { at += ms } }')(world)
@@ -65,4 +67,21 @@ test('the boat lies with all of her in water, clear of the fish, or is not drawn
     assert.ok(!Object.values(nodes).some((n) => n.x === x && n.y === y), 'on the fish')
   }
   assert.equal(berth(() => false, { f }), null)
+})
+
+test('every deed the world records has a way of being drawn', () => {
+  const engine = fs.readFileSync(new URL('../engine.js', import.meta.url), 'utf8'), at = engine.indexOf('const DEEDS = [')
+  const body = engine.slice(at, engine.indexOf('];', at)).replace(/\/\/.*/g, '')
+  const w = make(null), drawn = (d) => w.DOING_ANIM[d] || SHOWN_ELSEWHERE.has(d)
+  assert.deepEqual([...body.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).filter((d) => !drawn(d)), [])
+})
+
+test('whoever raises a stall is walked off it once it stands', () => {
+  const me = { x: 5, y: 5, action: { type: 'raise' } }, s = { tick: 1, nodes: {} }
+  const go = new Function('wetTile', 'blockedAt', "let intent = null; const nudgeIntent = () => {}; "
+    + cut('const LEFT_STANDING', 'const send = a =>')
+    + "; stepOff = { x: 5, y: 5, type: LEFT_STANDING.raise_market, till: 6 }; return (s, me) => { stepAside(s, me); return intent }")(() => false, () => false)
+  for (; s.tick < 25; s.tick++) assert.equal(go(s, me), null)
+  me.action = null; s.nodes.m = { type: 'market', x: 5, y: 5 }
+  assert.deepEqual(go(s, me), { kind: 'walk', x: 4, y: 5 })
 })

@@ -1313,8 +1313,7 @@ deed that goes out and comes back once (`ONCE`) starts again every time it is
 done; one that is carried on with does not.
 
 Somebody else's deed is seen and heard in every interval it is done, quieter
-with distance. The world does not say when a citizen uses the stamp, teaches, or
-signs a keepsake, a parting or a price, so nobody else can be shown those.
+with distance.
 
 A rockfall is broken with a pick, like any rock. A muck heap is dug with the
 spade if one is in the hand and with bare hands if not. Eels are felt for in the
@@ -1322,8 +1321,13 @@ water. What a hand has picked up is drawn in the hand.
 
 At a grove plot, an eel buck and a smoke rack the left button does the first
 thing on the list, walking there first, and at an ossuary it turns the book. The
-right button lists. Whoever builds a watchfire, a brewpot or an eel buck where
-they stand is walked off it, as the world does for a fire.
+right button lists. Whoever builds a watchfire, a brewpot, an eel buck or a
+stall of their own where they stand is walked off it, as the world does for a
+fire.
+
+The Drowning Span is a tile of the same decking as the other bridges and runs on
+over both banks, with a rail along each side. While it is being laid the boards
+go down from the west bank as far as the planks have gone.
 
 ## A walk does not stop to change hands
 

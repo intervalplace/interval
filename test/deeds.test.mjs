@@ -147,3 +147,10 @@ test('taking forage writes `forage`, not `pickup`', () => {
   assert.ok(!them.inventory.some((i) => i && i.item === 'forage'),
     'it never reaches the pack: that is the whole of why it is not a pickup')
 })
+
+test('a verb the world does not record is one somebody left out on purpose', () => {
+  const left = ['restore', 'archive', 'attend', 'spawn', 'move', 'walk', 'raise_market', 'gather', 'stop', 'trade',
+    'untrade', 'attack', 'attackp', 'read_chart', 'talk', 'befriend', 'unfriend', 'follow', 'unfollow', 'set_look', 'claim_name']
+  const listed = new Set(deedList())
+  assert.deepEqual([...VERBS].filter((v) => !listed.has(v)).sort(), left.sort())
+})

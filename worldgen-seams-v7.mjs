@@ -57,8 +57,9 @@ export const SEAMS = [
   { type: 'fishing-spot', x: 474, y: 254 },
   { type: 'fishing-spot', x: 475, y: 254 },
   { type: 'fishing-spot', x: 470, y: 255 },
-  { type: 'fishing-spot', x: 476, y: 254 },
-  { type: 'fishing-spot', x: 477, y: 254 },
+  // not 476,254 and 477,254: those are the Fish Quay, and a shoal on each shut it
+  { type: 'fishing-spot', x: 478, y: 254 },
+  { type: 'fishing-spot', x: 479, y: 254 },
   { type: 'fishing-spot', x: 471, y: 255 },
   { type: 'fishing-spot', x: 480, y: 253 },
   { type: 'fishing-spot', x: 481, y: 253 },
