@@ -606,7 +606,9 @@ function makeSandbox ({ E, me, wid, get, set, post, clearDeeds }) {
         const site = land?.spanSites?.(g)[0]
         if (!site) { said('No bridge can be built on this island.'); return }
         for (const [id, n] of Object.entries(get().nodes)) if (n.x === site.x && n.y === site.y && /^span/.test(n.type)) put('nodes', id, null)
-        at = put1 = site
+        put1 = site
+        // the first plank is laid standing in the water, and the rest from the bank
+        at = w.stand && site.from ? { x: site.x + site.from.dx, y: site.y + site.from.dy } : site
       } else if (w.go) {
         const f = nearest(w.go, w.kind); if (!f) { said('Nowhere to stand beside one of those.'); return }
         at = f.to; put('nodes', f.id, { ...f.n, depletedUntil: 0 })

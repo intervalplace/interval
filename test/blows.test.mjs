@@ -245,7 +245,7 @@ function hands (G) {
     const window = {}, facing = {}, myId = 'me', W = 100, H = 100, WALK_MAX_STEPS = 512, TALKERS = new Set(), MOB_STATS = {}
     const RANGED_ITEMS = new Set(['wooden-bow', 'dragonbow']), hasAmmoFor = () => true, ammoForItem = () => 'arrows', nockedIsFire = () => false
     const reachOfItem = () => G.reach, dryWeapon = () => null, mayStrikeC = () => true, whyStrike = () => '', callName = () => 'them', say1 = String
-    const blockedAt = () => false, bareSite = () => null, inTheWay = () => null, feed = (t) => G.said.push(t), send = (a) => { const t = a.do === 'wield' && !G.practice ? allocTick() : a._tick; if (t !== null) G.sent.push({ ...a, _tick: t }) }
+    const blockedAt = () => false, bareSite = () => null, standsInBeck = () => null, inTheWay = () => null, feed = (t) => G.said.push(t), send = (a) => { const t = a.do === 'wield' && !G.practice ? allocTick() : a._tick; if (t !== null) G.sent.push({ ...a, _tick: t }) }
     let pendingWield = null
     const spendGambit = () => {}, castWithin = () => false
     ${code}

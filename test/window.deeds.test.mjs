@@ -85,3 +85,18 @@ test('whoever raises a stall is walked off it once it stands', () => {
   me.action = null; s.nodes.m = { type: 'market', x: 5, y: 5 }
   assert.deepEqual(go(s, me), { kind: 'walk', x: 4, y: 5 })
 })
+
+test('whoever stands in the beck is walked out by the near bank, begun or not', () => {
+  const site = { x: 10, y: 10, from: { dx: -1, dy: 0 } }, W = 21, H = 21
+  const told = new Uint8Array(W * H); for (let y = 0; y < H; y++) told[y * W + 10] = 1
+  const { nextStep, nearestReachable } = new Function('W', 'H', '_blockedTold', 'spanSiteAt4',
+    cut('const groundWalled =', 'function inTheWay') + cut('function nearestReachable', '\n}\n') + '\n}; return { nextStep, nearestReachable }')(
+    W, H, told, (x, y) => x === site.x && y === site.y ? site : null)
+  const me = { x: 10, y: 10 }, to = (s, x, y) => { const r = nextStep(s, me, new Set([x + ',' + y])); return r && [r.dx, r.dy] }
+  for (const nodes of [{}, { w: { type: 'spanwork', x: 10, y: 10 } }]) {
+    for (const [x, y] of [[9, 9], [9, 11], [5, 10], [8, 15]]) assert.deepEqual(to({ nodes, mobs: {} }, x, y), [-1, 0])
+    assert.equal(to({ nodes, mobs: {} }, 11, 10), null)
+    assert.ok(nearestReachable({ nodes, mobs: {} }, me, 15, 10).x <= 10)
+  }
+  assert.deepEqual(to({ nodes: { w: { type: 'span', x: 10, y: 10 } }, mobs: {} }, 11, 10), [1, 0])
+})

@@ -1327,7 +1327,9 @@ fire.
 
 The Drowning Span is a tile of the same decking as the other bridges and runs on
 over both banks, with a rail along each side. While it is being laid the boards
-go down from the west bank as far as the planks have gone.
+go down from the west bank as far as the planks have gone. Whoever laid the first
+plank is standing in the water, and until the bridge is finished the only way out
+is back to the west bank, so every walk from there goes that way first.
 
 ## A walk does not stop to change hands
 
