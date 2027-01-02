@@ -412,6 +412,20 @@ YOU: a window that sounded every creature fighting every other would be a
 field of noise. A generic snarl for everything is the health-bar fault again,
 a noise that carries no information played constantly.
 
+**The dragon is the exception, and is heard by everybody near it.** It had one
+roar, under a second long, and only when it hit you. Now it growls somewhere
+ahead before you have seen it, growls and then roars when you come inside its
+senses, draws breath before the fire, bites, puts its feet down, cries out at a
+heavy blow, roars again at each quarter of its life lost, and dies slowly. It
+carries 34 tiles and loses its top past twelve. A roar is not repeated within
+sixteen seconds, nor for having seen you until you have been gone from it for
+twenty.
+
+**A beast that strikes first is striking somebody.** The world names who a
+beast is after only once they have hit it, so the first blow or breath at
+somebody walking up had no lunge, no fire and no sound. Unnamed, it is taken
+to be after whoever stands nearest, which is how the world chooses.
+
 **The country you stand in is what you hear.** The ambience was one bird by
 day and one cricket by night, identical on every acre, in a window that has
 named the country under your feet since §7ec-ii. Frogs are the fens, gulls
@@ -1079,7 +1093,9 @@ sees the same. The weapon leaves the hand and lands by itself, and the body lies
 still before it goes. Each beast goes down the way its kind would: four legs
 fold, the fore ones first; a goblin goes over backwards; a skeleton comes apart;
 what was only robes empties; a spirit comes undone. `FALL_OF` in the window says
-which. A beast's own drawing never has to know how to die.
+which. A beast's own drawing does not have to know how to die, save for two:
+the dragon, which comes down fore end first and lays its neck along the ground
+last, and the fen adder, which throws itself about and then lies turned over.
 
 A BEAST SWINGS WHEN IT SWINGS. Its weapon is held at a guard through a fight
 and moves once for each `lastSwing`, landed or missed, arriving at the moment

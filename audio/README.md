@@ -90,6 +90,24 @@ Each page below was read on 2026-12-25 and states "License(s): CC0".
 | sfx-bed-river-1 | same | park_ambience_river, 30 s from 4:00 |
 | sfx-bed-wind-1 | same | park_ambience_wind, 30 s from 2:00, less a second and a half at 22.3 where a car horn sounds |
 
+### The dragon
+
+`sfx-dragon*.m4a` are made for this window, not taken whole from anywhere: each
+is two or three of the recordings below slowed until the beast is the size it
+is drawn, laid over one another with a low tone under them, a little roughness
+and a long echo. The fire and the footfalls are mostly drawn noise. Each page
+was read on 2027-01-02 and states "Creative Commons 0", linking to
+https://creativecommons.org/publicdomain/zero/1.0/.
+
+| page | original | heard in |
+|---|---|---|
+| https://freesound.org/people/lauramellis/sounds/263115/ | Tiger Roar | the cry in the roars, the bites, the hurts and the death |
+| https://freesound.org/people/GJ55GB/sounds/488348/ | Lion.wav | the chest of the roars |
+| https://freesound.org/people/Breviceps/sounds/466830/ | Dragon: Snarl, Roar + Attack | roar 1, bites 1 and 2, fire 1, hurt 2 |
+| https://freesound.org/people/Breviceps/sounds/479380/ | Dragon: Several roars, growls and snarls | roars 2 and 3, bite 3, fire 2, hurt 1, the death |
+| https://freesound.org/people/cylon8472/sounds/366671/ | Monster growl.mp3 | growl 1 |
+| https://freesound.org/people/Dreeme/sounds/546391/ | Dragon Roar.wav | growl 2 |
+
 ### Freesound, and two more from OpenGameArt
 
 Each page below was read on 2026-12-29. The Freesound pages each state

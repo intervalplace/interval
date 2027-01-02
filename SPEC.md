@@ -14732,7 +14732,7 @@ today and cannot become a hole later.
 
 ## 6bp-ii. The First Tally Has Two Halves, And One Had Gone
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:10082` by `spec-stubs.mjs`. Amends §6bp.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:10088` by `spec-stubs.mjs`. Amends §6bp.
 
 ---- §6bp-ii: THE FIRST TALLY HAS TWO HALVES, AND ONE HAD GONE ----
 
@@ -14788,7 +14788,7 @@ is exactly even at any level, forever.
 
 ## 6bs. The Brimstone Vents
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:7611` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:7617` by `spec-stubs.mjs`.
 
 §6bs: THE BRIMSTONE VENTS. The southern crags, where the iron and the coal
 already are -- brimstone belongs with the working seams and not with the
@@ -15430,7 +15430,7 @@ which is most of what a graveyard wall is for.
 
 ## 7af. And The Countries The Furniture Used To Fill
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5423` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5429` by `spec-stubs.mjs`.
 
 §7af: AND THE COUNTRIES THE FURNITURE USED TO FILL. The heartlands and
 the fens had no landmark trees at all -- their texture was carts and
@@ -15467,7 +15467,7 @@ second plants a clump where it does.
 
 ## 7ag. A Waymark Is For A Junction, Not For Every Wiggle
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6832` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6838` by `spec-stubs.mjs`.
 
 ---- what the trails go around ----
 §7ag: A WAYMARK IS FOR A JUNCTION, NOT FOR EVERY WIGGLE.
@@ -15573,7 +15573,7 @@ A tight radius, so they stay in the pens they belong to.
 
 ## 7ak. A Few, Not A Ring
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:7994` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:8000` by `spec-stubs.mjs`.
 
 §7ak: A FEW, NOT A RING. Forty-six were raised around the mound's edge
 and they came out shoulder to shoulder -- a fence of skeletons, which
@@ -15912,7 +15912,7 @@ is finally visible, because the cobble is continuous.
 
 ## 7ax. And A House Somebody Already Lives In Is Not A Shop
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:9118` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:9124` by `spec-stubs.mjs`.
 
 §7ax: AND A HOUSE SOMEBODY ALREADY LIVES IN IS NOT A SHOP.
 
@@ -17194,7 +17194,7 @@ that was previously a way to waste a pickaxe.
 
 ## 7d. The Looking Glass
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5923` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5929` by `spec-stubs.mjs`.
 
 ================= THE LOOKING GLASS =================
 
@@ -17603,7 +17603,7 @@ hole in the ground with things in it that somebody was buried with.
 
 ## 7dp. Four Masks, And A Citizen Takes One
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6162` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6168` by `spec-stubs.mjs`.
 
 §7dn: RUIN IN A SHAPE. Four glyphs, and between them a citizen can
 read what a building USED TO BE.
@@ -17788,7 +17788,7 @@ ring.
 
 ## 7ds. And Near The Door, Where There Is One
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6257` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6263` by `spec-stubs.mjs`.
 
 a board at the near edge, because a place with no name is scenery
 
@@ -17846,7 +17846,7 @@ names of whoever was on the rope.
 
 ## 7du-ii. Merewick's Bell Is Not The Drowned Bell
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:8622` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:8628` by `spec-stubs.mjs`.
 
 §7du-ii: MEREWICK'S BELL IS NOT THE DROWNED BELL.
 
@@ -18118,7 +18118,7 @@ the evening or nobody makes the trip twice.
 
 ## 7ea-ii. And The Isle Is Swept Last
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:9646` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:9652` by `spec-stubs.mjs`.
 
 §7dy: THE RINGS GO LAST. Placed mid-build they encircled where the
 ironbark stood at the time, and a later pass moved the stand seventy-five
@@ -18264,7 +18264,7 @@ this world has.
 
 ## 7ed. Ones And Twos, Which Is What The Note Above Asked For
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5429` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5435` by `spec-stubs.mjs`.
 
 §7af: AND THE COUNTRIES THE FURNITURE USED TO FILL. The heartlands and
 the fens had no landmark trees at all -- their texture was carts and
@@ -18301,7 +18301,7 @@ second plants a clump where it does.
 
 ## 7ed-ii. And No Two Stones Within A League Say The Same Thing
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6580` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6586` by `spec-stubs.mjs`.
 
 Spacing is measured along the ROAD now, not along the straight line
 between its ends, so a route that swings twenty tiles wide to get round
@@ -18348,7 +18348,7 @@ island's words with your eyes.
 
 ## 7ek. And No Board At All
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6111` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6117` by `spec-stubs.mjs`.
 
 §7ek: AND NO BOARD AT ALL. It said "the bridge is kept, a log to
 cross", four tiles from a bar that says "the Millbrook Bridge, one
@@ -18360,7 +18360,7 @@ the duplicate-milestone fault wearing a different hat.
 
 ## 7f. One Trade To A House, And Never In The Doorway
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:9184` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:9190` by `spec-stubs.mjs`.
 
 §7f: ONE TRADE TO A HOUSE, AND NEVER IN THE DOORWAY.
 
@@ -18552,7 +18552,7 @@ crossing is worth fighting over before it is done.
 
 ## 7o. And The Country Speaks Its Own Vocabulary
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6861` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6867` by `spec-stubs.mjs`.
 
 §6ao (v6): a waymark is TEXTURE at a road bend, not a gatherable node.
 It used to drop a tree or a rock at every bend -- eighty scattered
@@ -18798,7 +18798,7 @@ wins. A bridge is one shape.
 
 ## 7w. A Shed Round The Fire, And The Approaches Left Clear
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5802` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5808` by `spec-stubs.mjs`.
 
 §7w: A SHED ROUND THE FIRE, AND THE APPROACHES LEFT CLEAR.
 
@@ -18828,7 +18828,7 @@ other, and the coal is the furnace's fire, per §7r.
 
 ## 7y. A Place Outranks A Field It Was Drawn Through
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6211` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6217` by `spec-stubs.mjs`.
 
 §7y: A PLACE OUTRANKS A FIELD IT WAS DRAWN THROUGH.
 
@@ -18844,7 +18844,7 @@ stamped over half a shire. The plough gives way.
 
 ## 7z. A Place May Not Seed A Tier
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6366` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6372` by `spec-stubs.mjs`.
 
 §7z: A PLACE MAY NOT SEED A TIER.
 

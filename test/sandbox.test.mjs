@@ -362,7 +362,10 @@ test('no beast dies as one stiff piece unless it is one, and each way down is dr
   const from = win.indexOf('const FALL_OF = {'), falls = new Function(win.slice(from, win.indexOf('\n}\n', from) + 3) + 'return FALL_OF')()
   for (const k of Object.keys(falls)) assert.ok(E.MOB_STATS[k] || k === 'dummy' || k === 'butt', k)
   const body = win.slice(win.indexOf('function layFallen('), win.indexOf('function drawCitizen('))
-  for (const how of new Set(Object.values(falls))) assert.ok(how === 'gone' || body.includes(`kind === '${how}'`), how)
+  // or the beast's own drawing bends it, and then that has to read how far down it is
+  const itself = new Set(win.match(/FALLS_ITSELF = new Set\(\[(.*?)\]/)[1].match(/\w+/g)), dragon = win.slice(win.indexOf("m.type === 'dragon'"))
+  assert.match(dragon.slice(0, 9000), /\bdown\b/)
+  for (const how of new Set(Object.values(falls))) assert.ok(how === 'gone' || itself.has(how) || body.includes(`kind === '${how}'`), how)
   // a citizen's two ways end flat and come to rest
   const a = win.indexOf('const FALL_POSE = ['), pose = new Function(win.slice(a, win.indexOf('\n]\n', a) + 3) + 'return FALL_POSE')()
   for (const way of pose) {

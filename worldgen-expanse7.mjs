@@ -5140,6 +5140,16 @@ export function buildWorld(genesis) {
         }
       }
     }
+    // A PLANK IS SEATED WHERE A SHIP CAN LIE AT IT. The two town quays asked
+    // for the sea within two tiles, and Eastmere's plank was laid on grass with
+    // its boat six tiles off. So a quay has open water against one of its four
+    // sides, five tiles by two, which is what the hull takes up.
+    const shipLies = (x, y) => [[1, 0], [1, -1], [-5, 0], [-5, -1], [-2, 1], [-2, -2]].some(([dx, dy]) => {
+      for (let a = 0; a < 5; a++) for (let b = 0; b < 2; b++)
+        if (!inB(x + dx + a, y + dy + b) || !isWater(g, x + dx + a, y + dy + b) || taken.has(key(x + dx + a, y + dy + b))
+          || onRoad(g, x + dx + a, y + dy + b) || fordAt(g, x + dx + a, y + dy + b)) return false
+      return true
+    })
     // §7bu. A ferry at Eastmere's quay and a ferry on the isle. Two named
     // points and nothing between them: you walk to the quay, you cross, and you
     // walk at the other end. That is a crossing, and it is the opposite of a
@@ -5228,8 +5238,7 @@ export function buildWorld(genesis) {
         }
         // and the quay at Eastmere: on the shore, beside the town
         let put1 = null
-        // a dry tile with the sea within two, searched wide -- the first cut
-        // asked for water ORTHOGONALLY adjacent inside fourteen tiles of the
+        // searched wide -- the first cut looked inside fourteen tiles of the
         // town's centre and found none, so the boat had one end and not the
         // other: an island reachable only from the island.
         for (let r = 3; r <= 30 && !put1; r++)
@@ -5238,10 +5247,7 @@ export function buildWorld(genesis) {
             const x = em.x + dx, y = em.y + dy
             if (!inB(x, y) || isWater(g, x, y) || blockedAt(g, x, y) || !free(x, y)) continue
             if (onRoad(g, x, y) || inAnySettlement(x, y)) continue
-            let nearSea = false
-            for (let ax = -2; ax <= 2 && !nearSea; ax++) for (let ay = -2; ay <= 2; ay++)
-              if (isWater(g, x + ax, y + ay)) { nearSea = true; break }
-            if (!nearSea) continue
+            if (!shipLies(x, y)) continue
             put1 = [x, y]; break
           }
         if (put1) {
@@ -5296,15 +5302,15 @@ export function buildWorld(genesis) {
             const x = fm.x + dx, y = fm.y + dy
             if (!inB(x, y) || isWater(g, x, y) || blockedAt(g, x, y) || !free(x, y)) continue
             if (onRoad(g, x, y) || inAnySettlement(x, y)) continue
-            let nearSea = false
-            for (let ax = -2; ax <= 2 && !nearSea; ax++) for (let ay = -2; ay <= 2; ay++)
-              if (isWater(g, x + ax, y + ay)) { nearSea = true; break }
-            if (!nearSea) continue
+            if (!shipLies(x, y)) continue
             fq = [x, y]; break
           }
         if (fq) {
           put('ferry-fenmarch', 'ferry', fq[0], fq[1], {})
-          put('lists-quay-sign', 'signpost', fq[0], fq[1] + 1,
+          // the board stands on the bank beside the plank, not off the end of it
+          const dry = [[0, 1], [0, -1], [-1, 0], [1, 0], [-1, 1], [1, 1], [-1, -1], [1, -1]].map(([dx, dy]) => [fq[0] + dx, fq[1] + dy])
+            .find(([x, y]) => inB(x, y) && !isWater(g, x, y) && !blockedAt(g, x, y) && !onRoad(g, x, y) && free(x, y))
+          if (dry) put('lists-quay-sign', 'signpost', dry[0], dry[1],
             { text: 'the boat to the Lists, it will not take you in armour' })
         }
       }

@@ -2290,7 +2290,7 @@ test('a creature shows it when it is struck', () => {
   // §7ep: and it is marked for BLOW_ANSWER, set back by the 130ms the lunge
   // takes to peak, so the beast's blow lands where the citizen's recoil is
   // rather than at the top of the interval alongside the citizen's own swing.
-  assert.match(win, /if \(s\.mobs\[mid\]\.mad === pid\) \{[\s\S]{0,400}mobStruck\[mid\] = due\(BLOW_ANSWER\) - 130/,
+  assert.match(win, /if \(s\.mobs\[mid\]\.mad === pid \|\| \(s\.mobs\[mid\]\.lastSwing === s\.tick && quarryOf\(s\.mobs\[mid\], s\) === pid\)\) \{[\s\S]{0,400}mobStruck\[mid\] = due\(BLOW_ANSWER\) - 130/,
     'a lunge must belong to the beast that is coming for THAT citizen, not to '
     + 'every beast standing near somebody who took a wound, and it must be '
     + 'timed to the blow rather than to the state arriving')
@@ -3239,4 +3239,30 @@ test('the rich spot is shown while it is rich, and is not announced', () => {
   assert.equal(isRich({ tick: 10, bloom: { nodeId: 'a', until: 20 } }, 'b'), false)
   assert.equal(isRich({ tick: 10 }, 'a'), false)
   for (const l of src.split('\n')) if (/\.bloom\b/.test(l)) assert.ok(!/feed\(|chart|minimap/i.test(l), l)
+})
+
+test('the dragon is heard coming, and for everything it does', () => {
+  const src = win.slice(win.indexOf('const nearness = ('), win.indexOf('function gambitSeen('))
+  const mk = (x) => { const out = []; let now = 0
+    const f = new Function('world', 'myId', 'performance', 'setTimeout', 'heard', 'sample', 'noise', 'CREATURE_VOICE', 'MOB_STATS', 'mobReached', 'BLOW_LANDS', 'BLOW_ANSWER', src + '; return { dragonHeard, quarryOf }')(
+      { players: { me: { x, y: 0 } } }, 'me', { now: () => now }, (g) => g(), (k, g) => g(), (s) => out.push(s), () => out.push('breath'), {}, { dragon: { maxHp: 420 } }, { d: x }, 0.4, 0.6)
+    return { out, go: (o, m, at) => { now = at; out.length = 0; f.dragonHeard('d', o, m, { tick: 5, players: { me: { x, y: 0, hp: 9 } } }, () => 0); return [...out] }, f } }
+  const st = { x: 0, y: 0, hp: 420, lastSwing: 1 }, near = mk(5), by = mk(1), far = mk(20), gone = mk(60)
+  assert.deepEqual(near.go(st, st, 1000), ['dragongrowl', 'dragonroar'])
+  assert.deepEqual(near.go(st, st, 20000), [], 'it roars again at somebody it has been looking at all along')
+  assert.deepEqual(near.go(st, { ...st, lastSwing: 5 }, 21000), ['breath', 'dragonfire'])
+  by.go(st, st, 1000)
+  assert.deepEqual(by.go(st, { ...st, lastSwing: 5 }, 9000), ['dragonbite'])
+  assert.deepEqual(by.go(st, { ...st, hp: 400 }, 9000), ['dragonhurt'])
+  assert.deepEqual(by.go({ ...st, hp: 320 }, { ...st, hp: 310 }, 9000), ['dragonroar'])
+  assert.deepEqual(by.go({ ...st, hp: 5 }, { ...st, hp: 0 }, 9000), ['dragondeath'])
+  assert.deepEqual(far.go(st, { ...st, x: 1 }, 1000), ['dragonstep', 'dragonstep'])
+  assert.deepEqual(far.go(st, st, 9000), ['dragongrowl'])
+  assert.deepEqual(gone.go(st, { ...st, lastSwing: 5 }, 9000), [])
+  // and whoever it strikes first is somebody, though the world has not named them
+  assert.equal(near.f.quarryOf({ x: 0, y: 0 }, { players: { a: { x: 7, y: 0, hp: 9 }, b: { x: 4, y: 0, hp: 9 }, c: { x: 1, y: 0, hp: 0 } } }), 'b')
+  for (const s of ['roar', 'growl', 'bite', 'fire', 'hurt', 'death', 'step']) {
+    const n = +new RegExp('dragon' + s + ': (\\d)').exec(win)[1]
+    for (let i = 1; i <= n; i++) assert.ok(fs.existsSync(new URL(`../audio/sfx-dragon${s}-${i}.m4a`, import.meta.url)), s + ' ' + i)
+  }
 })

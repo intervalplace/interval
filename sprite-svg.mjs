@@ -548,6 +548,7 @@ const beastReady = () => {
       const m = { type, x: 0, y: 0, hp: st.hp, slain: st.slain,
                   mad: null, rootedUntil: 0, lastSwing: 0, id: 'x' }
       const s = { tick: 0, players: {}, mobs: {}, nodes: {}, _pinnedBy: {} }
+      const mobSwung = {}, quarryOf = () => null   // it is after nobody
       const shadow = () => {}
       const rootBind = () => {}
       // a plate shows the creature, not the state somebody left it in, so
