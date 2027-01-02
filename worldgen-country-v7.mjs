@@ -54,7 +54,7 @@ const PEAT_CUTTING = [       // turf cut and stacked to dry
   '~~qq~~',
 ]
 const FOWLER = [             // a wildfowler's hide and his punt
-  '~~ff~~',
+  '~ffff~',
   '~f..f~',
   '~f..f~',
   '~~q~~~',
@@ -62,28 +62,34 @@ const FOWLER = [             // a wildfowler's hide and his punt
 
 // ---- THE DOWNS ------------------------------------------------------------
 const FOLD = [               // a drystone sheepfold on the chalk
-  '~^^^^^^~',
+  '^^^^^^^^',
   '^......^',
   '^......^',
   '^......^',
-  '~^^..^^~',
+  '^^^..^^^',
 ]
+// One pond, which is one node, hedged against the cattle with a gap to come in
+// by. It was four wells in a square, which is how a pond two tiles across was
+// written down, and every window drew exactly that: four roofed wells with
+// buckets, shoulder to shoulder. A well runs dry behind whoever drinks from
+// it, so it was four drinks as well.
 const DEW_POND = [           // the only water on a chalk down, and man-made
-  '~~^^~~',
-  '~^oo^~',
-  '~^oo^~',
-  '~~^^~~',
+  '^^^^^',
+  '^...^',
+  '^.o.^',
+  '^...^',
+  '^^.^^',
 ]
 const SHEPHERD_HUT = [       // one room, a hearth, and a view of everything
   '~###~',
   '~#h#~',
   '~#,#~',
-  '~##.~',
+  '~#.#~',
 ]
 
 // ---- THE LAKE -------------------------------------------------------------
 const FISH_CAMP = [          // the one piece of inland shore on the island
-  '~###~~',
+  '~####~',
   '~#h,#~',
   '~##,#~',
   '~~v.q~',
@@ -111,45 +117,45 @@ export const COUNTRY_WORKS = {
 // what they are for. The downs works are spread across the chalk between the
 // Barrow and the sea. The camps sit on the only inland shore the island has.
 export const COUNTRY_SEATS = [
-  { kind: 'stilt-hut', x: 445, y: 248, name: 'the Causeway Hut' },
+  { kind: 'stilt-hut', x: 450, y: 237, name: 'the Causeway Hut' },
   { kind: 'eel-traps', x: 454, y: 288, name: null },
   { kind: 'peat-cutting', x: 463, y: 288, name: 'the Turf Pits' },
   { kind: 'eel-traps', x: 485, y: 288, name: null },
   { kind: 'fowler', x: 490, y: 283, name: 'the Fowler\'s Hide' },
   { kind: 'stilt-hut', x: 342, y: 270, name: 'Reedhouse' },
-  { kind: 'peat-cutting', x: 311, y: 270, name: 'the Fen Turbary' },
+  { kind: 'peat-cutting', x: 307, y: 274, name: 'the Fen Turbary' },
   { kind: 'eel-traps', x: 324, y: 275, name: null },
   { kind: 'fowler', x: 297, y: 277, name: null },
   { kind: 'stilt-hut', x: 280, y: 273, name: 'Sallowstead' },
-  { kind: 'peat-cutting', x: 259, y: 269, name: null },
+  { kind: 'peat-cutting', x: 261, y: 265, name: null },
   { kind: 'fowler', x: 234, y: 263, name: null },
   { kind: 'stilt-hut', x: 212, y: 259, name: 'Lowhithe' },
   { kind: 'eel-traps', x: 185, y: 256, name: null },
   { kind: 'peat-cutting', x: 166, y: 253, name: 'the West Turbary' },
   { kind: 'fowler', x: 359, y: 290, name: null },
   { kind: 'peat-cutting', x: 368, y: 288, name: null },
-  { kind: 'fold', x: 425, y: 233, name: null },
-  { kind: 'dew-pond', x: 432, y: 238, name: 'the Upper Dew Pond' },
+  { kind: 'fold', x: 425, y: 240, name: null },
+  { kind: 'dew-pond', x: 429, y: 246, name: 'the Upper Dew Pond' },
   { kind: 'shepherd-hut', x: 419, y: 228, name: 'Highfold' },
   { kind: 'fold', x: 466, y: 226, name: null },
-  { kind: 'dew-pond', x: 476, y: 230, name: null },
+  { kind: 'dew-pond', x: 473, y: 226, name: null },
   { kind: 'fold', x: 497, y: 238, name: null },
   { kind: 'shepherd-hut', x: 487, y: 236, name: 'Whitelease' },
   { kind: 'fold', x: 509, y: 212, name: null },
   { kind: 'dew-pond', x: 518, y: 216, name: null },
   { kind: 'fold', x: 396, y: 247, name: null },
   { kind: 'shepherd-hut', x: 388, y: 243, name: 'Barrowlease' },
-  { kind: 'fold', x: 432, y: 267, name: null },
-  { kind: 'dew-pond', x: 432, y: 274, name: 'the Long Dew Pond' },
+  { kind: 'fold', x: 428, y: 267, name: null },
+  { kind: 'dew-pond', x: 430, y: 274, name: 'the Long Dew Pond' },
   // NO FOLD at 692,406: that corner of the chalk is the Sheep Beck's mouth
   // and four of its sixteen hedge tiles stood in the water. The seat tool
   // could not move it -- its neighbours had already claimed the dry ground
   // round it -- and a ninth fold is not worth a drowned one.
   { kind: 'shepherd-hut', x: 473, y: 246, name: 'Sheepwalk' },
-  { kind: 'fold', x: 510, y: 241, name: null },
+  { kind: 'fold', x: 512, y: 232, name: null },
   { kind: 'dew-pond', x: 517, y: 237, name: null },
-  { kind: 'fold', x: 378, y: 222, name: null },
-  { kind: 'shepherd-hut', x: 353, y: 223, name: 'Barrowfoot' },
+  { kind: 'fold', x: 385, y: 197, name: null },
+  { kind: 'shepherd-hut', x: 335, y: 212, name: 'Barrowfoot' },
   { kind: 'fish-camp', x: 465, y: 65, name: 'the Stillwater Camp' },
   // Stillwater's traps, on the south-west shore. Four earlier seats for these
   // laid nothing at all -- in open water they were built and then swept (a node
@@ -164,9 +170,9 @@ export const COUNTRY_SEATS = [
 
 // THE DROVE ROAD. Sheep are walked to market, and the track they are walked
 // along is the oldest thing on a chalk down. It runs from the Sheepfolds along
-// the ridge of the chalk to the causeway head, and it is a lane rather than a
-// road: nobody built it, it wore in.
-// THE TRACKS. Hand-drawn polylines added to the lanes, for the same reason
+// the ridge of the chalk to the Eastmere road, going round the folds on the way,
+// and it is a lane rather than a road: nobody built it, it wore in.
+// THE TRACKS. Polylines added to the lanes, for the same reason
 // the drove road is one: nobody built these, they wore in.
 //
 // Stillwater is the biggest water on the island and the only inland shore, and
@@ -213,15 +219,26 @@ export const QUAYS = [
 
 export const TRACKS = [
   // from the Greenhollow-Kingswood road, north-east to the Stillwater camp
-  [[446,47], [454,51], [454,53], [450,61], [456,63], [461,65], [465,68]],
+  [
+    [451,42], [453,42], [453,51], [454,51], [454,58], [452,58], [452,60],
+    [450,60], [450,60], [455,60], [455,61], [456,61], [456,63], [461,63],
+    [461,68], [465,68],
+  ],
   // and down the western shore to the south landing
-  [[465,71], [463,75], [461,80], [463,84], [466,88]],
+  [
+    [463,69], [461,69], [461,70], [459,70], [459,71], [456,71], [456,80],
+    [460,80], [460,81], [461,81], [461,82], [462,82], [462,84], [463,84],
+    [463,87], [465,87], [465,89], [466,89],
+  ],
   // the road below the lake up to the south landing, so the shore is a THROUGH
   // route rather than a dead end -- a shore you pass is a shore you notice
-  [[467,122], [468,115], [467,107], [468,100], [468,93], [467,89]],
+  [
+    [467,122], [467,116], [468,116], [468,108], [467,108], [467,100],
+    [468,100], [468,92], [466,92], [466,89],
+  ],
 ]
 
 export const DROVE = [
-  [396,249], [410,243], [425,236], [439,233], [453,230], [467,228],
-  [481,232], [495,242], [502,252], [504,263], [500,274], [491,280],
+  [395,250], [395,251], [407,251], [407,249], [409,249], [409,247],
+  [410,247], [410,246],
 ]

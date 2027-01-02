@@ -1490,6 +1490,8 @@ function handmadeAt(x, y) {
 // what it costs a road to go through one rather than round it. Passable --
 // a citizen may always walk in -- but dear enough that a road will not.
 const HANDMADE_COST = { copse: 46, mire: 58, scree: 40 };
+const VILLAGE_COST = 120;
+const HOUSE_COST = 1200, GATE_COST = 600, FURNITURE_COST = 60, FARM_COST = 200
 const GOING_SCALE = 3;                 // 1 << 3 = eight tiles to a patch
 function goingSalt(seed) {
   let h = 2166136261;
@@ -1535,6 +1537,56 @@ export function costFieldOf(g) {
   const W = g.worldW, H = g.worldH
   const f = new Int16Array(W * H)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) f[y * W + x] = routeCost(g, x, y)
+  // A ROAD PASSES A VILLAGE, IT DOES NOT GO THROUGH THE KITCHEN.
+  //
+  // A village's roads end at its door (villageDoor), which is outside the
+  // drawing, but nothing told the through roads that the drawing was there. So
+  // the road from Oxenford to the capital went in one side of the Oxenlea
+  // mill and out of the other, and every wall it met gave way to it: the
+  // mill, two yards at Watersmeet and three huts at Bleakfell stood as broken
+  // rings. Dear rather than forbidden, so a village in a narrow place can
+  // never cut the country in two. The left margin is one wider because a road
+  // is two tiles and the second is the one to the east.
+  for (const st of settlementsOf(g)) {
+    if (st.kind !== 'village' && st.tag !== 'anchor') continue
+    for (let y = st.y - (st.h >> 1) - 1; y <= st.y + (st.h >> 1) + 1; y++)
+      for (let x = st.x - (st.w >> 1) - 2; x <= st.x + (st.w >> 1) + 1; x++)
+        if (x >= 0 && y >= 0 && x < W && y < H && f[y * W + x] >= 0) f[y * W + x] += VILLAGE_COST
+  }
+  // AND A TOWN'S ROADS ARE ITS STREETS. They run to the middle of the drawing,
+  // as if the drawing were open grass: the roads into Millbrook went under four
+  // houses, and the town wall came down wherever one of them met it, so its
+  // south side stood in five pieces. A house is dear enough that a street goes
+  // between them, and the wall dear enough that a road comes in by a gate the
+  // drawing has. Dear and not forbidden, for the reason above.
+  for (const st of settlementsOf(g)) {
+    const rows = PLANS[st.tag]
+    if (st.kind === 'village' || st.tag === 'anchor' || !rows) continue
+    const x0 = st.x - (rows[0].length >> 1), y0 = st.y - (rows.length >> 1)
+    const dear = (x, y) => {
+      const c = rows[y]?.[x] ?? '~'
+      if (c === '#' || isIndoor(st.tag, rows, x, y, PLAN_ROOMS)) return HOUSE_COST
+      return '%"^f'.includes(c) ? GATE_COST : '~., @='.includes(c) ? 0 : FURNITURE_COST
+    }
+    for (let y = 0; y < rows.length; y++) for (let x = -1; x < rows[0].length; x++) {
+      const i = (y0 + y) * W + x0 + x                // the second tile of a road is the one to the east
+      if (f[i] >= 0) f[i] += Math.max(dear(x, y), dear(x + 1, y))
+    }
+  }
+  // and the farms, the fields and the working places are somebody's ground too:
+  // a road that crossed one left a hedge with a hole in it
+  const farm = (rows, x0, y0) => {
+    for (let y = 0; y < rows.length; y++) for (let x = -1; x < rows[0].length; x++) {
+      const i = (y0 + y) * W + x0 + x
+      if (f[i] >= 0 && ((rows[y][x] ?? '~') !== '~' || (rows[y][x + 1] ?? '~') !== '~')) f[i] += FARM_COST
+    }
+  }
+  for (const h of holdingsOf(g)) farm(h.rows, h.x0, h.y0)
+  for (const c of COUNTRY_SEATS) {
+    const rows = COUNTRY_WORKS[c.kind]
+    if (rows) farm(rows, c.x - (rows[0].length >> 1), c.y - (rows.length >> 1))
+  }
+  for (const st of settlementsOf(g)) for (const b of FIELDS_V7[st.tag] ?? []) farm(b.rows, st.x + b.dx, st.y + b.dy)
   _costMemo.set(key, f)
   return f
 }
@@ -1754,18 +1806,78 @@ function laneSeatsOf(towns, salt) {
 // happens when you walk into a village.
 //
 // Pure arithmetic on seats that already exist, so no cycle and no hash draw.
+//
+// A village with a hedge round it has gates, and the road goes to one of them:
+// Woodwardstead is open to the north, which is the shore, and to the south.
+// Aimed at its west side the road stopped against the hedge and broke the
+// corner getting there.
+const GATED_SOUTH = new Set(['kingswood'])
 const villageDoor = (v, from) => {
   const hw = (v.w >> 1) + 2, hh = (v.h >> 1) + 2
   const dx = from.x - v.x, dy = from.y - v.y
   // the side the traffic is on: whichever axis it is further away along
+  if (GATED_SOUTH.has(v.tag)) return { x: v.x, y: v.y + hh }
   if (Math.abs(dx) * hh >= Math.abs(dy) * hw)
     return { x: v.x + (dx >= 0 ? hw : -hw), y: v.y }
   return { x: v.x, y: v.y + (dy >= 0 ? hh : -hh) }
 }
+// ANCHOR'S ROADS END AT ITS GATES, and the drawing takes it from there. Aimed
+// at the middle they came in through the wall wherever they met it and ran on
+// as dirt between the houses. North for the two that come down from Millbrook
+// and Highford, east for Thornbury and the pass, south for the rest: west
+// of the wall is the river, and there is no gate.
+const anchorGate = (v, from) => {
+  const hw = v.w >> 1, hh = v.h >> 1, dx = from.x - v.x, dy = from.y - v.y
+  if (dx > 0 && dx * hh >= Math.abs(dy) * hw) return { x: v.x + hw + 1, y: v.y - 1, tag: v.tag }
+  return { x: v.x - 1, y: dy < 0 ? v.y - hh - 2 : v.y + hh + 1, tag: v.tag }
+}
+// Anchor's own paving, tile by tile: cobble for the streets that run from gate
+// to gate, with the last steps outside each gate, and flag for the square and
+// the lanes. Everything else inside the walls is grass or boards.
+const ANCHOR_STREETS = [[25, -2, 2, 4], [17, 1, 19, 1], [34, 1, 2, 9], [25, 26, 2, 12], [5, 17, 12, 2], [35, 17, 19, 2]]
+const ANCHOR_SQUARE = [17, 10, 18, 16]
+const _pavingMemo = new Map()
+function anchorPaving(g) {
+  const k = g.genesisSeed + ':' + g.worldW + 'x' + g.worldH
+  let hit = _pavingMemo.get(k)
+  if (!hit) {
+    hit = new Map()
+    const s = settlementsOf(g).find((t) => t.tag === 'anchor'), rows = PLANS.anchor
+    const x0 = s.x - (rows[0].length >> 1), y0 = s.y - (rows.length >> 1)
+    const lay = ([rx, ry, rw, rh], kind, over) => {
+      for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) {
+        const c = rows[y]?.[x] ?? ' '
+        if (over.includes(c) && !isWater(g, x0 + x, y0 + y) && !(c === ',' && isIndoor('anchor', rows, x, y, PLAN_ROOMS)))
+          hit.set((x0 + x) + ',' + (y0 + y), kind)
+      }
+    }
+    lay([0, 0, rows[0].length, rows.length], 'flag', ',')
+    lay(ANCHOR_SQUARE, 'flag', ',.U*ic')          // the fountain stands on the stones, the beds do not
+    for (const r of ANCHOR_STREETS) lay(r, 'cobble', ', G')
+    _pavingMemo.set(k, hit)
+  }
+  return hit
+}
+// A TOWN'S ROADS MEET IN ITS STREET. They meet at its middle, and in three of
+// them the middle of the drawing is a house wall, so the road went in under it.
+// The nearest open ground to the middle, two tiles of it, since a road is two.
+const townMiddle = (t) => {
+  const rows = PLANS[t.tag]
+  if (!rows || t.kind === 'village' || t.tag === 'anchor') return t
+  const cx = t.w >> 1, cy = t.h >> 1, open = (x, y) => ' .@'.includes(rows[y]?.[x] ?? '#')
+  let best = null, bd = Infinity
+  for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[0].length; x++) {
+    const d = (x - cx) ** 2 + (y - cy) ** 2
+    if (d < bd && open(x, y) && open(x + 1, y)) { bd = d; best = { x, y } }
+  }
+  return best ? { ...t, x: t.x - cx + best.x, y: t.y - cy + best.y } : t
+}
 export function roadSegsOf(g) {
-  const s = {}; for (const t of settlementsOf(g)) s[t.tag] = t
+  const s = {}, drawn = {}; for (const t of settlementsOf(g)) { drawn[t.tag] = t; s[t.tag] = townMiddle(t) }
+  // a gate faces the drawing at the far end, wherever in it the roads meet
+  const A = (from) => anchorGate(s.anchor, drawn[from.tag] ?? from)
   // every village endpoint becomes its door, seen from the other end
-  const D = (v, from) => (v && v.kind === 'village') ? { ...villageDoor(v, from), tag: v.tag } : v
+  const D = (v, from) => (v && v.kind === 'village') ? { ...villageDoor(v, drawn[from.tag] ?? from), tag: v.tag } : v
   const j = junctionsOf(g)
   // TOPOLOGY only. Where a road actually goes is the router's business now:
   // the passes, the bridges and the way around the Barrow are all found,
@@ -1773,9 +1885,9 @@ export function roadSegsOf(g) {
   // place with a waystone, not because the road needs the hint.
   return [
     // --- the shire ring: the loop a citizen walks a thousand times ---
-    [s.anchor, s.millbrook, 91], [s.millbrook, s.hollybarrow, 92],
-    [s.hollybarrow, s.oxenford, 93], [s.oxenford, s.anchor, 94],
-    [s.anchor, s.thornbury, 95], [s.thornbury, s.millbrook, 96],
+    [A(s.millbrook), s.millbrook, 91], [s.millbrook, s.hollybarrow, 92],
+    [s.hollybarrow, s.oxenford, 93], [s.oxenford, A(s.oxenford), 94],
+    [A(s.thornbury), s.thornbury, 95], [s.thornbury, s.millbrook, 96],
     // --- radials to the frontier ---
     // EACH ROAD CROSSES AT ITS OWN CROSSING.
     //
@@ -1804,7 +1916,7 @@ export function roadSegsOf(g) {
     // This one is a statement about the world: the road to the Crags goes
     // through the North Pass, because there is nowhere else it could go.
     [s.thornbury, j.npass, 100], [j.npass, s.cragfoot, 101],
-    [s.anchor, j.spass, 103], [j.spass, s.eastmere, 106],
+    [A(j.spass), j.spass, 103], [j.spass, s.eastmere, 106],
     // §7dh: A JUNCTION WITH A VILLAGE ON IT IS NOT A JUNCTION.
     //
     // These three segments already ran through Watersmeet -- the note above
@@ -1858,11 +1970,11 @@ export function roadSegsOf(g) {
     [s.cragfoot, j.spass, 120],         // the Crags reach the South Pass road
     [s.millbrook, D(s.watersmeet, s.millbrook), 121],   // market to the boatyard
     [s.thornbury, j.br2, 122],          // and to the Watersmeet Bridge
-    [s.anchor, j.br0, 123],             // the capital's own road north to Highford
+    [A(j.br0), j.br0, 123],             // the capital's own road north to Highford
     // ---- AND THE TWO THE VILLAGES NEEDED ----
     // Oxenlea sits between the crossing and the capital and would otherwise be
     // a mill nobody passes; the fens have never had a road to the sheds at all.
-    [s.oxenford, D(s.oxenlea, s.oxenford), 124], [D(s.oxenlea, s.anchor), s.anchor, 125],
+    [s.oxenford, D(s.oxenlea, s.oxenford), 124], [D(s.oxenlea, s.anchor), A(s.oxenlea), 125],
     [s.fenmarch, D(s.eelmarsh, s.fenmarch), 126],
   ]
 }
@@ -1901,7 +2013,11 @@ export function routedPathsOf(g) {
   for (const L2 of lanes) {
     const seat = seatPoint(g, L2.x, L2.y)
     if (!seat) continue
-    const p = routePath(g, L2.from.x, L2.from.y, seat.x, seat.y, laid)
+    // and a village's lane leaves by its door, as its roads arrive there, and
+    // Anchor's by its gate: from the middle of the drawing it went out through
+    // somebody's wall
+    const at = L2.from.kind === 'village' ? villageDoor(L2.from, L2) : L2.from.tag === 'anchor' ? anchorGate(L2.from, L2) : townMiddle(L2.from)
+    const p = routePath(g, at.x, at.y, seat.x, seat.y, laid)
     // A LANE IS SHORT BY DEFINITION. seatPoint snaps a destination to the
     // nearest walkable ground, and if the chosen point lands in water or on
     // the Ridge that snap can be a long way off -- one lane came out at a
@@ -1910,6 +2026,11 @@ export function routedPathsOf(g) {
     // not laid at all.
     const want = Math.round(Math.hypot(L2.x - L2.from.x, L2.y - L2.from.y))
     if (!p || p.length < 8 || p.length > want * 2 + 10) continue
+    // and where the only way out is over the village's own ground, as it is
+    // between Woodwardstead and the ridge, there is no lane
+    const v = L2.from
+    if (v.kind === 'village' && p.some(([px, py]) => px >= v.x - (v.w >> 1) - 1 && px <= v.x + (v.w >> 1)
+      && py >= v.y - (v.h >> 1) && py <= v.y + (v.h >> 1))) continue
     out.push({ tag: 200 + (li++), path: p, lane: true })
     for (const [px, py] of p) { laid.add(px + ',' + py); laid.add((px + 1) + ',' + py) }
   }
@@ -1943,8 +2064,19 @@ export function roadTilesOf(g) {
   for (const [px, py] of causewayLineOf(g)) {
     set.add(px + ',' + py); set.add((px + 1) + ',' + py)
   }
+  // and Anchor's streets, which join at the square what the gates keep apart
+  for (const [k, kind] of anchorPaving(g)) if (kind === 'cobble') set.add(k)
   _roadMemo.set(key, set)
   return set
+}
+// Of the two tiles a road is wide, the one the router chose; the other is the
+// one east of it.
+const _leadMemo = new Map()
+function roadLeadOf(g, x, y) {
+  const key = g.genesisSeed + ':' + g.worldW + 'x' + g.worldH
+  let led = _leadMemo.get(key)
+  if (!led) _leadMemo.set(key, led = new Set(routedPathsOf(g).flatMap((r) => r.path.map(([a, b]) => a + ',' + b))))
+  return !led.has(x + ',' + y) && led.has((x - 1) + ',' + y) ? x - 1 : x
 }
 // Where a routed road actually TURNS. v3 guessed at bends from the meander
 // it had drawn; these are real corners, and a corner is where a traveller
@@ -2424,6 +2556,9 @@ export function innSeat(g) {
         const r = rectOf(t)
         if (x > r.x0 - 12 && x < r.x1 + 12 && y > r.y0 - 12 && y < r.y1 + 12) { inTown = true; break }
       }
+      // nor up against a farm, whose ground took the corner off it
+      if (!inTown) inTown = holdingsOf(g).some((h) =>
+        x + 4 >= h.x0 && x - 4 < h.x0 + h.w && y + 5 >= h.y0 && y - 2 < h.y0 + h.h)
       if (inTown) continue
       if (onRoad(g, x, y)) continue
       // the whole footprint must be clear AND clear of the road: a lane
@@ -2650,6 +2785,13 @@ export function placeSeatsOf(g) {
   const hit = _plMemo.get(k); if (hit) return hit
   const out = []
   const claimed = []
+  // The farms, the fields and the working country are drawn where they stand,
+  // so a place gives way to them: the Fen Mouth came down on a wildfowler's
+  // hide and left half of it.
+  const drawn = holdingsOf(g).map((h) => ({ x0: h.x0, y0: h.y0, x1: h.x0 + h.w - 1, y1: h.y0 + h.h - 1 }))
+  const draw = (rows, x0, y0) => drawn.push({ x0, y0, x1: x0 + rows[0].length - 1, y1: y0 + rows.length - 1 })
+  for (const c of COUNTRY_SEATS) { const r = COUNTRY_WORKS[c.kind]; if (r) draw(r, c.x - (r[0].length >> 1), c.y - (r.length >> 1)) }
+  for (const st of settlementsOf(g)) for (const b of FIELDS_V7[st.tag] ?? []) draw(b.rows, st.x + b.dx, st.y + b.dy)
   for (const tag of Object.keys(PLACES_V7).sort()) {
     const P = PLACES_V7[tag]
     // §7ab: A PLACE MAY NAME ITS OWN GROUND. Every place until now was seated
@@ -2666,6 +2808,8 @@ export function placeSeatsOf(g) {
       const x0 = cx - (pw >> 1), y0 = cy - (ph >> 1)
       for (const q of claimed)
         if (x0 - 6 <= q.x1 && x0 + pw + 6 >= q.x0 && y0 - 6 <= q.y1 && y0 + ph + 6 >= q.y0) return false
+      for (const q of drawn)
+        if (x0 - 1 <= q.x1 && x0 + pw >= q.x0 && y0 - 1 <= q.y1 && y0 + ph >= q.y0) return false
       for (const s2 of settlementsOf(g)) {
         const r = rectOf(s2)
         if (x0 - 4 <= r.x1 && x0 + pw + 4 >= r.x0 && y0 - 4 <= r.y1 && y0 + ph + 4 >= r.y0) return false
@@ -2777,7 +2921,7 @@ const _loneListMemo = new Map()
 // through FITTINGS ONLY and never through a door, a reserved tile or a hole in
 // the drawing, so a hearth in an open camp with no boards near it stays in the
 // open, which is the other half of the legend and is right.
-const SITS_ON_A_FLOOR = new Set(['h', 'e', 'd', 'v', 'q', 'k', 'B'])
+const SITS_ON_A_FLOOR = new Set(['h', 'e', 'd', 'v', 'q', 'k', 'K', 'B'])
 export function floorTilesOfDrawing(rows) {
   const at = (x, y) => (rows[y] || '')[x]
   const out = [], seen = new Set()
@@ -2824,8 +2968,9 @@ export function loneRooms(g) {
     // that a comma IS "an interior with boards (registered in loneRooms)", so
     // the flag was contradicting the legend and the drawing both.
     //
-    // Measured across the island: exactly those three disagree, and no place
-    // anywhere draws a comma that is meant to be bare. So the drawing is taken
+    // Measured across the island: exactly those three disagreed. The Moorgrave
+    // was the one place that drew open ground in commas, and its drawing has
+    // been put right rather than this rule bent. So the drawing is taken
     // at its word and there is one fewer thing to keep in step. `floors` stays
     // on the entries as the author's note about the place; nothing reads it.
     for (const [fx, fy] of floorTilesOfDrawing(P.rows)) out.push([P.x0 + fx, P.y0 + fy, 1, 1])
@@ -2925,6 +3070,7 @@ function placeGroundTiles(g) {
 export function placeGroundAt(g, x, y) {
   return placeGroundTiles(g).get(x + ',' + y) ?? null
 }
+const UNPAVED = new Set(['hollybarrow', 'greenhollow'])
 export function groundKindAt(g, x, y) {
   // DECKING IS DECKING. A window asks the ground what it is; over a bridge,
   // a beck plank or a quay the answer is boards, not "nothing, it is water".
@@ -2960,6 +3106,8 @@ export function groundKindAt(g, x, y) {
   const claimed = placeGroundTiles(g).get(x + ',' + y)
   if (claimed) return claimed
   if (isWater(g, x, y)) return null
+  const paved = anchorPaving(g).get(x + ',' + y)
+  if (paved) return paved
   const sts = settlementsOf(g)
   for (const st of sts) {
     const r = rectOf(st)
@@ -2975,6 +3123,7 @@ export function groundKindAt(g, x, y) {
         // enclosure, not the character: a booth, a hearth and the clerk all
         // stand on the same floor as the empty tile beside them
         if (isIndoor(st.tag, rows, rx, ry, PLAN_ROOMS)) return 'floor'
+        if (st.tag === 'anchor') return null          // no dirt inside these walls
         // §6cz: MILLBROOK IS A MARKET, AND A MARKET IS PAVED. The market's
         // drawing is spacious -- shops with a plaza between them -- and
         // townPaved only pays the tiles beside a building, so the open market
@@ -3037,13 +3186,18 @@ export function groundKindAt(g, x, y) {
           return null
         }
         // and the paving reaches only as far as the town does
-        if (!townPaved(rows, rx, ry, st.tag)) return onRoad(g, x, y) ? 'trail' : null
+        if (!townPaved(rows, rx, ry, st.tag) && !onRoad(g, x, y)) return null
       }
       // NOT EVERY TOWN IS PAVED. A farm is not a market: Hollybarrow works
       // the ground it stands on and Greenhollow is a clearing in a wood, so
       // outside their buildings the country simply carries on. Paving them
       // was most of why every town underfoot looked the same.
-      if (st.tag === 'hollybarrow' || st.tag === 'greenhollow')
+      //
+      // Everywhere else the road is cobbled from one end of the town to the
+      // other, as Millbrook's is. It used to be cobble only where it happened
+      // to cross a drawn lane and dirt in between, so a high street changed
+      // from stone to mud and back every few steps, or ran half and half.
+      if (UNPAVED.has(st.tag))
         return onRoad(g, x, y) ? 'trail' : null
       return onRoad(g, x, y) ? 'cobble' : 'flag'
     }
@@ -3053,9 +3207,19 @@ export function groundKindAt(g, x, y) {
   // what the founding sweeps off a street, where the wayside goes -- should go
   // on meaning the King's roads. A lane is just where the grass has worn off
   // between somebody's door and the way to town.
-  if (onLane(g, x, y)) return 'trail'
+  if (onLane(g, x, y) && !onRoad(g, x, y)) return 'trail'
   if (onRoad(g, x, y)) {
-    for (const st of sts) if (Math.max(Math.abs(x - st.x), Math.abs(y - st.y)) <= 20) return 'cobble'
+    // (and a town with no paving of its own has none on the way to it)
+    //
+    // Twenty tiles as the crow flies, not a box of twenty each way: a road
+    // going by on other business clipped the corner of the box and had three
+    // cobbles in the middle of a mud track.
+    //
+    // And both tiles of the road ask for the one that leads it. Each asked for
+    // itself, so wherever the edge fell between them one was stone and the
+    // other mud for a step, as it was outside Anchor's south gate.
+    const lx = roadLeadOf(g, x, y)
+    for (const st of sts) if (!UNPAVED.has(st.tag) && (lx - st.x) * (lx - st.x) + (y - st.y) * (y - st.y) <= 400) return 'cobble'
     if (onRidge(g, x - 1, y) || onRidge(g, x + 1, y) || onBarrow(g, x, y)) return 'gravel'
     // THE ROAD TAKES ITS COUNTRY'S COLOUR. The first draft knew only two
     // answers -- gravel in the Crags, trail everywhere else -- so four of
@@ -3068,7 +3232,7 @@ export function groundKindAt(g, x, y) {
     // geography hash (only blockedAt and biomeAt are), so surfaces can be
     // retuned after the founding without forking the world. The one thing
     // that must not move is 'sand', which seats the Wreck.
-    switch (biomeAt(g, x, y)) {
+    switch (biomeAt(g, lx, y)) {
       case 'crags': return 'gravel'
       case 'downs': return 'chalk'   // white ruts cut through thin turf
       case 'moor':  return 'peat'    // dark, wet, and always a little sunken
@@ -3155,7 +3319,7 @@ export function spawnDry(g) {
       const rx = x - x0, ry = y - y0
       if (rx < 0 || ry < 0 || rx >= pw || ry >= ph) return false
       const ch = rows[ry][rx]
-      if (ch !== '.' && ch !== '@') return false
+      if (ch !== '.' && ch !== '@' && (ch !== ',' || isIndoor('anchor', rows, rx, ry, PLAN_ROOMS))) return false
       return !isWater(g, x, y) && !onRidge(g, x, y) && !onBarrow(g, x, y)
     }
     // BESIDE THE FOUNTAIN, not at the drawing's middle. The middle was bare
@@ -3974,12 +4138,9 @@ export function buildWorld(genesis) {
     // this founding turns out to be hand-drawn, so anything placed inside
     // layTown is dead code -- which is exactly where I put it the first time.
     {
-      const rr = rectOf(s)
+      const r0 = rectOf(s)
       let bi = 0
       const ROADY = new Set(['trail', 'causey', 'cobble', 'plaza', 'flag', 'bridge'])
-      const edges = []
-      for (let x = rr.x0 - 1; x <= rr.x1 + 1; x++) edges.push([x, rr.y0 - 1], [x, rr.y1 + 1])
-      for (let y = rr.y0 - 1; y <= rr.y1 + 1; y++) edges.push([rr.x0 - 1, y], [rr.x1 + 1, y])
       // ONE PER APPROACH, not four along one wall.
       //
       // Spacing them ten tiles apart was not enough: Oxenford came out with
@@ -3989,26 +4150,34 @@ export function buildWorld(genesis) {
       // should be at most one per side and it should stand where that side's
       // road actually crosses.
       const sides = new Set()
-      const sideOf = (x, y) => y <= rr.y0 ? 'N' : y >= rr.y1 ? 'S' : x <= rr.x0 ? 'W' : 'E'
-      const seated = []
-      for (const [ex, ey] of edges) {
-        if (bi >= 4) break
-        if (!ROADY.has(groundKindAt(g, ex, ey))) continue
-        if (seated.some(([px, py]) => Math.hypot(px - ex, py - ey) < 10)) continue
-        for (const [ox, oy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]]) {
-          const bx = ex + ox, by = ey + oy
-          if (!inB(bx, by) || isWater(g, bx, by)) continue
-          if (ROADY.has(groundKindAt(g, bx, by))) continue      // keep the way open
-          if (taken.has(key(bx, by)) || blockedAt(g, bx, by)) continue
-          // classify the SEAT, not the road tile it answers: the seat is one
-          // tile off, and at a corner that is enough to land on another side
-          const side = sideOf(bx, by)
-          if (sides.has(side)) continue
-          E.addNode(w, 'banner-' + s.tag + (bi++), 'banner', bx, by, { tag: s.tag })
-          taken.add(key(bx, by))
-          sides.add(side)
-          seated.push([ex, ey])
-          break
+      // A village's road stops at its door, a tile or three short of the bound,
+      // so a place that got no banner looks a ring or two further out.
+      for (let out = 0; out <= 2 && !bi; out++) {
+        const rr = { x0: r0.x0 - out, y0: r0.y0 - out, x1: r0.x1 + out, y1: r0.y1 + out }
+        const edges = []
+        for (let x = rr.x0 - 1; x <= rr.x1 + 1; x++) edges.push([x, rr.y0 - 1], [x, rr.y1 + 1])
+        for (let y = rr.y0 - 1; y <= rr.y1 + 1; y++) edges.push([rr.x0 - 1, y], [rr.x1 + 1, y])
+        const sideOf = (x, y) => y <= rr.y0 ? 'N' : y >= rr.y1 ? 'S' : x <= rr.x0 ? 'W' : 'E'
+        const seated = []
+        for (const [ex, ey] of edges) {
+          if (bi >= 4) break
+          if (!ROADY.has(groundKindAt(g, ex, ey))) continue
+          if (seated.some(([px, py]) => Math.hypot(px - ex, py - ey) < 10)) continue
+          for (const [ox, oy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]]) {
+            const bx = ex + ox, by = ey + oy
+            if (!inB(bx, by) || isWater(g, bx, by)) continue
+            if (ROADY.has(groundKindAt(g, bx, by))) continue      // keep the way open
+            if (taken.has(key(bx, by)) || blockedAt(g, bx, by)) continue
+            // classify the SEAT, not the road tile it answers: the seat is one
+            // tile off, and at a corner that is enough to land on another side
+            const side = sideOf(bx, by)
+            if (sides.has(side)) continue
+            E.addNode(w, 'banner-' + s.tag + (bi++), 'banner', bx, by, { tag: s.tag })
+            taken.add(key(bx, by))
+            sides.add(side)
+            seated.push([ex, ey])
+            break
+          }
         }
       }
     }
@@ -4306,8 +4475,11 @@ export function buildWorld(genesis) {
       if (free(tx + dx, ty + dy) && free(tx + dx + 2, ty + dy + 2) && biomeAt(g, tx + dx, ty + dy) === 'wilds') { tx += dx; ty += dy; break seek3 }
     }
     let n = 0
-    for (const [dx, dy] of [[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2]])
-      if (free(tx + dx, ty + dy)) put('ruin-' + (n++), 'landmark', tx + dx, ty + dy, { kind: 'broken-tower' })
+    // ONE tower and what has come down off it. This was the tower seven times
+    // over, in the outline of a building, and read as seven small towers.
+    for (const [dx, dy, kind] of [[2, 1, 'broken-tower'], [0, 0, 'half-wall'], [1, 0, 'half-wall'], [2, 0, 'rubble-heap'],
+      [0, 1, 'half-wall'], [2, 2, 'fallen-stone'], [0, 2, 'rubble-heap']])
+      if (free(tx + dx, ty + dy)) put('ruin-' + (n++), 'landmark', tx + dx, ty + dy, { kind })
   }
   { // Shrine Isle
     const isle = islesOf(g)[0]
@@ -4534,6 +4706,14 @@ export function buildWorld(genesis) {
           if (blk.rows[ry][rx] !== '~' && blk.rows[ry][rx] !== ' ') promised.add((st.x + blk.dx + rx) + ',' + (st.y + blk.dy + ry))
       for (const P of placeSeatsOf(g)) for (let ry = 0; ry < P.h; ry++) for (let rx = 0; rx < P.w; rx++)
         if (P.rows[ry][rx] !== '~') promised.add((P.x0 + rx) + ',' + (P.y0 + ry))
+      // and a fold or a hut in the country, whose wall is laid after this: a
+      // scene standing on its line left the fold with a hole in it
+      for (const seat of COUNTRY_SEATS) {
+        const rows = COUNTRY_WORKS[seat.kind]
+        const x0 = seat.x - (rows[0].length >> 1), y0 = seat.y - (rows.length >> 1)
+        for (let ry = 0; ry < rows.length; ry++) for (let rx = 0; rx < rows[ry].length; rx++)
+          if (rows[ry][rx] !== '~') promised.add((x0 + rx) + ',' + (y0 + ry))
+      }
       const quiet = quietQuartersOf(g)
       const spokenFor = (x, y) => promised.has(x + ',' + y)
         || quiet.some((q) => (x - q.x) * (x - q.x) + (y - q.y) * (y - q.y) < q.r * q.r)
@@ -4612,6 +4792,9 @@ export function buildWorld(genesis) {
           const row = blk.rows[ry]
           for (let rx = 0; rx < row.length; rx++) {
             const ch = row[rx]
+            // the gate and the step outside it are kept, or the next tree or
+            // standing stone to look for room finds it there
+            if (ch === 'g') { taken.add(key(x0 + rx, y0 + ry)); taken.add(key(x0 + rx, y0 + ry + 1)) }
             if (ch === '~' || ch === ' ' || ch === '.' || ch === 'g') continue
             want++
             const x = x0 + rx, y = y0 + ry
@@ -4711,7 +4894,8 @@ export function buildWorld(genesis) {
         if (Object.values(w.nodes).some((q) => q.x === x && q.y === y)) continue
         const spec = WORK_NODE[ch]
         if (!spec) continue
-        put('work-' + i + '-' + rx + '-' + ry, spec[0], x, y, spec[1] ?? {})
+        // a pond keeps its name in its id: to the rules it is a well like any other
+        put((ch === 'o' ? 'dewpond-' : 'work-') + i + '-' + rx + '-' + ry, spec[0], x, y, spec[1] ?? {})
         got++; laid++
       }
       for (let ry = -1; ry <= ph; ry++) for (let rx = -1; rx <= pw; rx++)
@@ -4934,20 +5118,22 @@ export function buildWorld(genesis) {
           const score = fromSafe - Math.hypot(x - isle.x, y - isle.y) * 0.35
           if (score > bestScore) { bestScore = score; quay = [x, y] }
         }
-        // the isle's own landing, on the shore facing home
+        // the isle's own landing, on the shore facing home, which is south of
+        // it. This looked for dry ground from the middle of the isle outward
+        // and found the middle: a plank on a beach with no water in sight.
         let land = null
-        for (let dx = 0; dx <= isle.rx && !land; dx++)
-          for (let dy = -3; dy <= 3; dy++) {
-            const x = isle.x + dx, y = isle.y + dy
-            if (!inB(x, y) || isWater(g, x, y) || blockedAt(g, x, y) || !free(x, y)) continue
-            land = [x, y]; break
-          }
+        for (let k = 0; k <= isle.rx && !land; k++) for (const x of [isle.x + k, isle.x - k]) {
+          let y = isle.y + isle.ry + 4
+          while (y > isle.y && (!inB(x, y) || isWater(g, x, y))) y--
+          if (y === isle.y || isWater(g, x - 1, y) || blockedAt(g, x, y) || blockedAt(g, x - 1, y) || !free(x, y) || !free(x - 1, y)) continue
+          land = [x, y]; break
+        }
         if (quay && land) {
           put('ferry-wilds', 'ferry', quay[0], quay[1], {})
           put('wilds-quay-sign', 'signpost', quay[0], quay[1] + 1,
             { text: 'The boat out, nobody here is bound to keep faith with you' })
           put('ferry-dragon', 'ferry', land[0], land[1], {})
-          put('dragon-quay-sign', 'signpost', land[0], land[1] + 1,
+          put('dragon-quay-sign', 'signpost', land[0] - 1, land[1],
             { text: 'The boat home, if you are still standing' })
 
 
@@ -5739,15 +5925,14 @@ export function buildWorld(genesis) {
   //
   // Two things are wrong with a face you edit in a menu. It costs nothing, so
   // it means nothing -- and every window wired the verb to its own door, so
-  // the world had no idea the choice existed. Meanwhile Anchor's Hall 2 is a
-  // four-by-nine room containing one hearth, and the same is true of most of
+  // the world had no idea the choice existed. Meanwhile Anchor's west gaol room is a
+  // four-by-eight room containing one hearth, and the same is true of most of
   // the eighty-one buildings on this island: a door, a floor, and no reason.
   //
   // One glass, in one hall, in the capital. Scarce on purpose: it is a
   // Schelling point like the seams, and the walk is the whole point of it.
   {
-    // Anchor's Hall 2 (4x9, its corner seven east and five south of the
-    // capital's middle) -- the hearth room off the south lane. Said from
+    // The hearth room, westernmost of the three in Anchor's gaol. Said from
     // Anchor's seat, because the seat moves when the island does.
     const a0 = settlementsOf(g).find((t) => t.tag === 'anchor')
     const gx = a0.x + 9, gy = a0.y + 9
@@ -5765,12 +5950,12 @@ export function buildWorld(genesis) {
 
   // ================= THE MIDWINTER FIRE =================
   //
-  // §64. One fire in Anchor's square, across the lane from the fountain, where
+  // §64. One fire in Anchor's square, across the flags from the fountain, where
   // everybody arrives. It stands all year; the world only answers at it from
   // the first of December to the tenth of January.
   {
     const a0 = settlementsOf(g).find((t) => t.tag === 'anchor')
-    const fx = a0.x + 3, fy = a0.y + 5
+    const fx = a0.x + 4, fy = a0.y
     if (inB(fx, fy) && !blockedAt(g, fx, fy)) {
       for (const [id, q] of Object.entries(w.nodes)) if (q.x === fx && q.y === fy) delete w.nodes[id]
       put('midwinter-fire', 'midwinter-fire', fx, fy, {})
@@ -6048,7 +6233,7 @@ export function buildWorld(genesis) {
       }
       for (let ry = 0; ry < P.h; ry++) for (let rx = 0; rx < P.w; rx++) {
         const ch = P.rows[ry][rx]
-        if (ch === '~' || ch === '.' || ch === ',') continue
+        if (ch === '~' || ch === '.' || ch === ',' || ch === 'K') continue
         // §7cb: 'Z' IS NOT A NODE. It seats the caged dead -- a mob, in a place
         // drawing, which nothing else here does. It belongs in the drawing
         // because WHERE it stands is the whole design: inside a ring of iron
@@ -6098,12 +6283,17 @@ export function buildWorld(genesis) {
       // somebody's parlour is a joke rather than a place.
       const inside = PLACE_INSIDE[P.tag]
       if (inside) {
-        const floors = [], yards = []
+        // 'K' is where the drawing says the keeper stands. A GAP IN A WALL IS
+        // NOT A PLACE TO STAND: with every ring closed, the one gap left is the
+        // door, and a warden in it shuts the place to everybody.
+        const floors = [], yards = [], drawn = []
+        const shuts = (rx, ry) => '#%^fR'.includes(P.rows[ry]?.[rx] ?? '~')
         for (let ry = 0; ry < P.h; ry++) for (let rx = 0; rx < P.w; rx++) {
           const ch = P.rows[ry][rx]
           const x = P.x0 + rx, y = P.y0 + ry
-          if (ch === ',') floors.push([x, y])
-          else if (ch === '.') yards.push([x, y])
+          if (ch === 'K') drawn.push([x, y])
+          else if (ch === ',') floors.push([x, y])
+          else if (ch === '.' && !(shuts(rx - 1, ry) && shuts(rx + 1, ry)) && !(shuts(rx, ry - 1) && shuts(rx, ry + 1))) yards.push([x, y])
         }
         // A KEEPER BLOCKS THE TILE THEY STAND ON, so where they stand is a
         // graph question and nothing else. Two wrong answers first:
@@ -6148,7 +6338,7 @@ export function buildWorld(genesis) {
           // were both empty and their wardens were quietly never seated -- the
           // same silent-nothing this founding has caught four times now. If
           // the drawing offers no ground, stand them just outside it.
-          if (!floors.length && !yards.length) {
+          if (!drawn.length && !floors.length && !yards.length) {
             outer: for (let r = 1; r <= 4; r++)
               for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
                 if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue
@@ -6156,7 +6346,7 @@ export function buildWorld(genesis) {
                 if (free(x, y) && !blockedAt(g, x, y)) { yards.push([x, y]); break outer }
               }
           }
-          let at = standable(floors) || standable(yards)
+          let at = drawn[0] || standable(floors) || standable(yards)
           if (!at) {   // no cell of the drawing may be blocked: stand outside
             outer2: for (let r = 1; r <= 5; r++)
               for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -6291,6 +6481,8 @@ export function buildWorld(genesis) {
   // are kept in numbers. Nobody looks at the fourth cairn and wonders about it,
   // which is precisely why a fourth cairn is fine and a fourth shrine was not.
   const waysideKinds = ['cairn', 'orchard', 'beehives']
+  let _ploughed = null
+  const ploughed = () => _ploughed ??= new Set(Object.values(w.nodes).filter(q => q.type === 'plot').map(q => key(q.x, q.y)))
   const buildWayside = (x, y, kind, tag) => {
     const ok = (ax, ay) => free(ax, ay) && !onRoad(g, ax, ay)  // §6cz: never build decor on the road
     switch (kind) {
@@ -6325,6 +6517,10 @@ export function buildWorld(genesis) {
         return true
       case 'orchard': {
         let n = 0
+        // A furrow is the only way to the ridges beside it, so no tree in one.
+        const nearPlot = (ax, ay) => ploughed().has(key(ax - 1, ay)) || ploughed().has(key(ax + 1, ay))
+          || ploughed().has(key(ax, ay - 1)) || ploughed().has(key(ax, ay + 1))
+        const okO = (ax, ay) => ok(ax, ay) && !nearPlot(ax, ay)
         // §6ao (v6): an orchard is TEXTURE -- fruit trees you walk past, not a
         // gathering grove. It was eight gatherable trees, a little rival to the
         // timber town; now they are landmark trees (no logs), so chopping stays
@@ -6337,11 +6533,22 @@ export function buildWorld(genesis) {
         // as a stamp.
         const _fruit = ['old-oak', 'apple-tree', 'pear-tree']
         for (const [a, b, kk] of [[0, 0, 0], [3, 0, 1], [6, 0, 0], [1, 3, 2], [5, 3, 1]])
-          if (ok(x + a, y + b)) put('orch-' + tag + (n++), 'landmark', x + a, y + b,
+          if (okO(x + a, y + b)) put('orch-' + tag + (n++), 'landmark', x + a, y + b,
             { kind: _fruit[(thash(g, x + a, y + b, 71) + kk) % _fruit.length] })
-        if (ok(x + 3, y + 2)) put('orchs-' + tag, 'landmark', x + 3, y + 2, { kind: 'skep' })
-        if (ok(x + 6, y + 3)) put('orchw-' + tag, 'landmark', x + 6, y + 3, { kind: 'windfall' })
-        for (let a = -1; a <= 7; a++) if (ok(x + a, y + 5) && a !== 3) put('orchh-' + tag + a, 'hedge', x + a, y + 5)
+        if (okO(x + 3, y + 2)) put('orchs-' + tag, 'landmark', x + 3, y + 2, { kind: 'skep' })
+        if (okO(x + 6, y + 3)) put('orchw-' + tag, 'landmark', x + 6, y + 3, { kind: 'windfall' })
+        // A HEDGE GOES ALL THE WAY ROUND OR IT IS NOT THERE. This was one row
+        // of hedge along the bottom with whatever gaps the ground put in it,
+        // which reads as the last standing piece of something. A ring with a
+        // gate in the south side where the whole ring has room, and an open
+        // orchard where it does not.
+        const ring = []
+        for (let b = -1; b <= 5; b++) for (let a = -1; a <= 7; a++)
+          if ((a === -1 || a === 7 || b === -1 || b === 5) && !(b === 5 && a === 3)) ring.push([a, b])
+        if (ring.every(([a, b]) => ok(x + a, y + b)) && ok(x + 3, y + 5) && ok(x + 3, y + 6)) {
+          for (const [a, b] of ring) put('orchh-' + tag + '-' + a + '-' + b, 'hedge', x + a, y + b)
+          taken.add(key(x + 3, y + 5)); taken.add(key(x + 3, y + 6))
+        }
         return n >= 3 }
       case 'gibbet':
         if (!ok(x, y)) return false
@@ -7347,16 +7554,22 @@ export function buildWorld(genesis) {
     // on one side of it can shut its own first plot in, or one of the trees
     const shut = new Set(Object.values(w.nodes).map((q) => key(q.x, q.y)))
     const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]]
-    const seen = new Set(), sp0 = spawnDry(g), walk = [[sp0.x, sp0.y]]
-    seen.add(key(sp0.x, sp0.y))
-    while (walk.length) {
-      const [x, y] = walk.pop()
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const k = key(x + dx, y + dy)
-        if (seen.has(k) || !inB(x + dx, y + dy) || shut.has(k) || blockedAt(g, x + dx, y + dy)) continue
-        seen.add(k); walk.push([x + dx, y + dy])
+    const sp0 = spawnDry(g)
+    const walked = () => {
+      const seen = new Set([key(sp0.x, sp0.y)]), walk = [[sp0.x, sp0.y]]
+      while (walk.length) {
+        const [x, y] = walk.pop()
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const k = key(x + dx, y + dy)
+          if (seen.has(k) || !inB(x + dx, y + dy) || shut.has(k) || blockedAt(g, x + dx, y + dy)) continue
+          seen.add(k); walk.push([x + dx, y + dy])
+        }
       }
+      return seen
     }
+    // walked again for every plot: a row of them is a wall, and each one on its
+    // own can look harmless while together they shut off the trees behind
+    let seen = walked()
     const besideOpen = (q) => SIDES.some(([dx, dy]) => seen.has(key(q.x + dx, q.y + dy)))
     const kept = [...stand]
     let n = 0
@@ -7366,8 +7579,10 @@ export function buildWorld(genesis) {
         const x = cx + dx, y = cy + dy
         if (!inB(x, y) || !free(x, y) || blockedAt(g, x, y) || isWater(g, x, y)) continue
         if (onRoad(g, x, y) || onLane(g, x, y)) continue
-        if (!seen.delete(key(x, y))) continue
-        if (![...kept, { x, y }].every(besideOpen)) { seen.add(key(x, y)); continue }
+        if (!seen.has(key(x, y))) continue
+        const before = seen
+        shut.add(key(x, y)); seen = walked()
+        if (![...kept, { x, y }].every(besideOpen)) { shut.delete(key(x, y)); seen = before; continue }
         kept.push({ x, y })
         const id = 'grove-' + species + '-' + n
         E.addNode(w, id, 'grove-plot', x, y)
@@ -8292,7 +8507,7 @@ export function buildWorld(genesis) {
     //
     // This seat was chosen by scoring every tile within ten of that road for
     // conflicts against everything already standing: 0 of 143.
-    const seat = { x: 250, y: 183 }
+    const seat = { x: 243, y: 169 }
     let gp = 0
     const PW = 11, PH = 8
     for (let dy = 0; dy < PH; dy++) for (let dx = 0; dx < PW; dx++) {
@@ -8538,12 +8753,14 @@ export function buildWorld(genesis) {
         //
         // Not a room with a windmill in it -- a windmill with a room in it,
         // which is what a tower mill actually is.
+        // Square at the corners: with the corners left off it was five loose
+        // pieces of wall round a stone.
         const MILLHOUSE = [
-          '~###~',
+          '#####',
           '#,,,#',
           '#,M,#',
           '#,,,#',
-          '~#.#~',
+          '##.##',
         ]
         for (let ry = 0; ry < MILLHOUSE.length; ry++) for (let rx = 0; rx < 5; rx++) {
           const ch = MILLHOUSE[ry][rx]
@@ -9774,96 +9991,91 @@ export function buildWorld(genesis) {
   // §7n. A hedge with no way in is not a field, it is a decoration of a field,
   // and nothing in the founding was checking. Two separate passes each place
   // correctly and seal each other: the furlong draws its ring with one gate,
-  // and a holding -- placed later, knowing nothing about fields -- puts its
-  // wall across that gate. Measured on the seventh founding: 128 plots inside
-  // rings a citizen could not enter, in Anchor and Millbrook.
+  // and something placed later, knowing nothing about fields, stands in it.
   //
-  // The answer is the same shape as the road sweep. Walk the island from
-  // spawn; anything ploughed that the walk cannot reach has its ring OPENED --
-  // one hedge or fence tile, chosen where it touches ground that is reachable,
-  // which is exactly where a gate would have been put if anyone had noticed.
-  // A field that has lost a panel of hedge is a field. A field nobody can
-  // enter is nothing.
+  // ONE WAY IN, AND NOT ONE PANEL MORE. This used to take away EVERY hedge,
+  // fence and tree within six tiles of a shut plot that touched ground a
+  // citizen could reach, which is not a gate, it is the whole hedge: it opened
+  // three hundred and twenty tiles to let people into nine fields and left
+  // those nine standing in rags. It now walks out from the shut ground to the
+  // open country by the way that crosses the fewest things, and takes away
+  // only what stands on that one way. Something growing in a gate is always
+  // the cheapest thing to move, so a field with a gate keeps its own.
   {
     const WALKABLE = new Set(['brewpot', 'watchfire', 'fire', 'market', 'cart', 'dedication', 'mark-stone', 'plot'])
-    // the footprints of the hand-drawn places, from the same seating pass the
-    // drawings themselves were laid by, so this can never disagree with where
-    // they actually ended up
+    const TREES = new Set(['willow', 'dead-tree', 'pine', 'avenue-oak', 'apple-tree', 'pear-tree', 'wind-thorn', 'thorn'])
+    // AUTHORED GROUND IS NOT THIS SWEEP'S TO CUT. The drawings in
+    // worldgen-places-v7.mjs are decisions somebody made, and "a place is NOT
+    // required to be enclosed, connected, or useful" is that file's stated
+    // first principle. The footprints come from the same seating pass the
+    // drawings were laid by, so this cannot disagree with where they ended up.
     const _seats = placeSeatsOf(g)
     const inAuthoredPlace = (x, y) => _seats.some((p) =>
       x >= p.x0 && x < p.x0 + p.w && y >= p.y0 && y < p.y0 + p.h)
-    let opened = 0
-    for (let pass = 0; pass < 24; pass++) {
-      const solid = new Set()
-      for (const n of Object.values(w.nodes)) if (!WALKABLE.has(n.type)) solid.add(n.y * 4096 + n.x)
-      const ok = (x, y) => inB(x, y) && !blockedAt(g, x, y) && !solid.has(y * 4096 + x)
-      const seen = new Uint8Array(W * H)
-      const q2 = new Int32Array(W * H); let h2 = 0, t2 = 0
-      const sp2 = spawnDry(g); seen[sp2.y * W + sp2.x] = 1; q2[t2++] = sp2.y * W + sp2.x
-      while (h2 < t2) {
-        const i = q2[h2++], x = i % W, y = (i - x) / W
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = x + dx, ny = y + dy
-          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue
-          const j = ny * W + nx
-          if (seen[j] || !ok(nx, ny)) continue
-          seen[j] = 1; q2[t2++] = j
+    const STEP = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    const solid = new Map()
+    for (const [id, n] of Object.entries(w.nodes)) if (!WALKABLE.has(n.type)) {
+      const k2 = n.y * W + n.x
+      if (!solid.has(k2)) solid.set(k2, [])
+      solid.get(k2).push(id)
+    }
+    const dry = (x, y) => inB(x, y) && !blockedAt(g, x, y)
+    const seen = new Uint8Array(W * H)
+    const flood = (from) => {
+      const q2 = [from]; seen[from] = 1
+      while (q2.length) {
+        const i = q2.pop(), x = i % W, y = (i - x) / W
+        for (const [dx, dy] of STEP) {
+          const j = (y + dy) * W + x + dx
+          if (!dry(x + dx, y + dy) || seen[j] || solid.has(j)) continue
+          seen[j] = 1; q2.push(j)
         }
       }
-      // a ploughed tile nobody can stand beside
-      const stranded = Object.values(w.nodes).filter((n) => n.type === 'plot'
-        && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen[(n.y + dy) * W + n.x + dx]))
-      if (!stranded.length) break
-      // open the ring: the hedge, fence OR TREE nearest a stranded plot that
-      // has reachable ground on its far side.
-      //
-      // A tree, because the landmark trees of §7u are solid and are laid in a
-      // pass of their own -- so a willow can shut a field this sweep has
-      // already opened, and no amount of ordering fixes that permanently. A
-      // sweep that can remove whatever is actually in the way does not care
-      // what order anything was placed in, which is the only version of this
-      // that stays true as the founding grows.
-      // OPEN EVERY WAY THIS PASS, not one and then flood again. The first
-      // version cut a single panel per pass against a cap of twelve passes, so
-      // it could never open more than twelve ways in total -- and when the
-      // landmark trees arrived and 180 plots were shut in, it opened its
-      // twelve and reported success. A sweep with a ceiling below the size of
-      // the problem is a sweep that lies.
-      let cut = false
-      const near = new Set()
-      for (const pz of stranded)
-        for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++)
-          near.add((pz.x + dx) + ',' + (pz.y + dy))
-      for (const [id, n] of Object.entries(w.nodes)) {
-        const isTree = n.type === 'landmark' && ['willow', 'dead-tree', 'pine',
-          'avenue-oak', 'apple-tree', 'pear-tree', 'wind-thorn', 'thorn'].includes(n.kind)
-        if (n.type !== 'hedge' && n.type !== 'fence' && !isTree) continue
-        // AUTHORED GROUND IS NOT THIS SWEEP'S TO CUT.
-        //
-        // This pass exists for the SCATTERED layers -- hedgerows dropped along
-        // the country, the landmark trees of §7u -- which are laid without
-        // regard to what they shut in, and which nothing would miss. The
-        // drawings in worldgen-places-v7.mjs are the opposite: every wall,
-        // every hedge and every gap in them is a decision somebody made, and
-        // "a place is NOT required to be enclosed, connected, or useful" is
-        // that file's stated first principle.
-        //
-        // Caught by the Wellspring, whose hedge ring the sweep took 22 panels
-        // out of on the founding it was added -- and it was not even fixing
-        // anything, because the ring already had its door: the sweep cuts on
-        // ADJACENCY to reachable ground, not on whether the enclosure is
-        // actually sealed, so a lawful ring with a lawful gap in it reads to
-        // this loop exactly like an accident.
-        //
-        // Anything else drawn with a wall and a door -- the Chalk Barrow, the
-        // Sheepfolds -- was one stranded plot away from the same treatment.
-        if (inAuthoredPlace(n.x, n.y)) continue
-        if (!near.has(n.x + ',' + n.y)) continue
-        if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen[(n.y + dy) * W + n.x + dx])) continue
-        delete w.nodes[id]; opened++; cut = true
-      }
-      if (!cut) { console.warn('WORLDGEN: ' + stranded.length + ' ploughed tiles are shut in and no hedge will open them'); break }
     }
+    const sp2 = spawnDry(g); flood(sp2.y * W + sp2.x)
+    // what it costs to take a thing away: a tree before a fence or a hedge,
+    // and anything else not at all
+    const price = (i) => {
+      let c = 0
+      for (const id of solid.get(i) ?? []) {
+        const n = w.nodes[id]
+        if (inAuthoredPlace(n.x, n.y)) return -1
+        if (n.type === 'landmark' && TREES.has(n.kind)) c += 2
+        else if (n.type === 'hedge' || n.type === 'fence') c += 3
+        else return -1
+      }
+      return c
+    }
+    let opened = 0, shut = 0
+    for (const pz of Object.values(w.nodes).filter((n) => n.type === 'plot').sort((a, b) => a.y - b.y || a.x - b.x)) {
+      const from = pz.y * W + pz.x
+      if (STEP.some(([dx, dy]) => seen[(pz.y + dy) * W + pz.x + dx])) continue
+      // the cheapest way out, in rings of equal price: no price is ever more
+      // than a few units, so a list per price is the whole of the queue
+      const best = new Map([[from, 0]]), prev = new Map(), rings = [[from]]
+      let out = -1
+      for (let c = 0; c < rings.length && c < 64 && out < 0; c++) {
+        const ring = rings[c] ?? []
+        for (let q2 = 0; q2 < ring.length; q2++) {
+          const i = ring[q2], x = i % W, y = (i - x) / W
+          if (best.get(i) !== c) continue
+          if (seen[i]) { out = i; break }
+          for (const [dx, dy] of STEP) {
+            const j = (y + dy) * W + x + dx
+            if (!dry(x + dx, y + dy)) continue
+            const p2 = price(j)
+            if (p2 < 0 || c + p2 >= (best.get(j) ?? 1e9)) continue
+            best.set(j, c + p2); prev.set(j, i);
+            (rings[c + p2] ??= []).push(j)
+          }
+        }
+      }
+      if (out < 0) { shut++; continue }
+      for (let i = prev.get(out); i !== undefined; i = prev.get(i))
+        for (const id of solid.get(i) ?? []) { delete w.nodes[id]; opened++; solid.delete(i) }
+      flood(from)
+    }
+    if (shut) console.warn('WORLDGEN: ' + shut + ' ploughed tiles are shut in and no hedge will open them')
     if (opened) console.warn('WORLDGEN: opened ' + opened + ' way(s) into sealed fields')
   }
 

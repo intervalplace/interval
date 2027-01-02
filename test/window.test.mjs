@@ -1278,6 +1278,9 @@ test('two houses built back to back keep a wall each', () => {
   assert.equal(joins(across, 1, 0, 0, 1), false, 'the same for walls lying one above the other')
   assert.ok(joins(across, 1, 0, 1, 0))
   assert.ok(joins(world(houses, 'palisade'), 3, 1, 1, 0), 'a palisade two stakes deep is one rampart')
+  const beside = world(houses)
+  for (const n of Object.values(beside.nodes)) if (n.x > 3) n.type = 'palisade'
+  for (let y = 0; y < 4; y++) assert.equal(joins(beside, 3, y, 1, 0), false, 'a house wall stands clear of the palisade behind it')
 })
 
 test('a run decides its direction by its own kind', () => {

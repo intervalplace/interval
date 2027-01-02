@@ -217,6 +217,12 @@ const BEFORE_TPL = `<script>
   window.WebSocket = class { constructor () { this.readyState = 1; this.binaryType = ''
     window.__socks.push(this); setTimeout(() => this.onopen && this.onopen(), 0) }
     send () {} close () {} addEventListener () {} }
+  // THE METER DRAWS ITS OWN FRAME, so the window's loop only has to get the
+  // ground ready. Left alone it starves the clock: Chrome moves virtual time
+  // between tasks, and once a drawn frame takes longer than a sixtieth there is
+  // always another waiting, the timer below never comes due, and a run that
+  // takes two seconds takes ten minutes.
+  if (${METER}) window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 200)
   // §7ec: THE SWEEP IS THE PILLAR, for the three things a window is TOLD.
   //
   // Refusing every fetch meant the sweep photographed the window's fallback:

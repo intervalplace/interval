@@ -14254,7 +14254,7 @@ somebody will call it too, or it will be obvious in review that it did not.
 
 ## 6am-ii. And The Skills Have The Names The World Uses
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3449` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3613` by `spec-stubs.mjs`.
 
 §6am (v6): STAR IS THE ENDGAME NOW. With a mid tier filling the middle of
 the road (mid-ore and mid-wood at thirty-five), quick rises to where it was
@@ -14732,7 +14732,7 @@ today and cannot become a hole later.
 
 ## 6bp-ii. The First Tally Has Two Halves, And One Had Gone
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:9870` by `spec-stubs.mjs`. Amends §6bp.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:10082` by `spec-stubs.mjs`. Amends §6bp.
 
 ---- §6bp-ii: THE FIRST TALLY HAS TWO HALVES, AND ONE HAD GONE ----
 
@@ -14788,7 +14788,7 @@ is exactly even at any level, forever.
 
 ## 6bs. The Brimstone Vents
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:7396` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:7611` by `spec-stubs.mjs`.
 
 §6bs: THE BRIMSTONE VENTS. The southern crags, where the iron and the coal
 already are -- brimstone belongs with the working seams and not with the
@@ -15094,7 +15094,7 @@ is conjured of the country, not a beast with a skeleton to leave.
 
 ## 6cz. Millbrook Is A Market, And A Market Is Paved
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2978` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3127` by `spec-stubs.mjs`.
 
 §6cz: MILLBROOK IS A MARKET, AND A MARKET IS PAVED. The market's
 drawing is spacious -- shops with a plaza between them -- and
@@ -15163,7 +15163,7 @@ engine's.
 
 ## 6dj. The Height Of The Land, As Data
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3293` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3457` by `spec-stubs.mjs`.
 
 §6dj: THE HEIGHT OF THE LAND, AS DATA.
 
@@ -15414,6 +15414,10 @@ Not the Boneyard again. The Boneyard is bones lying in the open Wilds where
 nobody put them. This is a graveyard: walled, gated, laid out in rows, with
 a mort-house and a mourner and yews at the corners. Somebody dug these.
 
+The yard is '.', not ','. A comma is boards, and with the yard drawn in
+commas the whole graveyard was the floor of one enormous room with no roof.
+Only the mort-house has a floor; the dead lie in the moor.
+
 ## 7ac. Iron Railing
 
 > **DERIVED, NOT YET RATIFIED.** Drafted from `engine.js:838` by `spec-stubs.mjs`.
@@ -15426,7 +15430,7 @@ which is most of what a graveyard wall is for.
 
 ## 7af. And The Countries The Furniture Used To Fill
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5237` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5423` by `spec-stubs.mjs`.
 
 §7af: AND THE COUNTRIES THE FURNITURE USED TO FILL. The heartlands and
 the fens had no landmark trees at all -- their texture was carts and
@@ -15463,7 +15467,7 @@ second plants a clump where it does.
 
 ## 7ag. A Waymark Is For A Junction, Not For Every Wiggle
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6625` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6832` by `spec-stubs.mjs`.
 
 ---- what the trails go around ----
 §7ag: A WAYMARK IS FOR A JUNCTION, NOT FOR EVERY WIGGLE.
@@ -15569,7 +15573,7 @@ A tight radius, so they stay in the pens they belong to.
 
 ## 7ak. A Few, Not A Ring
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:7779` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:7994` by `spec-stubs.mjs`.
 
 §7ak: A FEW, NOT A RING. Forty-six were raised around the mound's edge
 and they came out shoulder to shoulder -- a fence of skeletons, which
@@ -15679,7 +15683,7 @@ the world like everybody else's.
 
 ## 7aq. A Town, Not Three Terraces -- Second Drawing
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:231` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:248` by `spec-stubs.mjs`.
 
 §7aq: A TOWN, NOT THREE TERRACES -- SECOND DRAWING.
 
@@ -15733,9 +15737,13 @@ check before it was blind to -- and this cuts one wall between each and
 the nearest ground the town can walk. A repair, not a design: the
 drawing was wrong, and a door nobody chose still beats a sealed room.
 
+Two of those cuts took a house's corner instead of making a door: the
+east range stood open at the side and read as a ruin. Both are walled
+again, and the smaller house is arranged so its floor is all one piece.
+
 ## 7ar. A Street Is Drawn, Not Inferred
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2853` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2998` by `spec-stubs.mjs`.
 
 §7ar: A STREET IS DRAWN, NOT INFERRED.
 
@@ -15753,7 +15761,7 @@ the grass between the houses, and stays grass.
 
 ## 7as. And No Anvil
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:258` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:275` by `spec-stubs.mjs`.
 
 §7aq: A TOWN, NOT THREE TERRACES -- SECOND DRAWING.
 
@@ -15807,9 +15815,13 @@ check before it was blind to -- and this cuts one wall between each and
 the nearest ground the town can walk. A repair, not a design: the
 drawing was wrong, and a door nobody chose still beats a sealed room.
 
+Two of those cuts took a house's corner instead of making a door: the
+east range stood open at the side and read as a ruin. Both are walled
+again, and the smaller house is arranged so its floor is all one piece.
+
 ## 7at. The Market Town, Third Drawing
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:160` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:177` by `spec-stubs.mjs`.
 
 §7at: THE MARKET TOWN, THIRD DRAWING.
 
@@ -15836,7 +15848,7 @@ the answer: more unkept rooms than stalls, so the order cannot matter.
 
 ## 7au. And Only The Lanes Are Flagged
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3008` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3157` by `spec-stubs.mjs`.
 
 §7au: AND ONLY THE LANES ARE FLAGGED. This returned 'flag' for
 EVERY remaining tile in Millbrook's rect -- fifty-two by
@@ -15868,7 +15880,7 @@ is finally visible, because the cobble is continuous.
 
 ## 7au-ii. The Road Is Paved Through The Town, Not Speckled Across It
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3018` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3167` by `spec-stubs.mjs`.
 
 §7au: AND ONLY THE LANES ARE FLAGGED. This returned 'flag' for
 EVERY remaining tile in Millbrook's rect -- fifty-two by
@@ -15900,7 +15912,7 @@ is finally visible, because the cobble is continuous.
 
 ## 7ax. And A House Somebody Already Lives In Is Not A Shop
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:8901` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:9118` by `spec-stubs.mjs`.
 
 §7ax: AND A HOUSE SOMEBODY ALREADY LIVES IN IS NOT A SHOP.
 
@@ -15916,7 +15928,7 @@ The world is built by now. Ask IT, not the plan.
 
 ## 7ay. The Capital, Rebuilt
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:90` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:93` by `spec-stubs.mjs`.
 
 §7ay: THE CAPITAL, REBUILT.
 
@@ -15938,12 +15950,26 @@ THE FOUNTAIN STAYS. The crossing out of Nought is offered at Anchor's
 fountain and nowhere else in the world; a redrawing that lost it would
 have closed the only door into this island.
 
+THE STREETS REACH THE GATES, AND THE SQUARE IS A SQUARE. The roads used
+to be aimed at the middle of the drawing, so dirt ran through the town
+beside its own paving, and the lanes stopped short of the walls. Now the
+roads end at the gates (`anchorGate`), two cobbled streets run in from
+them, and both open on a flagged square in front of the keep, with the
+fountain in the middle of it where everybody arrives.
+
+THREE GATES, AND NONE TO THE WEST. There was one, and the street ran out of
+it into the river: no bridge, and no road on the far bank. The crossings
+are few and named, so it is wall, and the street stops at the last lane.
+
+The keep's own walls are the town's outer work and not a house's: '%', as
+the gaol's are.
+
 Drawn against planlint.mjs and roomfind.mjs: no essential cut off, and
 nine rooms left unkept for the roster's stalls.
 
 ## 7b. Cannot Follow You Out Of The Throat: The Pass Should Have A Noise In It
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:4411` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:4583` by `spec-stubs.mjs`.
 
 §7b: and something lives in it. Two scree-imps, which hit for one and
 cannot follow you out of the throat: the pass should have a NOISE in it,
@@ -15951,7 +15977,7 @@ not a danger. Whoever is digging has company and nothing worse.
 
 ## 7bb. The Forge Town
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:316` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:337` by `spec-stubs.mjs`.
 
 §7bb: THE FORGE TOWN.
 
@@ -15977,7 +16003,7 @@ drawing was wrong, and a door nobody chose still beats a sealed room.
 
 ## 7bc. The Mining Town, Cut Into The Crag
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:464` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:485` by `spec-stubs.mjs`.
 
 §7bc: THE MINING TOWN, CUT INTO THE CRAG.
 
@@ -16042,7 +16068,7 @@ with a barrel on it, and that is a market, not a room.
 
 ## 7be. The Port
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:371` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:392` by `spec-stubs.mjs`.
 
 §7be: THE PORT.
 
@@ -16075,7 +16101,7 @@ drawing was wrong, and a door nobody chose still beats a sealed room.
 
 ## 7bf. And Room To Stand In
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:271` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:288` by `spec-stubs.mjs`.
 
 §7aq: A TOWN, NOT THREE TERRACES -- SECOND DRAWING.
 
@@ -16129,9 +16155,13 @@ check before it was blind to -- and this cuts one wall between each and
 the nearest ground the town can walk. A repair, not a design: the
 drawing was wrong, and a door nobody chose still beats a sealed room.
 
+Two of those cuts took a house's corner instead of making a door: the
+east range stood open at the side and read as a ruin. Both are walled
+again, and the smaller house is arranged so its floor is all one piece.
+
 ## 7bg. And A Shop For The Fishmonger
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:388` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:409` by `spec-stubs.mjs`.
 
 §7be: THE PORT.
 
@@ -16164,7 +16194,7 @@ drawing was wrong, and a door nobody chose still beats a sealed room.
 
 ## 7bi. A Town, Not Three Terraces -- Second Drawing
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:277` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:294` by `spec-stubs.mjs`.
 
 §7aq: A TOWN, NOT THREE TERRACES -- SECOND DRAWING.
 
@@ -16218,9 +16248,13 @@ check before it was blind to -- and this cuts one wall between each and
 the nearest ground the town can walk. A repair, not a design: the
 drawing was wrong, and a door nobody chose still beats a sealed room.
 
+Two of those cuts took a house's corner instead of making a door: the
+east range stood open at the side and read as a ruin. Both are walled
+again, and the smaller house is arranged so its floor is all one piece.
+
 ## 7bj. The Fen Town, And The Mirror It Was
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:528` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:549` by `spec-stubs.mjs`.
 
 §7bj: THE FEN TOWN, AND THE MIRROR IT WAS.
 
@@ -16244,7 +16278,7 @@ drawing was refused. Decking is footing: it is what a fen town walks on.
 
 ## 7bl. The Garrison And The Monastery
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:573` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:594` by `spec-stubs.mjs`.
 
 §7bl: THE GARRISON AND THE MONASTERY.
 
@@ -16269,7 +16303,7 @@ that arms itself the day somebody makes the type valid again.
 
 ## 7bm. The Clearing
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:427` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:448` by `spec-stubs.mjs`.
 
 §7bm: THE CLEARING.
 
@@ -16284,7 +16318,7 @@ graded and stacked, which is the whole reason anyone lives here.
 
 ## 7bn. The Farm Town
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:621` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:642` by `spec-stubs.mjs`.
 
 §7bn: THE FARM TOWN.
 
@@ -16307,7 +16341,7 @@ check being applied to it.
 
 ## 7bo. Three More Rooms Unkept
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:177` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-shire-v6.mjs:194` by `spec-stubs.mjs`.
 
 §7at: THE MARKET TOWN, THIRD DRAWING.
 
@@ -16397,7 +16431,7 @@ same hour changes shaft between them, which is the whole point.
 
 ## 7bt. The Greenwood Had No Excuse
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-places-v7.mjs:204` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-places-v7.mjs:208` by `spec-stubs.mjs`.
 
 ---- THE GREENWOOD -------------------------------------------------------
 The sawyer's camp: a lean-to, a fire, a stack of what he cut. He is not
@@ -16445,7 +16479,7 @@ isle is FOR is unfinished, and that is the next thing to do.
 
 ## 7bv. Memoised, And Then Indexed
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2736` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2880` by `spec-stubs.mjs`.
 
 §7bv: MEMOISED, AND THEN INDEXED.
 
@@ -17003,7 +17037,7 @@ are in is a fight you are in.
 
 ## 7cu. An Isle Is Ground, And Had None
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3111` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3275` by `spec-stubs.mjs`.
 
 §7cu: AN ISLE IS GROUND, AND HAD NONE.
 
@@ -17160,7 +17194,7 @@ that was previously a way to waste a pickaxe.
 
 ## 7d. The Looking Glass
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5737` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5923` by `spec-stubs.mjs`.
 
 ================= THE LOOKING GLASS =================
 
@@ -17169,8 +17203,8 @@ is a walk to the one place on the island you can see yourself.
 
 Two things are wrong with a face you edit in a menu. It costs nothing, so
 it means nothing -- and every window wired the verb to its own door, so
-the world had no idea the choice existed. Meanwhile Anchor's Hall 2 is a
-four-by-nine room containing one hearth, and the same is true of most of
+the world had no idea the choice existed. Meanwhile Anchor's west gaol room is a
+four-by-eight room containing one hearth, and the same is true of most of
 the eighty-one buildings on this island: a door, a floor, and no reason.
 
 One glass, in one hall, in the capital. Scarce on purpose: it is a
@@ -17328,7 +17362,7 @@ own has been short of.
 
 ## 7dh. A Lane Ends At A Village
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:1731` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:1783` by `spec-stubs.mjs`.
 
 §7dh: A LANE ENDS AT A VILLAGE. IT DOES NOT GO THROUGH THE KITCHEN.
 
@@ -17356,6 +17390,11 @@ walk -- and the village street takes over from there, which is exactly what
 happens when you walk into a village.
 
 Pure arithmetic on seats that already exist, so no cycle and no hash draw.
+
+A village with a hedge round it has gates, and the road goes to one of them:
+Woodwardstead is open to the north, which is the shore, and to the south.
+Aimed at its west side the road stopped against the hedge and broke the
+corner getting there.
 
 ## 7di. The Scene Nouns
 
@@ -17504,7 +17543,7 @@ monotonic facts and leaves the inventing to citizens.
 
 ## 7dn. The Squeeze
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2531` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2666` by `spec-stubs.mjs`.
 
 §7dn: THE SQUEEZE -- the mouth of the Chalk Barrow, and the one piece of
 ground on Tallyholm that asks a question before it lets somebody through.
@@ -17564,7 +17603,7 @@ hole in the ground with things in it that somebody was buried with.
 
 ## 7dp. Four Masks, And A Citizen Takes One
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5977` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6162` by `spec-stubs.mjs`.
 
 §7dn: RUIN IN A SHAPE. Four glyphs, and between them a citizen can
 read what a building USED TO BE.
@@ -17620,7 +17659,7 @@ goes back to its real job, which is the worn things that are not weapons.
 
 ## 7dq. And The Smother's Mouth Asks For Fire
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2562` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2697` by `spec-stubs.mjs`.
 
 §7dn: THE SQUEEZE -- the mouth of the Chalk Barrow, and the one piece of
 ground on Tallyholm that asks a question before it lets somebody through.
@@ -17666,7 +17705,7 @@ would lock the cave behind gear, where this locks it behind forethought.
 
 ## 7dq-ii. A Place May Name Its Own Ground, And The Smother Has To
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2880` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3025` by `spec-stubs.mjs`.
 
 §7dq-ii: A PLACE MAY NAME ITS OWN GROUND, AND THE SMOTHER HAS TO.
 
@@ -17708,7 +17747,7 @@ argument the terrain makes and it gets the same answer: ask, do not copy.
 
 ## 7dq-iv. The Tiles That Are Dark
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2589` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2724` by `spec-stubs.mjs`.
 
 §7dq-iv: THE TILES THAT ARE DARK, as data for a window to draw by.
 
@@ -17728,7 +17767,7 @@ what a citizen may DO in the dark stays with the engine.
 
 ## 7dr. A Cave-mouth Inside A Cave Is A Door In The Middle Of A Room
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-places-v7.mjs:360` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-places-v7.mjs:365` by `spec-stubs.mjs`.
 
 §7dr: A CAVE-MOUTH INSIDE A CAVE IS A DOOR IN THE MIDDLE OF A ROOM.
 The first draft put one at the centre, which said nothing except that
@@ -17749,7 +17788,7 @@ ring.
 
 ## 7ds. And Near The Door, Where There Is One
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6072` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6257` by `spec-stubs.mjs`.
 
 a board at the near edge, because a place with no name is scenery
 
@@ -17807,7 +17846,7 @@ names of whoever was on the rope.
 
 ## 7du-ii. Merewick's Bell Is Not The Drowned Bell
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:8407` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:8622` by `spec-stubs.mjs`.
 
 §7du-ii: MEREWICK'S BELL IS NOT THE DROWNED BELL.
 
@@ -17825,7 +17864,7 @@ what a drowned village leaves and promises nothing at all.
 
 ## 7dv. The Tide
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3374` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3538` by `spec-stubs.mjs`.
 
 §7dv: THE TIDE. One window, computed from the interval count, the same for
 everyone, and it is the whole of the feature.
@@ -18032,7 +18071,7 @@ and this world does not pay anybody for not being here.
 
 ## 7e. One Thing You Can Only Do There
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:4735` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:4919` by `spec-stubs.mjs`.
 
 ================= ONE THING YOU CAN ONLY DO THERE =================
 
@@ -18079,7 +18118,7 @@ the evening or nobody makes the trip twice.
 
 ## 7ea-ii. And The Isle Is Swept Last
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:9429` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:9646` by `spec-stubs.mjs`.
 
 §7dy: THE RINGS GO LAST. Placed mid-build they encircled where the
 ironbark stood at the time, and a later pass moved the stand seventy-five
@@ -18171,7 +18210,7 @@ world." The one thing that must not move is `sand`, which seats the Wreck.
 
 ## 7ec-ii. Unsigned
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:4089` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:4258` by `spec-stubs.mjs`.
 
 ---- the locales, UNSIGNED ----
 There were twenty posts here, one at the heart of each locale, reading
@@ -18225,7 +18264,7 @@ this world has.
 
 ## 7ed. Ones And Twos, Which Is What The Note Above Asked For
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5243` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5429` by `spec-stubs.mjs`.
 
 §7af: AND THE COUNTRIES THE FURNITURE USED TO FILL. The heartlands and
 the fens had no landmark trees at all -- their texture was carts and
@@ -18262,7 +18301,7 @@ second plants a clump where it does.
 
 ## 7ed-ii. And No Two Stones Within A League Say The Same Thing
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6373` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6580` by `spec-stubs.mjs`.
 
 Spacing is measured along the ROAD now, not along the straight line
 between its ends, so a route that swings twenty tiles wide to get round
@@ -18309,7 +18348,7 @@ island's words with your eyes.
 
 ## 7ek. And No Board At All
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5926` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6111` by `spec-stubs.mjs`.
 
 §7ek: AND NO BOARD AT ALL. It said "the bridge is kept, a log to
 cross", four tiles from a bar that says "the Millbrook Bridge, one
@@ -18321,7 +18360,7 @@ the duplicate-milestone fault wearing a different hat.
 
 ## 7f. One Trade To A House, And Never In The Doorway
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:8967` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:9184` by `spec-stubs.mjs`.
 
 §7f: ONE TRADE TO A HOUSE, AND NEVER IN THE DOORWAY.
 
@@ -18345,7 +18384,7 @@ free sides, in and out, which is why it passed.
 
 ## 7h. Who Lives Here
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:4790` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:4974` by `spec-stubs.mjs`.
 
 ---- WHO LIVES HERE ----
 §7h. Thirty-nine rooms held a bed, a hearth and nobody. The answer is
@@ -18424,7 +18463,7 @@ the baker of Anchor without the engine's help.
 
 ## 7k. And The Square Itself Is Plaza
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:2983` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:3132` by `spec-stubs.mjs`.
 
 §6cz: MILLBROOK IS A MARKET, AND A MARKET IS PAVED. The market's
 drawing is spacious -- shops with a plaza between them -- and
@@ -18513,7 +18552,7 @@ crossing is worth fighting over before it is done.
 
 ## 7o. And The Country Speaks Its Own Vocabulary
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6654` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6861` by `spec-stubs.mjs`.
 
 §6ao (v6): a waymark is TEXTURE at a road bend, not a gatherable node.
 It used to drop a tree or a rock at every bend -- eighty scattered
@@ -18759,7 +18798,7 @@ wins. A bridge is one shape.
 
 ## 7w. A Shed Round The Fire, And The Approaches Left Clear
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5616` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:5802` by `spec-stubs.mjs`.
 
 §7w: A SHED ROUND THE FIRE, AND THE APPROACHES LEFT CLEAR.
 
@@ -18789,7 +18828,7 @@ other, and the coal is the furnace's fire, per §7r.
 
 ## 7y. A Place Outranks A Field It Was Drawn Through
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6026` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6211` by `spec-stubs.mjs`.
 
 §7y: A PLACE OUTRANKS A FIELD IT WAS DRAWN THROUGH.
 
@@ -18805,7 +18844,7 @@ stamped over half a shire. The plough gives way.
 
 ## 7z. A Place May Not Seed A Tier
 
-> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6176` by `spec-stubs.mjs`.
+> **DERIVED, NOT YET RATIFIED.** Drafted from `worldgen-expanse7.mjs:6366` by `spec-stubs.mjs`.
 
 §7z: A PLACE MAY NOT SEED A TIER.
 

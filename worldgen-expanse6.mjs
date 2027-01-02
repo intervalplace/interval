@@ -536,7 +536,7 @@ export function seatDrawnTown(g, tag, nomX, nomY) {
   const k = g.genesisSeed + ':' + g.worldW + 'x' + g.worldH + ':' + tag
   const hit = _seatMemo.get(k)
   if (hit) return hit
-  const rows = PLANS[tag], d = validatePlan(tag, rows)
+  const rows = PLANS[tag], d = validatePlan(tag, rows, LEGEND_V6)
   const pw = d.w, ph = d.h
   const dryOk = (cx, cy) => {
     const x0 = cx - (pw >> 1), y0 = cy - (ph >> 1)
@@ -554,7 +554,7 @@ export function seatDrawnTown(g, tag, nomX, nomY) {
   }
   const ok = (cx, cy) => {
     if (!dryOk(cx, cy)) return false
-    try { checkPlanConnected(tag, rows, cx, cy, { g, isWater, blockedAt: null }); return true }
+    try { checkPlanConnected(tag, rows, cx, cy, { g, isWater, blockedAt: null }, LEGEND_V6); return true }
     catch { return false }
   }
   let out = null
@@ -625,7 +625,7 @@ export function settlementsOf(g) {
   // The shire towns take their footprint FROM THEIR DRAWING, so the
   // walls, the rect, and the art can never disagree about where the town
   // ends. Change the ascii, the rect follows.
-  const P = (tag) => { const d = validatePlan(tag, PLANS[tag]); return { w: d.w, h: d.h } }
+  const P = (tag) => { const d = validatePlan(tag, PLANS[tag], LEGEND_V6); return { w: d.w, h: d.h } }
   const S = [
     // ---- THE SHIRE (hand-authored: see worldgen-shire.mjs) ----
     // Anchor stands WEST of the Great River, which runs x456-471 across its
@@ -1881,7 +1881,7 @@ export function buildWorld(genesis) {
   // citizen walks a thousand times, procedure where variety is the point.
   const signPlaced = (tag) => !!w.nodes['sign-' + tag]
   const layDrawnTown = (s) => {
-    checkPlanConnected(s.tag, PLANS[s.tag], s.x, s.y, { g, isWater, blockedAt })
+    checkPlanConnected(s.tag, PLANS[s.tag], s.x, s.y, { g, isWater, blockedAt }, LEGEND_V6)
     layPlan(planCtx, s.tag, PLANS[s.tag], s.x, s.y, 'plan-' + s.tag,
       { nameKeeper: (k) => keeperName(k, 'plan'), legend: LEGEND_V6 })
     // the sign is the one thing the drawing cannot carry: its text

@@ -84,7 +84,9 @@ export const FLOOR = ','
 //   '='  a quay: walkable decking over water, whatever the terrain says
 // per-character landmark kinds. '!' is a standing stone unless the plan says
 // otherwise; 'U' is always a fountain.
-export const KIND_FOR = { 'e': 'table', 'd': 'bed', 'v': 'shelf', 'q': 'barrel' }
+// The last four are Anchor's planting, and only LEGEND_V6 knows the letters.
+export const KIND_FOR = { 'e': 'table', 'd': 'bed', 'v': 'shelf', 'q': 'barrel',
+  'l': 'flowerbed', 'y': 'topiary', 'c': 'bench', 'a': 'avenue-oak' }
 export const SEA = '~'
 export const QUAY = '='
 
@@ -760,7 +762,7 @@ export const PLACES = [
   {
     tag: 'oldkiln', name: 'the Old Kiln', dx: 62, dy: -52,
     story: 'A lime kiln, long cold. The stone around it is still white.',
-    art: ['.###.', '#...#', '#.*.#', '.#.#.'],
+    art: ['#####', '#...#', '#.*.#', '##.##'],
   },
   {
     tag: 'apiary', name: 'the Apiary', dx: -70, dy: 22, kind: 'standing-stone',

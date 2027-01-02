@@ -79,7 +79,7 @@ export function missingRooms (tag) {
 const PLACE_WALL = new Set(['#', '%'])
 export function rooflessPlaces (tag) {
   const P = PLACES_V7[tag]
-  if (!P || !P.rows) return []
+  if (!P || !P.rows || P.yard) return []   // a yard says so itself: fenced all round and open above
   const rows = P.rows
   const at = (c, r) => (rows[r] || '')[c] ?? ' '
   const seen = new Set(), found = []

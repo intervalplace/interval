@@ -27,7 +27,7 @@ export const RESIDENTS = [
   { x: 352, y: 178, kind: 'merchant', name: 'Odo Twelvepence' },   // Anchor Cottage 4
   { x: 315, y: 186, kind: 'watchman', name: 'Hild the Watch' },   // Anchor Cottage 5
   { x: 323, y: 186, kind: 'brewer', name: 'Sabina Ale-wife' },   // Anchor Cottage 6
-  { x: 332, y: 186, kind: 'drover', name: 'Cuthbert Drover' },   // Anchor Cottage 7
+  { x: 335, y: 186, kind: 'drover', name: 'Cuthbert Drover' },   // Anchor, on the square, in sight of where a newcomer wakes
   { x: 315, y: 194, kind: 'mourner', name: 'Old Ædelin' },   // Anchor Cottage 8
   { x: 324, y: 194, kind: 'innkeeper', name: 'Peronel of the Vale' },   // Anchor Cottage 9
   { x: 333, y: 194, kind: 'banker', name: 'Thurstan Reckoner' },   // Anchor Cottage 10

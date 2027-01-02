@@ -65,13 +65,16 @@ const HALF_FURLONG = [
   '^..........^',
   '^p.p.p.p.p.^',
   '^p.p.p.p.p.^',
-  '^^^^^g^^^^^^',
+  '^^^^^^g^^^^^',
 ]
+// The bottom row is a headland: without it the furrows either side of the gate
+// were shut in by their own ridges and the last ridge could not be reached.
 const CLOSE = [                          // a small enclosed close by the walls
   'ffffffff',
   'f.p.p.pf',
   'f.p.p.pf',
   'f.p.p.pf',
+  'f......f',
   'fffgffff',
 ]
 const ASSART = [                         // hacked out of the wood, stumps left
@@ -93,13 +96,13 @@ export const FIELDS_V7 = {
   // THE CAPITAL. Two furlongs west of the walls, between the town and the
   // river, and a close hard against the south gate.
   anchor: [
-    { dx: -54, dy: -7, rows: FURLONG },
+    { dx: -57, dy: -15, rows: FURLONG },
     { dx: -52, dy: 5, rows: FURLONG },
     // NOT -12,+20: a third of it was inside the capital's own rect.
-    { dx: 0, dy: 21, rows: CLOSE },
-    { dx: 17, dy: -29, rows: HALF_FURLONG },
-    { dx: 8, dy: 21, rows: FURLONG },
-    { dx: -17, dy: 25, rows: HALF_FURLONG },
+    { dx: 2, dy: 21, rows: CLOSE },
+    { dx: -24, dy: -35, rows: HALF_FURLONG },
+    { dx: 20, dy: 42, rows: FURLONG },
+    { dx: -41, dy: 25, rows: HALF_FURLONG },
   ],
   // THE MARKET. It buys more than it grows, but the mill has to be fed.
   millbrook: [
@@ -124,27 +127,27 @@ export const FIELDS_V7 = {
     // NOT -30,+6: that is the Millbrook Bridge road and the river bank.
     // Millbrook's west side is river, road and bridge; its second furlong
     // goes east into the open ground behind the market instead.
-    { dx: 29, dy: -9, rows: HALF_FURLONG },
+    { dx: 42, dy: -9, rows: HALF_FURLONG },
   ],
   // THE CROSSING. Fields along the water, where the ground is good.
   oxenford: [
     // NOT -30,-6: the Oxenlea Mill and its lane take most of that ground.
-    { dx: -36, dy: -26, rows: FURLONG },
-    { dx: 24, dy: -3, rows: HALF_FURLONG },
-    { dx: -7, dy: 17, rows: CLOSE },
-    { dx: 12, dy: -33, rows: HALF_FURLONG },
+    { dx: -38, dy: -26, rows: FURLONG },
+    { dx: 21, dy: 3, rows: HALF_FURLONG },
+    { dx: 0, dy: 24, rows: CLOSE },
+    { dx: -33, dy: 13, rows: HALF_FURLONG },
   ],
   // THE FORGE. Scrub and charcoal country; two closes and no more.
   thornbury: [
-    { dx: -27, dy: 1, rows: CLOSE },
+    { dx: -27, dy: 2, rows: CLOSE },
     // NOT +24,-10: the Thornvale Maze stands there and refused all 85 tiles.
-    { dx: -6, dy: -37, rows: HALF_FURLONG },
+    { dx: 21, dy: -24, rows: HALF_FURLONG },
   ],
   // THE FARM. This is what Hollybarrow IS.
   hollybarrow: [
-    { dx: -38, dy: -16, rows: FURLONG },
+    { dx: -44, dy: -16, rows: FURLONG },
     { dx: -38, dy: 7, rows: FURLONG },
-    { dx: 24, dy: -19, rows: FURLONG },
+    { dx: 24, dy: -21, rows: FURLONG },
     { dx: 23, dy: 5, rows: HALF_FURLONG },
     { dx: -6, dy: 18, rows: CLOSE },
     { dx: 8, dy: -24, rows: CLOSE },

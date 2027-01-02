@@ -1359,3 +1359,45 @@ only: the notice at closing time comes either way.
 
 It was a dial of two rings in the corner, and the constitution's section on
 closing time still describes one. What a window draws is this file's business.
+
+## A room is drawn whole
+
+A floor goes up to its walls, and a doorway keeps a post on either side of it
+when it stands beside a corner. A wall that steps gets a post at each turn. A
+house wall and the town's palisade behind it are two walls and are drawn apart,
+and so are two houses back to back.
+
+The world does not name the boards in a mill, because a mill finds its seat
+after the ground is named. The window knows one by its walls' ids
+(`millhouse-`) and lays the floor itself. A mill is a room like any other.
+
+## Paving is laid and not painted
+
+Cobble, flag, a market square and a causey are drawn stone by stone, and a floor
+board by board, on rows that belong to the world and not to the tile. Paving
+ends at a kerb against grass. Dirt ends in a wave, because nobody set it. A
+street of laid stone is swept in winter, so its stones show through the snow.
+
+## Anchor has the one stone wall
+
+Every town's outer work is a palisade to the rules and is drawn as stakes.
+Anchor's, and its keep, are drawn as dressed stone with a walk along the top and
+a tower at each turn, at each gate and along a long run. It is a picture and no
+stronger than any other. Its flower beds stand all year and lie bare in winter.
+
+## A dew pond is one pool
+
+A dew pond is a well to the rules. The window knows one by its id (`dewpond-`)
+and draws a pool, and calls it a pond wherever it is named.
+
+## A bank and a store hang a board out
+
+A shield on an iron arm, on the wall beside the door and never in the doorway:
+blue with a coin for a bank, green with a barrel for a store. It stirs a little.
+The south wall is asked first, since that is the face a citizen sees.
+
+## The ferry is a ship, and lies where there is water
+
+The ferry node is the plank. The ship is drawn in the nearest water that has
+room for her, tied to the plank or to a pier. She is a picture: nobody walks on
+her and she does not leave when somebody sails.
